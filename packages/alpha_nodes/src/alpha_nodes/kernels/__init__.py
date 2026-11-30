@@ -19,6 +19,7 @@ from alpha_nodes.kernels.fundamentals import (
 from alpha_nodes.kernels.returns import log_returns, simple_returns, skip_return, total_return_index
 from alpha_nodes.kernels.risk import drawdown, drawdown_extent, max_drawdown, realised_volatility
 from alpha_nodes.kernels.rolling import linreg_slope, rolling_std, sma
+from alpha_nodes.kernels.splits import split_factor
 
 __all__ = [
     "cagr",
@@ -40,6 +41,7 @@ __all__ = [
     "simple_returns",
     "skip_return",
     "sma",
+    "split_factor",
     "sum_ratio",
     "total_return_index",
 ]

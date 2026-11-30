@@ -381,6 +381,18 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
   shows an old year's balance sheet does not erase it). `filed_at` is the latest filing merged
   into the period and `suspect` is true if any filing merged into the period was suspect; a mix of
   currencies among them raises `CurrencyMismatch`.
+- **Share counts are on one split basis**: the latest split known on the as-of day. Filings
+  report counts as of their own date, so a split leaves older periods unadjusted until some
+  later filing restates them (AAPL 4:1, 2020: FY2019 is 4.65bn filed 2019, 18.6bn filed 2020).
+  `annual_periods` infers a split from two filings of one period whose `shares_diluted` differ by
+  a split-sized ratio (the `split_factor` kernel, shared with the yfinance price checks; inverses are reverse
+  splits; provider-neutral, no splits dataset), dates it at the later filing, and scales
+  `shares_diluted` and `shares_outstanding` of every filing made before it (a null filing date is
+  oldest), per filing and before the per-period field merge. There is no stored per-share base other
+  than shares (EPS is computed), so nothing else is rescaled.
+  A split filed after the as-of day is not applied. Backstop: `share_count_cagr` is None when
+  neighbouring periods still step by a split-sized ratio (`SPLIT_STEP_TOLERANCE`, wider to allow
+  buybacks; a split no filing restated).
 - yfinance has no filing dates: `filed_at` is null, `known_at` = first seen, `pit_reliable=false`.
   Periods Yahoo drops later stay in the store (facts are append-only), so a UK name's history
   slowly grows from the ~4 years Yahoo serves.

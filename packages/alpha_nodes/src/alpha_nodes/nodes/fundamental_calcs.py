@@ -13,13 +13,14 @@ milliseconds and their outputs are stored for lineage anyway (Calculation layers
 
 from collections.abc import Callable
 from datetime import date
+from itertools import pairwise
 from typing import ClassVar, cast
 
 import numpy as np
 import pandas as pd
 from lensgraph.node import CalcNode, NodeContext, TransformNode
 
-from alpha_nodes.conventions import MAX_ANNUAL_PERIODS
+from alpha_nodes.conventions import MAX_ANNUAL_PERIODS, SPLIT_STEP_TOLERANCE
 from alpha_nodes.kernels import (
     cagr,
     coefficient_of_variation,
@@ -29,6 +30,7 @@ from alpha_nodes.kernels import (
     mean_std,
     owner_earnings,
     safe_ratio,
+    split_factor,
     sum_ratio,
 )
 from alpha_nodes.metrics import (
@@ -43,6 +45,8 @@ from alpha_nodes.reference import reference_day
 from alpha_nodes.scalars import opt
 from alpha_nodes.statements import (
     AnnualFundamentalsSchema,
+    _split_events,
+    _to_latest_split_basis,
     annual_periods,
     known_on,
     latest_complete,
@@ -124,7 +128,14 @@ class AnnualFundamentals(TransformNode):
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"fundamentals": "fundamentals"}
     output: ClassVar = AnnualFundamentalsSchema
-    code_deps: ClassVar = (annual_periods, known_on, reference_day)
+    code_deps: ClassVar = (
+        annual_periods,
+        known_on,
+        reference_day,
+        _split_events,
+        _to_latest_split_basis,
+        split_factor,
+    )
     max_periods: int = MAX_ANNUAL_PERIODS
 
     def run(self, ctx: NodeContext, fundamentals: pd.DataFrame) -> pd.DataFrame:
@@ -224,6 +235,7 @@ class CashGeneration(CalcNode):
         cagr,
         _fcf,
         years_between,
+        split_factor,
         _latest_point,
         latest_complete,
         _span,
@@ -255,7 +267,9 @@ class CashGeneration(CalcNode):
             ends = share_rows["period_end"]
             years = years_between(ends.iloc[0], ends.iloc[-1])
             shares = _col(share_rows, "shares_diluted")
-            share_cagr = cagr(float(shares[0]), float(shares[-1]), years)
+            # a split-sized step between neighbours is a mixed split basis, not dilution: no CAGR
+            if not any(split_factor(float(b / a), SPLIT_STEP_TOLERANCE) for a, b in pairwise(shares)):
+                share_cagr = cagr(float(shares[0]), float(shares[-1]), years)
         window = _span(annual, conv_win, share_win, latest_win)
         # safeguard: list only fields older than the reported window's end (drops nothing now)
         older = {n: d for n, d in stale.items() if window.last_period_end and d < window.last_period_end}

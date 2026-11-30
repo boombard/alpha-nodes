@@ -198,3 +198,56 @@ def test_latest_complete_respects_max_stale(fundamentals_rows: Rows) -> None:
 def test_latest_complete_empty_frame(fundamentals_rows: Rows) -> None:
     out = latest_complete(annual_periods(fundamentals_rows(), date(2024, 1, 1)), "revenue")
     assert out.empty
+
+
+def _aapl_filings(fundamentals_rows: Rows) -> pd.DataFrame:
+    """AAPL shape: FY2017-19 filed unadjusted (5.25/5.0/4.65bn), then FY2019 restated 4:1 in 2020."""
+    return fundamentals_rows(
+        {"period_end": "2017-09-30", "filed_at": "2019-10-31", "shares_diluted": 5.25e9, "shares_outstanding": 5.2e9},
+        {"period_end": "2018-09-30", "filed_at": "2019-10-31", "shares_diluted": 5.0e9, "shares_outstanding": 4.9e9},
+        {"period_end": "2019-09-30", "filed_at": "2019-10-31", "shares_diluted": 4.65e9, "shares_outstanding": 4.6e9},
+        {"period_end": "2019-09-30", "filed_at": "2020-10-30", "shares_diluted": 18.6e9, "shares_outstanding": 18.4e9},
+        {"period_end": "2020-09-30", "filed_at": "2020-10-30", "shares_diluted": 17.5e9, "shares_outstanding": 17.0e9},
+    )
+
+
+def test_split_restated_in_later_filing_rescales_older_counts(fundamentals_rows: Rows) -> None:
+    out = annual_periods(_aapl_filings(fundamentals_rows), date(2021, 1, 1))
+    assert out["shares_diluted"].tolist() == pytest.approx([21.0e9, 20.0e9, 18.6e9, 17.5e9])
+    assert out["shares_outstanding"].tolist() == pytest.approx([20.8e9, 19.6e9, 18.4e9, 17.0e9])
+
+
+def test_split_after_as_of_day_not_applied(fundamentals_rows: Rows) -> None:
+    out = annual_periods(_aapl_filings(fundamentals_rows), date(2020, 6, 1))
+    assert out["shares_diluted"].tolist() == pytest.approx([5.25e9, 5.0e9, 4.65e9])
+
+
+def test_ordinary_restatement_is_not_a_split(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(
+        {"period_end": "2021-12-31", "filed_at": "2022-03-01", "shares_diluted": 100.0},
+        {"period_end": "2021-12-31", "filed_at": "2023-03-01", "shares_diluted": 103.0},
+        {"period_end": "2020-12-31", "filed_at": "2021-03-01", "shares_diluted": 100.0},
+    )
+    assert annual_periods(frame, date(2024, 1, 1))["shares_diluted"].tolist() == [100.0, 103.0]
+
+
+def test_reverse_split_restated_in_later_filing_scales_older_counts_down(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(
+        {"period_end": "2019-12-31", "filed_at": "2020-03-01", "shares_diluted": 400.0},
+        {"period_end": "2019-12-31", "filed_at": "2021-03-01", "shares_diluted": 40.0},  # 1:10 reverse split
+        {"period_end": "2018-12-31", "filed_at": "2019-03-01", "shares_diluted": 420.0},
+    )
+    assert annual_periods(frame, date(2022, 1, 1))["shares_diluted"].tolist() == pytest.approx([42.0, 40.0])
+
+
+def test_split_rescale_applies_to_count_from_older_filing(fundamentals_rows: Rows) -> None:
+    """P's share count comes from its old pre-split filing (the newer one omits it): still scaled by 4."""
+    frame = fundamentals_rows(
+        {"period_end": "2018-12-31", "filed_at": "2019-03-01", "shares_diluted": 40.0, "revenue": 1.0},
+        {"period_end": "2018-12-31", "filed_at": "2020-03-01", "revenue": 2.0},  # no share count
+        {"period_end": "2019-12-31", "filed_at": "2020-03-01", "shares_diluted": 38.0},
+        {"period_end": "2019-12-31", "filed_at": "2021-03-01", "shares_diluted": 152.0},  # 4:1 restatement
+    )
+    out = annual_periods(frame, date(2022, 1, 1))
+    assert out["shares_diluted"].tolist() == pytest.approx([160.0, 152.0])
+    assert out["revenue"].tolist()[0] == 2.0

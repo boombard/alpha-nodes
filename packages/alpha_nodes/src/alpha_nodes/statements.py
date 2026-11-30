@@ -15,6 +15,7 @@ from pandera.typing.pandas import Series
 
 from alpha_nodes.conventions import FILING_LAG_DAYS, MAX_ANNUAL_PERIODS, MAX_STALE_PERIODS
 from alpha_nodes.datasets import FundamentalsSchema
+from alpha_nodes.kernels import split_factor
 from alpha_nodes.metrics import PeriodWindow
 from alpha_nodes.money import require_same_currency
 
@@ -43,12 +44,54 @@ def known_on(frame: pd.DataFrame, day: date) -> pd.DataFrame:
     return cast(pd.DataFrame, frame[mask])
 
 
+_COUNT_COLUMNS = ("shares_diluted", "shares_outstanding")
+
+
+def _split_events(rows: pd.DataFrame) -> dict[pd.Timestamp, float]:
+    """Splits visible in `rows`: later filing date -> nominal factor, inferred from re-filed periods.
+
+    Two filings of one period whose `shares_diluted` differ by a split-sized ratio mean the later
+    filing restated the period for a split, so the split was known from that filing's date.
+    """
+    events: dict[pd.Timestamp, float] = {}
+    for _, group in rows.dropna(subset=["shares_diluted", "filed_at"]).groupby("period_end"):
+        ordered = group.sort_values("filed_at")
+        counts, filed = ordered["shares_diluted"].to_numpy(), ordered["filed_at"].tolist()
+        for i in range(1, len(counts)):
+            factor = split_factor(float(counts[i] / counts[i - 1]))
+            if factor is not None:
+                events.setdefault(filed[i], factor)
+    return events
+
+
+def _to_latest_split_basis(rows: pd.DataFrame) -> pd.DataFrame:
+    """Scale each filing's share counts to the latest split basis known in `rows`.
+
+    Done per filing, before any per-period choice or merge, so a count taken from an older
+    filing is scaled once by exactly the splits that filing predates (a null filing date is oldest).
+    """
+    events = _split_events(rows)
+    if not events:
+        return rows
+    rows = rows.copy()
+    scale = pd.Series(1.0, index=rows.index)
+    for filed_at, factor in events.items():
+        scale[rows["filed_at"].isna() | (rows["filed_at"] < filed_at)] *= factor
+    for column in _COUNT_COLUMNS:
+        rows[column] = rows[column] * scale
+    return rows
+
+
 def annual_periods(
     frame: pd.DataFrame, day: date, max_periods: int = MAX_ANNUAL_PERIODS
 ) -> pd.DataFrame:
     """The `AnnualFundamentalsSchema` frame for `frame` as known on `day`.
 
-    Keeps annual rows known on `day` and merges each `period_end`'s filings field by field: per
+    Keeps annual rows known on `day`. Share counts are first put on one basis, the latest split
+    known on `day`: a split is inferred from a later filing restating a period by a split-sized
+    ratio, and every filing's counts (`shares_diluted`, `shares_outstanding`) are scaled to it,
+    per filing and before the merge. Splits filed after `day` are not known and not applied.
+    Then each `period_end`'s filings are merged field by field: per
     column the latest filing with a non-null value wins (a null filing date counts as the oldest),
     so a restatement beats the original but a later filing that omits a field (a 10-K whose
     balance sheet no longer shows an old year) does not erase it. `filed_at` is the latest
@@ -67,6 +110,7 @@ def annual_periods(
     quality = rows["quality"] if "quality" in rows else pd.Series("ok", index=rows.index)
     rows = rows.assign(suspect=(quality == "suspect").astype(bool))
     rows = rows.sort_values(["period_end", "filed_at"], kind="stable", na_position="first")
+    rows = _to_latest_split_basis(rows)  # per filing, before the field-by-field merge below
     sorted_filings = rows
     grouped = rows.groupby("period_end", sort=True)
     # `last` takes, per column, the latest non-null value: a later filing never erases an earlier field

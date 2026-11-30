@@ -13,6 +13,7 @@ import pandas as pd
 from pydantic import BaseModel
 
 from alpha_nodes import markets
+from alpha_nodes.kernels import split_factor
 from alpha_nodes.units import to_major
 
 PRICES_NORMALISER_VERSION = "2"
@@ -29,10 +30,6 @@ MISSING_SESSIONS_LIMIT = 1
 Every recorded fixture, including the illiquid BMT.L, has none missing: Yahoo keeps a bar
 for every session with the close carried forward (finance.md, Data quality).
 """
-SPLIT_JUMP_FACTORS = (2, 3, 4, 5, 8, 10, 20)
-"""Split ratios whose size (or inverse) a close-to-close move must not match."""
-SPLIT_JUMP_TOLERANCE = 0.03
-"""Relative distance from a split factor (or its inverse) that counts as split-sized."""
 MIN_DIVIDEND_YIELD = 0.0002
 """Dividend / close below this is suspect: a pounds-vs-pence mix-up divided by 100."""
 STALE_RUN = 5
@@ -159,14 +156,6 @@ def _stale_runs(close: pd.Series, flat_ok: pd.Series, rejected: list[bool]) -> s
     return stale
 
 
-def _is_split_sized(ratio: float) -> bool:
-    """True if a close-to-close ratio is within `SPLIT_JUMP_TOLERANCE` of a split factor or inverse."""
-    return any(
-        abs(ratio / k - 1) <= SPLIT_JUMP_TOLERANCE or abs(ratio * k - 1) <= SPLIT_JUMP_TOLERANCE
-        for k in SPLIT_JUMP_FACTORS
-    )
-
-
 def _price_checks(
     payload: YFHistoryPayload,
     mic: str,
@@ -197,7 +186,7 @@ def _price_checks(
             ratio = c / prev_close
             if ratio >= JUMP_RATIO or ratio <= 1 / JUMP_RATIO:
                 reasons[i].append("jump_x100")
-            elif _is_split_sized(ratio):
+            elif split_factor(ratio) is not None:
                 reasons[i].append("unadjusted_split" if splits.iloc[i] > 0 else "split_like_jump")
         if not rejected[i]:
             dividend_yield = dividends.iloc[i] / c

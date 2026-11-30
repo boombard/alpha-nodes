@@ -555,3 +555,22 @@ def test_capital_returns_declares_kernels_and_not_memoized() -> None:
     assert CapitalReturns.memoize is False
     assert CapitalReturns.name == "capital_returns"
     assert CapitalReturns.inputs == {"annual": "annual_fundamentals"}
+
+
+def test_share_count_cagr_none_on_split_sized_jump(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    """A 4x step between consecutive periods is a mixed split basis, not dilution."""
+    frame = annual(
+        {"shares_diluted": 5.0},
+        {"shares_diluted": 20.0},
+        {"shares_diluted": 19.0},
+    )
+    assert CashGeneration().run(ctx, annual=frame).share_count_cagr is None
+
+
+def test_share_count_cagr_none_on_reverse_split_sized_jump(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    frame = annual({"shares_diluted": 200.0}, {"shares_diluted": 20.5})
+    assert CashGeneration().run(ctx, annual=frame).share_count_cagr is None
