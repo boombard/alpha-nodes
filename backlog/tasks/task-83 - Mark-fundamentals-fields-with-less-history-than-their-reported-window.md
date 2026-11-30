@@ -4,7 +4,7 @@ title: Mark fundamentals fields with less history than their reported window
 status: In Progress
 assignee: []
 created_date: '2026-11-30T09:37:53Z'
-updated_date: '2026-11-30T10:24:19Z'
+updated_date: '2026-11-30T10:32:27Z'
 labels:
   - finance
 dependencies: []
@@ -61,4 +61,6 @@ Expected side effect: contracts and prompts change, so the calcs and AI lenses m
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_69171b3c5e55, worktree task-83
+
+Ruling (user, 2026-11-30): field_depth on PeriodWindow (fields with fewer periods than the reported window; prompt line 'weigh as thin history'); incremental_return nan below MIN_INCREMENTAL_CAPITAL_SHARE=0.10 of starting capital. conventions.py and glossary/incremental-roic.md approved outside Files. Live debug_ai dump check approved (dev/Haiku).
 <!-- SECTION:NOTES:END -->
