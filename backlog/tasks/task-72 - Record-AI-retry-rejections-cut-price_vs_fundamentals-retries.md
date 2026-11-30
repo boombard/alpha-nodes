@@ -4,7 +4,7 @@ title: Record AI retry rejections; cut price_vs_fundamentals retries
 status: In Review
 assignee: []
 created_date: '2026-11-30T07:43:00Z'
-updated_date: '2026-11-30T08:17:28Z'
+updated_date: '2026-11-30T08:18:58Z'
 labels:
   - core
   - finance
@@ -68,6 +68,8 @@ Human ruling: one shared cite rule in the AINode system prompt (drop the duplica
 
 Round 1 fix 8338f3d (shared CITE_RULE, bracket hint) reviewed: approved. Full M6 run 20261130T081155-9bb1d1: pvf 1.87 attempts (AC #4 not met), qv 1.53; bracket cause gone; remaining: invented sub-ids (x.field, 15) and direction 0 (6).
 Human ruling round 2: suffix + direction rules in CITE_RULE, direction description in schema, prefix hint in guard rail; check with a 6-ticker live run (3 US + 3 UK/EU, both AI lenses, config outside repo) instead of full M6. Follow-up dispatch ctx_233da1d9d849.
+
+Human ruling: fix direction nit (description on Claim.direction), then full M6 run for AC #4 before landing.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
