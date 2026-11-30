@@ -1,10 +1,10 @@
 ---
 id: TASK-82
 title: Share counts on one split basis (AAPL share_count_cagr +12%/yr)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T09:37:52Z'
-updated_date: '2026-11-30T10:18:41Z'
+updated_date: '2026-11-30T10:22:43Z'
 labels:
   - finance
 dependencies:
@@ -50,10 +50,10 @@ Depends on TASK-81 (same function, `annual_periods`).
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -73,4 +73,6 @@ Worker: share counts on one split basis. annual_periods infers splits from filin
 Live check: run 20261130T101155-db3082 (dev/Haiku, after rebase onto TASK-81): AAPL share_count_cagr -3.88%/yr (was +12.2%).
 Review: 1 round. Findings: (1) worktree cut from cc100f4, before TASK-81: worker was allowed to rebase, rescale now runs per filing before the field merge, new test for a count taken from an older pre-split filing; (2) split helpers and kernel added to AnnualFundamentals.code_deps; (3) needless import reflow reverted; (4) live check re-run after rebase. All resolved.
 Verdict: approve. Open points: SPLIT_STEP_TOLERANCE 0.1 blanks share_count_cagr on a genuine 1.8-2.2x (or 2.7-3.3x, ...) issuance year; split factors limited to 2,3,4,5,8,10,20 (and inverses), so a 3:2 or 7:1 split is missed by both inference and guard.
+
+Landed 9f01c05..bb72161 on main (squashed to bb72161).
 <!-- SECTION:FINAL_SUMMARY:END -->
