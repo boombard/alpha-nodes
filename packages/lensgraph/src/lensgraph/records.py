@@ -27,6 +27,7 @@ class LLMCall(BaseModel):
     Args:
         candidate: the candidate the call was for, or None for run-level calls.
         attempts: calls made including validation retries.
+        rejections: why each retry was sent back, in order (empty when the first answer passed).
         cost_usd: None when the model has no known price (never guessed).
     """
 
@@ -39,6 +40,7 @@ class LLMCall(BaseModel):
     input_tokens: int
     output_tokens: int
     cost_usd: float | None
+    rejections: list[str] = []
 
 
 class RunInfo(BaseModel):

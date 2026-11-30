@@ -1,8 +1,9 @@
 # Minimal live run for debugging the AI lenses (e.g. retry causes, TASK-72): two tickers, the two AI lenses only.
 # One guard-railed call per candidate per lens, plus retries: about a cent on the default `dev` profile.
-# Needs ANTHROPIC_API_KEY. With --offline the sources come from the store (fill it first with a live
-# m6_fundamentals run), so only the LLM calls go out; --invalidate forces fresh calls past the cache:
-#   uv run lensgraph run runs/debug_ai.yaml --offline --no-report \
+# Needs ANTHROPIC_API_KEY (and ALPHA_NODES_SEC_USER_AGENT for EDGAR). Sources are fetched live, which
+# is free; do not use --offline: the price window moves with today's date, so a store filled a few
+# days ago no longer covers it and the run fails. --invalidate forces fresh calls past the cache:
+#   uv run lensgraph run runs/debug_ai.yaml --no-report \
 #     --invalidate price_vs_fundamentals --invalidate quality_value
 # The two tickers cover both fundamentals paths: AAPL from EDGAR (8+ periods, the longest prompt),
 # BP.L from yfinance only (~4 periods). Two calls per lens are too few to judge an average attempt

@@ -47,7 +47,7 @@ test("provenance shows model, attempts and tokens only for model-backed verdicts
   expect(within(growth).getByText(new RegExp(`v${growthVerdict.provenance.lens_version}`))).toBeInTheDocument();
   expect(growth).not.toHaveTextContent(/attempt/);
   expect(growth).not.toHaveTextContent(/tokens/);
-  expect(safety).toHaveTextContent(/function:_scripted:, default, 1 attempt\(s\), 153\/20 tokens/);
+  expect(safety).toHaveTextContent(/function:_scripted:, default, 1 attempt\(s\), \d+\/20 tokens/);
 });
 
 test("Back, Previous and Next follow the list's sort order and keep its state", () => {

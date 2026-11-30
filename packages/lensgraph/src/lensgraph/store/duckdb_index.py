@@ -27,7 +27,10 @@ _SCHEMA = [
         failure_json VARCHAR, duration_s DOUBLE, meta_json VARCHAR)""",
     """CREATE TABLE IF NOT EXISTS llm_calls (
         run_id VARCHAR, candidate VARCHAR, node VARCHAR, model VARCHAR, attempts INTEGER,
-        input_tokens BIGINT, output_tokens BIGINT, cost_usd DOUBLE)""",
+        input_tokens BIGINT, output_tokens BIGINT, cost_usd DOUBLE,
+        rejections_json VARCHAR)""",
+    # Index files from before TASK-72 lack the column; portable (Postgres has the same syntax).
+    "ALTER TABLE llm_calls ADD COLUMN IF NOT EXISTS rejections_json VARCHAR",
     """CREATE TABLE IF NOT EXISTS plan_nodes (
         run_id VARCHAR, node VARCHAR, candidate VARCHAR, scope VARCHAR, kind VARCHAR)""",
     """CREATE TABLE IF NOT EXISTS plan_edges (
@@ -129,21 +132,22 @@ class DuckDBRunIndex(RunIndex):
     def record_llm_call(self, call: LLMCall) -> None:
         """Append one model call to the run's cost ledger."""
         self._con.execute(
-            "INSERT INTO llm_calls VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO llm_calls VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [call.run_id, call.candidate, call.node, call.model, call.attempts,
-             call.input_tokens, call.output_tokens, call.cost_usd],
+             call.input_tokens, call.output_tokens, call.cost_usd, json.dumps(call.rejections)],
         )
 
     def llm_calls(self, run_id: str) -> list[LLMCall]:
         """The run's recorded model calls in insertion order."""
         rows = self._con.execute(
             "SELECT run_id, candidate, node, model, attempts, input_tokens, output_tokens,"
-            " cost_usd FROM llm_calls WHERE run_id = ? ORDER BY rowid",
+            " cost_usd, rejections_json FROM llm_calls WHERE run_id = ? ORDER BY rowid",
             [run_id],
         ).fetchall()
         return [
             LLMCall(run_id=r[0], candidate=r[1], node=r[2], model=r[3], attempts=r[4],
-                    input_tokens=r[5], output_tokens=r[6], cost_usd=r[7])
+                    input_tokens=r[5], output_tokens=r[6], cost_usd=r[7],
+                    rejections=json.loads(r[8]) if r[8] else [])
             for r in rows
         ]
 

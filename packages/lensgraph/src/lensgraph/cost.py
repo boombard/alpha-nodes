@@ -50,6 +50,7 @@ def llm_calls_from_result(run_id: str, result: RunResult) -> list[LLMCall]:
                 node=key.name,
                 model=provenance.model,
                 attempts=provenance.attempts,
+                rejections=provenance.rejections,
                 input_tokens=provenance.input_tokens,
                 output_tokens=provenance.output_tokens,
                 cost_usd=price_usd(provenance.model, provenance.input_tokens,

@@ -649,3 +649,108 @@ def test_output_schema_states_claim_bounds(ai_registry, s1, toy_services, script
     _run(ai_registry, s1, toy_services, profiles, tmp_path, max_claims=4, max_claim_chars=120)
     system = "\n".join(_text_parts(profiles.model_for("test").calls[0], SystemPromptPart))
     assert "at most 4 claims" in system and "120 characters" in system
+
+
+def test_rejections_recorded_for_schema_retry(
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+):
+    claim = {"text": "grows", "direction": 1, "cites": ["growth_rate"]}
+    profiles = scripted_profiles(_with(claims=[claim] * 6), _with(claims=[claim] * 5))
+    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    assert verdict.provenance.attempts == 2
+    assert len(verdict.provenance.rejections) == 1
+    assert "claims" in verdict.provenance.rejections[0]  # names the offending field
+
+
+def test_rejections_recorded_for_guard_rail_retry(
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+):
+    profiles = scripted_profiles(_bad_cite("made_up"), GOOD)
+    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    assert len(verdict.provenance.rejections) == 1
+    assert verdict.provenance.rejections[0].startswith("Unknown citation ids: ['made_up']")
+
+
+def test_rejections_text_is_bounded(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    profiles = scripted_profiles(_bad_cite("x" * 2000), GOOD)
+    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    assert 0 < len(verdict.provenance.rejections[0]) <= 300
+
+
+def test_no_rejections_on_first_pass(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    verdict = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path).values[_key("S1")]
+    assert verdict.provenance.rejections == []
+
+
+def _retry_text(profiles) -> str:
+    return "\n".join(_text_parts(profiles.model_for("test").calls[1], ToolReturnPart))
+
+
+def test_bracketed_valid_id_rejected_with_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    profiles = scripted_profiles(_bad_cite("[growth_rate]"), GOOD)
+    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    assert verdict.provenance.attempts == 2  # still rejected, never normalised
+    text = _retry_text(profiles)
+    assert "Unknown citation ids: ['[growth_rate]']" in text
+    assert "cite 'growth_rate', without brackets" in text
+    assert "Valid ids:" in text  # the full list stays
+
+
+def test_plain_invented_id_gets_no_bracket_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    profiles = scripted_profiles(_bad_cite("made_up"), GOOD)
+    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    assert "without brackets" not in _retry_text(profiles)
+
+
+def test_bracketed_invented_id_gets_no_bracket_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    profiles = scripted_profiles(_bad_cite("[made_up]"), GOOD)
+    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    assert "without brackets" not in _retry_text(profiles)
+
+
+def test_system_prompt_carries_shared_cite_rule(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    profiles = scripted_profiles(GOOD)
+    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    system = "\n".join(_text_parts(profiles.model_for("test").calls[0], SystemPromptPart))
+    assert "### [id]" in system
+    assert "growth_rate, not [growth_rate]" in system
+    assert "at least one citation" in system
+
+
+def test_suffixed_valid_id_rejected_with_prefix_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    profiles = scripted_profiles(_bad_cite("growth_rate.made_up"), GOOD)
+    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    assert verdict.provenance.attempts == 2  # still rejected, never normalised
+    text = _retry_text(profiles)
+    assert "Unknown citation ids: ['growth_rate.made_up']" in text
+    assert "cite 'growth_rate'" in text
+
+
+def test_longest_valid_prefix_wins_in_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    profiles = scripted_profiles(_bad_cite("tox_notes[S1-n1].made_up"), GOOD)
+    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    assert "cite 'tox_notes[S1-n1]'" in _retry_text(profiles)
+
+
+def test_no_prefix_hint_when_no_prefix_is_valid(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    profiles = scripted_profiles(_bad_cite("nothing.made_up"), GOOD)
+    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    assert "Hint" not in _retry_text(profiles)
+
+
+def test_system_prompt_carries_suffix_and_direction_rules(
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+):
+    profiles = scripted_profiles(GOOD)
+    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    system = "\n".join(_text_parts(profiles.model_for("test").calls[0], SystemPromptPart))
+    assert "never add a `.field` or column suffix" in system
+    assert "never 0" in system and "left out" in system
+
+
+def test_claim_direction_schema_has_description():
+    from lensgraph.ai import assessment_schema
+
+    schema = assessment_schema(5, 300).model_json_schema()
+    direction = schema["$defs"]["Claim"]["properties"]["direction"]
+    assert "never 0" in direction["description"]

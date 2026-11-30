@@ -5,7 +5,7 @@ used in scoring; its structured answer is validated against the closed set of ci
 retried by pydantic-ai, or the node fails (no placeholder fallback).
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, ClassVar, Literal, Self
 
@@ -13,6 +13,7 @@ from jinja2 import Environment, StrictUndefined
 from pydantic import BaseModel, Field, PrivateAttr, create_model, model_validator
 from pydantic_ai import Agent, ModelRetry, NativeOutput, PromptedOutput, ToolOutput
 from pydantic_ai.exceptions import UnexpectedModelBehavior
+from pydantic_ai.messages import ModelMessage, ModelRequest, RetryPromptPart, ToolReturnPart
 from pydantic_ai.settings import ModelSettings
 
 from .context import render_context, unavailable_inputs
@@ -48,13 +49,54 @@ def assessment_schema(max_claims: int, max_claim_chars: int) -> type[AIAssessmen
     over them fails validation like any other malformed one. See core.md, Model profiles.
     """
     bounded_claim = create_model(
-        "Claim", __base__=Claim, text=(str, Field(max_length=max_claim_chars))
+        "Claim",
+        __base__=Claim,
+        text=(str, Field(max_length=max_claim_chars)),
     )
     return create_model(
         "AIAssessmentOut",
         __base__=AIAssessmentOut,
         claims=(list[bounded_claim], Field(default=[], max_length=max_claims)),  # type: ignore[valid-type]
     )
+
+
+# Shared by every AI lens (appended to its system prompt); templates must not restate it.
+CITE_RULE = (
+    "Citations: each piece of evidence has a heading `### [id]`. Cite the id inside the brackets, "
+    "without the brackets (e.g. growth_rate, not [growth_rate]). Only ids of the headings shown can "
+    "be cited. A heading's id covers everything shown under it, so never add a `.field` or column "
+    "suffix to an id: cite exactly the heading id. Every claim needs at least one citation. "
+    "Each claim's direction is +1 (supports a higher stance) or -1 (supports a lower one), never 0: "
+    "a neutral fact is left out, not claimed with direction 0."
+)
+REJECTION_CHARS = 300  # longest recorded rejection text; keeps provenance and the index small
+
+
+def _rejection_text(part: RetryPromptPart | ToolReturnPart) -> str:
+    """One retry as short text: a guard-rail message, or `field: message` per schema error."""
+    content = part.content
+    if isinstance(content, list):
+        text = "; ".join(f"{'.'.join(str(x) for x in e['loc'])}: {e['msg']}" for e in content)
+    else:
+        text = str(content)
+    return text[:REJECTION_CHARS]
+
+
+def rejections_from(messages: Sequence[ModelMessage]) -> list[str]:
+    """Why each retry happened, from the message history (`RetryPromptPart`s), in order.
+
+    Covers schema validation errors and guard-rail `ModelRetry` messages. Output-tool modes
+    report a retry as a `ToolReturnPart` with outcome "retried", other modes as a
+    `RetryPromptPart`. See core.md, AI nodes.
+    """
+    return [
+        _rejection_text(part)
+        for message in messages
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, RetryPromptPart)
+        or (isinstance(part, ToolReturnPart) and part.outcome == "retried")
+    ]
 
 
 def _output_spec(mode: str, output_type: type[BaseModel]) -> Any:
@@ -76,7 +118,7 @@ async def call_structured(
 
     Builds the agent from the named profile (output mode, retries, settings, usage limits),
     runs `validate` as the output validator (it raises `ModelRetry` to ask the model again) and
-    returns the validated output plus provenance fields (model, settings, attempts, tokens).
+    returns the validated output plus provenance fields (model, settings, attempts, rejections, tokens).
     Callers add their own `prompt_hash` and `variant`. Exhausted retries raise
     `UnexpectedModelBehavior` naming the last rejection; there is no fallback.
     See documentation/design/core.md, AI nodes (guard rails).
@@ -106,9 +148,35 @@ async def call_structured(
         "model": describe_model(model),
         "model_settings": profile.settings,
         "attempts": usage.requests,
+        "rejections": rejections_from(result.all_messages()),
         "input_tokens": usage.input_tokens,
         "output_tokens": usage.output_tokens,
     }
+
+
+def _cite_hint(cite: str, citables: frozenset[str]) -> str | None:
+    """What the model should have written for one unknown id, or None when there is no clear fix.
+
+    `[x]` with a valid `x` (the heading's brackets copied); `p.y...` where the longest dotted
+    prefix `p` is valid (a field or column suffix added to a heading id).
+    """
+    if cite.startswith("[") and cite.endswith("]") and cite[1:-1] in citables:
+        return f"cite '{cite[1:-1]}', without brackets"
+    prefix = cite
+    while "." in prefix:
+        prefix = prefix.rsplit(".", 1)[0]
+        if prefix in citables:
+            return f"cite '{prefix}' (an id covers everything under its heading; no suffix)"
+    return None
+
+
+def _cite_hints(unknown: list[str], citables: frozenset[str]) -> str:
+    """Hint text appended to the unknown-ids retry message ("" when no id has a clear fix).
+
+    The ids stay rejected (ids match exactly); a hint only tells the model what to change.
+    """
+    hints = [h for c in unknown if (h := _cite_hint(c, citables))]
+    return f". Hint: {'; '.join(hints)}" if hints else ""
 
 
 def guard_rail(
@@ -123,7 +191,9 @@ def guard_rail(
     ]
     unknown = sorted({c for c in cites if c not in citables})
     if unknown:
-        raise ModelRetry(f"Unknown citation ids: {unknown}. Valid ids: {sorted(citables)}")
+        raise ModelRetry(
+            f"Unknown citation ids: {unknown}. Valid ids: {sorted(citables)}{_cite_hints(unknown, citables)}"
+        )
     if flag_codes is not None:
         bad = sorted({f.code for f in out.flags if f.code not in flag_codes})
         if bad:
@@ -240,7 +310,7 @@ class AINode(LensNode):
         codes = sorted(self.flag_codes) if self.flag_codes is not None else None
         prompt = template.render(lens=self.lens_name, flag_codes=codes)
         prompt = (
-            f"{prompt.rstrip()}\n\nAnswer limits: at most {self.max_claims} claims, each claim text "
+            f"{prompt.rstrip()}\n\n{CITE_RULE}\n\nAnswer limits: at most {self.max_claims} claims, each claim text "
             f"at most {self.max_claim_chars} characters."
         )
         if self.use_glossary and self._dictionary:
@@ -291,6 +361,7 @@ class AINode(LensNode):
                 "glossary_terms": self._terms if self.use_glossary else [],
                 "variant": self.variant,
                 "attempts": extra["attempts"],
+                "rejections": extra["rejections"],
                 "input_tokens": extra["input_tokens"],
                 "output_tokens": extra["output_tokens"],
             },

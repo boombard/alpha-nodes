@@ -25,11 +25,18 @@ class _Model(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
+# Reaches the model through the output schema (the field description) and the AI system prompt.
+DIRECTION_DESCRIPTION = (
+    "+1 if the claim supports a higher stance, -1 if it supports a lower one; never 0 "
+    "(leave a neutral fact out)."
+)
+
+
 class Claim(_Model):
     """A statement a lens makes, with the citable ids (see citations.py) that support it."""
 
     text: str
-    direction: Literal[1, -1]  # supports (1) or undermines (-1) a positive stance
+    direction: Literal[1, -1] = Field(description=DIRECTION_DESCRIPTION)  # supports (1) or undermines (-1) a positive stance
     cites: list[str] = Field(min_length=1)
 
 
@@ -52,6 +59,9 @@ class Provenance(_Model):
     prompt_hash: str | None = None
     variant: str | None = None
     attempts: int = 0
+    # AI lenses: why each retry was sent back (schema errors, guard-rail messages), in order; each text
+    # is bounded (ai.REJECTION_CHARS). Empty when the first answer passed. See core.md, AI nodes.
+    rejections: list[str] = []
     input_tokens: int = 0
     output_tokens: int = 0
     as_of: date | None = None

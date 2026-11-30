@@ -256,6 +256,16 @@ Principles:
   path), `variants` (optional named alternative prompts), `flag_codes` (optional closed list of
   flag codes). Retries are per profile (`max_retries`). The model
   comes from a **model profile** (below), overridable per lens in run config.
+- Guard-rail messages name the problem and what is valid: unknown citation ids come with the full
+  list of valid ids, and an id written as `[x]` where `x` is valid adds a hint ("cite 'x', without
+  brackets"); an id `p.y` whose longest dotted prefix `p` is valid hints "cite 'p'". Ids are still
+  matched exactly: the bracketed or suffixed form is rejected, never normalised.
+- **Rejections are recorded.** Every retry is kept with its reason, taken from the pydantic-ai
+  message history: schema validation errors (`field: message`) and guard-rail `ModelRetry`
+  messages. Each text is cut to 300 characters; no extra LLM call. They go into
+  `Provenance.rejections` (empty when the first answer passed) and the run index, so a run can be
+  queried for why calls were retried, even when they finally succeeded. A call that exhausts its
+  retries still fails the node with the last rejection in the error.
 
 ### Model profiles (user decision: cheapest by default; local and API both supported)
 
@@ -297,6 +307,12 @@ in config and are selected per run (`llm_profile: dev`) or per lens.
     most `max_claim_chars` characters each (default 300). The bounds are node params, go into the
     output JSON schema (`assessment_schema`) and are stated at the end of the system prompt, so a
     longer answer fails validation and the model knows the limit up front.
+  - the cite rule: `AINode._system_prompt` adds one shared rule (`CITE_RULE`) after the template:
+    evidence headings are `### [id]`, cite the id without the brackets, only ids of the headings
+    shown can be cited, a heading's id covers everything under it (never a `.field` or column
+    suffix), every claim needs a citation, and a claim's direction is +1 or -1, never 0 (a neutral
+    fact is left out). The direction meaning is also the description of the `direction` field in
+    the output schema (`assessment_schema`). Templates must not restate it.
   Hitting any cap fails the node: no fallback, no partial verdict. The caps and the prompt line
   change profile fingerprints and prompt hashes, so every AI verdict misses the cache once.
 - One model call per lens run. Repeated sampling (stance mean/spread) is deferred to TASK-17.
@@ -730,7 +746,8 @@ Everything a report or a future frontend needs:
     duration, cache_hit)
   - `verdicts` (flattened LensVerdict per run/candidate/lens)
   - `dossiers`
-  - `llm_calls` (tokens, cost, attempts): one row per model call made this run (cache hits
+  - `llm_calls` (tokens, cost, attempts, `rejections_json`: the JSON list of retry reasons; older
+    index files get the column added on open): one row per model call made this run (cache hits
     record none); cost from the bundled genai-prices snapshot, NULL for unknown models
   - `plan_nodes`, `plan_edges`: the plan graph (node kind and scope; edge kwarg and optionality),
     written at run start so reports and live views can draw the DAG

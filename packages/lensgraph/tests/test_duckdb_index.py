@@ -122,3 +122,30 @@ def test_run_info_lifecycle(db_path: Path) -> None:
     assert done.finished_at >= done.started_at
     with pytest.raises(KeyError):
         index.run_info("nope")
+
+
+def test_llm_calls_index_stores_rejections(db_path: Path) -> None:
+    index = DuckDBRunIndex(db_path)
+    call = LLMCall(run_id="r1", candidate="S1", node="x", model="m:n", attempts=2,
+                   input_tokens=10, output_tokens=5, cost_usd=0.01,
+                   rejections=["claims: too long", "Unknown citation ids: ['z']"])
+    index.record_llm_call(call)
+    assert index.llm_calls("r1") == [call]
+
+
+def test_old_index_without_rejections_column_opens(db_path: Path) -> None:
+    import duckdb
+
+    con = duckdb.connect(str(db_path))
+    con.execute(
+        "CREATE TABLE llm_calls (run_id VARCHAR, candidate VARCHAR, node VARCHAR, model VARCHAR,"
+        " attempts INTEGER, input_tokens BIGINT, output_tokens BIGINT, cost_usd DOUBLE)"
+    )
+    con.execute("INSERT INTO llm_calls VALUES ('r0', 'S1', 'x', 'm:n', 1, 1, 1, NULL)")
+    con.close()
+    index = DuckDBRunIndex(db_path)
+    assert index.llm_calls("r0")[0].rejections == []
+    new = LLMCall(run_id="r1", candidate=None, node="y", model="m:n", attempts=2,
+                  input_tokens=1, output_tokens=1, cost_usd=None, rejections=["bad"])
+    index.record_llm_call(new)
+    assert index.llm_calls("r1") == [new]
