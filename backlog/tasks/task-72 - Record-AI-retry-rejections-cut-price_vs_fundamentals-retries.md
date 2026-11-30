@@ -4,7 +4,7 @@ title: Record AI retry rejections; cut price_vs_fundamentals retries
 status: In Progress
 assignee: []
 created_date: '2026-11-30T07:43:00Z'
-updated_date: '2026-11-30T08:09:13Z'
+updated_date: '2026-11-30T08:15:15Z'
 labels:
   - core
   - finance
@@ -65,4 +65,7 @@ Worker: dispatch ctx_0deaa50304f2, worktree task-72
 Part 1 committed 33e8b04, reviewed: approved, no findings (out-of-Files: generated UI types/fixture/BUILD_INFO, cost.py, stale UI token count from TASK-70 - accepted).
 Part 2 diagnosis, run 20261130T080602-23fbc6 (AAPL+BP.L, 0.013 USD): pvf 2/2 attempts, qv 3/1; 7 rejections, none claim bounds: 4 bracketed cite ids (headings are ### [id] and the lens prompts say cite 'as given'), 2 invented ids, 1 direction not +-1.
 Human ruling: one shared cite rule in the AINode system prompt (drop the duplicated line from the 3 lens templates, persona one approved out of Files), bracket hint in the guard-rail retry message (exact match kept), debug_ai.yaml header without --offline. Full M6 re-run pre-approved after checks pass. Follow-up dispatch ctx_b94eaaae6305.
+
+Round 1 fix 8338f3d (shared CITE_RULE, bracket hint) reviewed: approved. Full M6 run 20261130T081155-9bb1d1: pvf 1.87 attempts (AC #4 not met), qv 1.53; bracket cause gone; remaining: invented sub-ids (x.field, 15) and direction 0 (6).
+Human ruling round 2: suffix + direction rules in CITE_RULE, direction description in schema, prefix hint in guard rail; check with a 6-ticker live run (3 US + 3 UK/EU, both AI lenses, config outside repo) instead of full M6. Follow-up dispatch ctx_233da1d9d849.
 <!-- SECTION:NOTES:END -->
