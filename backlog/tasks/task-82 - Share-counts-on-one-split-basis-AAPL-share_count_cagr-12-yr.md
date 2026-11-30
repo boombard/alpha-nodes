@@ -1,9 +1,10 @@
 ---
 id: TASK-82
 title: Share counts on one split basis (AAPL share_count_cagr +12%/yr)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:37:52Z'
+updated_date: '2026-11-30T10:03:17Z'
 labels:
   - finance
 dependencies:
@@ -54,3 +55,9 @@ Depends on TASK-81 (same function, `annual_periods`).
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_e971d6b23c64, worktree task-82
+<!-- SECTION:NOTES:END -->
