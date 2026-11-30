@@ -71,7 +71,7 @@ def test_field_merge_respects_as_of_day(fundamentals_rows: Rows) -> None:
     )
     out = annual_periods(frame, date(2023, 6, 1))
     assert out["revenue"].tolist() == [100.0]
-    assert out["total_debt"].isna().all()
+    assert out["total_debt"].isna().tolist() == [True]
     assert out["filed_at"].tolist() == [pd.Timestamp("2023-03-01")]
 
 
