@@ -1,10 +1,10 @@
 ---
 id: TASK-73
 title: 'M7.1 Campaign contracts: spec, config, population, policies, registry, records'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:28Z'
-updated_date: '2026-11-30T10:40:59Z'
+updated_date: '2026-11-30T10:47:49Z'
 labels:
   - core
   - contracts
@@ -163,3 +163,9 @@ Out of scope: allocation maths (M7.2), the loop, persistence and CLI (M7.5/M7.6)
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_9a805f74c0d7, worktree task-73 (Orca run run_786c981897fd)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+lensgraph.campaign package: models (RegisteredRef, Stage, Quotas, Budget, BetaPrior, ReviewRule, CampaignSpec with stage_lenses, PopulationSnapshot with snapshot_hash, records and CampaignResult), Population base, policies (Decision, DossierPolicy, EvidenceFloor, LensGate), CampaignRegistry/default_campaign_registry (ParamsError on unknown names/bad params), CampaignConfig; ToyPopulation (bacterium 5, yeast 4, archaeon 2 by kind attr); core.md Campaigns rewritten (cumulative lens stages, stratum attr, registered policies, reject-only review, no refer). 1372 passed, ruff/pyright clean. Review: 1 round: RunWiring base in lensgraph/config.py shared by RunConfig(RunWiring, RunSpec) and CampaignConfig (config.py approved outside Files; nodes/limits/profile_override stay on CampaignConfig to keep RunConfig field order); Quotas bounds (NonNegativeInt mins, max >= 1, min <= max); Budget cost/wall > 0. All resolved. Worker rulings accepted: m-6 milestone untouched (no refer wording there), CampaignConfig standalone of RunSpec, ParamsError includes pydantic text, reason texts. Verdict: good to land; 3 commits (ecddee4, b4a9954, ad3a6ec), squash on landing. Open: references (gate/acceptance/population) are only resolved against the registry when M7.5 loads a campaign.
+<!-- SECTION:FINAL_SUMMARY:END -->
