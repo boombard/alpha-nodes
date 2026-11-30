@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-30T09:05:33Z'
-updated_date: '2026-11-30T09:14:21Z'
+updated_date: '2026-11-30T10:54:18Z'
 labels:
   - finance
 milestone: m-6
@@ -97,3 +97,9 @@ Out of scope: delisted detection (TASK-39, parked for M8); stratifying by anythi
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From TASK-75 (user ruling 2026-11-30): the gb screen stores .XC (Cboe, 1,415), .IL (LSE IOB, 917) and .AQ (Aquis, 47) rows as rejected (unknown_exchange_suffix, exchange ""), so the population never sees them. Decide here whether to map .AQ (and maybe .XC/.IL) to MICs in SUFFIX_MIC so Aquis-only companies are not lost; the home-listing de-dup should still drop secondary lines.
+<!-- SECTION:NOTES:END -->
