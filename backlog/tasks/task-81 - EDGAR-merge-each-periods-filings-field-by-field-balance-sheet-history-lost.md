@@ -1,10 +1,10 @@
 ---
 id: TASK-81
 title: 'EDGAR: merge each period''s filings field by field (balance-sheet history lost)'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T09:37:52Z'
-updated_date: '2026-11-30T09:59:58Z'
+updated_date: '2026-11-30T10:02:15Z'
 labels:
   - finance
 dependencies: []
@@ -49,10 +49,10 @@ Expected side effect: the frames change, so the calcs and AI lenses miss the cac
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -71,4 +71,6 @@ Interest expense (AC #3): AAPL companyfacts has InterestExpense only to FY2023 a
 Live check (AC #2), run 20261130T095623-0949c6 (dev/Haiku): balance-sheet fields present for all 10 periods FY2017..FY2026; capital_returns roic_pretax_mean 67.9%, min 26.7%, std 27.2%, incremental_roic_pretax 1222% (std and incremental were null before). balance_sheet.periods stays 1 by design: BalanceSheet is a latest-point calc (debt_to_equity, net_debt, interest_cover), so the task text's "balance_sheet periods: 1" symptom was not a history bug.
 Review: 1 round. Findings: (1) per-column merge could mix currencies within a period -> currency check now covers every merged filing, with test; (2) docstring width and "contributing" vs "merged" wording. Both resolved.
 Verdict: approve. Open points: incremental_roic_pretax 1222% for AAPL looks like a small-denominator artifact (invested capital barely moves with buybacks), worth its own look; share_count_cagr still +12.2%/yr (TASK-82).
+
+Landed 306e34d..9e14c96 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
