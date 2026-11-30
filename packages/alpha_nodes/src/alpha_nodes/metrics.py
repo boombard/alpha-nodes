@@ -82,6 +82,7 @@ class PeriodWindow(BaseModel):
     suspect_periods: Annotated[int, COUNT] = Field(ge=0)  # periods in the window labelled `suspect`
     currency: str | None  # reporting currency; None when periods == 0
     field_periods: dict[str, date] = {}  # field -> period_end it came from; only fields older than last_period_end
+    field_depth: dict[str, int] = {}  # field -> periods it was computed over; only fields with fewer than `periods`
 
     @model_validator(mode="after")
     def _check_suspect(self) -> Self:
@@ -103,6 +104,21 @@ class PeriodWindow(BaseModel):
         for name, period in self.field_periods.items():
             if self.last_period_end is None or period >= self.last_period_end:
                 raise ValueError(f"field_periods[{name!r}] must be older than last_period_end")
+        return self
+
+    @model_validator(mode="after")
+    def _check_field_depth(self) -> Self:
+        """Every `field_depth` key is a field of the model and every depth is below `periods`.
+
+        Marks fields built on less history than the window reports, so the lens does not read a
+        two-period ROIC as a ten-year record; see documentation/design/finance.md, Fundamentals pinned conventions.
+        """
+        unknown = set(self.field_depth) - set(type(self).model_fields)
+        if unknown:
+            raise ValueError(f"field_depth has unknown fields: {sorted(unknown)}")
+        for name, depth in self.field_depth.items():
+            if not 0 <= depth < self.periods:
+                raise ValueError(f"field_depth[{name!r}] must be fewer than periods")
         return self
 
 

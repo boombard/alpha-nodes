@@ -11,7 +11,7 @@ A line item missing from the periods gives a None field, never a failure; an emp
 milliseconds and their outputs are stored for lineage anyway (Calculation layers).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date
 from itertools import pairwise
 from typing import ClassVar, cast
@@ -66,6 +66,15 @@ _LONG_BASE_YEARS = 5  # incremental ROIC prefers a base this far back, else _TRE
 def _widest(*windows: PeriodWindow) -> PeriodWindow:
     """The window with the most periods (the first of equals): the one reported for a multi-field result."""
     return max(windows, key=lambda w: w.periods)
+
+
+def _thin(window: PeriodWindow, depths: dict[str, int], fields: Mapping[str, object]) -> dict[str, int]:
+    """`field_depth` for a result: fields that have a value but rest on fewer periods than `window` reports.
+
+    `depths` maps a field to the number of periods it was computed over; `fields` holds the values
+    about to be reported (a None field is not marked: nothing to weigh).
+    """
+    return {n: d for n, d in depths.items() if fields[n] is not None and d < window.periods}
 
 
 def _span(annual: pd.DataFrame, *windows: PeriodWindow) -> PeriodWindow:
@@ -153,7 +162,7 @@ class Profitability(CalcNode):
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"annual": "annual_fundamentals"}
     output: ClassVar = ProfitabilityResult
-    code_deps: ClassVar = (safe_ratio, mean_std, coefficient_of_variation, opt, *_WINDOW_DEPS)
+    code_deps: ClassVar = (safe_ratio, mean_std, coefficient_of_variation, opt, _thin, *_WINDOW_DEPS)
 
     def run(self, ctx: NodeContext, annual: pd.DataFrame) -> ProfitabilityResult:
         """Compute the profitability fields over `annual`."""
@@ -167,15 +176,31 @@ class Profitability(CalcNode):
         roe_mean, roe_std = mean_std(roe)
         mgn_mean, mgn_std = mean_std(margin)
         net_income = _col(ni_rows, "net_income")
+        window = _widest(roe_win, mgn_win, ni_win)
+        fields: dict[str, float | int | None] = {
+            "roe_mean": opt(roe_mean),
+            "roe_min": float(roe.min()) if roe.size else None,
+            "roe_std": opt(roe_std),
+            "op_margin_mean": opt(mgn_mean),
+            "op_margin_std": opt(mgn_std),
+            "net_income_cv": opt(coefficient_of_variation(net_income)) if net_income.size else None,
+            "loss_years": int((net_income < 0).sum()) if net_income.size else None,
+        }
+        depths = {
+            **dict.fromkeys(("roe_mean", "roe_min", "roe_std"), int(roe.size)),
+            **dict.fromkeys(("op_margin_mean", "op_margin_std"), int(margin.size)),
+            **dict.fromkeys(("net_income_cv", "loss_years"), int(net_income.size)),
+        }
         return ProfitabilityResult(
-            **_widest(roe_win, mgn_win, ni_win).model_dump(),
-            roe_mean=opt(roe_mean),
-            roe_min=float(roe.min()) if roe.size else None,
-            roe_std=opt(roe_std),
-            op_margin_mean=opt(mgn_mean),
-            op_margin_std=opt(mgn_std),
-            net_income_cv=opt(coefficient_of_variation(net_income)) if net_income.size else None,
-            loss_years=int((net_income < 0).sum()) if net_income.size else None,
+            **window.model_dump(exclude={"field_depth"}),
+            field_depth=_thin(window, depths, fields),
+            roe_mean=fields["roe_mean"],
+            roe_min=fields["roe_min"],
+            roe_std=fields["roe_std"],
+            op_margin_mean=fields["op_margin_mean"],
+            op_margin_std=fields["op_margin_std"],
+            net_income_cv=fields["net_income_cv"],
+            loss_years=cast(int | None, fields["loss_years"]),
         )
 
 
@@ -332,12 +357,14 @@ class FundamentalTrend(CalcNode):
         )
 
 
-def _ratio_stats(num: np.ndarray, den: np.ndarray) -> tuple[float | None, float | None, float | None]:
-    """Mean, min and sample std (ddof=1, >= 3 periods) of `num / den` over periods with `den > 0`; None where empty."""
+def _ratio_stats(
+    num: np.ndarray, den: np.ndarray
+) -> tuple[float | None, float | None, float | None, int]:
+    """Mean, min, sample std (ddof=1, >= 3 periods) and count of `num / den` over periods with `den > 0`; stats None where empty."""
     ratio = safe_ratio(num, den)
     ratio = ratio[~np.isnan(ratio)]
     mean, std = mean_std(ratio)
-    return opt(mean), float(ratio.min()) if ratio.size else None, opt(std)
+    return opt(mean), float(ratio.min()) if ratio.size else None, opt(std), int(ratio.size)
 
 
 def _incremental(rows: pd.DataFrame, capital: np.ndarray) -> float | None:
@@ -356,9 +383,11 @@ class CapitalReturns(CalcNode):
     ROIC is operating income over invested capital (debt + equity - cash) per period; periods with
     invested capital <= 0 are skipped, as `Profitability` skips non-positive equity. Incremental
     ROIC compares the latest period with the one closest to five years back (within 6 months,
-    else the one closest to three years back); None when neither exists or capital did not grow.
+    else the one closest to three years back); None when neither exists, the base's invested capital is not positive, or capital grew by less
+    than `MIN_INCREMENTAL_CAPITAL_SHARE` of its starting level.
     Banks and insurers lack operating income and get None. The reported window is the widest of
-    the fields' period sets, as in `Profitability`. See documentation/design/finance.md.
+    the fields' period sets, as in `Profitability`; a field computed over fewer periods is listed
+    in `field_depth`. See documentation/design/finance.md.
     """
 
     name: ClassVar[str] = "capital_returns"
@@ -373,6 +402,7 @@ class CapitalReturns(CalcNode):
         _base_years_back,
         _incremental,
         _ratio_stats,
+        _thin,
         opt,
         *_WINDOW_DEPS,
     )
@@ -388,19 +418,36 @@ class CapitalReturns(CalcNode):
         capital = invested_capital(
             _col(cap_rows, "total_debt"), _col(cap_rows, "total_equity"), _col(cap_rows, "cash")
         )
-        roic_mean, roic_min, roic_std = _ratio_stats(_col(cap_rows, "operating_income"), capital)
-        margin_min = _ratio_stats(_col(mgn_rows, "operating_income"), _col(mgn_rows, "revenue"))[1]
-        capex_rev = _ratio_stats(_col(rev_rows, "capex"), _col(rev_rows, "revenue"))[0]
-        capex_da = _ratio_stats(_col(da_rows, "capex"), _col(da_rows, "depreciation_amortization"))[0]
+        roic_mean, roic_min, roic_std, roic_n = _ratio_stats(_col(cap_rows, "operating_income"), capital)
+        _, margin_min, _, margin_n = _ratio_stats(_col(mgn_rows, "operating_income"), _col(mgn_rows, "revenue"))
+        capex_rev, _, _, rev_n = _ratio_stats(_col(rev_rows, "capex"), _col(rev_rows, "revenue"))
+        capex_da, _, _, da_n = _ratio_stats(_col(da_rows, "capex"), _col(da_rows, "depreciation_amortization"))
+        window = _widest(cap_win, mgn_win, rev_win, da_win)
+        fields: dict[str, float | None] = {
+            "roic_pretax_mean": roic_mean,
+            "roic_pretax_min": roic_min,
+            "roic_pretax_std": roic_std,
+            "incremental_roic_pretax": _incremental(cap_rows, capital),
+            "op_margin_min": margin_min,
+            "capex_to_revenue_mean": capex_rev,
+            "capex_to_da_mean": capex_da,
+        }
+        depths = {  # incremental ROIC is two end points by design, so it is not marked
+            **dict.fromkeys(("roic_pretax_mean", "roic_pretax_min", "roic_pretax_std"), roic_n),
+            "op_margin_min": margin_n,
+            "capex_to_revenue_mean": rev_n,
+            "capex_to_da_mean": da_n,
+        }
         return CapitalReturnsResult(
-            **_widest(cap_win, mgn_win, rev_win, da_win).model_dump(exclude={"field_periods"}),
-            roic_pretax_mean=roic_mean,
-            roic_pretax_min=roic_min,
-            roic_pretax_std=roic_std,
-            incremental_roic_pretax=_incremental(cap_rows, capital),
-            op_margin_min=margin_min,
-            capex_to_revenue_mean=capex_rev,
-            capex_to_da_mean=capex_da,
+            **window.model_dump(exclude={"field_periods", "field_depth"}),
+            field_depth=_thin(window, depths, fields),
+            roic_pretax_mean=fields["roic_pretax_mean"],
+            roic_pretax_min=fields["roic_pretax_min"],
+            roic_pretax_std=fields["roic_pretax_std"],
+            incremental_roic_pretax=fields["incremental_roic_pretax"],
+            op_margin_min=fields["op_margin_min"],
+            capex_to_revenue_mean=fields["capex_to_revenue_mean"],
+            capex_to_da_mean=fields["capex_to_da_mean"],
         )
 
 

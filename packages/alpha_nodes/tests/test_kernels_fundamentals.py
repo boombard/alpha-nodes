@@ -153,6 +153,16 @@ def test_incremental_return_nan_when_capital_shrinks(cap_end):
     assert math.isnan(incremental_return(10.0, 20.0, 100.0, cap_end))
 
 
+def test_incremental_return_nan_when_capital_grew_below_minimum_share():
+    assert math.isnan(incremental_return(10.0, 20.0, 100.0, 109.0))  # 9% of starting capital
+    assert incremental_return(10.0, 20.0, 100.0, 110.0) == pytest.approx(1.0)  # exactly 10%
+
+
+@pytest.mark.parametrize("capital_start", [0.0, -5.0])
+def test_incremental_return_nan_when_starting_capital_not_positive(capital_start):
+    assert math.isnan(incremental_return(10.0, 20.0, capital_start, capital_start + 50.0))
+
+
 @pytest.mark.parametrize("bad", [np.nan, np.inf])
 def test_kernels_reject_non_finite(bad):
     ones = np.ones(2)

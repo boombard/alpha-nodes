@@ -254,7 +254,7 @@ def test_trend_none_with_one_period(ctx: NodeContext, annual: Callable[..., pd.D
     out = FundamentalTrend().run(ctx, annual=annual({"revenue": 100.0, "operating_income": 10.0}))
     assert out.periods == 1
     assert out.model_dump(
-        exclude={"periods", "first_period_end", "last_period_end", "suspect_periods", "currency", "field_periods"}
+        exclude={"periods", "first_period_end", "last_period_end", "suspect_periods", "currency", "field_periods", "field_depth"}
     ) == {
         "revenue_growth_1y": None,
         "revenue_cagr_3y": None,
@@ -294,6 +294,7 @@ def test_empty_fundamentals_give_zero_period_results(
                 "suspect_periods",
                 "currency",
                 "field_periods",
+                "field_depth",
             }
         )
         assert all(v is None for v in fields.values())
@@ -574,3 +575,59 @@ def test_share_count_cagr_none_on_reverse_split_sized_jump(
 ) -> None:
     frame = annual({"shares_diluted": 200.0}, {"shares_diluted": 20.5})
     assert CashGeneration().run(ctx, annual=frame).share_count_cagr is None
+
+
+_NO_CAPITAL = ("total_debt", "total_equity", "cash")
+
+
+def _without(row: dict, *keys: str) -> dict:
+    """`row` minus the given inputs, as a period where a provider lacks them."""
+    return {k: v for k, v in row.items() if k not in keys}
+
+
+def test_capital_returns_marks_roic_with_fewer_periods(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    rows = [_without(_cr_row(10.0 + i, 60.0 + 10 * i), *_NO_CAPITAL) for i in range(4)]
+    rows += [_cr_row(14.0 + i, 100.0 + 10 * i) for i in range(4)]  # capital only in the last 4 of 8
+    out = CapitalReturns().run(ctx, annual=annual(*rows))
+    assert out.periods == 8
+    assert out.field_depth == {"roic_pretax_mean": 4, "roic_pretax_min": 4, "roic_pretax_std": 4}
+
+
+def test_profitability_marks_roe_with_fewer_periods(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    full = {"net_income": 10.0, "common_equity": 100.0, "revenue": 100.0, "operating_income": 10.0}
+    frame = annual(_without(full, "common_equity"), _without(full, "common_equity"), full, full, full)
+    out = Profitability().run(ctx, annual=frame)
+    assert out.periods == 5
+    assert out.field_depth == {"roe_mean": 3, "roe_min": 3, "roe_std": 3}
+
+
+def test_no_marker_when_all_fields_share_the_window(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    out = CapitalReturns().run(ctx, annual=annual(*(_cr_row(10.0 + i, 60.0 + 10 * i) for i in range(6))))
+    assert out.field_depth == {}
+    full = {"net_income": 10.0, "common_equity": 100.0, "revenue": 100.0, "operating_income": 10.0}
+    assert Profitability().run(ctx, annual=annual(full, full, full)).field_depth == {}
+
+
+def test_field_depth_rejects_unknown_field_and_full_depth() -> None:
+    base = {"periods": 4, "first_period_end": date(2020, 12, 31), "last_period_end": date(2023, 12, 31),
+            "suspect_periods": 0, "currency": "GBP"}
+    with pytest.raises(ValueError, match="unknown"):
+        PeriodWindow(**base, field_depth={"nope": 2})
+    with pytest.raises(ValueError, match="fewer"):
+        PeriodWindow(**base, field_depth={"periods": 4})
+
+
+def test_incremental_none_when_capital_barely_grew(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    # invested capital 100 -> 105 over the base: 5% of starting capital, below the minimum share
+    frame = annual(*(_cr_row(10.0 + 5 * i, 60.0 + i) for i in range(4)))
+    out = CapitalReturns().run(ctx, annual=frame)
+    assert out.incremental_roic_pretax is None
+    assert out.roic_pretax_mean is not None

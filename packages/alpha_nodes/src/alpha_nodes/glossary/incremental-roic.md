@@ -19,7 +19,7 @@ Whether new capital keeps earning high returns, as opposed to the average return
 
 ## How we calculate it
 
-$(\text{op income}_{latest} - \text{op income}_{base}) / (\text{capital}_{latest} - \text{capital}_{base})$, using invested capital as in [pre-tax ROIC](roic-pretax.md). The base is the period closest to five years before the latest (within 6 months); failing that, the one closest to three years back. Null when there is no such base or invested capital did not grow.
+$(\text{op income}_{latest} - \text{op income}_{base}) / (\text{capital}_{latest} - \text{capital}_{base})$, using invested capital as in [pre-tax ROIC](roic-pretax.md). The base is the period closest to five years before the latest (within 6 months); failing that, the one closest to three years back. Null when there is no such base, its invested capital is zero or negative, or invested capital grew by less than 10% of its starting level (`MIN_INCREMENTAL_CAPITAL_SHARE`): a near-flat denominator, for example buybacks offsetting reinvestment, would give a huge, meaningless ratio.
 
 ## Why it matters
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-Rise in operating income over rise in invested capital, latest period against a base about 5 years back (else about 3), pre-tax. Null when no base exists or capital did not grow. Two end points, so cycles distort it.
+Rise in operating income over rise in invested capital, latest period against a base about 5 years back (else about 3), pre-tax. Null when no base exists or invested capital grew by less than 10% of its starting level. Two end points, so cycles distort it.

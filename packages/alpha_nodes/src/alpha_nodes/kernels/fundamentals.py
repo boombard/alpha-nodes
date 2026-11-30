@@ -10,6 +10,7 @@ import math
 
 import numpy as np
 
+from alpha_nodes.conventions import MIN_INCREMENTAL_CAPITAL_SHARE
 from alpha_nodes.kernels._validate import as_series, check_same_length
 
 
@@ -124,12 +125,14 @@ def incremental_return(
 ) -> float:
     """Return on new capital `(op_end - op_start) / (cap_end - cap_start)`.
 
-    `nan` when the capital did not grow (change <= 0). Raises `ValueError` on non-finite input.
+    `nan` when `capital_start <= 0` (a share of a non-positive base is meaningless) or the capital
+    grew by less than `MIN_INCREMENTAL_CAPITAL_SHARE` of `capital_start` (including no growth): a near-flat denominator makes the ratio meaningless, e.g. buybacks
+    offsetting reinvestment. Raises `ValueError` on non-finite input.
     """
     args = (op_income_start, op_income_end, capital_start, capital_end)
     if not all(math.isfinite(a) for a in args):
         raise ValueError(f"inputs must be finite, got {args}")
     change = capital_end - capital_start
-    if change <= 0:
+    if capital_start <= 0 or change <= 0 or change < MIN_INCREMENTAL_CAPITAL_SHARE * capital_start:
         return float("nan")
     return float((op_income_end - op_income_start) / change)

@@ -12,3 +12,4 @@ MAX_ANNUAL_PERIODS = 10  # fundamentals windows take at most the last 10 known a
 MAX_STALE_PERIODS = 2  # a latest-point field may come from at most 2 periods before the latest
 
 SPLIT_STEP_TOLERANCE = 0.1  # relative distance to a split factor for neighbouring periods' share counts (buybacks blur it)
+MIN_INCREMENTAL_CAPITAL_SHARE = 0.1  # incremental ROIC is None unless invested capital grew by at least this share of its starting level

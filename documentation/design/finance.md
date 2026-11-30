@@ -479,6 +479,11 @@ with no reporting currency (`no_currency`). `tag_conflict` as above.
   fields older than the reported `last_period_end` ([`period-window`](../../packages/alpha_nodes/src/alpha_nodes/glossary/period-window.md)). The window of `balance_sheet` spans
   from the oldest row used to the latest period; so does the `cash_generation` window (the oldest row any
   of its fields used, including FCF conversion and share count).
+- **Fields with less history than the window.** `profitability` and `capital_returns` compute each
+  field over the periods where its own inputs exist and report the widest of those windows. A
+  field computed over fewer periods is recorded in `field_depth` (field name → periods used);
+  fields on the full window are not listed, and neither is incremental ROIC (two end points by
+  design). The lenses see it next to `field_periods` and weigh such fields as thin history.
 - **Leverage** (latest point): [`debt-to-equity`](../../packages/alpha_nodes/src/alpha_nodes/glossary/debt-to-equity.md), [`interest-cover`](../../packages/alpha_nodes/src/alpha_nodes/glossary/interest-cover.md), [`net-debt`](../../packages/alpha_nodes/src/alpha_nodes/glossary/net-debt.md). Total debt
   includes finance leases and excludes operating lease liabilities (see Providers).
 - **Owner earnings** (latest point): [`owner-earnings`](../../packages/alpha_nodes/src/alpha_nodes/glossary/owner-earnings.md); maintenance capex is proxied by D&A, capped at actual capex.
@@ -487,7 +492,7 @@ with no reporting currency (`no_currency`). `tag_conflict` as above.
 - **Share-count trend:** [`share-count-cagr`](../../packages/alpha_nodes/src/alpha_nodes/glossary/share-count-cagr.md), in years between the `period_end`s (needs ≥ 2 periods).
 - **Capital returns** (`capital_returns`, window = the widest field's periods, as `profitability`): pre-tax, because tax expense is not ingested.
   [`roic-pretax`](../../packages/alpha_nodes/src/alpha_nodes/glossary/roic-pretax.md) is operating income over invested capital (`total_debt + total_equity - cash`; periods with capital ≤ 0 skipped; spread needs ≥ 3 periods);
-  [`incremental-roic`](../../packages/alpha_nodes/src/alpha_nodes/glossary/incremental-roic.md) compares the latest period with the one closest to five years back (within 6 months; else the one closest to three years back; None when there is none or capital did not grow);
+  [`incremental-roic`](../../packages/alpha_nodes/src/alpha_nodes/glossary/incremental-roic.md) compares the latest period with the one closest to five years back (within 6 months; else the one closest to three years back; None when there is none, the base's invested capital is zero or negative, or invested capital grew by less than `MIN_INCREMENTAL_CAPITAL_SHARE` (10%) of its starting level, since a near-flat denominator makes the ratio meaningless);
   [`op-margin-floor`](../../packages/alpha_nodes/src/alpha_nodes/glossary/op-margin-floor.md) is the worst operating margin in the window;
   [`capex-intensity`](../../packages/alpha_nodes/src/alpha_nodes/glossary/capex-intensity.md) is mean capex over revenue and over D&A. All are None where they do not apply (banks and insurers have no operating income).
 - **Earnings consistency:** [`loss-years`](../../packages/alpha_nodes/src/alpha_nodes/glossary/loss-years.md) and [`net-income-cv`](../../packages/alpha_nodes/src/alpha_nodes/glossary/net-income-cv.md) (None when fewer than 3 periods).
@@ -510,7 +515,7 @@ with no reporting currency (`no_currency`). `tag_conflict` as above.
 **Lens inputs and abstention.** Both AI lenses take the `annual_fundamentals` frame as a
 critical input with a depth requirement (`quality_value`: desired 8, minimum 3;
 `price_vs_fundamentals`: desired 4, minimum 2), so a name with too few periods abstains before
-any LLM call (TASK-25). The lenses also see each result's `field_periods` as a caveat: a field
+any LLM call (TASK-25). The lenses also see each result's `field_depth` (fields with less history than `periods`; weigh as thin) and `field_periods` as caveats: a field
 listed there comes from an older period than `last_period_end`, and the prompts tell the lens to
 weigh it accordingly and lower its conviction when key fields are stale (the lens judges; nothing
 is down-weighted deterministically). Neither lens sees analyst ratings or price targets (LLM herding risk).

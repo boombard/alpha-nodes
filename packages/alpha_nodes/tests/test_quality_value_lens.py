@@ -224,6 +224,18 @@ async def test_field_periods_rendered_in_context(make_model):
     assert "2024-12-31" in parts(model, UserPromptPart)
 
 
+async def test_field_depth_rendered_and_mentioned_in_prompt(make_model):
+    model = make_model(GOOD)
+    thin = CapitalReturnsResult(
+        roic_pretax_mean=0.2, roic_pretax_min=0.15, roic_pretax_std=None,
+        incremental_roic_pretax=0.25, op_margin_min=0.12, capex_to_revenue_mean=0.04,
+        capex_to_da_mean=1.1, field_depth={"roic_pretax_mean": 2}, **window(8),
+    )
+    await run_lens(model, capital_returns=thin)
+    assert "field_depth" in parts(model, SystemPromptPart)
+    assert "field_depth" in parts(model, UserPromptPart)
+
+
 async def test_capital_returns_is_an_input_and_citable(make_model):
     assert QualityValue.inputs["capital_returns"] == "capital_returns"
     cites = ["capital_returns.roic_pretax_mean", "capital_returns.incremental_roic_pretax"]
