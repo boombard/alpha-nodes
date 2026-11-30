@@ -19,7 +19,7 @@ Each row of the annual fundamentals frame is one fiscal year: `period_type` (ann
 
 ## How we calculate it
 
-`annual_fundamentals` keeps, per `period_end`, the latest filing known on the as-of day and sorts ascending. `filed_at` is null when the provider has no filing dates; then a period counts as known 90 days after `period_end`. `suspect` marks rows that data checks doubted (for example assets not matching liabilities plus equity).
+`annual_fundamentals` merges, per `period_end`, the filings known on the as-of day field by field (per column the latest non-null value wins, so a later filing that omits a field does not erase it) and sorts ascending. `filed_at` is the latest contributing filing. `filed_at` is null when the provider has no filing dates; then a period counts as known 90 days after `period_end`. `suspect` marks rows where any contributing filing was doubted by data checks (for example assets not matching liabilities plus equity).
 
 ## Why it matters
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-One row per annual period, ascending. period_end is the fiscal year end; filed_at is when it was filed (null where the provider has no filing dates); currency is the reporting currency of the money columns; suspect true means data checks doubted the row.
+One row per annual period, ascending. period_end is the fiscal year end; filed_at is when it was filed (null where the provider has no filing dates); currency is the reporting currency of the money columns; suspect true means data checks doubted the row (or any filing merged into it).

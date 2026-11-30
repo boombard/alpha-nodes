@@ -1,8 +1,8 @@
 """Fundamentals frame adapters: the middle calculation layer for annual statements.
 
 Thin pandas glue between the `fundamentals` fetch frame and the calc nodes in
-`alpha_nodes.nodes.fundamental_calcs`: choose the periods known on a day, keep the latest
-filing per period, and describe a window of periods. All maths lives in `alpha_nodes.kernels`.
+`alpha_nodes.nodes.fundamental_calcs`: choose the periods known on a day, merge each period's
+filings field by field, and describe a window of periods. All maths lives in `alpha_nodes.kernels`.
 See documentation/design/finance.md, Calculation layers and Fundamentals: pinned conventions.
 """
 
@@ -48,9 +48,12 @@ def annual_periods(
 ) -> pd.DataFrame:
     """The `AnnualFundamentalsSchema` frame for `frame` as known on `day`.
 
-    Keeps annual rows known on `day`; per `period_end` the latest `filed_at` wins (a null filing
-    date counts as the oldest), then the last `max_periods` periods in ascending order.
-    `suspect` is `quality == "suspect"` (False without a quality column). An empty input gives an
+    Keeps annual rows known on `day` and merges each `period_end`'s filings field by field: per
+    column the latest filing with a non-null value wins (a null filing date counts as the oldest),
+    so a restatement beats the original but a later filing that omits a field (a 10-K whose
+    balance sheet no longer shows an old year) does not erase it. `filed_at` is the latest
+    contributing filing. Then the last `max_periods` periods in ascending order.
+    `suspect` is true if any merged filing has `quality == "suspect"` (False without a quality column). An empty input gives an
     empty frame with the schema's columns.
 
     Raises:
@@ -64,7 +67,11 @@ def annual_periods(
     quality = rows["quality"] if "quality" in rows else pd.Series("ok", index=rows.index)
     rows = rows.assign(suspect=(quality == "suspect").astype(bool))
     rows = rows.sort_values(["period_end", "filed_at"], kind="stable", na_position="first")
-    rows = rows.groupby("period_end", sort=True).tail(1).tail(max_periods)
+    grouped = rows.groupby("period_end", sort=True)
+    # `last` takes, per column, the latest non-null value: a later filing never erases an earlier field
+    merged = grouped.last()
+    merged["suspect"] = grouped["suspect"].any()
+    rows = merged.reset_index().tail(max_periods)
     if len(rows):
         require_same_currency(*rows["currency"])
     out = rows.reindex(columns=columns).reset_index(drop=True)

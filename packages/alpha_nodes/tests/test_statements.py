@@ -43,6 +43,47 @@ def test_annual_periods_takes_latest_filing_known_then(fundamentals_rows: Rows) 
     assert annual_periods(frame, date(2025, 3, 1))["revenue"].tolist() == [120.0]
 
 
+def test_later_filing_without_field_keeps_earlier_value(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(
+        {"period_end": "2017-09-30", "filed_at": "2017-11-03", "total_debt": 115.0, "revenue": 10.0},
+        {"period_end": "2017-09-30", "filed_at": "2019-10-31", "revenue": 11.0},  # no balance sheet
+    )
+    out = annual_periods(frame, date(2020, 1, 1))
+    assert out["total_debt"].tolist() == [115.0]
+    assert out["revenue"].tolist() == [11.0]
+    assert out["filed_at"].tolist() == [pd.Timestamp("2019-10-31")]
+
+
+def test_restatement_still_wins_per_field(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(
+        {"period_end": "2022-12-31", "filed_at": "2023-03-01", "total_debt": 50.0, "total_assets": 200.0},
+        {"period_end": "2022-12-31", "filed_at": "2024-03-01", "total_debt": 55.0},
+    )
+    out = annual_periods(frame, date(2025, 1, 1))
+    assert out["total_debt"].tolist() == [55.0]
+    assert out["total_assets"].tolist() == [200.0]
+
+
+def test_field_merge_respects_as_of_day(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(
+        {"period_end": "2022-12-31", "filed_at": "2023-03-01", "revenue": 100.0},
+        {"period_end": "2022-12-31", "filed_at": "2024-03-01", "revenue": 120.0, "total_debt": 9.0},
+    )
+    out = annual_periods(frame, date(2023, 6, 1))
+    assert out["revenue"].tolist() == [100.0]
+    assert out["total_debt"].isna().all()
+    assert out["filed_at"].tolist() == [pd.Timestamp("2023-03-01")]
+
+
+def test_suspect_if_any_contributing_filing_suspect(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(
+        {"period_end": "2022-12-31", "filed_at": "2023-03-01", "quality": "suspect"},
+        {"period_end": "2022-12-31", "filed_at": "2024-03-01", "quality": "ok"},
+    )
+    assert annual_periods(frame, date(2025, 1, 1))["suspect"].tolist() == [True]
+    assert annual_periods(frame, date(2023, 6, 1))["suspect"].tolist() == [True]
+
+
 def test_annual_periods_treats_null_filed_at_as_oldest(fundamentals_rows: Rows) -> None:
     frame = fundamentals_rows(
         {"period_end": "2022-12-31", "revenue": 1.0},

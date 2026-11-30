@@ -375,8 +375,11 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
   `(period_type, period_end, filed_at)`; axis `none` (a snapshot refetched after the TTL, 7 days).
 - One fetch of EDGAR company facts holds every filing, including the comparatives a later
   10-K re-reports. Each (period, filing) is its own key and `known_at = filed_at`, so as-of
-  queries see exactly what was filed by then. The adapter `annual_periods` then keeps, per
-  `period_end`, the latest filing known on the date asked about (restatements win once filed).
+  queries see exactly what was filed by then. The adapter `annual_periods` then merges, per
+  `period_end`, the filings known on the date asked about field by field: per column the latest
+  filing with a non-null value wins (restatements win once filed; a later 10-K that no longer
+  shows an old year's balance sheet does not erase it). `filed_at` is the latest contributing
+  filing and `suspect` is true if any contributing filing was suspect.
 - yfinance has no filing dates: `filed_at` is null, `known_at` = first seen, `pit_reliable=false`.
   Periods Yahoo drops later stay in the store (facts are append-only), so a UK name's history
   slowly grows from the ~4 years Yahoo serves.
