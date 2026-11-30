@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pandas as pd
+import pandera.pandas as pa
 import pytest
 import yfinance as yf
 import yfinance.cache as yf_cache
@@ -15,8 +16,13 @@ from alpha_nodes import datasets
 from alpha_nodes.datasets import PROFILE, ProfileSchema
 from alpha_nodes.providers.yfinance import provider as provider_mod
 from alpha_nodes.providers.yfinance.history import YFHistoryPayload, normalise_prices
-from alpha_nodes.providers.yfinance.profile import YFProfilePayload, normalise_profile
+from alpha_nodes.providers.yfinance.profile import (
+    YAHOO_SECTORS,
+    YFProfilePayload,
+    normalise_profile,
+)
 from alpha_nodes.providers.yfinance.provider import YFinanceProvider, symbol_mic
+from alpha_nodes.sectors import SECTORS
 from curl_cffi.requests.exceptions import ConnectionError as CurlConnectionError
 from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError
 from lensgraph.sources import FakeClock, NormalisedMeta, RawResponse, WorkItem
@@ -315,3 +321,41 @@ def test_canary_compare_profile_currencies() -> None:
     new = old.copy()
     new["reporting_currency"] = "EUR"
     assert any("reporting_currency" in p for p in _canary().compare_profile(old, new))
+
+
+@pytest.mark.parametrize("yahoo_name", sorted(YAHOO_SECTORS))
+def test_profile_sector_mapped_to_canonical(yahoo_name: str) -> None:
+    payload = load("AAPL")
+    payload.info["sector"] = yahoo_name
+    row = norm(payload).iloc[0]
+    assert row["sector"] == YAHOO_SECTORS[yahoo_name]
+    assert row["sector"] in SECTORS
+    assert row["quality"] == "ok"
+    ProfileSchema.validate(norm(payload))
+
+
+def test_every_canonical_sector_is_reachable_from_yahoo() -> None:
+    assert len(SECTORS) == 11 and set(YAHOO_SECTORS.values()) == set(SECTORS)
+
+
+def test_profile_unmapped_sector_is_null_with_reason() -> None:
+    payload = load("AAPL")
+    payload.info["sector"] = "Crypto Assets"
+    row = norm(payload).iloc[0]
+    assert pd.isna(row["sector"])
+    assert row["quality"] == "suspect"
+    assert "unmapped_sector:Crypto Assets" in row["quality_reasons"]
+
+
+def test_profile_missing_sector_is_null_without_reason() -> None:
+    row = norm(load("VUSD.L")).iloc[0]  # an ETF: Yahoo gives no sector
+    assert pd.isna(row["sector"])
+    assert not any(r.startswith("unmapped_sector") for r in row["quality_reasons"])
+
+
+def test_profile_schema_rejects_non_canonical_sector(profile_frame: pd.DataFrame) -> None:
+    profile_frame["sector"] = ["Financial Services"]  # Yahoo's name, not ours
+    with pytest.raises(pa.errors.SchemaError):
+        ProfileSchema.validate(profile_frame)
+    profile_frame["sector"] = ["Financials"]
+    ProfileSchema.validate(profile_frame)

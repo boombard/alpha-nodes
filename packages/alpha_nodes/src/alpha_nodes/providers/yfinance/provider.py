@@ -30,7 +30,7 @@ from lensgraph.sources import (
 from yfinance.exceptions import YFPricesMissingError, YFRateLimitError, YFTzMissingError
 
 from alpha_nodes import markets
-from alpha_nodes.datasets import FUNDAMENTALS, FX, NEWS, PRICES, PROFILE
+from alpha_nodes.datasets import FUNDAMENTALS, FX, LISTINGS, NEWS, PRICES, PROFILE
 from alpha_nodes.providers.yfinance.fundamentals import (
     FUNDAMENTALS_NORMALISER_VERSION,
     YFStatementsPayload,
@@ -55,6 +55,12 @@ from alpha_nodes.providers.yfinance.profile import (
     YFProfilePayload,
     normalise_profile,
     payload_from_ticker,
+)
+from alpha_nodes.providers.yfinance.screen import (
+    LISTINGS_NORMALISER_VERSION,
+    YFScreenPayload,
+    fetch_screen,
+    normalise_listings,
 )
 from alpha_nodes.units import to_major
 
@@ -131,12 +137,13 @@ def _known_timezone(symbol: str) -> str | None:
 
 
 class YFinanceProvider:
-    """Provider for `prices`, `fx`, `profile`, `fundamentals` and `news`; one yfinance call group per item.
+    """Provider for `prices`, `fx`, `profile`, `fundamentals`, `news` and `listings`; one yfinance call group per item.
 
     Entities are Yahoo symbols for prices and profile (e.g. "BP.L") and currency codes for
     fx ("GBP"). Prices and fx fetch one `Ticker.history` and store a `YFHistoryPayload`;
     profile reads `Ticker.info` and `.isin` (about 3 requests, finance.md "Profile cost") and
-    stores a `YFProfilePayload`; fundamentals reads the yearly statements plus two `.info`
+    stores a `YFProfilePayload`; listings takes an ISO alpha-2 country and pages through that
+    region's whole equity screen (`YFScreenPayload`, finance.md "yfinance screen"); fundamentals reads the yearly statements plus two `.info`
     facts (`YFStatementsPayload`); news reads `get_news` (`YFNewsPayload`). Payloads are stored verbatim and normalised by `normalise`.
 
     Args:
@@ -163,7 +170,9 @@ class YFinanceProvider:
         self._min_window = timedelta(days=min_window_days)
         self.library_version = yf.__version__
         self.capabilities = ProviderCapabilities(
-            datasets=frozenset({PRICES.name, FX.name, PROFILE.name, FUNDAMENTALS.name, NEWS.name}),
+            datasets=frozenset(
+                {PRICES.name, FX.name, PROFILE.name, FUNDAMENTALS.name, NEWS.name, LISTINGS.name}
+            ),
             max_batch=1,
             rate_limit=YF_POLICY,
             pit_reliable={
@@ -172,6 +181,7 @@ class YFinanceProvider:
                 PROFILE.name: False,
                 FUNDAMENTALS.name: False,
                 NEWS.name: False,
+                LISTINGS.name: False,
             },
         )
 
@@ -183,6 +193,7 @@ class YFinanceProvider:
             PROFILE.name: PROFILE_NORMALISER_VERSION,
             FUNDAMENTALS.name: FUNDAMENTALS_NORMALISER_VERSION,
             NEWS.name: NEWS_NORMALISER_VERSION,
+            LISTINGS.name: LISTINGS_NORMALISER_VERSION,
         }[dataset]
 
     def fetch(self, dataset: Dataset, items: list[WorkItem]) -> list[FetchOutcome]:
@@ -195,6 +206,8 @@ class YFinanceProvider:
             return normalise_fundamentals(YFStatementsPayload.model_validate(payload))
         if dataset.name == NEWS.name:
             return normalise_news(YFNewsPayload.model_validate(payload))
+        if dataset.name == LISTINGS.name:
+            return normalise_listings(YFScreenPayload.model_validate(payload), symbol_mic)
         if dataset.name == PROFILE.name:
             profile = YFProfilePayload.model_validate(payload)
             return normalise_profile(profile, symbol_mic(profile.symbol))
@@ -253,6 +266,20 @@ class YFinanceProvider:
             return _classify(item, exc, known_tz=_known_timezone(symbol) is not None)
         return FetchOutcome(item=item, kind="ok", payload=payload)
 
+    def _fetch_listings(self, item: WorkItem) -> FetchOutcome:
+        """The whole equity screen of one region, all pages or an `error`; never a partial `ok`.
+
+        An unsupported region code is an `error` naming it (a bad request, retried but never
+        cached); a region Yahoo reports no quotes for is `empty`.
+        """
+        try:
+            payload = fetch_screen(item.entity)
+        except Exception as exc:  # noqa: BLE001 - classified below
+            return _classify(item, exc, known_tz=True)
+        if not payload.quotes:
+            return FetchOutcome(item=item, kind="empty", message=f"no listings for {item.entity!r}")
+        return FetchOutcome(item=item, kind="ok", payload=payload)
+
     def _fetch_news(self, item: WorkItem) -> FetchOutcome:
         """`Ticker.get_news(count=20)`; no items is `ok` with an empty payload (a quiet week)."""
         symbol = item.entity
@@ -270,6 +297,8 @@ class YFinanceProvider:
             return self._fetch_fundamentals(item)
         if dataset == NEWS.name:
             return self._fetch_news(item)
+        if dataset == LISTINGS.name:
+            return self._fetch_listings(item)
         interval = item.interval
         if interval is None:
             raise ValueError(f"{dataset} is date-axis; item has no interval")

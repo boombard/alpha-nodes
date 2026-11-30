@@ -1,0 +1,6 @@
+# yfinance screen fixtures
+
+`screen_gb.json` (5,795 quotes) and `screen_ch.json` (601) are `YFScreenPayload`s
+(`alpha_nodes/providers/yfinance/screen.py`) recorded live on **2026-11-30** with yfinance 1.8.0 by
+`uv run python packages/alpha_nodes/scripts/record_yfinance_fixtures.py --screen gb ch`
+(`fetch_screen(region)`: 250 per page, sorted by ticker; written as `model_dump_json()`). Never hand-edit; findings are in `documentation/design/finance.md`, "yfinance screen".

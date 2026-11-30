@@ -30,14 +30,25 @@ Every downstream node relies on that schema and never on provider-specific colum
 | `fundamentals` | none (snapshot, keyed by period and filing) | annual income/balance/cash-flow line items with `period_end`, `filed_at` where available (M6: annual only; see Fundamentals below) |
 | `news` | none (snapshot, keyed by item id) | id, published_at, headline, source, url, summary. Providers may only serve recent items; stored items accumulate across fetches |
 | `filings_text` | filing date | e.g. 10-K "Business" + "Risk factors" sections (US). **Deferred** (M6 plan): US-only and fragile HTML section extraction; the profile business summary covers every region |
-| `screen` | none | population listing for campaigns (ticker, country, exchange, sector, mcap, volume) |
+| `listings` | none (snapshot, keyed by symbol; entity = ISO 3166 alpha-2 country, lower case, e.g. `gb`) | the full equity screen of one region, the population a campaign draws from: symbol, name, exchange (MIC), currency **as quoted** (may be a minor unit such as `GBp`), price, market cap, 3-month average volume. No sector or country column: sector comes from `profile` (see yfinance screen). TTL 7 days |
 | `fx` | date | daily FX rates to USD, for comparable absolute thresholds |
 
 LLM for AI lenses: the `dev` model profile by default (Claude Haiku 5.5, low effort), with
 `local` (Ollama) and `quality` (Sonnet 5.5) profiles available. See core.md, Model profiles.
 
-Sector taxonomy: use one canonical sector list (yfinance's sector names, which are
-GICS-like) mapped in the provider. Treat it as a stratum key.
+Sector taxonomy (user, 2026-11-30): finance owns one canonical, provider-neutral list,
+`alpha_nodes.sectors.SECTORS`: the 11 GICS-style names (Communication Services, Consumer
+Discretionary, Consumer Staples, Energy, Financials, Health Care, Industrials, Information
+Technology, Materials, Real Estate, Utilities). `ProfileSchema.sector` is checked against it
+(nullable). Each provider adapter maps its own taxonomy onto the list with an explicit dict
+(yfinance: `YAHOO_SECTORS` in `providers/yfinance/profile.py`, e.g. Yahoo's "Technology" ->
+"Information Technology", "Financial Services" -> "Financials", "Healthcare" -> "Health Care",
+"Basic Materials" -> "Materials", "Consumer Cyclical" -> "Consumer Discretionary", "Consumer
+Defensive" -> "Consumer Staples"). A name the dict lacks becomes null and the row `suspect`
+with reason `unmapped_sector:<raw>`; it is never guessed. The sector is a stratum key, so quotas,
+strata and `exclude_sectors` never change when a paid feed replaces yfinance. Regions follow the
+same rule: the `listings` entity is an ISO 3166 alpha-2 country code (lower case), and the
+adapter translates it to whatever the provider's screen needs.
 
 ## Providers
 
@@ -58,6 +69,56 @@ GICS-like) mapped in the provider. Treat it as a stratum key.
 - Adding a provider = one adapter class + one mapping per dataset it supports.
 - Fetch nodes are **generic**: one `DatasetFetch(dataset="prices")` node type
   parameterised by dataset, not a node class per provider × dataset.
+
+### yfinance screen (listings)
+
+`listings` is one full, paginated equity screen per region (`yfinance.screen` with an
+`EquityQuery("eq", ["region", <yahoo region>])`), stored as a `YFScreenPayload` through the source
+store, so a population snapshot is replayable offline and not refetched inside its 7-day TTL. Code:
+`providers/yfinance/screen.py`; fixtures: `tests/fixtures/yfinance/screen/` (gb, ch).
+
+- **Region.** The `listings` entity is an ISO 3166 alpha-2 code. `YAHOO_REGION` maps it to Yahoo's
+  screen region code (identical for every code Yahoo lists, but explicit). A code Yahoo does not
+  list is an `error` naming it, never a silent empty screen.
+- **Pages.** `size=250` (Yahoo's maximum; `yf.screen` refuses more), `sortField="ticker"` ascending
+  so offsets stay stable across the walk. Pages are requested until the offset reaches the reported
+  `total`.
+- **All or nothing.** A page that fails makes the whole item an error (classified like any
+  yfinance call: rate limit, unreachable, else retryable `error`); pages that do not add up to
+  `total` are an `error` too (`ScreenError`). Neither is ever cached or stored as a partial `ok`. A
+  region with no quotes is `empty`.
+- **Normalisation.** Quotes without a symbol are dropped; a repeated symbol keeps its first
+  occurrence. The exchange is the MIC of the symbol's Yahoo suffix (`symbol_mic`). A suffix we do not
+  map (Cboe `.XC`, Aquis `.AQ`, LSE International `.IL`) makes the row `rejected`
+  (`unknown_exchange_suffix:<suffix>`, empty exchange): stored, counted by `stats`, hidden from the
+  default read. Missing or non-positive price, market cap and volume are null, never 0. Currency stays
+  as quoted; the population converts (M7.7).
+- **Not here.** Exact filtering (USD market cap, sector, de-duplication of cross-listings) is the
+  population's job. Listings carry no sector: Yahoo's screen quotes have none, so sector comes from
+  `profile` after the cheap filters, as the Universe campaign says.
+
+**Live findings** (recorded 2026-11-30, yfinance 1.8.0, regions `gb` and `ch`; the only network use
+of this task):
+
+- **Market-cap filter currency.** `intradaymarketcap` filters in the **quote currency, not USD**, and
+  for minor-unit currencies in the minor unit: with `gt 1e9` on `gb`, AFP.L (quoted in GBp, `marketCap`
+  10.0m GBP = 1.0e9 pence) and BCG.L (EUR 1.0e9) both pass. A single USD floor therefore cannot be
+  expressed server-side, and the screen's `marketCap` field itself is in the major unit.
+- **Page size and caps.** 250 per page. No total-result cap seen: `gb` paged to its full 5,795 with
+  offsets up to 5,750 (a page at offset 10,000 was empty with `total` unchanged). Paging by `ticker`
+  gave no duplicate symbols and no missing ones (collected equals `total` in both regions).
+- **Region sizes.** `gb`: 5,795 listings (24 pages); `ch`: 601 (3 pages). `gb` includes foreign
+  lines quoted on London venues (JPY, USD, EUR, CHF, SEK...): 2,129 GBp, 1,486 EUR, 1,191 USD of 5,795.
+  Venues by symbol suffix in `gb`: `.L` 3,416, `.XC` 1,415, `.IL` 917, `.AQ` 47. `ch` is all `.SW`
+  (563 CHF, 38 USD).
+- **Quote fields.** Each quote has dozens of fields; the ones read are `symbol`, `longName` /
+  `shortName`, `currency` (as quoted, e.g. `GBp`), `regularMarketPrice`, `marketCap` (int, major
+  unit) and `averageDailyVolume3Month`. Gaps are common: in `gb`, `marketCap` is null on 2,353 of
+  5,795 quotes, volume missing on 483, `longName` on 267; in `ch`, 331 / 309 / 301 of 601. Price and
+  currency were always present. The payload keeps only these fields. No sector or country field.
+- **Floor decision: none.** A full region is 3 to 24 requests, so the fetch has no server-side floor
+  and no `WorkItem` param; a floor in local currency would be wrong across currencies anyway. If a
+  region ever needs one, it must be a `WorkItem` param (part of the cache key).
 
 ### yfinance fetching and throttling
 

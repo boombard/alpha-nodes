@@ -2,7 +2,8 @@
 
 Run once, commit the output, never import from tests:
     uv run python packages/alpha_nodes/scripts/record_yfinance_fixtures.py [--only NAME ...]
-Without `--only` only fixtures that do not exist yet are recorded; `--only` re-records exactly
+`--screen REGION ...` records the listings screen of those regions instead (the only
+screen recorder; writes `screen/screen_<region>.json`). Without `--only` only fixtures that do not exist yet are recorded; `--only` re-records exactly
 the named ones (file stems, e.g. `profile_BP.L`). Existing TASK-31 price/fx fixtures are
 therefore never re-recorded by accident. Payloads are written exactly as
 `payload_from_history` / `payload_from_ticker` capture them; never hand-edit.
@@ -23,6 +24,7 @@ from alpha_nodes.providers.yfinance.fundamentals import payload_from_ticker_stat
 from alpha_nodes.providers.yfinance.history import YFHistoryPayload, payload_from_history
 from alpha_nodes.providers.yfinance.news import YFNewsPayload
 from alpha_nodes.providers.yfinance.profile import payload_from_ticker
+from alpha_nodes.providers.yfinance.screen import fetch_screen
 from alpha_nodes.providers.yfinance.stats import price_stats
 
 OUT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "yfinance"
@@ -124,6 +126,18 @@ def record_news(symbol: str, name: str) -> str | None:
     return doc.get("exception")
 
 
+def record_screen(region: str) -> None:
+    """Fetch every page of the equity screen for `region` (ISO alpha-2) and write `screen/screen_<region>.json`.
+
+    Written as the `YFScreenPayload` JSON the provider stores; an error propagates (no partial file).
+    """
+    out = OUT / "screen"
+    out.mkdir(parents=True, exist_ok=True)
+    payload = fetch_screen(region)
+    (out / f"screen_{region}.json").write_text(payload.model_dump_json())
+    print(f"screen_{region}: {payload.total} listings")
+
+
 def print_price_stats() -> None:
     """Print a markdown table of `price_stats` for every recorded prices fixture."""
     print("| Fixture | bars | missing sessions | zero-volume | duplicate dates | non-session |")
@@ -158,12 +172,22 @@ def main() -> None:
     """Record the selected fixtures (default: those missing on disk) and print price stats."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", nargs="+", metavar="NAME", help="re-record exactly these stems")
+    parser.add_argument(
+        "--screen",
+        nargs="+",
+        metavar="REGION",
+        help="record the full equity screen of these ISO alpha-2 regions (e.g. gb ch) and nothing else",
+    )
     args = parser.parse_args()
     yf.config.debug.hide_exceptions = False
     yf_cache.set_cache_location(
         tempfile.mkdtemp()
     )  # fresh tz cache: unknown symbols behave as on a first run
     OUT.mkdir(parents=True, exist_ok=True)
+    if args.screen:
+        for region in args.screen:
+            record_screen(region)
+        return
     wanted = targets()
     if args.only:
         unknown = set(args.only) - set(wanted) - set(MISSING_PROBES)

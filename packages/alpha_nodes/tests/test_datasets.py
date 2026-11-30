@@ -69,7 +69,7 @@ def test_fx_valid_and_rejects_non_positive(fx_frame: pd.DataFrame) -> None:
 
 
 def test_datasets_registry_names_match() -> None:
-    assert set(DATASETS) == {"prices", "profile", "fx", "fundamentals", "news"}
+    assert set(DATASETS) == {"prices", "profile", "fx", "fundamentals", "news", "listings"}
     for name, ds in DATASETS.items():
         assert ds.name == name
     assert DATASETS["prices"] is PRICES and DATASETS["profile"] is PROFILE

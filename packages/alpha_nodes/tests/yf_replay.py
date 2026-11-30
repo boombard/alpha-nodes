@@ -17,6 +17,7 @@ from alpha_nodes.providers.yfinance.fundamentals import YFStatementsPayload
 from alpha_nodes.providers.yfinance.history import YFHistoryPayload
 from alpha_nodes.providers.yfinance.news import YFNewsPayload
 from alpha_nodes.providers.yfinance.profile import YFProfilePayload
+from alpha_nodes.providers.yfinance.screen import YFScreenPayload
 from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError
 from pydantic import BaseModel
 
@@ -30,14 +31,15 @@ class ReplayCall(BaseModel):
     """One yfinance access served by the replay."""
 
     symbol: str
-    kind: str  # "history", "info", "statements" or "news"
+    kind: str  # "history", "info", "statements", "news" or "screen"
 
 
 class YFReplay:
     """Serves recorded payloads as `yfinance.Ticker`; unknown symbols answer HTTP 404.
 
     Args:
-        fixtures: directory of `prices_*`, `fx_*`, `profile_*`, `fundamentals_*` and `news_*` payload files.
+        fixtures: directory of `prices_*`, `fx_*`, `profile_*`, `fundamentals_*` and `news_*` payload files;
+            its `screen/` subdirectory holds the `screen_<region>.json` listings payloads.
 
     Attributes:
         calls: every history/info access, in order; empty means the network was never needed.
@@ -50,6 +52,24 @@ class YFReplay:
         self.profiles: dict[str, YFProfilePayload] = {}
         self.statements: dict[str, YFStatementsPayload] = {}
         self.news: dict[str, YFNewsPayload] = {}
+        self.screens: dict[str, YFScreenPayload] = {}
+
+    def _screen(self, region: str) -> YFScreenPayload | None:
+        if region not in self.screens:
+            path = self.fixtures / "screen" / f"screen_{region}.json"
+            if not path.exists():
+                return None
+            self.screens[region] = YFScreenPayload.model_validate_json(path.read_text())
+        return self.screens[region]
+
+    def screen(self, query: Any, *, offset: int, size: int, **_: Any) -> dict[str, Any]:
+        """Stand-in for `yfinance.screen`: one page of the recorded region screen (empty if none)."""
+        region = query.to_dict()["operands"][1]
+        self.calls.append(ReplayCall(symbol=region, kind="screen"))
+        payload = self._screen(region)
+        if payload is None:
+            return {"total": 0, "quotes": []}
+        return {"total": payload.total, "quotes": payload.quotes[offset : offset + size]}
 
     def _statements(self, symbol: str) -> YFStatementsPayload | None:
         if symbol not in self.statements:
@@ -111,6 +131,7 @@ class YFReplay:
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Replace `yfinance.Ticker` and the tz cache lookup in the provider; no network, no disk cache."""
         monkeypatch.setattr(provider_mod.yf, "Ticker", self)
+        monkeypatch.setattr(provider_mod.yf, "screen", self.screen)
         monkeypatch.setattr(yf_cache, "set_cache_location", lambda _dir: None)
         monkeypatch.setattr(provider_mod, "_known_timezone", lambda _symbol: None)
 

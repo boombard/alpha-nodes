@@ -14,8 +14,26 @@ from pydantic import BaseModel
 
 from alpha_nodes.units import to_major
 
-PROFILE_NORMALISER_VERSION = "1"
-"""Bump when `normalise_profile` changes behaviour; the store then renormalises."""
+PROFILE_NORMALISER_VERSION = "2"
+"""Bump when `normalise_profile` changes behaviour; the store then renormalises.
+
+2: `sector` is a canonical `SECTORS` name (mapped from Yahoo's); stored v1 profiles need `renormalise`.
+"""
+
+YAHOO_SECTORS: dict[str, str] = {
+    "Communication Services": "Communication Services",
+    "Consumer Cyclical": "Consumer Discretionary",
+    "Consumer Defensive": "Consumer Staples",
+    "Energy": "Energy",
+    "Financial Services": "Financials",
+    "Healthcare": "Health Care",
+    "Industrials": "Industrials",
+    "Technology": "Information Technology",
+    "Basic Materials": "Materials",
+    "Real Estate": "Real Estate",
+    "Utilities": "Utilities",
+}
+"""Yahoo's sector names -> the canonical `alpha_nodes.sectors.SECTORS`. A name not here is never guessed."""
 
 
 class YFProfilePayload(BaseModel):
@@ -82,7 +100,9 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
     and the row `suspect` (`no_shares`); an ISIN that fails shape or check digit becomes None
     and the row `suspect` (`bad_isin`); a missing name makes it `rejected`. Differing
     trading and reporting currencies are normal (BP.L) and not flagged. A missing trading
-    currency raises ValueError: there is no honest placeholder. `known_at` is NaT, so the
+    currency raises ValueError: there is no honest placeholder. Yahoo's sector is mapped to the
+    canonical `SECTORS`; a name not in `YAHOO_SECTORS` becomes null and the row `suspect`
+    (`unmapped_sector:<raw>`). `known_at` is NaT, so the
     store stamps first sight.
     """
     info = payload.info
@@ -92,6 +112,11 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
     trading, divisor = to_major(str(currency))
     reporting: str | None = None
     reasons: list[str] = []
+    sector: str | None = None
+    if (raw_sector := _text(info, "sector")) is not None:
+        sector = YAHOO_SECTORS.get(raw_sector)
+        if sector is None:
+            reasons.append(f"unmapped_sector:{raw_sector}")
     if (financial := _text(info, "financialCurrency")) is not None:
         try:
             reporting = to_major(financial)[0]
@@ -116,7 +141,7 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
             "country": [_text(info, "country")],
             "trading_currency": [trading],
             "reporting_currency": [reporting],
-            "sector": [_text(info, "sector")],
+            "sector": [sector],
             "industry": [_text(info, "industry")],
             "shares_outstanding": pd.array([shares], dtype="float64"),
             "listing_date": pd.to_datetime([_listing_date(info)]).astype("datetime64[ns]"),

@@ -114,7 +114,8 @@ def test_fetch_nodes_declare_frame_schema() -> None:
     from alpha_nodes.nodes import fetch
 
     nodes = [Prices, Profile, FxRates, fetch.Fundamentals, fetch.News]
-    assert {n.dataset for n in nodes} == set(DATASETS)
+    # listings is the campaign population (M7.7), consumed by code, not a lens fetch node
+    assert {n.dataset for n in nodes} == set(DATASETS) - {"listings"}
     for node in nodes:
         assert node.contract() is DATASETS[node.dataset].frame_schema
 

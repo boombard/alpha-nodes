@@ -1,4 +1,4 @@
-"""Canonical, provider-neutral finance datasets: prices, profile, fx, fundamentals and news.
+"""Canonical, provider-neutral finance datasets: prices, profile, fx, fundamentals, news and listings.
 
 Providers map their raw payloads onto these schemas; nodes rely on nothing else.
 See documentation/design/finance.md, Datasets and Prices and point-in-time.
@@ -12,6 +12,7 @@ from lensgraph import Dataset
 from lensgraph.units import COUNT, NUMBER, Unit
 from pandera.typing.pandas import DateTime, Series
 
+from alpha_nodes.sectors import SECTORS
 from alpha_nodes.units import MONEY, MONEY_PER_SHARE, SHARES, is_major_iso
 
 
@@ -59,7 +60,7 @@ class ProfileSchema(pa.DataFrameModel):
     country: Series[str] = pa.Field(nullable=True)
     trading_currency: Series[str] = pa.Field()
     reporting_currency: Series[str] = pa.Field(nullable=True)
-    sector: Series[str] = pa.Field(nullable=True)
+    sector: Series[str] = pa.Field(isin=list(SECTORS), nullable=True)  # canonical, see sectors.py
     industry: Series[str] = pa.Field(nullable=True)
     shares_outstanding: Series[float] = pa.Field(gt=0, nullable=True, metadata=_unit(SHARES))
     listing_date: Series[DateTime] = pa.Field(nullable=True)
@@ -74,6 +75,24 @@ class ProfileSchema(pa.DataFrameModel):
     @classmethod
     def _reporting_is_major(cls, series: Series[str]) -> Series[bool]:
         return Series[bool](series.isna() | _major_iso(series.fillna("USD")))
+
+
+class ListingSchema(pa.DataFrameModel):
+    """One listed line in a region's equity screen: the population a campaign draws candidates from.
+
+    Provider-neutral (a paid feed can replace yfinance); the entity is an ISO 3166 alpha-2
+    country code, lower case (e.g. "gb"). Prices and caps are as quoted, in the listing's
+    `currency` (may be a minor unit such as GBp); the population converts and filters exactly
+    (documentation/design/finance.md, Datasets and yfinance screen).
+    """
+
+    symbol: Series[str] = pa.Field()
+    name: Series[str] = pa.Field(nullable=True)
+    exchange: Series[str] = pa.Field()  # MIC, like ProfileSchema.exchange; "" only on rejected rows
+    currency: Series[str] = pa.Field()  # as quoted, e.g. "GBp"
+    price: Series[float] = pa.Field(gt=0, nullable=True, metadata=_unit(MONEY_PER_SHARE))
+    market_cap: Series[float] = pa.Field(gt=0, nullable=True, metadata=_unit(MONEY))
+    avg_volume_3m: Series[float] = pa.Field(ge=0, nullable=True, metadata=_unit(COUNT))
 
 
 class FxSchema(pa.DataFrameModel):
@@ -181,6 +200,16 @@ NEWS = Dataset(
     ttl=_DAY,
     empty_ttl=_WEEK,
 )
+LISTINGS = Dataset(
+    name="listings",
+    frame_schema=ListingSchema,
+    key_columns=("symbol",),
+    axis="none",
+    ttl=_WEEK,
+    empty_ttl=_WEEK,
+)  # entity = ISO 3166 alpha-2 country code, e.g. "gb"
 
-DATASETS: dict[str, Dataset] = {d.name: d for d in (PRICES, PROFILE, FX, FUNDAMENTALS, NEWS)}
+DATASETS: dict[str, Dataset] = {
+    d.name: d for d in (PRICES, PROFILE, FX, FUNDAMENTALS, NEWS, LISTINGS)
+}
 """All canonical datasets by name; the finance domain registers these with the source store."""
