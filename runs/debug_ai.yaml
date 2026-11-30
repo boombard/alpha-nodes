@@ -1,0 +1,23 @@
+# Minimal live run for debugging the AI lenses (e.g. retry causes, TASK-72): two tickers, the two AI lenses only.
+# One guard-railed call per candidate per lens, plus retries: about a cent on the default `dev` profile.
+# Needs ANTHROPIC_API_KEY. With --offline the sources come from the store (fill it first with a live
+# m6_fundamentals run), so only the LLM calls go out; --invalidate forces fresh calls past the cache:
+#   uv run lensgraph run runs/debug_ai.yaml --offline --no-report \
+#     --invalidate price_vs_fundamentals --invalidate quality_value
+# The two tickers cover both fundamentals paths: AAPL from EDGAR (8+ periods, the longest prompt),
+# BP.L from yfinance only (~4 periods). Two calls per lens are too few to judge an average attempt
+# rate; use m6_fundamentals for that.
+registry: alpha_nodes.registry:build_registry
+candidates:
+  - id: AAPL
+  - id: BP.L
+panel:
+  lenses: [quality_value, price_vs_fundamentals]
+nodes: {}
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    prices: [yfinance]
+    profile: [yfinance]
+    fx: [yfinance]
+    fundamentals: [edgar, yfinance]
