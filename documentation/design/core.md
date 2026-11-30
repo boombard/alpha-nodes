@@ -955,6 +955,11 @@ Loop:
      deficit ÷ estimated pass rate (Beta prior, updated by observed pass/fail per stratum),
      capped by remaining budget
    - draw seeded samples without replacement
+     (`lensgraph.campaign.allocate`: `stratum_targets`, `pass_rate`, `allocate`, `draw_order`.
+     A stratum requests `ceil(deficit / posterior pass rate)`, capped by its undrawn members;
+     requests scale down to `min(batch_size, remaining evaluations)` by largest remainder, every
+     requesting stratum getting at least 1 while the cap allows. Each stratum's members are
+     shuffled once by `random.Random(hash(seed, stratum))` and drawn in that order.)
    - run stage 0's lenses → its gate → survivors run stage 1's added lenses → … → acceptance
    - record every draw and decision
 3. Stop when quotas are met, the budget is exhausted, or all deficit strata are exhausted.

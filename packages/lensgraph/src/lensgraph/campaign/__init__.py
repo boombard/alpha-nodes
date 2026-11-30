@@ -3,6 +3,7 @@
 See documentation/design/core.md, Campaigns.
 """
 
+from .allocate import StratumState, allocate, draw_order, pass_rate, stratum_targets
 from .config import CampaignConfig
 from .models import (
     BetaPrior,
@@ -30,5 +31,6 @@ __all__ = [
     "BetaPrior", "Budget", "CampaignConfig", "CampaignRegistry", "CampaignResult", "CampaignSpec",
     "CandidateDecision", "Decision", "DossierPolicy", "DrawRecord", "EvidenceFloor", "Exclusion",
     "LensGate", "Outcome", "Population", "PopulationSnapshot", "Quotas", "RegisteredRef",
-    "ReviewRule", "Shortfall", "Stage", "StopReason", "StratumStats", "default_campaign_registry",
+    "ReviewRule", "Shortfall", "Stage", "StopReason", "StratumState", "StratumStats", "allocate",
+    "default_campaign_registry", "draw_order", "pass_rate", "stratum_targets",
 ]
