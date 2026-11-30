@@ -1,9 +1,10 @@
 ---
 id: TASK-72
 title: Record AI retry rejections; cut price_vs_fundamentals retries
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T07:43:00Z'
+updated_date: '2026-11-30T07:58:05Z'
 labels:
   - core
   - finance
@@ -56,3 +57,9 @@ Expected side effect: provenance changes, so AI verdicts may miss the cache once
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_0deaa50304f2, worktree task-72
+<!-- SECTION:NOTES:END -->
