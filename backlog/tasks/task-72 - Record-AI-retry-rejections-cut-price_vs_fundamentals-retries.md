@@ -4,7 +4,7 @@ title: Record AI retry rejections; cut price_vs_fundamentals retries
 status: In Progress
 assignee: []
 created_date: '2026-11-30T07:43:00Z'
-updated_date: '2026-11-30T07:58:05Z'
+updated_date: '2026-11-30T08:05:17Z'
 labels:
   - core
   - finance
@@ -62,4 +62,6 @@ Expected side effect: provenance changes, so AI verdicts may miss the cache once
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_0deaa50304f2, worktree task-72
+Part 1 committed 33e8b04, reviewed: approved, no findings (out-of-Files: generated UI types/fixture/BUILD_INFO, cost.py, stale UI token count from TASK-70 - accepted).
+Part 2: minimal live run (runs/debug_ai.yaml) approved by human, worker runs it; follow-up dispatch ctx_2207a5b39513. Full M6 re-run and fix await the human's ruling.
 <!-- SECTION:NOTES:END -->
