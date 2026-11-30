@@ -1,10 +1,10 @@
 ---
 id: TASK-73
 title: 'M7.1 Campaign contracts: spec, config, population, policies, registry, records'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T09:05:28Z'
-updated_date: '2026-11-30T10:47:49Z'
+updated_date: '2026-11-30T11:10:21Z'
 labels:
   - core
   - contracts
@@ -143,19 +143,19 @@ Out of scope: allocation maths (M7.2), the loop, persistence and CLI (M7.5/M7.6)
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 CampaignConfig/CampaignSpec load from YAML; unknown keys, duplicate stage lenses and bad quota modes raise
-- [ ] #2 EvidenceFloor checks direction and evidence_share separately with numeric reasons; LensGate handles stance, failed, abstained
-- [ ] #3 CampaignRegistry raises ParamsError naming unknown populations/policies or bad params
-- [ ] #4 ToyPopulation gives a deterministic snapshot with a kind stratum attr
-- [ ] #5 core.md Campaigns and Assessment brief updated: cumulative lens stages, stratum attr, registered policies, reject-only review (no refer)
+- [x] #1 CampaignConfig/CampaignSpec load from YAML; unknown keys, duplicate stage lenses and bad quota modes raise
+- [x] #2 EvidenceFloor checks direction and evidence_share separately with numeric reasons; LensGate handles stance, failed, abstained
+- [x] #3 CampaignRegistry raises ParamsError naming unknown populations/policies or bad params
+- [x] #4 ToyPopulation gives a deterministic snapshot with a kind stratum attr
+- [x] #5 core.md Campaigns and Assessment brief updated: cumulative lens stages, stratum attr, registered policies, reject-only review (no refer)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -168,4 +168,6 @@ Worker: dispatch ctx_9a805f74c0d7, worktree task-73 (Orca run run_786c981897fd)
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 lensgraph.campaign package: models (RegisteredRef, Stage, Quotas, Budget, BetaPrior, ReviewRule, CampaignSpec with stage_lenses, PopulationSnapshot with snapshot_hash, records and CampaignResult), Population base, policies (Decision, DossierPolicy, EvidenceFloor, LensGate), CampaignRegistry/default_campaign_registry (ParamsError on unknown names/bad params), CampaignConfig; ToyPopulation (bacterium 5, yeast 4, archaeon 2 by kind attr); core.md Campaigns rewritten (cumulative lens stages, stratum attr, registered policies, reject-only review, no refer). 1372 passed, ruff/pyright clean. Review: 1 round: RunWiring base in lensgraph/config.py shared by RunConfig(RunWiring, RunSpec) and CampaignConfig (config.py approved outside Files; nodes/limits/profile_override stay on CampaignConfig to keep RunConfig field order); Quotas bounds (NonNegativeInt mins, max >= 1, min <= max); Budget cost/wall > 0. All resolved. Worker rulings accepted: m-6 milestone untouched (no refer wording there), CampaignConfig standalone of RunSpec, ParamsError includes pydantic text, reason texts. Verdict: good to land; 3 commits (ecddee4, b4a9954, ad3a6ec), squash on landing. Open: references (gate/acceptance/population) are only resolved against the registry when M7.5 loads a campaign.
+
+Landed 5872240..5872240 on main (squashed).
 <!-- SECTION:FINAL_SUMMARY:END -->
