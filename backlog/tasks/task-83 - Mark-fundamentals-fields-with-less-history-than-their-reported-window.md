@@ -1,10 +1,10 @@
 ---
 id: TASK-83
 title: Mark fundamentals fields with less history than their reported window
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:37:53Z'
-updated_date: '2026-11-30T10:33:09Z'
+updated_date: '2026-11-30T10:34:27Z'
 labels:
   - finance
 dependencies: []
@@ -66,3 +66,12 @@ Ruling (user, 2026-11-30): field_depth on PeriodWindow (fields with fewer period
 
 Worker done 4551df4 (ask timed out; built the approved shape). Round 1 sent (follow-up dispatch ctx_4e2a974389c8): live debug_ai dump check for AC #3, loss_years int round-trip, blank line in metrics.py. test_metrics.py accepted outside Files.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker: field_depth on PeriodWindow (field -> periods used; only Profitability/CapitalReturns fields with a value and fewer periods than the reported window; validated: model fields, 0 <= depth < periods); incremental ROIC never marked (two end points by design). period-window + incremental-roic glossary entries, finance.md and the 3 lens prompts updated. incremental_return nan when invested capital grew by less than MIN_INCREMENTAL_CAPITAL_SHARE (0.10, conventions.py) of its start. pytest 1341 passed, ruff and pyright clean.
+Live check: run 20261130T103358-76f9a1 (dev/Haiku, runs/debug_ai.yaml): AAPL incremental_roic_pretax null (was ~1222%); AAPL field_depth {} everywhere (all fields on 10 periods since TASK-81), so the marker is proven by unit tests only.
+Review: 1 round (live check; loss_years int round-trip; validator blank line). All resolved. test_metrics.py edited outside Files (dump-exclusion set), accepted.
+Verdict: approve. Open points: field_depth not seen firing in a live run; with base invested capital <= 0 any positive change passes the 10% gate.
+<!-- SECTION:FINAL_SUMMARY:END -->
