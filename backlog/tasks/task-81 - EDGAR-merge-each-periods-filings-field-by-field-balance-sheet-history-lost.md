@@ -1,9 +1,10 @@
 ---
 id: TASK-81
 title: 'EDGAR: merge each period''s filings field by field (balance-sheet history lost)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:37:52Z'
+updated_date: '2026-11-30T09:50:17Z'
 labels:
   - finance
 dependencies: []
@@ -53,3 +54,9 @@ Expected side effect: the frames change, so the calcs and AI lenses miss the cac
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_edb97f38e2fe, worktree task-81
+<!-- SECTION:NOTES:END -->
