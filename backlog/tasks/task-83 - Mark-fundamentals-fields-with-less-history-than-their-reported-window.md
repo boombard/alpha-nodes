@@ -4,6 +4,7 @@ title: Mark fundamentals fields with less history than their reported window
 status: To Do
 assignee: []
 created_date: '2026-11-30T09:37:53Z'
+updated_date: '2026-11-30T09:59:58Z'
 labels:
   - finance
 dependencies: []
@@ -22,10 +23,14 @@ TASK-81 fixes AAPL's case, but the mismatch stays wherever fields really differ 
 
 Fix (recommended): add a per-field history marker when a field used fewer periods than the reported window, for example `field_depth: {"roic_pretax_mean": 2, ...}` next to `field_periods`, rendered in the prompt and described in the `period-window` glossary entry with a prompt note ("weigh such fields as thin history"). Alternatives: report the narrowest window, or None any stat with too few periods (`std` already needs 3). Ask before implementing, since it changes the result contracts and the glossary.
 
+**Also in scope: incremental ROIC blow-up.** In the TASK-81 live run (20261130T095623-0949c6) AAPL's `incremental_roic_pretax` was **1222%**. `kernels/fundamentals.py` `incremental_return` divides the change in operating income by the change in invested capital and only returns nan when capital did not grow (change <= 0). Apple's buybacks keep invested capital nearly flat, so a small positive change gives a huge ratio that the AI lens sees as fact. Fix (recommend in the same `ask`): nan when the capital change is below a minimum share of starting capital (a named constant in `conventions.py`, e.g. 10%), documented in the glossary entry for incremental ROIC. Alternative: keep the value and mark it like a thin-history field.
+
 ## Files
 - Modify: `packages/alpha_nodes/src/alpha_nodes/nodes/fundamental_calcs.py` (`_widest` callers), `metrics.py` (result contracts), `glossary/period-window.md`
 - Modify: lens prompts only if they need a line (`prompts/quality_value*.md.j2`, `price_vs_fundamentals.md.j2`)
 - Modify: `documentation/design/finance.md` (fundamentals calcs: reported window)
+- Modify: `packages/alpha_nodes/src/alpha_nodes/kernels/fundamentals.py` (`incremental_return`), `conventions.py` (minimum capital change), the incremental-ROIC glossary entry
+- Test: `packages/alpha_nodes/tests/test_kernels_fundamentals.py`
 - Test: `packages/alpha_nodes/tests/test_fundamental_calcs.py`, `test_glossary_finance.py`, `test_quality_value_lens.py`
 
 ## Steps
@@ -41,6 +46,7 @@ Expected side effect: contracts and prompts change, so the calcs and AI lenses m
 <!-- AC:BEGIN -->
 - [ ] #1 A Profitability or CapitalReturns field computed over fewer periods than the reported window says so in its result and in the prompt
 - [ ] #2 The period-window glossary entry describes the marker
+- [ ] #3 incremental_roic_pretax is not reported (or is marked) when invested capital barely changed, per the ruling; AAPL no longer shows ~1222%
 <!-- AC:END -->
 
 ## Definition of Done

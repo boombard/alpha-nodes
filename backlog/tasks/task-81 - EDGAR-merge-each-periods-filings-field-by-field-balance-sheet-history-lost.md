@@ -4,7 +4,7 @@ title: 'EDGAR: merge each period''s filings field by field (balance-sheet histor
 status: In Review
 assignee: []
 created_date: '2026-11-30T09:37:52Z'
-updated_date: '2026-11-30T09:57:35Z'
+updated_date: '2026-11-30T09:59:58Z'
 labels:
   - finance
 dependencies: []
@@ -59,6 +59,8 @@ Expected side effect: the frames change, so the calcs and AI lenses miss the cac
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_edb97f38e2fe, worktree task-81
+
+Ruling (user, 2026-11-30): a period whose filings use different currencies raises CurrencyMismatch, as a window that spans currencies already did. FX conversion at period-end rates is the possible later fix (needs an FX dataset); not filed yet.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
