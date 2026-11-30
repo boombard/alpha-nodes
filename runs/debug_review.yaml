@@ -1,0 +1,29 @@
+# Minimal live run for debugging the post-panel reviewer (TASK-76): the debug_ai.yaml candidates and
+# panel, plus `finance_reviewer` and a brief. One extra guard-railed call per candidate on the default
+# `dev` profile (about a cent). `lensgraph run` does not load .env itself, so run it through an env
+# file that sets ANTHROPIC_API_KEY and ALPHA_NODES_SEC_USER_AGENT; sources are fetched live, so do
+# not use --offline. To rerun only the review, add --invalidate review.
+#   uv run --env-file .env lensgraph run runs/debug_review.yaml --no-report
+# `show_stances: false` keeps the lens stances out of the reviewer's context (anchoring guard).
+registry: alpha_nodes.registry:build_registry
+candidates:
+  - id: AAPL
+  - id: BP.L
+panel:
+  lenses: [quality_value, price_vs_fundamentals]
+  reviewer: finance_reviewer
+brief:
+  purpose: "Screen listed equities for a long-only private portfolio"
+  horizon: "3-5 years"
+  priorities: ["capital preservation", "balance-sheet resilience", "avoid heavy dilution"]
+  out_of_scope: ["short-term trading signals", "tax considerations"]
+nodes:
+  review:
+    show_stances: false
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    prices: [yfinance]
+    profile: [yfinance]
+    fx: [yfinance]
+    fundamentals: [edgar, yfinance]

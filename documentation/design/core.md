@@ -809,6 +809,10 @@ Decided 2026-11-24 (design only; built in M3, used by campaigns in M7).
     and any `fit` when there is no brief are retried, then the node fails (no fallback). The
     brief goes in the system prompt, the dossier in the user message; `show_stances=False`
     leaves stances out of the rendered dossier.
+  - Citation rule: `DossierReviewer._system_prompt` appends the shared `REVIEW_CITE_RULE` to every
+    reviewer prompt (the review-side counterpart of the AI lenses' `CITE_RULE`). It says to cite
+    ids without the heading's brackets, keep the literal brackets of the claim index, copy ids
+    exactly as listed and never invent sub-ids. Templates must not restate it.
   - Its memo key is the dossier hash plus the brief hash. Dossiers carry no `run_id`, so reviews
     rerun only when either changes.
 - **Caching:** anything the brief is rendered into must include the brief's hash in its memo key

@@ -425,6 +425,20 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
 - **Output**: stance on whether fundamentals support the price. Flags such as
   `price_up_fundamentals_down` (warn) and `derating_despite_improvement` (info).
 
+### Post-panel reviewer (`finance_reviewer`)
+
+- A `DossierReviewer` subclass (`alpha_nodes.review.FinanceReviewer`, prompt `prompts/reviewer.md.j2`)
+  for candidates the campaign has already accepted. In M7 its flags can only reject; there is no refer.
+- The prompt asks for a summary, `fit` points per brief priority and `gaps` for priorities the
+  dossier cannot speak to, judged from the cited claims and flags only. It never restates or
+  re-scores the stances, and it names no investors or sources. `brief_conflict` is raised only when a
+  cited claim or flag clearly contradicts a stated priority; `evidence_gap` marks a priority the
+  dossier can't speak to. No finance-specific flag codes are added.
+- The M7 campaign brief (`runs/debug_review.yaml` uses it): purpose "Screen listed equities for a
+  long-only private portfolio", horizon 3-5 years, priorities capital preservation, balance-sheet
+  resilience and avoid heavy dilution; out of scope short-term trading signals and tax
+  considerations. `nodes.review.show_stances: false` keeps lens stances out of the review.
+
 ### Fundamentals: datasets, providers and pinned conventions (Claude's call, M6 plan 2026-11-25)
 
 **Dataset shapes.**

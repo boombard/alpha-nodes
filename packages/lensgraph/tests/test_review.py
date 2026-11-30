@@ -1,5 +1,6 @@
 """DossierReviewer: citables, guard rails, brief handling, caching and panel wiring."""
 
+import re
 from typing import Any
 
 import pytest
@@ -10,7 +11,7 @@ from lensgraph.llm import LLMProfile, ProfileRegistry
 from lensgraph.node import NodeContext
 from lensgraph.panel import panel_registry
 from lensgraph.plan import NodeKey
-from lensgraph.review import render_review_context, review_citables
+from lensgraph.review import REVIEW_CITE_RULE, render_review_context, review_citables
 from lensgraph.types import CandidateRef
 from lensgraph.verdict import Claim, Flag, LensVerdict, Provenance
 from pydantic_ai.exceptions import UnexpectedModelBehavior
@@ -215,3 +216,16 @@ def test_panel_reviewer_must_be_a_dossier_reviewer():
     panel = Panel(lenses=["growth_lens", "safety_lens"], reviewer="growth_lens")
     with pytest.raises(GraphError, match="growth_lens.*GrowthLens"):
         panel_registry(panel, build_registry())
+
+
+def test_review_cite_rule_in_system_prompt():
+    system = ToyReviewer(brief=BRIEF)._system_prompt()
+    assert system.endswith(REVIEW_CITE_RULE)
+    for needle in ("verdict.<lens>", "claim[<i>]", "flag.<lens>.<code>", "never invent"):
+        assert needle in REVIEW_CITE_RULE
+
+
+def test_review_context_shows_ids_as_cited(dossier):
+    """Each block heading is `### [id]`, with the id exactly as `review_citables` lists it."""
+    headings = set(re.findall(r"^### \[(.+)\]$", render_review_context(dossier), flags=re.MULTILINE))
+    assert headings == review_citables(dossier)

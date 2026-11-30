@@ -24,11 +24,12 @@ from alpha_nodes.nodes.price_calcs import (
     Volatility,
 )
 from alpha_nodes.nodes.valuation_calcs import Valuation, ValuationChange
+from alpha_nodes.review import FinanceReviewer
 
 
 def build_registry() -> NodeRegistry:
     """A registry of the finance nodes: fetch (`prices`, `profile`, `fx`, `fundamentals`, `news`), the price,
-    fundamentals and valuation calcs, `recent_news`, and the three v1 lenses.
+    fundamentals and valuation calcs, `recent_news`, the three v1 lenses and the `finance_reviewer`.
 
     See documentation/design/finance.md (v1 lenses; Fundamentals).
     """
@@ -39,7 +40,7 @@ def build_registry() -> NodeRegistry:
         PriceBehaviour,
         Fundamentals, News, AnnualFundamentals, Profitability, BalanceSheet, CashGeneration,
         FundamentalTrend, Valuation, ValuationChange, CapitalReturns, RecentNews,
-        QualityValue, PriceVsFundamentals,
+        QualityValue, PriceVsFundamentals, FinanceReviewer,
     ):  # fmt: skip
         registry.register(node)
     return registry

@@ -19,6 +19,17 @@ from .hashing import content_hash
 from .node import Node, NodeContext
 from .verdict import AssessmentBrief, Dossier, DossierReview, Flag, Provenance, ReviewPoint
 
+# Appended to every reviewer system prompt; templates must not restate it. The review-side
+# counterpart of `ai.CITE_RULE` (see documentation/design/core.md, Assessment brief).
+REVIEW_CITE_RULE = (
+    "Citations: each piece of evidence has a heading `### [id]`. Cite the id inside the brackets, "
+    "without the brackets (e.g. verdict.growth, not [verdict.growth]). The ids have three forms: "
+    "`verdict.<lens>`, `verdict.<lens>.claim[<i>]` (the brackets around the claim index are part "
+    "of the id, so keep them) and `flag.<lens>.<code>`. Copy an id exactly as listed in the "
+    "context and never invent or extend one, for example by adding a sub-id or a `.field` suffix. "
+    "Every point and flag needs at least one citation."
+)
+
 
 class ReviewOut(BaseModel):
     """The LLM-facing answer schema of the reviewer: a `DossierReview` minus provenance."""
@@ -125,7 +136,8 @@ class DossierReviewer(Node):
 
     def _system_prompt(self) -> str:
         template = _JINJA.from_string(self.prompt.read_text())
-        return template.render(brief=self.brief, flag_codes=sorted(self.flag_codes))
+        prompt = template.render(brief=self.brief, flag_codes=sorted(self.flag_codes))
+        return f"{prompt.rstrip()}\n\n{REVIEW_CITE_RULE}"
 
     def _guard_rail(self, out: ReviewOut, citables: frozenset[str]) -> ReviewOut:
         """Raise `ModelRetry` with a precise message when the answer is unusable."""
