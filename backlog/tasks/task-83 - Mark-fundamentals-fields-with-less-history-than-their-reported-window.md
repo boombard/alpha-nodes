@@ -1,10 +1,10 @@
 ---
 id: TASK-83
 title: Mark fundamentals fields with less history than their reported window
-status: In Review
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:37:53Z'
-updated_date: '2026-11-30T10:34:27Z'
+updated_date: '2026-11-30T10:35:04Z'
 labels:
   - finance
 dependencies: []
@@ -65,6 +65,8 @@ Worker: dispatch ctx_69171b3c5e55, worktree task-83
 Ruling (user, 2026-11-30): field_depth on PeriodWindow (fields with fewer periods than the reported window; prompt line 'weigh as thin history'); incremental_return nan below MIN_INCREMENTAL_CAPITAL_SHARE=0.10 of starting capital. conventions.py and glossary/incremental-roic.md approved outside Files. Live debug_ai dump check approved (dev/Haiku).
 
 Worker done 4551df4 (ask timed out; built the approved shape). Round 1 sent (follow-up dispatch ctx_4e2a974389c8): live debug_ai dump check for AC #3, loss_years int round-trip, blank line in metrics.py. test_metrics.py accepted outside Files.
+
+Ruling (user): incremental_return also nan when capital_start <= 0 (round 2 sent); incremental ROIC never in field_depth and unit-test-only marker check accepted.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
