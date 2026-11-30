@@ -4,7 +4,7 @@ title: Share counts on one split basis (AAPL share_count_cagr +12%/yr)
 status: In Progress
 assignee: []
 created_date: '2026-11-30T09:37:52Z'
-updated_date: '2026-11-30T10:03:17Z'
+updated_date: '2026-11-30T10:06:54Z'
 labels:
   - finance
 dependencies:
@@ -60,4 +60,6 @@ Depends on TASK-81 (same function, `annual_periods`).
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_e971d6b23c64, worktree task-82
+
+Ruling (user, 2026-11-30): option 1 (infer splits from restated filings, rescale per filing before the TASK-81 merge) + option 3 guard; split-factor check moved from yfinance history.py into a provider-neutral kernel (Files widened: providers/yfinance/history.py, kernel module + tests); reverse splits handled. Live dump check pre-approved.
 <!-- SECTION:NOTES:END -->
