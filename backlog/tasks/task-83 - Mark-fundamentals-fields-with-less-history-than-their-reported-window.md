@@ -1,10 +1,10 @@
 ---
 id: TASK-83
 title: Mark fundamentals fields with less history than their reported window
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:37:53Z'
-updated_date: '2026-11-30T09:59:58Z'
+updated_date: '2026-11-30T10:24:19Z'
 labels:
   - finance
 dependencies: []
@@ -56,3 +56,9 @@ Expected side effect: contracts and prompts change, so the calcs and AI lenses m
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_69171b3c5e55, worktree task-83
+<!-- SECTION:NOTES:END -->
