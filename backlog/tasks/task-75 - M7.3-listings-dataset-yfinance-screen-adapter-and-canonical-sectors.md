@@ -1,10 +1,10 @@
 ---
 id: TASK-75
 title: M7.3 listings dataset, yfinance screen adapter and canonical sectors
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T09:05:30Z'
-updated_date: '2026-11-30T10:52:16Z'
+updated_date: '2026-11-30T11:11:37Z'
 labels:
   - finance
 milestone: m-6
@@ -94,19 +94,19 @@ Out of scope: USD filters, sector, de-duplication and the population (M7.7); oth
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 LISTINGS dataset (entity = region) is registered; screen fixtures for gb and ch recorded once and replayed
-- [ ] #2 Screen paginates to the reported total; a failed page or short count is an error, never a partial ok
-- [ ] #3 Listings are cached through the source store (second get makes no provider call)
-- [ ] #4 finance.md records the live screen findings (mcap filter currency, page size, caps, region sizes)
-- [ ] #5 Profile sector is a canonical SECTORS name mapped in the yfinance adapter; unmapped names are null with a reason; listings entity is an ISO country code
+- [x] #1 LISTINGS dataset (entity = region) is registered; screen fixtures for gb and ch recorded once and replayed
+- [x] #2 Screen paginates to the reported total; a failed page or short count is an error, never a partial ok
+- [x] #3 Listings are cached through the source store (second get makes no provider call)
+- [x] #4 finance.md records the live screen findings (mcap filter currency, page size, caps, region sizes)
+- [x] #5 Profile sector is a canonical SECTORS name mapped in the yfinance adapter; unmapped names are null with a reason; listings entity is an ISO country code
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -119,4 +119,6 @@ Worker: dispatch ctx_3b4b5f6d0304, worktree task-75 (Orca run run_786c981897fd)
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 listings dataset (ListingSchema, LISTINGS: entity = ISO alpha-2 region, key symbol, TTL 7d) and yfinance screen (providers/yfinance/screen.py: YAHOO_REGION explicit map, paginated fetch_screen 250/page sorted by ticker, all-or-nothing with ScreenError on short count, normalise_listings with injected mic); canonical SECTORS (alpha_nodes/sectors.py), YAHOO_SECTORS map in the profile adapter, unmapped -> null + unmapped_sector:<raw>, ProfileSchema.sector isin SECTORS; PROFILE_NORMALISER_VERSION 2 -> stored profiles need renormalise after landing. Live recording 2026-11-30 (gb 5,795, ch 601): intradaymarketcap filters in quote currency (minor unit for GBp), page size 250, no cap; no server-side floor. Recorder: record_yfinance_fixtures.py --screen gb ch. 1374 passed, ruff/pyright clean. Review: 1 round (recorder screen mode, mic param instead of lazy import), resolved. Accepted outside Files: test_datasets.py, test_yf_provider.py, test_glossary_finance.py (dataset set), record_yfinance_fixtures.py. Verdict: good to land; 2 commits (716d83d, 11929cd), squash on landing. Open: gb .XC (1,415) / .IL (917) / .AQ (47) rows are rejected as unknown_exchange_suffix (ruling pending); 1 MB gb fixture.
+
+Landed 9da04f1..9da04f1 on main (squashed). Stored profiles still need renormalise (normaliser v2).
 <!-- SECTION:FINAL_SUMMARY:END -->
