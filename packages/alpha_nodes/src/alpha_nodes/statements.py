@@ -52,12 +52,12 @@ def annual_periods(
     column the latest filing with a non-null value wins (a null filing date counts as the oldest),
     so a restatement beats the original but a later filing that omits a field (a 10-K whose
     balance sheet no longer shows an old year) does not erase it. `filed_at` is the latest
-    contributing filing. Then the last `max_periods` periods in ascending order.
-    `suspect` is true if any merged filing has `quality == "suspect"` (False without a quality column). An empty input gives an
-    empty frame with the schema's columns.
+    filing merged into the period. Then the last `max_periods` periods in ascending order.
+    `suspect` is true if any filing merged into the period has `quality == "suspect"` (False
+    without a quality column). An empty input gives an empty frame with the schema's columns.
 
     Raises:
-        CurrencyMismatch: when the kept periods are in different currencies.
+        CurrencyMismatch: when any filing merged into the kept periods differs in currency.
     """
     schema_columns = AnnualFundamentalsSchema.to_schema().columns
     columns = list(schema_columns)
@@ -67,13 +67,16 @@ def annual_periods(
     quality = rows["quality"] if "quality" in rows else pd.Series("ok", index=rows.index)
     rows = rows.assign(suspect=(quality == "suspect").astype(bool))
     rows = rows.sort_values(["period_end", "filed_at"], kind="stable", na_position="first")
+    sorted_filings = rows
     grouped = rows.groupby("period_end", sort=True)
     # `last` takes, per column, the latest non-null value: a later filing never erases an earlier field
     merged = grouped.last()
     merged["suspect"] = grouped["suspect"].any()
     rows = merged.reset_index().tail(max_periods)
     if len(rows):
-        require_same_currency(*rows["currency"])
+        # every merged filing counts, not just the merged row: a field may come from an older filing
+        kept = rows["period_end"]
+        require_same_currency(*sorted_filings[sorted_filings["period_end"].isin(kept)]["currency"])
     out = rows.reindex(columns=columns).reset_index(drop=True)
     # an empty frame has no values to infer dtypes from: take the schema's, so the node output still validates
     if out.empty:

@@ -378,8 +378,9 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
   queries see exactly what was filed by then. The adapter `annual_periods` then merges, per
   `period_end`, the filings known on the date asked about field by field: per column the latest
   filing with a non-null value wins (restatements win once filed; a later 10-K that no longer
-  shows an old year's balance sheet does not erase it). `filed_at` is the latest contributing
-  filing and `suspect` is true if any contributing filing was suspect.
+  shows an old year's balance sheet does not erase it). `filed_at` is the latest filing merged
+  into the period and `suspect` is true if any filing merged into the period was suspect; a mix of
+  currencies among them raises `CurrencyMismatch`.
 - yfinance has no filing dates: `filed_at` is null, `known_at` = first seen, `pit_reliable=false`.
   Periods Yahoo drops later stay in the store (facts are append-only), so a UK name's history
   slowly grows from the ~4 years Yahoo serves.

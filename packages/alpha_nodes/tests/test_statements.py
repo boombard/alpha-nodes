@@ -84,6 +84,15 @@ def test_suspect_if_any_contributing_filing_suspect(fundamentals_rows: Rows) -> 
     assert annual_periods(frame, date(2023, 6, 1))["suspect"].tolist() == [True]
 
 
+def test_field_merge_rejects_mixed_currency_within_period(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(
+        {"period_end": "2022-12-31", "filed_at": "2023-03-01", "currency": "GBP", "total_debt": 50.0},
+        {"period_end": "2022-12-31", "filed_at": "2024-03-01", "currency": "USD", "revenue": 1.0},
+    )
+    with pytest.raises(CurrencyMismatch):
+        annual_periods(frame, date(2025, 1, 1))
+
+
 def test_annual_periods_treats_null_filed_at_as_oldest(fundamentals_rows: Rows) -> None:
     frame = fundamentals_rows(
         {"period_end": "2022-12-31", "revenue": 1.0},
