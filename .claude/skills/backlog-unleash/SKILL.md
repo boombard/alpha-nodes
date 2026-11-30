@@ -31,7 +31,7 @@ and stop.
 `In Progress`, `In Review` or `Done` tasks yet, the previous milestone's demo
 gate must be signed off first. Ask about it explicitly at the confirmation step.
 - **Workers:** `--agent claude --model sonnet`,
-`--worktree new-child --name task-<n>`, `--keep-open` so the human can chat
+`--worktree new-child --name task-<n> --base-branch main`, `--keep-open` so the human can chat
 with them. Each worker follows [worker.md](worker.md).
 - **The coordinator owns `backlog/`.** Workers never edit it. All status
 changes, notes and summaries are written by you on `main` and committed
@@ -105,7 +105,9 @@ until it's approved.
 2. For each approved task, create an Orca task that mirrors its backlog dependencies:
  `task-create --environment local --run <run> --task-title "TASK-<n> <title>" --spec-file <spec> --deps '<json ids of Orca tasks for its deps in this Run, else []>'`.
 3. Start the workers together, as the orchestration guide's parallel-start form shows:
- `worker-start --environment local --task <orca task> --worktree new-child --name task-<n> --agent claude --model sonnet --keep-open`.
+ `worker-start --environment local --task <orca task> --worktree new-child --name task-<n> --base-branch main --agent claude --model sonnet --keep-open`.
+ Always pass `--base-branch main`: without it Orca bases the worktree on `origin/main`, which lags
+ the unpushed local `main`, so the worker would miss everything landed since the last push.
 4. Only for a worker whose `worker-start` succeeded:
    - `BL task edit <n> -s "In Progress"`
    - `BL task edit <n> --notes "Worker: dispatch <id>, worktree task-<n>"`
@@ -198,5 +200,6 @@ or run `/backlog-converge <ids>` to land approved ones."
 | Re-reviewing the whole diff every round                        | Review only the delta since the last round, against the open findings.                        |
 | Trusting the ready-set subagent when no confirm table is shown | Verify each user-named id with `BL task <id> --plain`.                                        |
 | Letting a subagent change anything                             | The ready-set and check subagents are read-only.                                              |
+| Omitting `--base-branch main` on `worker-start`                 | The worktree is cut from `origin/main` and misses unpushed landings; converge then hits avoidable conflicts. |
 | Setting `In Progress` before `worker-start` succeeds           | Status follows a successful start only.                                                       |
 | Leaving `backlog/` edits uncommitted on `main`                 | Commit them immediately. Converge needs a clean `main`.                                       |
