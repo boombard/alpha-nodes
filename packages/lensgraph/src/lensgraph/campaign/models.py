@@ -1,0 +1,233 @@
+"""Campaign contracts: spec, population snapshot and result records.
+
+See documentation/design/core.md, Campaigns. These are pure data; allocation maths and the loop
+live elsewhere (M7.2, M7.5).
+"""
+
+from typing import Any, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
+
+from ..hashing import content_hash
+from ..types import CandidateRef
+
+
+class _Model(BaseModel):
+    """Base for campaign models: immutable and strict about unknown fields."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class RegisteredRef(_Model):
+    """A by-name reference to a registered class plus its params (a population or a policy)."""
+
+    name: str
+    params: dict[str, Any] = {}
+
+
+class Stage(_Model):
+    """One cumulative lens set and the optional gate that reads the partial dossier after it.
+
+    Args:
+        lenses: lenses newly added at this stage; stage k runs the lenses of stages 0..k.
+        gate: policy deciding early rejection; None means the stage never rejects.
+    """
+
+    lenses: list[str] = Field(min_length=1)
+    gate: RegisteredRef | None = None
+
+
+class Quotas(_Model):
+    """How many accepted candidates the campaign wants, in total and per stratum.
+
+    Args:
+        total_min: target number of accepted candidates.
+        mode: how the total splits over strata.
+        per_stratum_min: stratum -> target; required for `explicit`, forbidden otherwise.
+        per_stratum_max: optional cap on accepted candidates per stratum.
+    """
+
+    total_min: int = Field(ge=1)
+    mode: Literal["equal", "proportional", "explicit"] = "equal"
+    per_stratum_min: dict[str, NonNegativeInt] = {}
+    per_stratum_max: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def _check_mode(self) -> Self:
+        if self.mode == "explicit" and not self.per_stratum_min:
+            raise ValueError("mode 'explicit' requires per_stratum_min")
+        if self.mode != "explicit" and self.per_stratum_min:
+            raise ValueError("per_stratum_min is only allowed with mode 'explicit'")
+        cap = self.per_stratum_max
+        if cap is not None and any(v > cap for v in self.per_stratum_min.values()):
+            raise ValueError(f"per_stratum_min exceeds per_stratum_max ({cap})")
+        return self
+
+
+class Budget(_Model):
+    """Hard limits on a campaign; the first one reached stops it."""
+
+    max_evaluated: int = Field(ge=1)
+    max_llm_cost_usd: float | None = Field(default=None, gt=0)
+    max_wall_s: float | None = Field(default=None, gt=0)
+
+
+class BetaPrior(_Model):
+    """Beta prior over a stratum's pass rate; updated by observed pass/fail."""
+
+    alpha: float = Field(default=1.0, gt=0)
+    beta: float = Field(default=1.0, gt=0)
+
+
+class ReviewRule(_Model):
+    """How post-panel review flags act: data only here, applied by the loop (M7.5).
+
+    Args:
+        reviewer: registered `DossierReviewer` class name.
+        reject_on_flags: review flag codes that turn an acceptance into a reject.
+    """
+
+    reviewer: str
+    reject_on_flags: list[str] = Field(min_length=1)
+
+
+class CampaignSpec(_Model):
+    """The whole campaign definition; see documentation/design/core.md, Campaigns.
+
+    Args:
+        strata: name of the `CandidateRef.attrs` key the population fills with the stratum.
+        stages: cumulative lens stages; the last stage's dossier goes to `acceptance`.
+        acceptance: registered dossier policy deciding acceptance.
+        review: optional reject-only post-acceptance review.
+        seed: seeds draws, so a campaign is reproducible.
+    """
+
+    population: RegisteredRef
+    strata: str
+    quotas: Quotas
+    stages: list[Stage] = Field(min_length=1)
+    acceptance: RegisteredRef
+    review: ReviewRule | None = None
+    budget: Budget
+    batch_size: int = Field(default=20, ge=1)
+    seed: int
+    prior: BetaPrior = BetaPrior()
+
+    @model_validator(mode="after")
+    def _lenses_unique(self) -> Self:
+        seen: set[str] = set()
+        for stage in self.stages:
+            for lens in stage.lenses:
+                if lens in seen:
+                    raise ValueError(f"lens {lens!r} appears in more than one stage")
+                seen.add(lens)
+        return self
+
+    def stage_lenses(self, k: int) -> list[str]:
+        """Cumulative lenses of stages 0..k, in stage order."""
+        return [lens for stage in self.stages[: k + 1] for lens in stage.lenses]
+
+
+class Exclusion(_Model):
+    """A population member left out of the snapshot, with the reason (e.g. missing stratum attr)."""
+
+    id: str
+    reason: str
+
+
+class PopulationSnapshot(_Model):
+    """The frozen candidate pool a campaign draws from; its hash is recorded in the result."""
+
+    members: list[CandidateRef]
+    excluded: list[Exclusion] = []
+
+    @model_validator(mode="after")
+    def _unique_sorted(self) -> Self:
+        ids = [m.id for m in self.members]
+        if len(set(ids)) != len(ids):
+            raise ValueError("snapshot member ids must be unique")
+        if ids != sorted(ids):
+            raise ValueError("snapshot members must be sorted by id")
+        return self
+
+    def snapshot_hash(self) -> str:
+        """Content hash of the snapshot (members and exclusions)."""
+        return content_hash(self.model_dump(mode="json"))
+
+
+Outcome = Literal["pass", "reject"]
+"""A gate, acceptance or review decision; there is no "refer" outcome."""
+
+StopReason = Literal[
+    "quotas_met", "budget_evaluated", "budget_cost", "budget_wall_time", "exhausted", "cost_unknown"
+]
+"""Why a campaign stopped."""
+
+
+class DrawRecord(_Model):
+    """One candidate drawn into a batch."""
+
+    batch: int
+    stratum: str
+    candidate: str
+
+
+class CandidateDecision(_Model):
+    """One gate/acceptance/review decision about a candidate.
+
+    Args:
+        stage: "stage[<k>]", "acceptance" or "review".
+        rule: name of the policy (or review flag) that decided.
+        run_id: the per-candidate run that produced the dossier decided on.
+    """
+
+    candidate: str
+    stratum: str
+    batch: int
+    stage: str
+    outcome: Outcome
+    rule: str
+    reason: str
+    run_id: str
+
+
+class StratumStats(_Model):
+    """Per-stratum campaign statistics.
+
+    Args:
+        rejected_at: stage label -> count of rejections.
+        pass_rate: posterior mean under the campaign's prior.
+    """
+
+    stratum: str
+    target: int
+    available: int
+    drawn: int
+    rejected_at: dict[str, int] = {}
+    accepted: int
+    pass_rate: float
+
+
+class Shortfall(_Model):
+    """A stratum that did not reach its target; quotas are never relaxed silently."""
+
+    stratum: str
+    target: int
+    accepted: int
+    reason: Literal["exhausted", "stopped"]
+
+
+class CampaignResult(_Model):
+    """Everything a campaign produced: accepted set, stats, shortfall, and the audit trail."""
+
+    campaign_id: str
+    snapshot_hash: str
+    stop_reason: StopReason
+    accepted: list[CandidateRef]
+    strata: list[StratumStats]
+    shortfall: list[Shortfall]
+    draws: list[DrawRecord]
+    decisions: list[CandidateDecision]
+    run_ids: list[str]
+    evaluated: int
+    llm_cost_usd: float

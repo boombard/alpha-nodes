@@ -45,8 +45,8 @@ class ReportOptions(BaseModel):
     max_rows: int = 200
 
 
-class RunConfig(RunSpec):
-    """A `RunSpec` plus the wiring needed to run it from a file: registry, services, brief, report.
+class RunWiring(BaseModel):
+    """The file-level wiring shared by `RunConfig` and `CampaignConfig`: registry, services, brief, report.
 
     Args:
         registry: "module:attr" of a `NodeRegistry` or a zero-arg factory returning one.
@@ -55,11 +55,16 @@ class RunConfig(RunSpec):
             service (see documentation/design/core.md, Run configuration).
     """
 
+    model_config = ConfigDict(extra="forbid")
     registry: str
     services: str | None = None
     brief: AssessmentBrief | None = None
     report: ReportOptions = ReportOptions()
     sources: SourcesConfig | None = None
+
+
+class RunConfig(RunWiring, RunSpec):
+    """A `RunSpec` plus the `RunWiring` needed to run it from a file (wiring fields come last in YAML order)."""
 
     @classmethod
     def from_yaml(cls, path: Path) -> "RunConfig":

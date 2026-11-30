@@ -905,20 +905,42 @@ reading **the same data contract**.
 ## Campaigns
 
 A generic outer loop around the per-candidate graph. It is the first "downstream,
-cross-candidate" consumer of dossiers.
+cross-candidate" consumer of dossiers. The contracts live in `lensgraph.campaign` (M7.1); the
+allocation maths and the loop come in later M7 tasks.
 
 ```python
 class CampaignSpec(BaseModel):
-    population: str                      # registered Population source name + filters
-    strata: str                          # registered stratum key (e.g. "sector")
-    quotas: Quotas                       # total target, per-stratum min (and optional max),
-                                         # mode: equal | proportional | explicit
-    acceptance: str                      # registered policy over a (possibly partial) dossier
-    stages: list[Stage]                  # each: target nodes + gate policy (early reject)
+    population: RegisteredRef            # registered Population class + params (filters live here)
+    strata: str                          # a CandidateRef.attrs key the population fills
+    quotas: Quotas                       # total_min, mode: equal | proportional | explicit,
+                                         # per_stratum_min (explicit only), per_stratum_max
+    stages: list[Stage]                  # cumulative lens sets, each with an optional gate policy
+    acceptance: RegisteredRef            # registered DossierPolicy over the last stage's dossier
+    review: ReviewRule | None            # reject-only post-acceptance review (reviewer + flag codes)
     budget: Budget                       # max candidates evaluated, max LLM cost, max wall time
     batch_size: int
     seed: int
+    prior: BetaPrior                     # Beta(alpha, beta) prior on each stratum's pass rate
 ```
+
+- **Stratum = a candidate attr.** `strata` names a `CandidateRef.attrs` key. The population fills
+  it; members without it are excluded at snapshot time, with a reason in
+  `PopulationSnapshot.excluded`. There is no stratum-key registry.
+- **A stage is a cumulative lens set.** Stage k runs the panel over the lenses of stages 0..k
+  (`CampaignSpec.stage_lenses(k)`; earlier lenses are cache hits) and its gate reads that partial
+  dossier. A lens may appear in only one stage. The last stage's dossier goes to acceptance.
+  There are no non-lens stages: population filters run in the snapshot.
+- **Policies are registered pydantic classes with params** (`RegisteredRef(name, params)`):
+  populations (`Population`) and dossier policies (`DossierPolicy`, used for gates and
+  acceptance). `CampaignRegistry` resolves them; an unknown name or a bad param raises
+  `ParamsError` when the campaign loads, so typos never pass silently. Two generic built-ins
+  ship in `default_campaign_registry()`: `EvidenceFloor` (floors on `direction` and
+  `evidence_share`, plus rejecting flags) and `LensGate` (reject on one lens's low stance,
+  failure or abstention).
+- **`CampaignConfig`** is the YAML file: the `RunWiring` it shares with `RunConfig` (`registry`,
+  `services`, `sources`, `brief`, `report`), `nodes`, `limits`, `profile_override`, an optional
+  `campaign_registry` ("module:attr"; default registry otherwise) and the `campaign:` spec.
+  Unknown keys are rejected.
 
 Loop:
 1. Snapshot the population (store the snapshot hash).
@@ -927,20 +949,21 @@ Loop:
      deficit ÷ estimated pass rate (Beta prior, updated by observed pass/fail per stratum),
      capped by remaining budget
    - draw seeded samples without replacement
-   - run stage 1 targets → gate → survivors to stage 2 → … → acceptance
+   - run stage 0's lenses → its gate → survivors run stage 1's added lenses → … → acceptance
    - record every draw and decision
 3. Stop when quotas are met, the budget is exhausted, or all deficit strata are exhausted.
-4. Output: accepted set, all dossiers, per-stratum stats (drawn / rejected at which stage /
-   accepted / pass rate), and a **shortfall report**. Quotas are never relaxed silently.
-   Optional explicit relaxation policies (e.g. borrow from other strata) are opt-in.
+4. Output (`CampaignResult`): accepted set, per-stratum stats (drawn / rejected at which stage /
+   accepted / pass rate), every draw and decision, the run ids, and a **shortfall report**.
+   Quotas are never relaxed silently. Optional explicit relaxation policies (e.g. borrow from
+   other strata) are opt-in.
 
 **Acceptance is deterministic; review only demotes** (decided 2026-11-24). The acceptance
 policy decides. The post-panel reviewer (see Assessment brief and post-panel review) runs only
-on candidates that already passed it, and its flags can turn an acceptance into **reject** or
-**refer** (a "needs human review" outcome), never the reverse. Quotas count only accepted
-candidates. Per-stratum stats add "rejected by review" and "referred", with reasons, and the
-shortfall report lists referrals. Vetoed and referred candidates keep their dossiers, so
-backtests can check whether review vetoes predict anything.
+on candidates that already passed it, and its flags can turn an acceptance into **reject**
+(`ReviewRule.reject_on_flags`), never the reverse. Outcomes are `pass` or `reject` only: there
+is no "refer" / "needs human review" outcome (it may come later). Quotas count only accepted
+candidates. Per-stratum stats record "rejected by review" with reasons. Rejected candidates keep
+their dossiers, so backtests can check whether review rejections predict anything.
 
 Memoization makes re-running a campaign with changed quotas cheap: previously evaluated
 candidates are cache hits.

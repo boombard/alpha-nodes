@@ -1,6 +1,18 @@
 """lensgraph: generic candidates x lenses -> dossiers core (no domain concepts)."""
 
 from .aggregate import Aggregator, ShrunkMeanAggregator, VetoAggregator
+from .campaign import (
+    CampaignConfig,
+    CampaignRegistry,
+    CampaignResult,
+    CampaignSpec,
+    DossierPolicy,
+    EvidenceFloor,
+    LensGate,
+    Population,
+    PopulationSnapshot,
+    default_campaign_registry,
+)
 from .charts import LineChart
 from .citations import citable_ids
 from .config import ReportOptions, RunConfig, Settings, load_object
@@ -70,6 +82,10 @@ __all__ = [
     "Aggregator",
     "AssessmentBrief",
     "CalcNode",
+    "CampaignConfig",
+    "CampaignRegistry",
+    "CampaignResult",
+    "CampaignSpec",
     "CandidateRef",
     "Claim",
     "Clock",
@@ -79,9 +95,11 @@ __all__ = [
     "DateInterval",
     "DepthRequirement",
     "Dossier",
+    "DossierPolicy",
     "DossierRecord",
     "DossierReview",
     "DossierReviewer",
+    "EvidenceFloor",
     "FakeClock",
     "FetchNode",
     "Flag",
@@ -89,12 +107,15 @@ __all__ = [
     "IntervalSet",
     "LLMCall",
     "LensAssessment",
+    "LensGate",
     "LensNode",
     "LensVerdict",
     "LineChart",
     "Node",
     "NodeRegistry",
     "Panel",
+    "Population",
+    "PopulationSnapshot",
     "Provenance",
     "Provider",
     "ProviderContext",
@@ -121,6 +142,7 @@ __all__ = [
     "build_run_view",
     "build_source_store",
     "citable_ids",
+    "default_campaign_registry",
     "dossiers",
     "format_value",
     "input_sufficiency",
