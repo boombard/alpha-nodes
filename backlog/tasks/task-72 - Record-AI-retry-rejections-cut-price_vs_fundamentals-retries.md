@@ -4,7 +4,7 @@ title: Record AI retry rejections; cut price_vs_fundamentals retries
 status: In Review
 assignee: []
 created_date: '2026-11-30T07:43:00Z'
-updated_date: '2026-11-30T08:18:58Z'
+updated_date: '2026-11-30T08:21:17Z'
 labels:
   - core
   - finance
@@ -75,12 +75,14 @@ Human ruling: fix direction nit (description on Claim.direction), then full M6 r
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker (Sonnet, worktree task-72, branch boom/task-72, 3 commits):
+Worker (Sonnet, worktree task-72, branch boom/task-72, 4 commits):
 - 33e8b04 feat(lensgraph): record AI retry rejections: Provenance.rejections + llm_calls.rejections_json (old indexes get the column on open; portable ALTER ... ADD COLUMN IF NOT EXISTS). Each text cut to 300 chars.
 - 8338f3d fix(lensgraph): one shared CITE_RULE in AINode._system_prompt (duplicated line removed from the 3 lens templates; test guards it), bracket hint in the guard rail.
-- 1ef43df fix(lensgraph): CITE_RULE adds no-suffix and direction (+1/-1, never 0) rules; direction description in the output schema; hint generalised to longest valid dotted prefix. Ids still exact-match.
+- 1ef43df fix(lensgraph): CITE_RULE adds no-suffix and direction (+1/-1, never 0) rules; hint generalised to longest valid dotted prefix. Ids still exact-match.
+- 8191d0e refactor(lensgraph): DIRECTION_DESCRIPTION on Claim.direction (verdict.py), not restated in assessment_schema.
 Checks: pytest 1303 passed, ruff and pyright clean, UI tests 60 passed.
-Diagnosis: claim-bounds guess wrong. Debug run 20261130T080602-23fbc6: bracketed ids (headings ### [id] + ambiguous prompt line). Full M6 20261130T081155-9bb1d1 after round 1: pvf 1.87, qv 1.53; causes invented sub-ids (x.field) and direction 0. 6-ticker check 20261130T081633-44be85 after round 2 (AAPL MSFT JNJ HSBA.L BOOT.L NOVO-B.CO, both AI lenses, 0.021 USD): pvf 2.17->1.17, qv 2.00->1.17 paired vs 9bb1d1; 2 rejections left (column suffix on annual_fundamentals).
-Review: 3 rounds (part 1, round 1, round 2), all approved, no open findings. Out-of-Files accepted: cost.py, generated UI types/toy fixture/BUILD_INFO, candidate.test.tsx token count (\d+), quality_value_buffett_persona.md.j2, test_glossary_finance.py.
-Open: AC #4 (pvf < 1.5) unconfirmed on a full run (6-ticker evidence only). Nit: assessment_schema restates Claim.direction's Literal type to attach the description. AI verdicts miss the cache once (prompt + code changed).
+Diagnosis: the claim-bounds guess was wrong. Causes were bracketed ids (headings ### [id] + an ambiguous prompt line), invented sub-ids (x.field) and direction 0.
+Result, full M6 run 20261130T082037-7053fd: pvf 1.13 attempts (was 2.0 in 5fdd3a, 1.87 in 9bb1d1), qv 1.00 (was 1.5); cost pvf 0.024 USD (was 0.042), qv 0.024 (was 0.038). AC #3 and #4 met. 2 rejections left, both pvf 'fundamental_trend.field_periods' (a model field that is not a citable heading).
+Review: 4 rounds, all approved, no open findings. Out-of-Files accepted: cost.py, generated UI types/toy fixture/BUILD_INFO, candidate.test.tsx token count (\d+), quality_value_buffett_persona.md.j2, test_glossary_finance.py.
+Open: verdict.py comment says DIRECTION_DESCRIPTION reaches the model via the system prompt too; CITE_RULE has its own wording (cosmetic). AI verdicts miss the cache once (prompt + code changed).
 <!-- SECTION:FINAL_SUMMARY:END -->
