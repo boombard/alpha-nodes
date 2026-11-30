@@ -3,10 +3,10 @@ id: TASK-79
 title: >-
   M7.7 listing_screen population (provider-neutral): USD filters, canonical
   sector, home-listing de-dup
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:33Z'
-updated_date: '2026-11-30T13:54:59Z'
+updated_date: '2026-11-30T14:04:44Z'
 labels:
   - finance
 milestone: m-6
@@ -103,3 +103,9 @@ Out of scope: delisted detection (TASK-39, parked for M8); stratifying by anythi
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_4fad3a30bdd7, worktree task-79 (Orca run run_8460d33c4346)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+alpha_nodes/universe.py: ListingScreen population (listing_screen; regions alpha-2, min_mcap_usd, min_adv_usd, exclude_sectors validated against SECTORS), USD filters via latest fx on or before the store clock's today, profiles ensured only for USD survivors, counted exclusion reasons, dedupe_listings (ISIN else normalised name; home-country listing, else most liquid, ties by symbol), EXCHANGE_COUNTRY. Profile country now ISO alpha-2 in the yfinance adapter (YAHOO_COUNTRIES, unmapped -> null + suspect; PROFILE_NORMALISER_VERSION 3; ProfileSchema.country ^[A-Z]{2}$). finance.md Universe campaign rewritten; .AQ/.XC/.IL left unmapped with counts in Known data limitations (coordinator ruling: AQ = 47 micro-caps, XC/IL foreign secondary lines). 1439 passed, ruff/pyright clean. Review: 1 round. Found a units bug from TASK-75: Yahoo's screen marketCap is in the major unit for GBp quotes, while ListingSchema says caps are in the quoted unit, so GBp caps were 100x too small in USD. Fixed in the adapter (x minor divisor, LISTINGS_NORMALISER_VERSION 2), with a replay magnitude test (BP.L, AZN.L USD 50-400bn). Also removed the wall-clock fallback: snapshot needs services['sources'].clock (raises otherwise). Accepted outside Files: providers/yfinance/profile.py, providers/yfinance/screen.py, datasets.py, test_yf_profile.py, test_yf_screen.py. Verdict: good to land; 3 commits (3c2b455, a0eeddd, f2add06), squash on landing. Open: after landing, renormalise stored profiles (v3) and listings (v2);  is not on the SourceStore protocol (only DuckDBSourceStore has it); reference.py keeps its own wall-clock fallback.
+<!-- SECTION:FINAL_SUMMARY:END -->
