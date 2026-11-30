@@ -3,9 +3,10 @@ id: TASK-74
 title: >-
   M7.2 Campaign allocation: stratum targets, Beta-prior pass rate, seeded draw
   order
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:05:29Z'
+updated_date: '2026-11-30T13:54:59Z'
 labels:
   - core
 milestone: m-6
@@ -89,3 +90,9 @@ Out of scope: the loop (M7.5), budget accounting for cost and wall time (the loo
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_2a415603bee7, worktree task-74 (Orca run run_8460d33c4346)
+<!-- SECTION:NOTES:END -->

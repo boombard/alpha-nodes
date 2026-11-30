@@ -3,10 +3,10 @@ id: TASK-79
 title: >-
   M7.7 listing_screen population (provider-neutral): USD filters, canonical
   sector, home-listing de-dup
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:05:33Z'
-updated_date: '2026-11-30T10:54:18Z'
+updated_date: '2026-11-30T13:54:59Z'
 labels:
   - finance
 milestone: m-6
@@ -101,5 +101,5 @@ Out of scope: delisted detection (TASK-39, parked for M8); stratifying by anythi
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-From TASK-75 (user ruling 2026-11-30): the gb screen stores .XC (Cboe, 1,415), .IL (LSE IOB, 917) and .AQ (Aquis, 47) rows as rejected (unknown_exchange_suffix, exchange ""), so the population never sees them. Decide here whether to map .AQ (and maybe .XC/.IL) to MICs in SUFFIX_MIC so Aquis-only companies are not lost; the home-listing de-dup should still drop secondary lines.
+Worker: dispatch ctx_4fad3a30bdd7, worktree task-79 (Orca run run_8460d33c4346)
 <!-- SECTION:NOTES:END -->
