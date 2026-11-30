@@ -1,10 +1,10 @@
 ---
 id: TASK-14
 title: 'Plan M7 in detail: campaigns and universe construction'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-23T08:03:32Z'
-updated_date: '2026-11-25T05:17:09Z'
+updated_date: '2026-11-30T09:15:24Z'
 labels:
   - plan
   - sketch
@@ -58,4 +58,14 @@ Design refs: core.md (Campaigns), finance.md (Universe campaign).
 
 <!-- SECTION:NOTES:BEGIN -->
 Plan TASK-39 (delisted detection) with universe construction: dead tickers otherwise error on every top-up and can trip the yfinance error breaker.
+
+Planned 2026-11-30: TASK-73..80. User rulings: finance reviewer in the demo but no refer outcome (reject only); home-listing de-dup; CLI + JSON output (no campaign UI page, TASK-23 stays parked); TASK-39 parked for M8 (noted on TASK-15). Claude's calls: stages are cumulative lens sets (no stage 0; filters in the snapshot); stratum = candidate attr; sector from profile for every screened listing; liquidity as min_adv_usd; hypothesis added as a dev dep.
+
+User 2026-11-30: sector, strata and regions must be agnostic to yfinance. Canonical SECTORS list owned by alpha_nodes and mapped in each adapter (TASK-75); listings entity = ISO country code; population renamed listing_screen and reads datasets only (TASK-79/80).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+M7 planned as TASK-73..80 (approved by the user 2026-11-30). Wave 1: 73, 75, 76; then 74 + 79, 77, 78, 80 (demo gate). TASK-15 now depends on TASK-80.
+<!-- SECTION:FINAL_SUMMARY:END -->

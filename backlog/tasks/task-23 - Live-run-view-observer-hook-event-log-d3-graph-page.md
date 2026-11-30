@@ -4,6 +4,7 @@ title: 'Live run view: events, API and live DataSource for the run view app'
 status: To Do
 assignee: []
 created_date: '2026-11-24T01:16:19Z'
+updated_date: '2026-11-30T09:05:43Z'
 labels:
   - core
   - sketch
@@ -40,3 +41,9 @@ Only worth it once execution is distributed across processes or machines. If tha
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+TASK-14 planning (2026-11-30): not in M7 (user). The campaign CLI prints per-batch progress lines instead; stays parked.
+<!-- SECTION:NOTES:END -->

@@ -4,12 +4,13 @@ title: 'Plan M8 in detail: as-of runs and lens backtests'
 status: To Do
 assignee: []
 created_date: '2026-11-23T08:03:33Z'
+updated_date: '2026-11-30T09:05:43Z'
 labels:
   - plan
   - sketch
 milestone: m-7
 dependencies:
-  - TASK-14
+  - TASK-80
 references:
   - documentation/design/finance.md
 type: task
@@ -50,3 +51,9 @@ Design refs: finance.md (Lens backtests, Prices and point-in-time), overview.md 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+TASK-14 planning (2026-11-30): plan TASK-39 (delisted detection) here; as-of backtests over old universes meet dead tickers. The user kept it out of M7.
+<!-- SECTION:NOTES:END -->

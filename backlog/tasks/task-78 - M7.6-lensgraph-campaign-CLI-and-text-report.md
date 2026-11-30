@@ -1,0 +1,82 @@
+---
+id: TASK-78
+title: M7.6 lensgraph campaign CLI and text report
+status: To Do
+assignee: []
+created_date: '2026-11-30T09:05:33Z'
+labels:
+  - core
+milestone: m-6
+dependencies:
+  - TASK-77
+references:
+  - documentation/design/core.md
+type: feature
+ordinal: 78000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The `lensgraph campaign` CLI and the campaign text report: per-batch progress lines, the per-stratum table, the shortfall report and the stop reason, plus `campaign.json`. Each batch's final-stage and review runs keep their normal run-view report. A campaign page in the UI and the live view stay parked (user, 2026-11-30). After M7.5 (TASK-77). Spec: `documentation/design/core.md`, Campaigns; Reporting.
+
+## Files
+- Create: `packages/lensgraph/src/lensgraph/campaign/report.py`
+- Modify: `packages/lensgraph/src/lensgraph/cli.py` (`campaign` and `campaign-report` commands), `documentation/design/core.md` (Campaigns: output and CLI)
+- Test: `packages/lensgraph/tests/test_campaign_cli.py`, `packages/lensgraph/tests/test_campaign_report.py`
+
+## Interfaces
+Consumes (M7.5): `acampaign`, `BatchProgress`, `CampaignResult`, `CampaignConfig`, index campaign methods. Earlier: the cli.py helpers (`_STORE`, `_store_root`, `_load_wiring`-style loading, `_write_report`, `EXIT_*`), `load_object`, `default_campaign_registry`.
+
+Produces:
+```python
+# campaign/report.py
+def progress_line(p: BatchProgress) -> str
+    # "batch 3: drew 20 (Energy 4, Industrials 6, ...) | accepted 17/50 | evaluated 60/400 | cost $1.20/$20.00"
+def render_campaign_text(result: CampaignResult) -> str
+    # header (campaign id, snapshot hash, stop reason, evaluated, cost); a fixed-width per-stratum table
+    # (target, available, drawn, rejected per stage, rejected by review, accepted, pass rate);
+    # "Shortfall" section (stratum, accepted/target, reason) or "Quotas met"; review rejections with reasons
+def write_campaign_json(result: CampaignResult, out_dir: Path) -> Path    # <out_dir>/campaign.json
+# cli.py
+# lensgraph campaign CONFIG [--store DIR] [--profile NAME] [--offline] [--no-report] [--path DIR]...
+# lensgraph campaign-report CAMPAIGN_ID [--store DIR]   # re-renders the text from the stored result blob
+```
+Semantics:
+- `campaign` loads `CampaignConfig` and the registries (`campaign_registry` ref, or the default), then runs `acampaign` with `on_batch` printing `progress_line`.
+- At the end it prints `render_campaign_text` and writes `<store>/campaigns/<campaign_id>/campaign.json`.
+- With reports enabled and no `--no-report`, it writes run-view reports for each batch's last-stage and review runs only (not the gate stages) and prints their paths.
+- `--offline` and `--profile` act as in `lensgraph run` (reuse the helpers; DRY, no copy-paste).
+- Exit 0 on any stop reason, including a shortfall: a shortfall is a result, not an error. `RunAborted` exits with `EXIT_ABORTED` after printing what finished. A config error is a `CliError`.
+
+## Steps
+- [ ] Write the failing tests:
+  - `test_progress_line_format`
+  - `test_render_campaign_text_quotas_met` and `test_render_campaign_text_shortfall_lists_strata_and_reasons`
+  - `test_render_lists_review_rejections`
+  - `test_campaign_cli_toy_end_to_end` (CliRunner; toy campaign config; exit 0; progress lines; campaign.json parses back into CampaignResult)
+  - `test_campaign_report_command_rerenders`
+  - `test_campaign_cli_bad_policy_name_is_cli_error`
+- [ ] Run the new tests. Expected: FAIL.
+- [ ] Implement.
+- [ ] Run `uv run pytest -q`, ruff, pyright. Expected: PASS.
+- [ ] Commit: `feat(lensgraph): campaign CLI and text report (TASK-78)`.
+
+Out of scope: a campaign page in the React run view, live events (TASK-23), and HTML campaign reports.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 lensgraph campaign prints per-batch progress, the per-stratum table, shortfall and stop reason, and writes campaign.json
+- [ ] #2 Run-view reports are written for each batch's last-stage and review runs only
+- [ ] #3 A shortfall exits 0; an abort exits EXIT_ABORTED; config errors are CliErrors
+- [ ] #4 lensgraph campaign-report re-renders a stored campaign
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
