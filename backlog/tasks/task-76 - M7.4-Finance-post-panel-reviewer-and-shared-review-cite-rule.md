@@ -1,10 +1,10 @@
 ---
 id: TASK-76
 title: M7.4 Finance post-panel reviewer and shared review cite rule
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:31Z'
-updated_date: '2026-11-30T10:41:00Z'
+updated_date: '2026-11-30T10:47:01Z'
 labels:
   - finance
 milestone: m-6
@@ -92,3 +92,9 @@ Out of scope: acceptance rules that read review flags (the loop, M7.5); a "refer
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_2275fd7d0050, worktree task-76 (Orca run run_786c981897fd)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+FinanceReviewer (finance_reviewer, prompts/reviewer.md.j2, registered); REVIEW_CITE_RULE appended in DossierReviewer._system_prompt (templates must not restate it; toy reviewer template cleaned); runs/debug_review.yaml (debug_ai candidates/panel + finance_reviewer, M7 brief, show_stances false); core.md Assessment brief cite-rule bullet; finance.md Post-panel reviewer subsection. Live check on dev/Haiku, run 20261130T104403-9aa5d4: AAPL and BP.L 1 attempt each, 0 rejections, evidence_gap (warn) on both, review cost ~$0.0009 each. Review: 1 round (toy template cite-rule restatement, test imports, --env-file in yaml comment), all resolved. Accepted outside Files: packages/lensgraph-ui/fixtures/toy-run.json (input_tokens/prompt_hash/lens_version only), toy reviewer template. Verdict: good to land; 2 commits (de06f19, 0557d5c), squash on landing. Open: evidence_gap fired on both live tickers, so TASK-80's ReviewRule.reject_on_flags should probably be brief_conflict only.
+<!-- SECTION:FINAL_SUMMARY:END -->
