@@ -14,7 +14,7 @@ from typing import Any, ClassVar
 from pydantic import BaseModel
 from pydantic_ai import ModelRetry
 
-from .ai import _JINJA, _registry, call_structured
+from .ai import _JINJA, _registry, call_structured, prompt_dump_stem
 from .hashing import content_hash
 from .node import Node, NodeContext
 from .verdict import AssessmentBrief, Dossier, DossierReview, Flag, Provenance, ReviewPoint
@@ -157,6 +157,7 @@ class DossierReviewer(Node):
             system_prompt=self._system_prompt(),
             user_message=render_review_context(dossier, show_stances=self.show_stances),
             validate=lambda o: self._guard_rail(o, citables),
+            dump=prompt_dump_stem(ctx.services, self.name, ctx.candidate),
         )
         return DossierReview(
             summary=out.summary,

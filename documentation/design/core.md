@@ -339,6 +339,12 @@ in config and are selected per run (`llm_profile: dev`) or per lens.
 - In as-of runs, AI nodes are skipped by default (`ai_in_backtests: false`). If enabled,
   `provenance.backtest_valid = false`.
 - Token usage and cost are recorded per call, and are aggregable per run and per campaign.
+- **Prompt dump** (debug aid, opt-in): runs store only the prompt hash, never its text. When the
+  services carry a `prompt_dump` directory (`lensgraph run --dump-prompts DIR`), each AI call that
+  runs (lenses and the reviewer) writes `DIR/<node>/<candidate id>.system.md`, `.user.md` and
+  `.schema.json` (the output JSON schema the model is given) before the call, and `.output.json`
+  (the validated answer) after it. Use it to feed the same realistic prompt to other models. It
+  changes no output and no memo key, so a memo hit dumps nothing: add `--invalidate NODE`.
 
 ## Glossary (user decisions, 2026-11-26: mechanism; then always on for AI nodes)
 
@@ -621,8 +627,9 @@ Recorded 2026-11-23 after a research pass; see TASK-16 for the related aggregati
 - The stored run config is the resolved dump: `nodes` includes the brief and the profile override.
   `lensgraph report` relies on it.
 - **CLI** (`lensgraph`, click):
-  - `lensgraph run CONFIG.yaml [--store PATH] [--invalidate NODE]... [--no-cache] [--profile NAME] [--no-report] [--offline] [--path DIR]...`
+  - `lensgraph run CONFIG.yaml [--store PATH] [--invalidate NODE]... [--no-cache] [--profile NAME] [--no-report] [--offline] [--dump-prompts DIR] [--path DIR]...`
   - `--offline` overrides `sources.offline` for the run (an error when the config has no `sources`).
+  - `--dump-prompts DIR` writes each AI call's prompt, schema and answer (AI nodes, Prompt dump).
   - `lensgraph sources status [--store PATH] [--dataset NAME] [--suspect]` reads `<store>/sources.duckdb` only (no
     catalog) and prints, per dataset and provider: entities, covered ranges per entity, attempts by kind, and
     suspect and rejected row counts (over all stored versions); `--suspect` also lists each suspect row (entity,

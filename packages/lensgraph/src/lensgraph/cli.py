@@ -19,6 +19,7 @@ import duckdb
 import yaml
 from pydantic import ValidationError
 
+from .ai import PROMPT_DUMP_SERVICE
 from .config import RunConfig, Settings, load_object
 from .executor.base import RunAborted
 from .glossary import Glossary, GlossaryError
@@ -64,6 +65,11 @@ def main() -> None:
 @click.option("--no-report", is_flag=True, help="Skip writing the report.")
 @click.option("--offline", is_flag=True, help="Never call a provider: serve the sources from the store only.")
 @click.option(
+    "--dump-prompts", type=click.Path(path_type=Path), metavar="DIR",
+    help="Write each AI call's exact prompt, output schema and answer under DIR/<node>/<candidate>.* "
+    "(only nodes that run: pair with --invalidate NODE to force cached ones).",
+)
+@click.option(
     "--path", "paths", multiple=True, type=click.Path(path_type=Path), metavar="DIR",
     help="Prepend DIR to sys.path before importing the registry/services refs (repeatable).",
 )
@@ -75,11 +81,14 @@ def run_command(
     profile: str | None,
     no_report: bool,
     offline: bool,
+    dump_prompts: Path | None,
     paths: tuple[Path, ...],
 ) -> None:
     """Run the YAML run config CONFIG and write its report."""
     cfg = _load_config(config, invalidate, no_cache, profile, offline)
     registry, services = _load_wiring(cfg, paths)
+    if dump_prompts is not None:
+        services = {**(services or {}), PROMPT_DUMP_SERVICE: dump_prompts}
     root = _store_root(store)
     code = EXIT_OK
     try:

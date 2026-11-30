@@ -1,5 +1,6 @@
 """AINode: prompt assembly, the citation guard rail, retries, memoization and provenance."""
 
+import json
 import shutil
 from pathlib import Path
 from typing import Annotated, Any, ClassVar
@@ -7,7 +8,7 @@ from typing import Annotated, Any, ClassVar
 import pandera.pandas as pa
 import pytest
 from lensgraph import RunSpec, run
-from lensgraph.ai import AIAssessmentOut, AINode
+from lensgraph.ai import PROMPT_DUMP_SERVICE, AIAssessmentOut, AINode
 from lensgraph.glossary import GlossaryError
 from lensgraph.graph import build_plan
 from lensgraph.llm import DEFAULT_PROFILES, LLMProfile, ProfileRegistry
@@ -42,13 +43,18 @@ def _bad_cite(cite: str) -> dict[str, Any]:
     return _with(claims=[{"text": "x", "direction": 1, "cites": [cite]}])
 
 
-def _run(registry, candidates, services, profiles, tmp_path, **node_params) -> RunResult:
+def _run(
+    registry, candidates, services, profiles, tmp_path, prompt_dump: Path | None = None, **node_params
+) -> RunResult:
     spec = RunSpec(
         targets=["safety_lens"],
         candidates=candidates,
         nodes={"safety_lens": {"profile": "test", **node_params}},
     )
-    return run(spec, registry, store_root=tmp_path, services={**services, "profiles": profiles})
+    services = {**services, "profiles": profiles}
+    if prompt_dump is not None:
+        services[PROMPT_DUMP_SERVICE] = prompt_dump
+    return run(spec, registry, store_root=tmp_path, services=services)
 
 
 def _key(candidate: str, name: str = "safety_lens") -> NodeKey:
@@ -99,6 +105,35 @@ def test_system_prompt_is_static_and_user_prompt_carries_context(
     assert "S1" not in system  # candidate-specific content stays out of the cacheable prefix
     assert "### [growth_rate]" in user and "### [tox_notes[S1-n1]]" in user
     assert "tox_notes: 1 of 3 desired items" in user
+
+
+def test_prompt_dump_writes_exactly_what_the_model_saw(
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+):
+    profiles = scripted_profiles(GOOD)
+    dump_dir = tmp_path / "dump"
+    _run(ai_registry, s1, toy_services, profiles, tmp_path / "store", prompt_dump=dump_dir)
+    messages = profiles.model_for("test").calls[0]
+    stem = dump_dir / "safety_lens"
+    assert (stem / "S1.system.md").read_text() == "\n".join(_text_parts(messages, SystemPromptPart))
+    assert (stem / "S1.user.md").read_text() == "\n".join(_text_parts(messages, UserPromptPart))
+    schema = json.loads((stem / "S1.schema.json").read_text())
+    assert {"status", "claims"} <= set(schema["properties"])
+    assert json.loads((stem / "S1.output.json").read_text())["stance"] == GOOD["stance"]
+
+
+def test_prompt_dump_changes_no_cache_key(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path)
+    result = _run(
+        ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path, prompt_dump=tmp_path / "d"
+    )
+    assert result.results[_key("S1")].cache_hit
+    assert not (tmp_path / "d").exists()  # a memo hit makes no call, so dumps nothing
+
+
+def test_no_prompt_dump_by_default(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["blobs", "index.duckdb"]
 
 
 def test_first_answer_bad_citation_retried_then_ok(

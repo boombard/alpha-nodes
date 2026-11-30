@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from lensgraph import AssessmentBrief, Dossier, DossierReview, Panel, RunSpec, run
 from lensgraph.aggregate import ShrunkMeanAggregator
+from lensgraph.ai import PROMPT_DUMP_SERVICE
 from lensgraph.llm import LLMProfile, ProfileRegistry
 from lensgraph.node import NodeContext
 from lensgraph.panel import panel_registry
@@ -145,6 +146,21 @@ def test_brief_in_system_prompt_dossier_in_user_message(scripted_model, dossier)
     user = next(str(p.content) for p in parts if isinstance(p, UserPromptPart))
     assert "Pick strains for a pilot" in system and "Pick strains" not in user
     assert "verdict.growth" in user
+
+
+def test_review_prompt_dump_per_candidate(scripted_profiles, dossier, tmp_path):
+    context = NodeContext(
+        run_id="r",
+        candidate=CandidateRef(id="S1"),
+        services={"profiles": scripted_profiles(GOOD), PROMPT_DUMP_SERVICE: tmp_path},
+    )
+    _review(context, dossier)
+    stem = tmp_path / ToyReviewer.name
+    assert "Pick strains for a pilot" in (stem / "S1.system.md").read_text()
+    assert "verdict.growth" in (stem / "S1.user.md").read_text()
+    assert {p.name for p in stem.iterdir()} == {
+        f"S1.{s}" for s in ("system.md", "user.md", "schema.json", "output.json")
+    }
 
 
 def test_no_stance_or_score_in_output_schema():

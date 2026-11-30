@@ -89,6 +89,15 @@ def test_cli_profile_override_applies_to_ai_nodes(tmp_path, capsys):
     assert nodes["safety_lens"]["profile"] == nodes["review"]["profile"] == "test2"
 
 
+def test_cli_dump_prompts_writes_each_ai_call(tmp_path, capsys):
+    dump = tmp_path / "prompts"
+    code, _, _ = _run(capsys, tmp_path / "store", "--dump-prompts", str(dump))
+    assert code == 0
+    for node in AI_NODES:
+        assert (dump / node / "S1.system.md").is_file()
+        assert (dump / node / "S1.user.md").read_text()
+
+
 def test_cli_brief_change_reruns_only_review(tmp_path, capsys):
     _run(capsys, tmp_path)
     raw = yaml.safe_load(TOY_YAML.read_text())

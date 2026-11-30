@@ -5,6 +5,7 @@ used in scoring; its structured answer is validated against the closed set of ci
 retried by pydantic-ai, or the node fails (no placeholder fallback).
 """
 
+import json
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, ClassVar, Literal, Self
@@ -22,7 +23,7 @@ from .hashing import content_hash
 from .lens import LensAssessment, LensNode
 from .llm import ProfileRegistry, describe_model
 from .node import NodeContext
-from .types import Absent
+from .types import Absent, CandidateRef
 from .verdict import Claim, Conviction, Flag, Stance
 
 _JINJA = Environment(undefined=StrictUndefined, keep_trailing_newline=True)
@@ -99,6 +100,29 @@ def rejections_from(messages: Sequence[ModelMessage]) -> list[str]:
     ]
 
 
+PROMPT_DUMP_SERVICE = "prompt_dump"
+"""Service name of the opt-in prompt dump directory (a `Path`); `lensgraph run --dump-prompts`."""
+
+
+def prompt_dump_stem(
+    services: Mapping[str, Any], node_name: str, candidate: CandidateRef | None
+) -> Path | None:
+    """Where one AI call's prompt dump goes, or None when the run did not ask for dumps.
+
+    The stem is `<dir>/<node>/<candidate id>` (`_shared` for shared-scope nodes); `call_structured`
+    adds the suffixes. See documentation/design/core.md, AI nodes (prompt dump).
+    """
+    root = services.get(PROMPT_DUMP_SERVICE)
+    if root is None:
+        return None
+    return Path(root) / node_name / (candidate.id if candidate is not None else "_shared")
+
+
+def _write_dump(stem: Path, suffix: str, text: str) -> None:
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    stem.with_name(f"{stem.name}.{suffix}").write_text(text)
+
+
 def _output_spec(mode: str, output_type: type[BaseModel]) -> Any:
     """Wrap `output_type` for the profile's output mode."""
     wrapper = {"tool": ToolOutput, "native": NativeOutput, "prompted": PromptedOutput}[mode]
@@ -113,6 +137,7 @@ async def call_structured(
     system_prompt: str,
     user_message: str,
     validate: Callable[[Any], Any],
+    dump: Path | None = None,
 ) -> tuple[Any, dict[str, Any]]:
     """One guard-railed structured model call, shared by `AINode` and the dossier reviewer.
 
@@ -122,6 +147,10 @@ async def call_structured(
     Callers add their own `prompt_hash` and `variant`. Exhausted retries raise
     `UnexpectedModelBehavior` naming the last rejection; there is no fallback.
     See documentation/design/core.md, AI nodes (guard rails).
+
+    `dump` (a file stem, see `prompt_dump_stem`) writes the exact system prompt, user message and
+    output JSON schema before the call (`.system.md`, `.user.md`, `.schema.json`), and the
+    validated answer after it (`.output.json`). A debug aid only: it changes no output or cache key.
     """
     profile = registry.get(profile_name)
     model = registry.model_for(profile_name)
@@ -133,6 +162,10 @@ async def call_structured(
         model_settings=ModelSettings(**profile.settings),  # type: ignore[typeddict-item]
     )
     agent.output_validator(validate)
+    if dump is not None:
+        _write_dump(dump, "system.md", system_prompt)
+        _write_dump(dump, "user.md", user_message)
+        _write_dump(dump, "schema.json", json.dumps(output_type.model_json_schema(), indent=2))
     try:
         result = await agent.run(
             user_message,
@@ -143,6 +176,8 @@ async def call_structured(
             raise
         # Keep the last rejection (e.g. the unknown citation ids) in the node's error.
         raise UnexpectedModelBehavior(f"{exc.message}; last rejection: {exc.__cause__}") from exc
+    if dump is not None:
+        _write_dump(dump, "output.json", result.output.model_dump_json(indent=2))
     usage = result.usage
     return result.output, {
         "model": describe_model(model),
@@ -333,10 +368,15 @@ class AINode(LensNode):
         registry = _registry(ctx.services)
         usable = citables - unavailable_inputs(inputs)
         user_message = render_context(inputs, self._depth_notes(inputs), units=self._units)
-        return await self._sample(registry, usable, user_message)
+        dump = prompt_dump_stem(ctx.services, self.name, ctx.candidate)
+        return await self._sample(registry, usable, user_message, dump)
 
     async def _sample(
-        self, registry: ProfileRegistry, citables: frozenset[str], user_message: str
+        self,
+        registry: ProfileRegistry,
+        citables: frozenset[str],
+        user_message: str,
+        dump: Path | None = None,
     ) -> LensAssessment:
         """A single model call: one run is one call, so repeated sampling can wrap it."""
         out, extra = await call_structured(
@@ -346,6 +386,7 @@ class AINode(LensNode):
             system_prompt=self._system_prompt(),
             user_message=user_message,
             validate=lambda out: guard_rail(out, citables, self.flag_codes),
+            dump=dump,
         )
         return LensAssessment(
             status=out.status,

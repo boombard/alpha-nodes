@@ -125,7 +125,7 @@
                   "tox_notes": "60290af994e9abf7f8bed9a787b481324432bb09c54d7af5dbdf61804fdbd282"
                 },
                 "input_tokens": 259,
-                "lens_version": "20003d5aec5f195e",
+                "lens_version": "cfced611888cb6be",
                 "model": "function:_scripted:",
                 "model_settings": {},
                 "output_tokens": 20,
@@ -165,10 +165,10 @@
             "cite_units": {},
             "glossary_terms": [],
             "input_hashes": {
-              "dossier": "7919ea182de4b5183207a745f2729110f51ee23ebcff23a99b344a4216c8f69d"
+              "dossier": "74b9f378f191b58298fe5513a7a79f2d43ecf9658ee7febd655a249af702c216"
             },
             "input_tokens": 219,
-            "lens_version": "f396f830e279d30e",
+            "lens_version": "c6590db454c0b720",
             "model": "function:_scripted:",
             "model_settings": {},
             "output_tokens": 26,
@@ -292,7 +292,7 @@
                   "tox_notes": "5c28d529a964745c7ba2651b5591b0935543c054e7b00d25ed2139686c4a8ede"
                 },
                 "input_tokens": 0,
-                "lens_version": "20003d5aec5f195e",
+                "lens_version": "cfced611888cb6be",
                 "model": null,
                 "model_settings": {},
                 "output_tokens": 0,
@@ -332,10 +332,10 @@
             "cite_units": {},
             "glossary_terms": [],
             "input_hashes": {
-              "dossier": "a01d4d9d671be562d795b0dead8960edd74b489d8cbd9550c1ade6f2b6b3ec60"
+              "dossier": "d87e4012b0587b64d32f46f2bd2ac8714c2b1961caf2e6e7dcff694800545b6b"
             },
             "input_tokens": 209,
-            "lens_version": "f396f830e279d30e",
+            "lens_version": "c6590db454c0b720",
             "model": "function:_scripted:",
             "model_settings": {},
             "output_tokens": 26,
@@ -431,7 +431,7 @@
                 "glossary_terms": [],
                 "input_hashes": {},
                 "input_tokens": 0,
-                "lens_version": "20003d5aec5f195e",
+                "lens_version": "cfced611888cb6be",
                 "model": null,
                 "model_settings": {},
                 "output_tokens": 0,
@@ -471,10 +471,10 @@
             "cite_units": {},
             "glossary_terms": [],
             "input_hashes": {
-              "dossier": "c687af27167446df683a5e4dfd7f2b1a228740a2408b0210ede863d5c4ce33a1"
+              "dossier": "36c009d297f782e7e464136673bc046de3ed7c3bb29c04ea61197b9daf55236f"
             },
             "input_tokens": 208,
-            "lens_version": "f396f830e279d30e",
+            "lens_version": "c6590db454c0b720",
             "model": "function:_scripted:",
             "model_settings": {},
             "output_tokens": 26,

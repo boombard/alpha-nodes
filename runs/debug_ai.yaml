@@ -5,6 +5,8 @@
 # days ago no longer covers it and the run fails. --invalidate forces fresh calls past the cache:
 #   uv run lensgraph run runs/debug_ai.yaml --no-report \
 #     --invalidate price_vs_fundamentals --invalidate quality_value
+# Add `--dump-prompts .lensgraph/prompts` to keep each call's exact prompt, output schema and answer
+# (one file set per lens and ticker), e.g. to send the same prompt to other models.
 # The two tickers cover both fundamentals paths: AAPL from EDGAR (8+ periods, the longest prompt),
 # BP.L from yfinance only (~4 periods). Two calls per lens are too few to judge an average attempt
 # rate; use m6_fundamentals for that.
