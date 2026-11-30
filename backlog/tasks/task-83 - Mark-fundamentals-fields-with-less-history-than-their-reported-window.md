@@ -1,10 +1,10 @@
 ---
 id: TASK-83
 title: Mark fundamentals fields with less history than their reported window
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:37:53Z'
-updated_date: '2026-11-30T10:35:04Z'
+updated_date: '2026-11-30T10:36:04Z'
 labels:
   - finance
 dependencies: []
@@ -72,8 +72,8 @@ Ruling (user): incremental_return also nan when capital_start <= 0 (round 2 sent
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker: field_depth on PeriodWindow (field -> periods used; only Profitability/CapitalReturns fields with a value and fewer periods than the reported window; validated: model fields, 0 <= depth < periods); incremental ROIC never marked (two end points by design). period-window + incremental-roic glossary entries, finance.md and the 3 lens prompts updated. incremental_return nan when invested capital grew by less than MIN_INCREMENTAL_CAPITAL_SHARE (0.10, conventions.py) of its start. pytest 1341 passed, ruff and pyright clean.
-Live check: run 20261130T103358-76f9a1 (dev/Haiku, runs/debug_ai.yaml): AAPL incremental_roic_pretax null (was ~1222%); AAPL field_depth {} everywhere (all fields on 10 periods since TASK-81), so the marker is proven by unit tests only.
-Review: 1 round (live check; loss_years int round-trip; validator blank line). All resolved. test_metrics.py edited outside Files (dump-exclusion set), accepted.
-Verdict: approve. Open points: field_depth not seen firing in a live run; with base invested capital <= 0 any positive change passes the 10% gate.
+Worker: field_depth on PeriodWindow (field -> periods used; only Profitability/CapitalReturns fields with a value and fewer periods than the reported window; validated: model fields, 0 <= depth < periods); incremental ROIC never marked (two end points by design). period-window + incremental-roic glossary entries, finance.md and the 3 lens prompts updated. incremental_return nan when the base's invested capital is <= 0 or capital grew by less than MIN_INCREMENTAL_CAPITAL_SHARE (0.10, conventions.py) of its start. pytest 1343 passed, ruff and pyright clean.
+Live check: run 20261130T103358-76f9a1 (dev/Haiku, runs/debug_ai.yaml): AAPL incremental_roic_pretax null (was ~1222%); AAPL field_depth {} everywhere (all fields on 10 periods since TASK-81), so the marker is proven by unit tests only (accepted by the user).
+Review: 2 rounds. Round 1: live check, loss_years int round-trip, validator blank line. Round 2 (user ruling): nan when base capital <= 0. All resolved. test_metrics.py edited outside Files (dump-exclusion set), accepted.
+Verdict: approve. Commits 4551df4, 8c72a23, 5202b46: squash on landing. Open points: none.
 <!-- SECTION:FINAL_SUMMARY:END -->
