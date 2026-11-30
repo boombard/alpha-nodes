@@ -1,10 +1,10 @@
 ---
 id: TASK-73
 title: 'M7.1 Campaign contracts: spec, config, population, policies, registry, records'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:05:28Z'
-updated_date: '2026-11-30T09:05:44Z'
+updated_date: '2026-11-30T10:40:59Z'
 labels:
   - core
   - contracts
@@ -161,5 +161,5 @@ Out of scope: allocation maths (M7.2), the loop, persistence and CLI (M7.5/M7.6)
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Runs alongside TASK-76, which also edits core.md 'Assessment brief and post-panel review': this task edits only the refer wording there; TASK-76 adds the review cite-rule bullet.
+Worker: dispatch ctx_9a805f74c0d7, worktree task-73 (Orca run run_786c981897fd)
 <!-- SECTION:NOTES:END -->

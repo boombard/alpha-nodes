@@ -1,10 +1,10 @@
 ---
 id: TASK-75
 title: M7.3 listings dataset, yfinance screen adapter and canonical sectors
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:05:30Z'
-updated_date: '2026-11-30T09:14:21Z'
+updated_date: '2026-11-30T10:40:59Z'
 labels:
   - finance
 milestone: m-6
@@ -108,3 +108,9 @@ Out of scope: USD filters, sector, de-duplication and the population (M7.7); oth
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_3b4b5f6d0304, worktree task-75 (Orca run run_786c981897fd)
+<!-- SECTION:NOTES:END -->

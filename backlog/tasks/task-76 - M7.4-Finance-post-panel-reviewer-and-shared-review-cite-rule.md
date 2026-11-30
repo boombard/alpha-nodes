@@ -1,10 +1,10 @@
 ---
 id: TASK-76
 title: M7.4 Finance post-panel reviewer and shared review cite rule
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:05:31Z'
-updated_date: '2026-11-30T09:05:45Z'
+updated_date: '2026-11-30T10:41:00Z'
 labels:
   - finance
 milestone: m-6
@@ -90,5 +90,5 @@ Out of scope: acceptance rules that read review flags (the loop, M7.5); a "refer
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Runs alongside TASK-73, which also edits core.md 'Assessment brief and post-panel review' (removes refer): add only your cite-rule bullet there.
+Worker: dispatch ctx_2275fd7d0050, worktree task-76 (Orca run run_786c981897fd)
 <!-- SECTION:NOTES:END -->
