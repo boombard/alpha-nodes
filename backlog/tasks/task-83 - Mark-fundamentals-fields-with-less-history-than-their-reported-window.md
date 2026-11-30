@@ -1,10 +1,10 @@
 ---
 id: TASK-83
 title: Mark fundamentals fields with less history than their reported window
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T09:37:53Z'
-updated_date: '2026-11-30T10:36:04Z'
+updated_date: '2026-11-30T10:39:08Z'
 labels:
   - finance
 dependencies: []
@@ -44,17 +44,17 @@ Expected side effect: contracts and prompts change, so the calcs and AI lenses m
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A Profitability or CapitalReturns field computed over fewer periods than the reported window says so in its result and in the prompt
-- [ ] #2 The period-window glossary entry describes the marker
-- [ ] #3 incremental_roic_pretax is not reported (or is marked) when invested capital barely changed, per the ruling; AAPL no longer shows ~1222%
+- [x] #1 A Profitability or CapitalReturns field computed over fewer periods than the reported window says so in its result and in the prompt
+- [x] #2 The period-window glossary entry describes the marker
+- [x] #3 incremental_roic_pretax is not reported (or is marked) when invested capital barely changed, per the ruling; AAPL no longer shows ~1222%
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -76,4 +76,6 @@ Worker: field_depth on PeriodWindow (field -> periods used; only Profitability/C
 Live check: run 20261130T103358-76f9a1 (dev/Haiku, runs/debug_ai.yaml): AAPL incremental_roic_pretax null (was ~1222%); AAPL field_depth {} everywhere (all fields on 10 periods since TASK-81), so the marker is proven by unit tests only (accepted by the user).
 Review: 2 rounds. Round 1: live check, loss_years int round-trip, validator blank line. Round 2 (user ruling): nan when base capital <= 0. All resolved. test_metrics.py edited outside Files (dump-exclusion set), accepted.
 Verdict: approve. Commits 4551df4, 8c72a23, 5202b46: squash on landing. Open points: none.
+
+Landed 3b239d6..15cc6dc on main (squashed to 15cc6dc).
 <!-- SECTION:FINAL_SUMMARY:END -->
