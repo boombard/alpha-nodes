@@ -13,3 +13,5 @@ Wave 3: TASK-54 M6.7 valuation (after 53). Then TASK-57 M6.10 registry, mixed-re
 Deferred sketches: TASK-58 filings_text, TASK-59 ESEF provider research, TASK-60 LLM FallbackModel.
 
 **Demo gate:** mixed UK/European/US run on the `dev` profile; UK/European dossiers show lower coverage/confidence; persona vs rubric comparison run.
+
+**Signed off 2026-11-30** by the user, on the re-run after TASK-70 (news parked, output caps): run 20261126T094017-5fdd3a, 15 candidates, quality_value and price_vs_fundamentals 15/15 ok each on dev/Haiku, no cap hit (max 3,937 output tokens per call). Against the pre-TASK-70 run 20261126T090401-626dd4: quality_value input 17.2k -> 14.7k tokens, output 2.2k -> 1.9k per call; price_vs_fundamentals attempts rose 1.5 -> 2.0 (14 of 15 retried), so its cost went up (0.033 -> 0.042 USD); cause not yet investigated.
