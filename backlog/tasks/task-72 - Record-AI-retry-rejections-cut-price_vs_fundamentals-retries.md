@@ -1,10 +1,10 @@
 ---
 id: TASK-72
 title: Record AI retry rejections; cut price_vs_fundamentals retries
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T07:43:00Z'
-updated_date: '2026-11-30T08:15:15Z'
+updated_date: '2026-11-30T08:17:28Z'
 labels:
   - core
   - finance
@@ -69,3 +69,16 @@ Human ruling: one shared cite rule in the AINode system prompt (drop the duplica
 Round 1 fix 8338f3d (shared CITE_RULE, bracket hint) reviewed: approved. Full M6 run 20261130T081155-9bb1d1: pvf 1.87 attempts (AC #4 not met), qv 1.53; bracket cause gone; remaining: invented sub-ids (x.field, 15) and direction 0 (6).
 Human ruling round 2: suffix + direction rules in CITE_RULE, direction description in schema, prefix hint in guard rail; check with a 6-ticker live run (3 US + 3 UK/EU, both AI lenses, config outside repo) instead of full M6. Follow-up dispatch ctx_233da1d9d849.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker (Sonnet, worktree task-72, branch boom/task-72, 3 commits):
+- 33e8b04 feat(lensgraph): record AI retry rejections: Provenance.rejections + llm_calls.rejections_json (old indexes get the column on open; portable ALTER ... ADD COLUMN IF NOT EXISTS). Each text cut to 300 chars.
+- 8338f3d fix(lensgraph): one shared CITE_RULE in AINode._system_prompt (duplicated line removed from the 3 lens templates; test guards it), bracket hint in the guard rail.
+- 1ef43df fix(lensgraph): CITE_RULE adds no-suffix and direction (+1/-1, never 0) rules; direction description in the output schema; hint generalised to longest valid dotted prefix. Ids still exact-match.
+Checks: pytest 1303 passed, ruff and pyright clean, UI tests 60 passed.
+Diagnosis: claim-bounds guess wrong. Debug run 20261130T080602-23fbc6: bracketed ids (headings ### [id] + ambiguous prompt line). Full M6 20261130T081155-9bb1d1 after round 1: pvf 1.87, qv 1.53; causes invented sub-ids (x.field) and direction 0. 6-ticker check 20261130T081633-44be85 after round 2 (AAPL MSFT JNJ HSBA.L BOOT.L NOVO-B.CO, both AI lenses, 0.021 USD): pvf 2.17->1.17, qv 2.00->1.17 paired vs 9bb1d1; 2 rejections left (column suffix on annual_fundamentals).
+Review: 3 rounds (part 1, round 1, round 2), all approved, no open findings. Out-of-Files accepted: cost.py, generated UI types/toy fixture/BUILD_INFO, candidate.test.tsx token count (\d+), quality_value_buffett_persona.md.j2, test_glossary_finance.py.
+Open: AC #4 (pvf < 1.5) unconfirmed on a full run (6-ticker evidence only). Nit: assessment_schema restates Claim.direction's Literal type to attach the description. AI verdicts miss the cache once (prompt + code changed).
+<!-- SECTION:FINAL_SUMMARY:END -->
