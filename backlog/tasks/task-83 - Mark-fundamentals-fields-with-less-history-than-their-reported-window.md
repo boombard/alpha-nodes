@@ -1,0 +1,52 @@
+---
+id: TASK-83
+title: Mark fundamentals fields with less history than their reported window
+status: To Do
+assignee: []
+created_date: '2026-11-30T09:37:53Z'
+labels:
+  - finance
+dependencies: []
+priority: medium
+ordinal: 83000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Found with `--dump-prompts` on run 20261130T092354-282dd8 (AAPL, `quality_value`, 2026-11-30). `capital_returns` says `periods: 10` (2017 to 2026), but `roic_pretax_mean`/`_min` came from 2 periods (the only ones with debt and cash). The prompt and the glossary tell the model to read `periods` as the history behind the fields, so it trusts a two-point ROIC as a ten-year record.
+
+Cause: `Profitability` and `CapitalReturns` (`nodes/fundamental_calcs.py`) compute each field over the periods where its own inputs exist, then report the **widest** of those windows (`_widest`). A field over fewer periods is not marked. `field_periods` covers only fields taken from an older period, not fields with less history.
+
+TASK-81 fixes AAPL's case, but the mismatch stays wherever fields really differ in history (for example banks, or yfinance's ~4 years against EDGAR items).
+
+Fix (recommended): add a per-field history marker when a field used fewer periods than the reported window, for example `field_depth: {"roic_pretax_mean": 2, ...}` next to `field_periods`, rendered in the prompt and described in the `period-window` glossary entry with a prompt note ("weigh such fields as thin history"). Alternatives: report the narrowest window, or None any stat with too few periods (`std` already needs 3). Ask before implementing, since it changes the result contracts and the glossary.
+
+## Files
+- Modify: `packages/alpha_nodes/src/alpha_nodes/nodes/fundamental_calcs.py` (`_widest` callers), `metrics.py` (result contracts), `glossary/period-window.md`
+- Modify: lens prompts only if they need a line (`prompts/quality_value*.md.j2`, `price_vs_fundamentals.md.j2`)
+- Modify: `documentation/design/finance.md` (fundamentals calcs: reported window)
+- Test: `packages/alpha_nodes/tests/test_fundamental_calcs.py`, `test_glossary_finance.py`, `test_quality_value_lens.py`
+
+## Steps
+- [ ] `ask` with the recommended shape. Wait.
+- [ ] Failing tests: `test_capital_returns_marks_roic_with_fewer_periods`, `test_profitability_marks_roe_with_fewer_periods`, `test_no_marker_when_all_fields_share_the_window`.
+- [ ] Run. Expected: FAIL.
+- [ ] Implement. Run `uv run pytest -q`, `uv run ruff check`, `uv run pyright`. Expected: PASS. Commit: `fix(alpha_nodes): mark fields with less history than their window (TASK-83)`.
+
+Expected side effect: contracts and prompts change, so the calcs and AI lenses miss the cache once.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A Profitability or CapitalReturns field computed over fewer periods than the reported window says so in its result and in the prompt
+- [ ] #2 The period-window glossary entry describes the marker
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
