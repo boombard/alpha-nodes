@@ -3,10 +3,10 @@ id: TASK-74
 title: >-
   M7.2 Campaign allocation: stratum targets, Beta-prior pass rate, seeded draw
   order
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:29Z'
-updated_date: '2026-11-30T13:54:59Z'
+updated_date: '2026-11-30T13:57:16Z'
 labels:
   - core
 milestone: m-6
@@ -96,3 +96,9 @@ Out of scope: the loop (M7.5), budget accounting for cost and wall time (the loo
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_2a415603bee7, worktree task-74 (Orca run run_8460d33c4346)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+lensgraph.campaign.allocate: StratumState, stratum_targets (equal/proportional by largest remainder, explicit), pass_rate (Beta posterior mean), allocate (ceil(deficit/pass_rate) capped by remaining, scaled to min(batch_size, remaining_evaluations), each requester >= 1 while the cap allows), draw_order (seeded per-stratum shuffle of sorted members); hypothesis added to the dev group; 14 tests incl. property tests. 1425 passed, ruff/pyright clean. Review: 0 rounds. Accepted outside Files: core.md Campaigns loop paragraph (DoD). Worker rulings accepted: proportional mode over an empty population raises ParamsError; when the cap is below the number of requesting strata, sorted names get the slots. Verdict: good to land; 1 commit (e090b4f). Open: allocate's request is not capped by per_stratum_max - accepted (it can draw more than needed for a capped stratum; the loop enforces the cap on acceptance).
+<!-- SECTION:FINAL_SUMMARY:END -->
