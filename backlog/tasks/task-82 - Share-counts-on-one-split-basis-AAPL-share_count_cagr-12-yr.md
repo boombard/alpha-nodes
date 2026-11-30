@@ -1,10 +1,10 @@
 ---
 id: TASK-82
 title: Share counts on one split basis (AAPL share_count_cagr +12%/yr)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:37:52Z'
-updated_date: '2026-11-30T10:06:54Z'
+updated_date: '2026-11-30T10:12:28Z'
 labels:
   - finance
 dependencies:
@@ -43,9 +43,9 @@ Depends on TASK-81 (same function, `annual_periods`).
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Within one annual_fundamentals frame all share counts are on the latest split basis known on the as-of day, or the mix is flagged, as ruled
-- [ ] #2 A split filed after the as-of day is not applied
-- [ ] #3 AAPL share_count_cagr is negative in a dumped prompt
+- [x] #1 Within one annual_fundamentals frame all share counts are on the latest split basis known on the as-of day, or the mix is flagged, as ruled
+- [x] #2 A split filed after the as-of day is not applied
+- [x] #3 AAPL share_count_cagr is negative in a dumped prompt
 <!-- AC:END -->
 
 ## Definition of Done
@@ -63,3 +63,12 @@ Worker: dispatch ctx_e971d6b23c64, worktree task-82
 
 Ruling (user, 2026-11-30): option 1 (infer splits from restated filings, rescale per filing before the TASK-81 merge) + option 3 guard; split-factor check moved from yfinance history.py into a provider-neutral kernel (Files widened: providers/yfinance/history.py, kernel module + tests); reverse splits handled. Live dump check pre-approved.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker: share counts on one split basis. annual_periods infers splits from filings of one period whose shares_diluted differ by a split-sized ratio (dated at the later filing), and scales shares_diluted/shares_outstanding of every earlier filing, per filing and before the TASK-81 field merge; splits filed after the as-of day are not applied; reverse splits handled. Backstop: CashGeneration share_count_cagr is None when neighbouring periods step by a split-sized ratio (SPLIT_STEP_TOLERANCE 0.1). Split-factor check moved from providers/yfinance/history.py into the provider-neutral kernel kernels/splits.py (split_factor), used by both; yfinance history tests unchanged. finance.md updated. pytest 1334 passed, ruff and pyright clean.
+Live check: run 20261130T101155-db3082 (dev/Haiku, after rebase onto TASK-81): AAPL share_count_cagr -3.88%/yr (was +12.2%).
+Review: 1 round. Findings: (1) worktree cut from cc100f4, before TASK-81: worker was allowed to rebase, rescale now runs per filing before the field merge, new test for a count taken from an older pre-split filing; (2) split helpers and kernel added to AnnualFundamentals.code_deps; (3) needless import reflow reverted; (4) live check re-run after rebase. All resolved.
+Verdict: approve. Open points: SPLIT_STEP_TOLERANCE 0.1 blanks share_count_cagr on a genuine 1.8-2.2x (or 2.7-3.3x, ...) issuance year; split factors limited to 2,3,4,5,8,10,20 (and inverses), so a 3:2 or 7:1 split is missed by both inference and guard.
+<!-- SECTION:FINAL_SUMMARY:END -->
