@@ -1,10 +1,10 @@
 ---
 id: TASK-72
 title: Record AI retry rejections; cut price_vs_fundamentals retries
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T07:43:00Z'
-updated_date: '2026-11-30T08:21:17Z'
+updated_date: '2026-11-30T08:29:12Z'
 labels:
   - core
   - finance
@@ -43,19 +43,19 @@ Expected side effect: provenance changes, so AI verdicts may miss the cache once
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every guard-railed call records each retry's rejection reason in the verdict provenance and the run index
-- [ ] #2 Old run indexes without the new column still open
-- [ ] #3 The rejection breakdown of a live M6 re-run is reported per lens and reason
-- [ ] #4 The fix the human rules on is implemented and tested, and price_vs_fundamentals averages under 1.5 attempts on a re-run
-- [ ] #5 core.md describes recorded rejections
+- [x] #1 Every guard-railed call records each retry's rejection reason in the verdict provenance and the run index
+- [x] #2 Old run indexes without the new column still open
+- [x] #3 The rejection breakdown of a live M6 re-run is reported per lens and reason
+- [x] #4 The fix the human rules on is implemented and tested, and price_vs_fundamentals averages under 1.5 attempts on a re-run
+- [x] #5 core.md describes recorded rejections
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -85,4 +85,6 @@ Diagnosis: the claim-bounds guess was wrong. Causes were bracketed ids (headings
 Result, full M6 run 20261130T082037-7053fd: pvf 1.13 attempts (was 2.0 in 5fdd3a, 1.87 in 9bb1d1), qv 1.00 (was 1.5); cost pvf 0.024 USD (was 0.042), qv 0.024 (was 0.038). AC #3 and #4 met. 2 rejections left, both pvf 'fundamental_trend.field_periods' (a model field that is not a citable heading).
 Review: 4 rounds, all approved, no open findings. Out-of-Files accepted: cost.py, generated UI types/toy fixture/BUILD_INFO, candidate.test.tsx token count (\d+), quality_value_buffett_persona.md.j2, test_glossary_finance.py.
 Open: verdict.py comment says DIRECTION_DESCRIPTION reaches the model via the system prompt too; CITE_RULE has its own wording (cosmetic). AI verdicts miss the cache once (prompt + code changed).
+
+Landed 28d02e6..28d02e6 on main (4 worker commits squashed into one; tree verified equal; rebased onto main, checks green on 28d02e6: 1303 passed, ruff and pyright clean).
 <!-- SECTION:FINAL_SUMMARY:END -->
