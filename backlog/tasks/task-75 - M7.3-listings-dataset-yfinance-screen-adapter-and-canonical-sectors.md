@@ -1,10 +1,10 @@
 ---
 id: TASK-75
 title: M7.3 listings dataset, yfinance screen adapter and canonical sectors
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:30Z'
-updated_date: '2026-11-30T10:40:59Z'
+updated_date: '2026-11-30T10:52:16Z'
 labels:
   - finance
 milestone: m-6
@@ -114,3 +114,9 @@ Out of scope: USD filters, sector, de-duplication and the population (M7.7); oth
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_3b4b5f6d0304, worktree task-75 (Orca run run_786c981897fd)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+listings dataset (ListingSchema, LISTINGS: entity = ISO alpha-2 region, key symbol, TTL 7d) and yfinance screen (providers/yfinance/screen.py: YAHOO_REGION explicit map, paginated fetch_screen 250/page sorted by ticker, all-or-nothing with ScreenError on short count, normalise_listings with injected mic); canonical SECTORS (alpha_nodes/sectors.py), YAHOO_SECTORS map in the profile adapter, unmapped -> null + unmapped_sector:<raw>, ProfileSchema.sector isin SECTORS; PROFILE_NORMALISER_VERSION 2 -> stored profiles need renormalise after landing. Live recording 2026-11-30 (gb 5,795, ch 601): intradaymarketcap filters in quote currency (minor unit for GBp), page size 250, no cap; no server-side floor. Recorder: record_yfinance_fixtures.py --screen gb ch. 1374 passed, ruff/pyright clean. Review: 1 round (recorder screen mode, mic param instead of lazy import), resolved. Accepted outside Files: test_datasets.py, test_yf_provider.py, test_glossary_finance.py (dataset set), record_yfinance_fixtures.py. Verdict: good to land; 2 commits (716d83d, 11929cd), squash on landing. Open: gb .XC (1,415) / .IL (917) / .AQ (47) rows are rejected as unknown_exchange_suffix (ruling pending); 1 MB gb fixture.
+<!-- SECTION:FINAL_SUMMARY:END -->
