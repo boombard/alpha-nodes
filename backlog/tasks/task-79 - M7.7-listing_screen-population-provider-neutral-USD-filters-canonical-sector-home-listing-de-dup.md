@@ -3,10 +3,10 @@ id: TASK-79
 title: >-
   M7.7 listing_screen population (provider-neutral): USD filters, canonical
   sector, home-listing de-dup
-status: In Review
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:05:33Z'
-updated_date: '2026-11-30T14:04:44Z'
+updated_date: '2026-12-01T03:42:18Z'
 labels:
   - finance
 milestone: m-6
@@ -102,6 +102,8 @@ Out of scope: delisted detection (TASK-39, parked for M8); stratifying by anythi
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_4fad3a30bdd7, worktree task-79 (Orca run run_8460d33c4346)
+
+Round 2 sent 2026-12-01 (user ruling): add clock to the SourceStore protocol; universe.py reads services['sources'].clock directly.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
