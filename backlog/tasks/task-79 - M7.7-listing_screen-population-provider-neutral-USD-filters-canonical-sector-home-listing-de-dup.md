@@ -3,10 +3,10 @@ id: TASK-79
 title: >-
   M7.7 listing_screen population (provider-neutral): USD filters, canonical
   sector, home-listing de-dup
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:33Z'
-updated_date: '2026-12-01T03:42:18Z'
+updated_date: '2026-12-01T03:43:46Z'
 labels:
   - finance
 milestone: m-6
@@ -109,5 +109,9 @@ Round 2 sent 2026-12-01 (user ruling): add clock to the SourceStore protocol; un
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-alpha_nodes/universe.py: ListingScreen population (listing_screen; regions alpha-2, min_mcap_usd, min_adv_usd, exclude_sectors validated against SECTORS), USD filters via latest fx on or before the store clock's today, profiles ensured only for USD survivors, counted exclusion reasons, dedupe_listings (ISIN else normalised name; home-country listing, else most liquid, ties by symbol), EXCHANGE_COUNTRY. Profile country now ISO alpha-2 in the yfinance adapter (YAHOO_COUNTRIES, unmapped -> null + suspect; PROFILE_NORMALISER_VERSION 3; ProfileSchema.country ^[A-Z]{2}$). finance.md Universe campaign rewritten; .AQ/.XC/.IL left unmapped with counts in Known data limitations (coordinator ruling: AQ = 47 micro-caps, XC/IL foreign secondary lines). 1439 passed, ruff/pyright clean. Review: 1 round. Found a units bug from TASK-75: Yahoo's screen marketCap is in the major unit for GBp quotes, while ListingSchema says caps are in the quoted unit, so GBp caps were 100x too small in USD. Fixed in the adapter (x minor divisor, LISTINGS_NORMALISER_VERSION 2), with a replay magnitude test (BP.L, AZN.L USD 50-400bn). Also removed the wall-clock fallback: snapshot needs services['sources'].clock (raises otherwise). Accepted outside Files: providers/yfinance/profile.py, providers/yfinance/screen.py, datasets.py, test_yf_profile.py, test_yf_screen.py. Verdict: good to land; 3 commits (3c2b455, a0eeddd, f2add06), squash on landing. Open: after landing, renormalise stored profiles (v3) and listings (v2);  is not on the SourceStore protocol (only DuckDBSourceStore has it); reference.py keeps its own wall-clock fallback.
+alpha_nodes/universe.py: ListingScreen population (`listing_screen`; regions alpha-2, min_mcap_usd, min_adv_usd, exclude_sectors validated against SECTORS). It applies USD filters using the latest fx rate on or before the store clock's today, ensures profiles only for USD survivors, counts every exclusion reason, and de-duplicates with dedupe_listings (ISIN, else normalised name; keep the home-country listing, else the most liquid, ties by symbol). Also EXCHANGE_COUNTRY. Profile country is now ISO alpha-2, mapped in the yfinance adapter (YAHOO_COUNTRIES; unmapped -> null + suspect; PROFILE_NORMALISER_VERSION 3; ProfileSchema.country must be two upper-case letters). finance.md Universe campaign rewritten. .AQ/.XC/.IL stay unmapped, with counts in Known data limitations (coordinator ruling: .AQ is 47 micro-caps; .XC/.IL are foreign secondary lines). 1438 passed, ruff/pyright clean.
+
+Review: 2 rounds. Round 1 found a units bug from TASK-75: Yahoo's screen `marketCap` is in the major unit for GBp quotes, while ListingSchema says caps are in the quoted unit, so GBp caps came out 100x too small in USD. Fixed in the adapter (multiply by the minor-unit divisor; LISTINGS_NORMALISER_VERSION 2), with a replay magnitude test (BP.L, AZN.L at USD 50-400bn). Round 1 also removed the wall-clock fallback. Round 2 (user ruling): `clock: Clock` is now declared on the SourceStore protocol (core.md Source store bullet), and universe.py reads `services["sources"].clock` directly. Accepted outside Files: providers/yfinance/profile.py, providers/yfinance/screen.py, datasets.py, lensgraph/sources/base.py, core.md, test_yf_profile.py, test_yf_screen.py. User ruling: the quality_value lens sees alpha-2 country codes (one-time AI cache miss).
+
+Verdict: good to land; 4 commits (3c2b455, a0eeddd, f2add06, 1b192d0), squash on landing. Open: after landing, renormalise stored profiles (v3) and listings (v2); reference.py keeps its own wall-clock fallback.
 <!-- SECTION:FINAL_SUMMARY:END -->
