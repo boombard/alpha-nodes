@@ -52,6 +52,27 @@ adapter translates it to whatever the provider's screen needs. `ProfileSchema.co
 same rule: an upper-case ISO 3166 alpha-2 code, mapped by the adapter (yfinance: `YAHOO_COUNTRIES`;
 a name the dict lacks becomes null and the row `suspect` with reason `unmapped_country:<raw>`).
 
+### Geography (user, 2026-12-02)
+
+`alpha_nodes.geography` is a provider-neutral reference built from public data (UN M49, ISO 10383
+MICs, the EU member list), generated once by `scripts/build_geography.py` and committed under
+`alpha_nodes/reference/` with sources and dates in its README. Terms, used consistently:
+
+- **country**: an ISO 3166-1 alpha-2 code, always upper case (`GB`, `JP`). Nothing else is called a country.
+- **UN region / UN sub-region**: the UN M49 geographic levels (`Europe` / `Northern Europe`),
+  always prefixed `un_` in names and attrs, never called just "region".
+- **region**: a *named set of countries* defined in `regions.yaml` (`eu_uk`, `japan`,
+  `north_america`, `emea`...). That is the only meaning of "region". Entries are country codes or
+  other region names, with optional `exclude`. Built-in base regions are generated: `eu` and one
+  `un_<level>` per UN region and sub-region. `resolve_region(name)` returns a frozenset of country
+  codes; an unknown name or code raises `UnknownRegion`, a cycle raises `RegionCycle`.
+- **listing country**: the country of a listing's exchange (`mic_country`: MIC to country). It decides region membership.
+- **company country**: the issuer's country as the profile reports it (`ProfileSchema.country`).
+  Used only by the home-listing de-dup rule and as information.
+
+Taiwan is absent from M49 and is added through `country_overrides.csv` (Asia / Eastern Asia).
+Nothing consumes the module until TASK-85.
+
 ## Providers
 
 - **`YFinanceProvider`**: prices, profile, fundamentals (no filing dates →

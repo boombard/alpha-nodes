@@ -1,0 +1,43 @@
+# Named regions: user-meaningful sets of countries (see documentation/design/finance.md, Geography).
+# `include`/`exclude` entries are ISO 3166-1 alpha-2 codes (two upper-case letters) or other
+# region names (lower snake case). Always quote country codes: a bare NO parses as false. Built-in base regions are generated, not listed here:
+# `eu` (the 27 member states) and `un_<level>` for every UN M49 region and sub-region.
+regions:
+  - name: uk
+    description: United Kingdom
+    include: ["GB"]
+  - name: eu_uk
+    description: European Union plus the United Kingdom
+    include: [eu, "GB"]
+  - name: europe
+    description: UN M49 Europe, including the UK, Switzerland and Norway
+    include: [un_europe]
+  - name: europe_ex_uk
+    description: UN M49 Europe without the United Kingdom
+    include: [un_europe]
+    exclude: ["GB"]
+  - name: nordics
+    description: Denmark, Finland, Iceland, Norway, Sweden
+    include: ["DK", "FI", "IS", "NO", "SE"]
+  - name: japan
+    description: Japan
+    include: ["JP"]
+  - name: north_america
+    description: United States and Canada
+    include: ["US", "CA"]
+  - name: australia
+    description: Australia
+    include: ["AU"]
+  - name: australasia
+    description: Australia and New Zealand
+    include: ["AU", "NZ"]
+  - name: emea
+    description: Europe, Middle East and Africa (UN Europe, Africa and Western Asia)
+    include: [un_europe, un_africa, un_western_asia]
+  - name: amer
+    description: The Americas (UN M49 Americas)
+    include: [un_americas]
+  - name: apac
+    description: Asia-Pacific (UN Asia and Oceania, without Western Asia)
+    include: [un_asia, un_oceania]
+    exclude: [un_western_asia]
