@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-02T00:31:55Z'
-updated_date: '2026-12-02T00:40:44Z'
+updated_date: '2026-12-02T00:46:25Z'
 labels:
   - finance
 milestone: m-6
@@ -106,4 +106,6 @@ Out of scope: using any of this in listings or the population (TASK-85); MSCI/FT
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_8555d9c03b53, worktree task-84 (Orca run run_dd8bac60ab21)
+
+Round 1 sent 2026-12-02 (37530fd): declare pyyaml, MappingProxyType for cached tables, drop no-op sort, replace the network test with an immutability test.
 <!-- SECTION:NOTES:END -->
