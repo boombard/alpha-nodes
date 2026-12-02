@@ -88,7 +88,14 @@ def test_region_cycle_raises(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("mic", "country"),
-    [("XLON", "GB"), ("XETR", "DE"), ("XTKS", "JP"), ("XASX", "AU"), ("PURE", "CA"), ("NOPE", None)],
+    [
+        ("XLON", "GB"),
+        ("XETR", "DE"),
+        ("XTKS", "JP"),
+        ("XASX", "AU"),
+        ("PURE", "CA"),
+        ("NOPE", None),
+    ],
 )
 def test_mic_country(mic: str, country: str | None) -> None:
     assert mic_country(mic) == country

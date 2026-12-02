@@ -21,7 +21,9 @@ M49_URL = "https://unstats.un.org/unsd/methodology/m49/overview/"
 MIC_URL = "https://www.iso20022.org/sites/default/files/ISO10383_MIC/ISO10383_MIC.csv"
 EU_URL = "https://european-union.europa.eu/principles-countries-history/eu-countries_en"
 EU_PAGES = 2
-REFERENCE_DIR = Path(__file__).resolve().parents[1] / "packages/alpha_nodes/src/alpha_nodes/reference"
+REFERENCE_DIR = (
+    Path(__file__).resolve().parents[1] / "packages/alpha_nodes/src/alpha_nodes/reference"
+)
 
 # The EU site's display names that differ from the M49 English names.
 EU_NAME_ALIASES = {"the Netherlands": "Netherlands (Kingdom of the)"}
@@ -39,7 +41,10 @@ def parse_m49(page: str) -> list[dict[str, str]]:
     table = table[: table.index("</table>")]
     out = []
     for row in re.findall(r"<tr>(.*?)</tr>", table[table.index("<tbody>") :], re.DOTALL):
-        cells = [html.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<td>(.*?)</td>", row, re.DOTALL)]
+        cells = [
+            html.unescape(re.sub(r"<[^>]+>", "", c)).strip()
+            for c in re.findall(r"<td>(.*?)</td>", row, re.DOTALL)
+        ]
         if len(cells) < 12 or not cells[10]:
             continue
         out.append(
@@ -95,7 +100,9 @@ def main() -> None:
     countries = parse_m49(fetch(M49_URL).decode("utf-8"))
     write_csv("countries.csv", countries)
     write_csv("mics.csv", parse_mics(fetch(MIC_URL)))
-    pages = [fetch(EU_URL if i == 0 else f"{EU_URL}?page={i}").decode("utf-8") for i in range(EU_PAGES)]
+    pages = [
+        fetch(EU_URL if i == 0 else f"{EU_URL}?page={i}").decode("utf-8") for i in range(EU_PAGES)
+    ]
     write_csv("eu.csv", parse_eu(pages, countries))
     print(f"retrieved {date.today().isoformat()}")
 

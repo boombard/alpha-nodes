@@ -95,14 +95,14 @@ def countries() -> Mapping[str, Country]:
     frame = _COUNTRY_SCHEMA.validate(frame)
     return MappingProxyType(
         {
-        r["code"]: Country(
-            code=r["code"],
-            alpha3=r["alpha3"],
-            name=r["name"],
-            un_region=_none(r["un_region"]),
-            un_subregion=_none(r["un_subregion"]),
-        )
-        for r in frame.to_dict("records")
+            r["code"]: Country(
+                code=r["code"],
+                alpha3=r["alpha3"],
+                name=r["name"],
+                un_region=_none(r["un_region"]),
+                un_subregion=_none(r["un_subregion"]),
+            )
+            for r in frame.to_dict("records")
         }
     )
 
