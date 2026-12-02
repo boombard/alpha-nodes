@@ -3,10 +3,10 @@ id: TASK-74
 title: >-
   M7.2 Campaign allocation: stratum targets, Beta-prior pass rate, seeded draw
   order
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T09:05:29Z'
-updated_date: '2026-11-30T13:57:16Z'
+updated_date: '2026-12-02T00:40:15Z'
 labels:
   - core
 milestone: m-6
@@ -77,18 +77,18 @@ Out of scope: the loop (M7.5), budget accounting for cost and wall time (the loo
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 stratum_targets sums exactly to total_min for equal and proportional modes and never lowers a small stratum's target
-- [ ] #2 allocate sizes requests by deficit over posterior pass rate and respects batch size, remaining evaluations, remaining members and per-stratum max
-- [ ] #3 draw_order is a deterministic permutation per (seed, stratum)
-- [ ] #4 hypothesis property tests cover the allocate and draw_order invariants
+- [x] #1 stratum_targets sums exactly to total_min for equal and proportional modes and never lowers a small stratum's target
+- [x] #2 allocate sizes requests by deficit over posterior pass rate and respects batch size, remaining evaluations, remaining members and per-stratum max
+- [x] #3 draw_order is a deterministic permutation per (seed, stratum)
+- [x] #4 hypothesis property tests cover the allocate and draw_order invariants
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -101,4 +101,6 @@ Worker: dispatch ctx_2a415603bee7, worktree task-74 (Orca run run_8460d33c4346)
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 lensgraph.campaign.allocate: StratumState, stratum_targets (equal/proportional by largest remainder, explicit), pass_rate (Beta posterior mean), allocate (ceil(deficit/pass_rate) capped by remaining, scaled to min(batch_size, remaining_evaluations), each requester >= 1 while the cap allows), draw_order (seeded per-stratum shuffle of sorted members); hypothesis added to the dev group; 14 tests incl. property tests. 1425 passed, ruff/pyright clean. Review: 0 rounds. Accepted outside Files: core.md Campaigns loop paragraph (DoD). Worker rulings accepted: proportional mode over an empty population raises ParamsError; when the cap is below the number of requesting strata, sorted names get the slots. Verdict: good to land; 1 commit (e090b4f). Open: allocate's request is not capped by per_stratum_max - accepted (it can draw more than needed for a capped stratum; the loop enforces the cap on acceptance).
+
+Landed c82ee2c on main (fast-forward, rebased onto 0ed6036; 1452 passed, ruff/pyright clean on the rebased tree). AC #2 note: per_stratum_max is enforced by the campaign loop on acceptance, not inside allocate (accepted in review).
 <!-- SECTION:FINAL_SUMMARY:END -->
