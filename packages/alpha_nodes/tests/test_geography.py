@@ -48,6 +48,7 @@ def test_example_regions_resolve() -> None:
     assert resolve_region("japan") == {"JP"}
     assert "GB" in resolve_region("europe") and "GB" not in resolve_region("europe_ex_uk")
     assert {"ZA", "AE"} <= resolve_region("emea") and "JP" not in resolve_region("emea")
+    assert {"KZ", "UZ"} <= resolve_region("emea") and "KZ" not in resolve_region("apac")
     assert "AE" not in resolve_region("apac") and {"JP", "AU"} <= resolve_region("apac")
     assert {"US", "BR"} <= resolve_region("amer")
     assert resolve_region("nordics") == {"DK", "FI", "IS", "NO", "SE"}

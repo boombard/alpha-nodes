@@ -32,12 +32,12 @@ regions:
     description: Australia and New Zealand
     include: ["AU", "NZ"]
   - name: emea
-    description: Europe, Middle East and Africa (UN Europe, Africa and Western Asia)
-    include: [un_europe, un_africa, un_western_asia]
+    description: Europe, Middle East and Africa (UN Europe, Africa, Western Asia and Central Asia)
+    include: [un_europe, un_africa, un_western_asia, un_central_asia]
   - name: amer
     description: The Americas (UN M49 Americas)
     include: [un_americas]
   - name: apac
-    description: Asia-Pacific (UN Asia and Oceania, without Western Asia)
+    description: Asia-Pacific (UN Asia and Oceania, without Western Asia and Central Asia)
     include: [un_asia, un_oceania]
-    exclude: [un_western_asia]
+    exclude: [un_western_asia, un_central_asia]
