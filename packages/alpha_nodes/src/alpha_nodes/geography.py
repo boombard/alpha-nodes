@@ -12,6 +12,7 @@ import re
 from collections.abc import Mapping
 from functools import cache
 from pathlib import Path
+from types import MappingProxyType
 
 import pandas as pd
 import pandera.pandas as pa
@@ -92,7 +93,8 @@ def countries() -> Mapping[str, Country]:
     """All countries by ISO alpha-2 code: UN M49 rows plus `country_overrides.csv` (e.g. TW)."""
     frame = pd.concat([_read("countries.csv"), _read("country_overrides.csv")], ignore_index=True)
     frame = _COUNTRY_SCHEMA.validate(frame)
-    return {
+    return MappingProxyType(
+        {
         r["code"]: Country(
             code=r["code"],
             alpha3=r["alpha3"],
@@ -101,7 +103,8 @@ def countries() -> Mapping[str, Country]:
             un_subregion=_none(r["un_subregion"]),
         )
         for r in frame.to_dict("records")
-    }
+        }
+    )
 
 
 def _none(value: object) -> str | None:
@@ -151,7 +154,7 @@ def load_regions(path: Path | None = None) -> Mapping[str, Region]:
 @cache
 def regions() -> Mapping[str, Region]:
     """All named regions: generated base regions plus `regions.yaml`."""
-    return load_regions()
+    return MappingProxyType(dict(load_regions()))
 
 
 def resolve_region(name: str, table: Mapping[str, Region] | None = None) -> frozenset[str]:
@@ -181,13 +184,13 @@ def _resolve(name: str, table: Mapping[str, Region], stack: tuple[str, ...]) -> 
                 out |= _resolve(entry, table, (*stack, name))
         return frozenset(out)
 
-    return frozenset(sorted(expand(region.include) - expand(region.exclude)))
+    return expand(region.include) - expand(region.exclude)
 
 
 @cache
 def _mic_table() -> Mapping[str, str]:
     frame = _MIC_SCHEMA.validate(_read("mics.csv"))
-    return dict(zip(frame["mic"], frame["country"], strict=True))
+    return MappingProxyType(dict(zip(frame["mic"], frame["country"], strict=True)))
 
 
 def mic_country(mic: str) -> str | None:

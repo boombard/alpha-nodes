@@ -8,6 +8,7 @@ dependencies = [
     "exchange_calendars>=4.11",
     "yfinance[repair]==1.8.0",
     "curl_cffi==0.17.0",
+    "pyyaml",
 ]
 
 [tool.uv.sources]

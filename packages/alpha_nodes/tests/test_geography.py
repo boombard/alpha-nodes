@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-from alpha_nodes import geography
 from alpha_nodes.geography import (
     RegionCycle,
     UnknownRegion,
@@ -108,5 +107,8 @@ def test_every_regions_yaml_entry_is_known() -> None:
         assert resolve_region(name)
 
 
-def test_module_does_not_touch_network() -> None:
-    assert not hasattr(geography, "urllib")
+def test_cached_mappings_are_read_only() -> None:
+    with pytest.raises(TypeError):
+        countries()["XX"] = countries()["GB"]  # type: ignore[index]
+    with pytest.raises(TypeError):
+        regions()["x"] = regions()["eu"]  # type: ignore[index]

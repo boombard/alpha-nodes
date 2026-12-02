@@ -23,6 +23,7 @@ dependencies = [
     { name = "exchange-calendars" },
     { name = "lensgraph" },
     { name = "pydantic-settings" },
+    { name = "pyyaml" },
     { name = "yfinance", extra = ["repair"] },
 ]
 
@@ -32,6 +33,7 @@ requires-dist = [
     { name = "exchange-calendars", specifier = ">=4.11" },
     { name = "lensgraph", editable = "packages/lensgraph" },
     { name = "pydantic-settings" },
+    { name = "pyyaml" },
     { name = "yfinance", extras = ["repair"], specifier = "==1.8.0" },
 ]
 
