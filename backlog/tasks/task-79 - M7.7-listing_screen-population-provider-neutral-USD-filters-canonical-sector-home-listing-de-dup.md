@@ -3,10 +3,10 @@ id: TASK-79
 title: >-
   M7.7 listing_screen population (provider-neutral): USD filters, canonical
   sector, home-listing de-dup
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T09:05:33Z'
-updated_date: '2026-12-01T03:43:46Z'
+updated_date: '2026-12-02T00:38:18Z'
 labels:
   - finance
 milestone: m-6
@@ -83,19 +83,19 @@ Out of scope: delisted detection (TASK-39, parked for M8); stratifying by anythi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 ListingScreen snapshot members carry sector, country, exchange, mcap_usd and adv_usd; pence quotes are converted
-- [ ] #2 Every excluded listing has a counted reason; profiles are fetched only after the USD filters
-- [ ] #3 dedupe_listings applies the home-listing rule (ISIN, else normalised name; home country, else most liquid; ties by symbol)
-- [ ] #4 finance.md Universe campaign rewritten to the M7 shape (cumulative stages, min_adv_usd, de-dup, no refer)
-- [ ] #5 universe.py imports nothing from providers/; a fake non-yfinance provider yields the same snapshot shape
+- [x] #1 ListingScreen snapshot members carry sector, country, exchange, mcap_usd and adv_usd; pence quotes are converted
+- [x] #2 Every excluded listing has a counted reason; profiles are fetched only after the USD filters
+- [x] #3 dedupe_listings applies the home-listing rule (ISIN, else normalised name; home country, else most liquid; ties by symbol)
+- [x] #4 finance.md Universe campaign rewritten to the M7 shape (cumulative stages, min_adv_usd, de-dup, no refer)
+- [x] #5 universe.py imports nothing from providers/; a fake non-yfinance provider yields the same snapshot shape
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -114,4 +114,6 @@ alpha_nodes/universe.py: ListingScreen population (`listing_screen`; regions alp
 Review: 2 rounds. Round 1 found a units bug from TASK-75: Yahoo's screen `marketCap` is in the major unit for GBp quotes, while ListingSchema says caps are in the quoted unit, so GBp caps came out 100x too small in USD. Fixed in the adapter (multiply by the minor-unit divisor; LISTINGS_NORMALISER_VERSION 2), with a replay magnitude test (BP.L, AZN.L at USD 50-400bn). Round 1 also removed the wall-clock fallback. Round 2 (user ruling): `clock: Clock` is now declared on the SourceStore protocol (core.md Source store bullet), and universe.py reads `services["sources"].clock` directly. Accepted outside Files: providers/yfinance/profile.py, providers/yfinance/screen.py, datasets.py, lensgraph/sources/base.py, core.md, test_yf_profile.py, test_yf_screen.py. User ruling: the quality_value lens sees alpha-2 country codes (one-time AI cache miss).
 
 Verdict: good to land; 4 commits (3c2b455, a0eeddd, f2add06, 1b192d0), squash on landing. Open: after landing, renormalise stored profiles (v3) and listings (v2); reference.py keeps its own wall-clock fallback.
+
+Landed 29362de on main (squash of 4 commits, rebased onto f10258a; 1438 passed, ruff/pyright clean on the rebased tree). Follow-ups: renormalise stored profiles (v3) and listings (v2); geography rework in TASK-84/TASK-85.
 <!-- SECTION:FINAL_SUMMARY:END -->
