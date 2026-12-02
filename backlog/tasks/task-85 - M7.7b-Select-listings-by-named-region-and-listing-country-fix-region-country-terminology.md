@@ -3,10 +3,10 @@ id: TASK-85
 title: >-
   M7.7b Select listings by named region and listing country; fix region/country
   terminology
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-02T00:32:01Z'
-updated_date: '2026-12-02T01:29:03Z'
+updated_date: '2026-12-02T01:37:56Z'
 labels:
   - finance
 milestone: m-6
@@ -104,3 +104,12 @@ Out of scope: stratifying by region (strata stay `sector`); company-country-base
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_9f0b6fb3deab, worktree task-85. Started alongside TASK-77 despite shared core.md (user accepted the overlap; converge resolves).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker: ListingScreen selects by regions/countries minus exclude_countries (union resolved to countries, sorted); membership by listing country (mic_country); uncovered countries become PopulationSnapshot.notes ('listings not covered: CC', part of the hash); member attrs listing_country, company_country, un_region, un_subregion; EXCHANGE_COUNTRY removed (dedupe uses mic_country + company_country); YAHOO_REGION -> YAHOO_SCREEN_COUNTRY; listings entity upper-case, fixtures re-keyed screen_GB/screen_CH; YAHOO_COUNTRIES = M49 names + alias dict, PROFILE_NORMALISER_VERSION 4; finance.md + one core.md line. Commits 214fae8, 967bda3, 1b28448. pytest 1489 passed, ruff and pyright clean.
+Review: 1 round, 3 findings, all resolved (provider.py docstrings; record_yfinance_fixtures.py takes upper-case countries; unknown-MIC reason 'unknown listing country (exchange <MIC>)'). provider.py and scripts/record_yfinance_fixtures.py are outside Files: coordinator authorised.
+Verdict: approve.
+Open points: (a) Ruling: 'not covered' signal invented without asking (the task said ask): fetch_screen returns an empty payload for an ISO country Yahoo cannot screen; a truly empty screen gets the same note. Coordinator accepted. (b) YFScreenPayload.region renamed to country: stored raw screen payloads need re-storing. (c) Real stores: re-store listings entities (upper case) and renormalise profiles (v4). (d) core.md is also edited by TASK-77 (separate hunks); converge resolves.
+<!-- SECTION:FINAL_SUMMARY:END -->
