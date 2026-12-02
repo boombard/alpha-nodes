@@ -12,6 +12,7 @@ dependencies:
   - TASK-76
   - TASK-78
   - TASK-79
+  - TASK-85
 references:
   - documentation/design/finance.md
 type: feature
@@ -45,7 +46,7 @@ def build_campaign_registry() -> CampaignRegistry
 - `brief`: purpose "Screen listed UK and European equities for a long-only private portfolio", horizon "3–5 years", priorities ["balance-sheet resilience", "durable profitability", "avoid heavy dilution"]
 - `nodes.review.show_stances: false`
 - `campaign`:
-  - population `listing_screen {regions: [gb, de, fr, nl, ch, se], min_mcap_usd: 3.0e8, min_adv_usd: 1.0e6}`; strata `sector`
+  - population `listing_screen {countries: [GB, DE, FR, NL, CH, SE], min_mcap_usd: 3.0e8, min_adv_usd: 1.0e6}`; strata `sector`
   - quotas `{total_min: 50, mode: equal}`
   - stages: `[{lenses: [price_behaviour], gate: {name: lens_gate, params: {lens: price_behaviour, reject_at_or_below: -1}}}, {lenses: [quality_value, price_vs_fundamentals]}]`
   - acceptance `{name: evidence_floor, params: {min_direction: 0.5, min_evidence_share: 0.5}}`
@@ -53,7 +54,7 @@ def build_campaign_registry() -> CampaignRegistry
   - budget `{max_evaluated: 400, max_llm_cost_usd: 20}`; batch_size 20; seed 7
 
 ## Steps
-- [ ] Write the failing tests (replayed listings/profile/prices/fundamentals/fx fixtures, a small region set; `FunctionModel` for the lenses and the reviewer; no network):
+- [ ] Write the failing tests (replayed listings/profile/prices/fundamentals/fx fixtures, a small country set; `FunctionModel` for the lenses and the reviewer; no network):
   - `test_m7_config_loads_and_validates_names`
   - `test_m7_campaign_replayed` (completes; every accepted candidate has a dossier and a review; per-stratum stats add up: drawn = rejected + accepted)
   - `test_m7_review_rejection_recorded` (the scripted reviewer flags one accepted candidate `brief_conflict`; it is rejected at review)
