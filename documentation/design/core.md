@@ -648,6 +648,8 @@ Recorded 2026-11-23 after a research pass; see TASK-16 for the related aggregati
 The point-in-time store for fetched data. It is shared across runs and keyed by data
 identity, never by code. The core provides the mechanics. Domains define datasets and providers.
 
+- **Clock**: the store exposes its `Clock` as `SourceStore.clock`; callers take "today" (fx dates,
+  population snapshots) from it, so replays with a fake clock stay deterministic.
 - **Dataset**: a name + canonical schema + key columns + a *coverage axis* (a date, a
   period, or none for snapshot data) + a TTL policy.
 - **Provider**: an adapter that fetches a dataset slice and maps it to the canonical

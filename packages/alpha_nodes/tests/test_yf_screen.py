@@ -157,7 +157,9 @@ def test_no_symbol_dropped_and_duplicate_kept_once() -> None:
         ],
     )
     frame = normalise_listings(payload, symbol_mic)
-    assert list(frame["symbol"]) == ["A.L"] and frame["market_cap"].iloc[0] == 1e9
+    assert (
+        list(frame["symbol"]) == ["A.L"] and frame["market_cap"].iloc[0] == 1e11
+    )  # GBp: pounds x 100
 
 
 def test_missing_numbers_are_null_not_zero() -> None:
@@ -232,3 +234,23 @@ def test_normalise_uses_the_injected_mic_function() -> None:
     )
     assert list(frame["exchange"]) == ["XTST", ""]
     assert list(frame["quality"]) == ["ok", "rejected"]
+
+
+def test_market_cap_converted_to_the_quoted_unit() -> None:
+    payload = YFScreenPayload(
+        region="gb",
+        total=3,
+        quotes=[
+            _quote("A.L", marketCap=2e9),  # GBp: Yahoo's cap is in pounds, price in pence
+            _quote("B.L", currency="GBP", marketCap=2e9),
+            _quote("C.L", currency="USD", marketCap=2e9),
+        ],
+    )
+    frame = normalise_listings(payload, symbol_mic).set_index("symbol")
+    assert frame["market_cap"].to_dict() == {"A.L": 2e11, "B.L": 2e9, "C.L": 2e9}
+    assert frame["price"].to_dict() == {"A.L": 100.0, "B.L": 100.0, "C.L": 100.0}  # price untouched
+
+
+def test_recorded_gb_caps_in_pence() -> None:
+    frame = normalise_listings(_load("gb"), symbol_mic).set_index("symbol")
+    assert 5e10 < frame.loc["BP.L", "market_cap"] / 100 < 4e11  # about GBP 86bn, held in pence

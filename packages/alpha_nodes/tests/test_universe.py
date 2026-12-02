@@ -1,0 +1,339 @@
+"""`listing_screen` population and the home-listing de-dup (documentation/design/finance.md, Universe campaign)."""
+
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import pytest
+from alpha_nodes.datasets import FX, LISTINGS, PROFILE
+from alpha_nodes.providers.yfinance.profile import YFProfilePayload
+from alpha_nodes.providers.yfinance.provider import YFinanceProvider
+from alpha_nodes.providers.yfinance.screen import YFScreenPayload
+from alpha_nodes.universe import EXCHANGE_COUNTRY, ListingScreen, dedupe_listings
+from lensgraph.sources import DuckDBSourceStore, FakeClock, RawResponse, WorkItem
+from lensgraph.sources.models import (
+    Dataset,
+    FetchOutcome,
+    ProviderCapabilities,
+    RateLimitPolicy,
+)
+from lensgraph.store.memory import InMemoryBlobStore
+from pydantic import ValidationError
+
+from .conftest import YF_FIXTURES
+from .yf_replay import YFReplay
+
+NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
+
+
+# ---- de-dup (pure) -------------------------------------------------------------------------
+
+
+def _listings(*rows: dict[str, Any]) -> pd.DataFrame:
+    base = {"name": "Acme", "exchange": "XLON", "isin": None, "country": "GB", "adv_usd": 1.0}
+    return pd.DataFrame([{**base, **r} for r in rows])
+
+
+def _kept(frame: pd.DataFrame) -> list[str]:
+    return sorted(frame["symbol"])
+
+
+def test_dedupe_by_isin_keeps_home_listing() -> None:
+    frame = _listings(
+        {"symbol": "ABC.L", "name": "Abc plc", "isin": "GB0000000001", "adv_usd": 1.0},
+        {"symbol": "ABC.DE", "name": "Totally different", "exchange": "XETR",
+         "isin": "GB0000000001", "adv_usd": 9e9},
+        {"symbol": "OTHER.L", "isin": "GB0000000002", "name": "Other"},
+    )  # fmt: skip
+    kept, dropped = dedupe_listings(frame)
+    assert _kept(kept) == ["ABC.L", "OTHER.L"]  # home beats liquidity
+    assert [(e.id, e.reason) for e in dropped] == [("ABC.DE", "duplicate_of ABC.L")]
+
+
+def test_dedupe_by_name_when_no_isin() -> None:
+    frame = _listings(
+        {"symbol": "NOVO-B.CO", "name": "Novo Nordisk A/S", "exchange": "XCSE", "country": "DK"},
+        {"symbol": "NOVOB.DE", "name": "NOVO NORDISK AS", "exchange": "XETR", "country": "DK"},
+        {"symbol": "X.L", "name": "Novo Nordisk Holdings"},
+    )
+    kept, dropped = dedupe_listings(frame)
+    assert _kept(kept) == ["NOVO-B.CO", "X.L"]
+    assert [e.id for e in dropped] == ["NOVOB.DE"]
+
+
+def test_dedupe_no_home_match_keeps_most_liquid() -> None:
+    frame = _listings(
+        {"symbol": "A.PA", "exchange": "XPAR", "country": "US", "adv_usd": 5.0},
+        {"symbol": "A.DE", "exchange": "XETR", "country": "US", "adv_usd": 7.0},
+    )
+    kept, dropped = dedupe_listings(frame)
+    assert _kept(kept) == ["A.DE"]
+    assert dropped[0].reason == "duplicate_of A.DE"
+
+
+def test_dedupe_several_home_matches_pick_most_liquid_among_them() -> None:
+    frame = _listings(
+        {"symbol": "A.L", "adv_usd": 5.0},
+        {"symbol": "B.L", "adv_usd": 7.0},
+        {"symbol": "C.DE", "exchange": "XETR", "adv_usd": 99.0},
+    )
+    kept, _ = dedupe_listings(frame)
+    assert _kept(kept) == ["B.L"]
+
+
+def test_dedupe_ties_by_symbol() -> None:
+    frame = _listings({"symbol": "B.L", "adv_usd": 5.0}, {"symbol": "A.L", "adv_usd": 5.0})
+    kept, dropped = dedupe_listings(frame)
+    assert _kept(kept) == ["A.L"]
+    assert dropped[0].id == "B.L"
+
+
+def test_dedupe_leaves_unnamed_listings_alone() -> None:
+    frame = _listings({"symbol": "A.L", "name": None}, {"symbol": "B.L", "name": None})
+    kept, dropped = dedupe_listings(frame)
+    assert _kept(kept) == ["A.L", "B.L"] and dropped == []
+
+
+# ---- population ---------------------------------------------------------------------------
+
+_PROFILE_BASE: dict[str, Any] = {
+    "isin": None, "exchange": "XLON", "country": "GB", "trading_currency": "GBP",
+    "reporting_currency": "GBP", "sector": "Energy", "industry": None, "shares_outstanding": 1e6,
+    "listing_date": pd.NaT, "business_summary": None,
+}  # fmt: skip
+
+
+def _quote(symbol: str, **fields: Any) -> dict[str, Any]:
+    """A listings row (`ListingSchema` columns); pence quote, huge cap and volume by default."""
+    base = {"symbol": symbol, "name": symbol, "exchange": "XLON", "currency": "GBp", "price": 100.0,
+            "market_cap": 1e12, "avg_volume_3m": 1e6}  # fmt: skip
+    return {**base, **fields}
+
+
+class FakeFeed:
+    """A non-yfinance provider serving `listings`, `profile` and `fx` from dicts.
+
+    Payloads are canonical frames; `fetched` records every (dataset, entity) it was asked for.
+    """
+
+    name = "fakefeed"
+    library_version = "fake-1"
+    capabilities = ProviderCapabilities(
+        datasets=frozenset({"listings", "profile", "fx"}),
+        max_batch=10,
+        rate_limit=RateLimitPolicy(concurrency=1, per_second=1000, burst=1000),
+    )
+
+    def __init__(
+        self, listings: dict[str, list[dict[str, Any]]], profiles: dict[str, dict[str, Any]],
+        fx: dict[str, float],
+    ) -> None:  # fmt: skip
+        self.listings, self.profiles, self.fx = listings, profiles, fx
+        self.fetched: list[tuple[str, str]] = []
+
+    def normaliser_version(self, dataset: str) -> str:
+        return "1"
+
+    def fetch(self, dataset: Dataset, items: list[WorkItem]) -> list[FetchOutcome]:
+        out = []
+        for item in items:
+            self.fetched.append((item.dataset, item.entity))
+            if item.dataset == "listings" and item.entity in self.listings:
+                payload = pd.DataFrame(self.listings[item.entity])
+            elif item.dataset == "profile" and item.entity in self.profiles:
+                payload = pd.DataFrame(
+                    [{"name": item.entity, **_PROFILE_BASE, **self.profiles[item.entity]}]
+                )
+            elif item.dataset == "fx" and item.entity in self.fx and item.interval is not None:
+                days = pd.date_range(item.interval.start, item.interval.end, freq="D")
+                payload = pd.DataFrame({"date": days, "usd_per_unit": self.fx[item.entity]})
+                out.append(
+                    FetchOutcome(
+                        item=item, kind="ok", payload=payload, settled_through=item.interval.end
+                    )
+                )
+                continue
+            else:
+                out.append(FetchOutcome(item=item, kind="empty"))
+                continue
+            out.append(FetchOutcome(item=item, kind="ok", payload=payload))
+        return out
+
+    def normalise(self, dataset: Dataset, raw: RawResponse, payload: Any) -> pd.DataFrame:
+        frame = pd.DataFrame(payload).copy()
+        frame["repairs"] = [[] for _ in range(len(frame))]
+        frame["quality"] = "ok"
+        frame["quality_reasons"] = [[] for _ in range(len(frame))]
+        return frame
+
+
+FX_RATES = {"GBP": 1.25, "EUR": 1.1}
+
+
+@pytest.fixture
+def feed_store(tmp_path: Path) -> Iterator[tuple[DuckDBSourceStore, FakeFeed]]:
+    """A store over a `FakeFeed` with a small gb/de universe; `feed.listings`/`profiles` may be edited."""
+    feed = FakeFeed(
+        {"gb": [_quote("BP.L", name="BP plc"), _quote("SHEL.L", name="Shell plc")], "de": []},
+        {"BP.L": {"name": "BP plc"}, "SHEL.L": {"name": "Shell plc", "sector": "Utilities"}},
+        FX_RATES,
+    )
+    store = DuckDBSourceStore(
+        tmp_path / "s.duckdb", InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
+        {"listings": [feed], "profile": [feed], "fx": [feed]}, clock=FakeClock(NOW),
+    )  # fmt: skip
+    yield store, feed
+    store.close()
+
+
+def _screen(**params: Any) -> ListingScreen:
+    return ListingScreen.model_validate(
+        {"regions": ["gb"], "min_mcap_usd": 0, "min_adv_usd": 0, **params}
+    )
+
+
+async def _run(store: DuckDBSourceStore, **params: Any):
+    return await _screen(**params).snapshot({"sources": store})
+
+
+async def test_population_with_fake_listings_provider(feed_store) -> None:
+    store, _ = feed_store
+    snap = await _run(store)
+    assert [m.id for m in snap.members] == ["BP.L", "SHEL.L"]
+    assert set(snap.members[0].attrs) == {
+        "sector",
+        "country",
+        "exchange",
+        "mcap_usd",
+        "adv_usd",
+        "name",
+    }
+    assert snap.members[1].attrs["sector"] == "Utilities"
+    assert snap.excluded == []
+
+
+async def test_usd_filters_convert_pence(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["gb"] = [_quote("PENCE.L", market_cap=8e9, price=250.0, avg_volume_3m=4e5)]
+    feed.profiles["PENCE.L"] = {}
+    snap = await _run(store)
+    attrs = snap.members[0].attrs
+    assert attrs["mcap_usd"] == pytest.approx(8e9 / 100 * 1.25)  # 8bn pence = GBP 80m
+    assert attrs["adv_usd"] == pytest.approx(4e5 * 250.0 / 100 * 1.25)
+
+
+@pytest.mark.parametrize(
+    ("quote", "params", "profile", "reason"),
+    [
+        ({"market_cap": None}, {}, {}, "no market cap"),
+        ({"market_cap": 1e9}, {"min_mcap_usd": 1e9}, {}, "below min_mcap_usd"),  # GBP 10m = USD 12.5m
+        ({"avg_volume_3m": 10.0}, {"min_adv_usd": 1e5}, {}, "below min_adv_usd"),
+        ({"currency": "XYZ"}, {}, {}, "no fx rate for XYZ"),
+        ({}, {}, None, "no profile"),
+        ({}, {}, {"sector": None}, "no sector"),
+        ({}, {"exclude_sectors": ["Energy"]}, {}, "excluded sector"),
+    ],
+)  # fmt: skip
+async def test_exclusion_reasons_counted(feed_store, quote, params, profile, reason) -> None:
+    store, feed = feed_store
+    feed.listings["gb"] = [_quote("X.L", **quote)]
+    if profile is None:
+        feed.profiles.clear()
+    else:
+        feed.profiles["X.L"] = profile
+    snap = await _run(store, **params)
+    assert snap.members == []
+    assert [(e.id, e.reason) for e in snap.excluded] == [("X.L", reason)]
+
+
+async def test_duplicates_become_exclusions(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["gb"] = [_quote("ABC.L", name="Abc plc")]
+    feed.listings["de"] = [_quote("ABC.DE", name="ABC PLC", exchange="XETR", currency="EUR")]
+    feed.profiles.update({"ABC.L": {}, "ABC.DE": {"exchange": "XETR"}})
+    snap = await _run(store, regions=["gb", "de"])
+    assert [m.id for m in snap.members] == ["ABC.L"]
+    assert [(e.id, e.reason) for e in snap.excluded] == [("ABC.DE", "duplicate_of ABC.L")]
+
+
+async def test_profiles_only_fetched_after_usd_filters(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["gb"] = [
+        _quote("BIG.L"),
+        _quote("SMALL.L", market_cap=1e6),
+        _quote("NOVOL.L", avg_volume_3m=1.0),
+    ]
+    feed.profiles.update({"BIG.L": {}, "SMALL.L": {}, "NOVOL.L": {}})
+    await _run(store, min_mcap_usd=1e6, min_adv_usd=1e4)
+    assert [e for d, e in feed.fetched if d == "profile"] == ["BIG.L"]
+
+
+async def test_snapshot_deterministic_hash(feed_store) -> None:
+    store, _ = feed_store
+    assert (await _run(store)).snapshot_hash() == (await _run(store)).snapshot_hash()
+
+
+def test_exclude_sectors_unknown_name_raises() -> None:
+    with pytest.raises(ValidationError, match="Tech"):
+        _screen(exclude_sectors=["Tech"])
+
+
+def test_exchange_country_is_upper_alpha2() -> None:
+    assert EXCHANGE_COUNTRY["XLON"] == "GB" and all(
+        len(c) == 2 and c.isupper() for c in EXCHANGE_COUNTRY.values()
+    )
+
+
+async def test_snapshot_replay_members_have_sector_and_usd_attrs(
+    replay: YFReplay, tmp_path: Path
+) -> None:
+    provider = YFinanceProvider(tmp_path, FakeClock(NOW))
+    store = DuckDBSourceStore(
+        tmp_path / "r.duckdb", InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
+        {"listings": [provider], "profile": [provider], "fx": [provider]}, clock=FakeClock(NOW),
+    )  # fmt: skip
+    try:
+        snap = await ListingScreen(regions=["ch"], min_mcap_usd=2e11, min_adv_usd=1e6).snapshot(
+            {"sources": store}
+        )
+    finally:
+        store.close()
+    nesn = next(m for m in snap.members if m.id == "NESN.SW")
+    assert nesn.attrs["sector"] == "Consumer Staples" and nesn.attrs["country"] == "CH"
+    assert nesn.attrs["exchange"] == "XSWX"
+    assert isinstance(nesn.attrs["mcap_usd"], float) and nesn.attrs["mcap_usd"] > 2e11
+    assert all(m.attrs["sector"] for m in snap.members)
+    assert any(
+        e.reason == "no profile" for e in snap.excluded
+    )  # recorded profiles exist for a few symbols only
+
+
+async def test_replay_gb_large_caps_have_realistic_usd_magnitude(
+    replay: YFReplay, tmp_path: Path
+) -> None:
+    """The recorded gb screen quotes BP.L in pence; its USD cap must still be about USD 100bn."""
+    template = YFProfilePayload.model_validate_json((YF_FIXTURES / "profile_BP.L.json").read_text())
+    gb = YFScreenPayload.model_validate_json(
+        (YF_FIXTURES / "screen" / "screen_gb.json").read_text()
+    )
+    for quote in gb.quotes:  # only a few profiles were recorded: every other symbol reuses BP.L's
+        replay.profiles.setdefault(
+            quote["symbol"], template.model_copy(update={"symbol": quote["symbol"]})
+        )
+    provider = YFinanceProvider(tmp_path, FakeClock(NOW))
+    store = DuckDBSourceStore(
+        tmp_path / "g.duckdb", InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
+        {"listings": [provider], "profile": [provider], "fx": [provider]}, clock=FakeClock(NOW),
+    )  # fmt: skip
+    try:
+        snap = await ListingScreen(regions=["gb"], min_mcap_usd=1e11, min_adv_usd=0).snapshot(
+            {"sources": store}
+        )
+    finally:
+        store.close()
+    caps = {m.id: m.attrs["mcap_usd"] for m in snap.members}
+    assert {"BP.L", "AZN.L"} <= set(caps)
+    for symbol in ("BP.L", "AZN.L"):
+        assert 5e10 < float(caps[symbol] or 0) < 4e11

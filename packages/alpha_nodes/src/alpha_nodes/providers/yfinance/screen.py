@@ -13,8 +13,14 @@ import yfinance as yf
 from pydantic import BaseModel
 from yfinance import EquityQuery
 
-LISTINGS_NORMALISER_VERSION = "1"
-"""Bump when `normalise_listings` changes behaviour; the store then renormalises."""
+from alpha_nodes.units import MINOR_UNITS, to_major
+
+LISTINGS_NORMALISER_VERSION = "2"
+"""Bump when `normalise_listings` changes behaviour; the store then renormalises.
+
+2: `market_cap` is in the quoted currency's unit (Yahoo reports it in the major unit even for GBp
+quotes, so it is multiplied by the minor-unit divisor); stored v1 listings need `renormalise`.
+"""
 
 PAGE_SIZE = 250
 """Yahoo's maximum `size` per screen request (`yf.screen` refuses more)."""
@@ -122,6 +128,10 @@ def normalise_listings(payload: YFScreenPayload, mic: Callable[[str], str]) -> p
     the default read. A missing currency is likewise `rejected` (`no_currency`). Price, market
     cap and volume that are missing or non-positive become null, never 0. `known_at` is NaT, so
     the store stamps first sight.
+
+    Yahoo's `marketCap` is in the major unit even when `currency` is a minor unit (BP.L: price in
+    pence, cap in pounds); it is multiplied by the minor-unit divisor so `price` and `market_cap`
+    are both in `currency`'s unit, as `ListingSchema` states.
     """
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -140,6 +150,9 @@ def normalise_listings(payload: YFScreenPayload, mic: Callable[[str], str]) -> p
         if not isinstance(currency, str) or not currency:
             currency = ""
             reasons.append("no_currency")
+        market_cap = _positive(quote.get("marketCap"))
+        if market_cap is not None and currency in MINOR_UNITS:
+            market_cap *= to_major(currency)[1]
         rows.append(
             {
                 "symbol": symbol,
@@ -147,7 +160,7 @@ def normalise_listings(payload: YFScreenPayload, mic: Callable[[str], str]) -> p
                 "exchange": exchange,
                 "currency": currency,
                 "price": _positive(quote.get("regularMarketPrice")),
-                "market_cap": _positive(quote.get("marketCap")),
+                "market_cap": market_cap,
                 "avg_volume_3m": _positive(quote.get("averageDailyVolume3Month"), allow_zero=True),
                 "repairs": [],
                 "quality": "rejected" if reasons else "ok",

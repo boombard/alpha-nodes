@@ -14,10 +14,12 @@ from pydantic import BaseModel
 
 from alpha_nodes.units import to_major
 
-PROFILE_NORMALISER_VERSION = "2"
+PROFILE_NORMALISER_VERSION = "3"
 """Bump when `normalise_profile` changes behaviour; the store then renormalises.
 
 2: `sector` is a canonical `SECTORS` name (mapped from Yahoo's); stored v1 profiles need `renormalise`.
+3: `country` is an upper-case ISO 3166 alpha-2 code (mapped from Yahoo's country name); stored v2
+profiles need `renormalise`.
 """
 
 YAHOO_SECTORS: dict[str, str] = {
@@ -34,6 +36,20 @@ YAHOO_SECTORS: dict[str, str] = {
     "Utilities": "Utilities",
 }
 """Yahoo's sector names -> the canonical `alpha_nodes.sectors.SECTORS`. A name not here is never guessed."""
+
+YAHOO_COUNTRIES: dict[str, str] = {
+    "United Kingdom": "GB", "Germany": "DE", "France": "FR", "Netherlands": "NL",
+    "Switzerland": "CH", "Sweden": "SE", "Denmark": "DK", "Norway": "NO", "Finland": "FI",
+    "Belgium": "BE", "Ireland": "IE", "Italy": "IT", "Spain": "ES", "Portugal": "PT",
+    "Austria": "AT", "Luxembourg": "LU", "Poland": "PL", "Czech Republic": "CZ", "Greece": "GR",
+    "Hungary": "HU", "Iceland": "IS", "Estonia": "EE", "Latvia": "LV", "Lithuania": "LT",
+    "Romania": "RO", "United States": "US", "Canada": "CA", "Australia": "AU", "Japan": "JP",
+    "China": "CN", "Hong Kong": "HK", "Singapore": "SG", "India": "IN", "Israel": "IL",
+    "South Africa": "ZA", "Brazil": "BR", "Mexico": "MX", "Bermuda": "BM", "Jersey": "JE",
+    "Guernsey": "GG", "Isle of Man": "IM", "Cayman Islands": "KY", "Malta": "MT", "Cyprus": "CY",
+}  # fmt: skip
+"""Yahoo's country names -> ISO 3166 alpha-2 (upper case), covering the screened regions and the
+common offshore domiciles. A name not here is never guessed (`unmapped_country:<raw>`)."""
 
 
 class YFProfilePayload(BaseModel):
@@ -102,7 +118,8 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
     trading and reporting currencies are normal (BP.L) and not flagged. A missing trading
     currency raises ValueError: there is no honest placeholder. Yahoo's sector is mapped to the
     canonical `SECTORS`; a name not in `YAHOO_SECTORS` becomes null and the row `suspect`
-    (`unmapped_sector:<raw>`). `known_at` is NaT, so the
+    (`unmapped_sector:<raw>`); country is mapped to ISO alpha-2 through `YAHOO_COUNTRIES` the same
+    way (`unmapped_country:<raw>`). `known_at` is NaT, so the
     store stamps first sight.
     """
     info = payload.info
@@ -117,6 +134,11 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
         sector = YAHOO_SECTORS.get(raw_sector)
         if sector is None:
             reasons.append(f"unmapped_sector:{raw_sector}")
+    country: str | None = None
+    if (raw_country := _text(info, "country")) is not None:
+        country = YAHOO_COUNTRIES.get(raw_country)
+        if country is None:
+            reasons.append(f"unmapped_country:{raw_country}")
     if (financial := _text(info, "financialCurrency")) is not None:
         try:
             reporting = to_major(financial)[0]
@@ -138,7 +160,7 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
             "name": [name or ""],
             "isin": [isin],
             "exchange": [mic],
-            "country": [_text(info, "country")],
+            "country": [country],
             "trading_currency": [trading],
             "reporting_currency": [reporting],
             "sector": [sector],

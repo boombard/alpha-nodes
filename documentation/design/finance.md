@@ -16,7 +16,7 @@ dropped.
 - Many currencies: GBP/GBp, EUR, CHF, SEK, NOK, DKK, PLN. GBp remains the only
   minor-unit repair in scope.
 - Dual listings (e.g. Shell, Unilever on `.L` and `.AS`): `profile` records the
-  primary listing / ISIN so universe construction can de-duplicate one company.
+  country and ISIN (a grouping hint) so universe construction can de-duplicate one company by the home-listing rule (Universe campaign).
 
 ## Datasets (canonical schemas)
 
@@ -48,7 +48,9 @@ Defensive" -> "Consumer Staples"). A name the dict lacks becomes null and the ro
 with reason `unmapped_sector:<raw>`; it is never guessed. The sector is a stratum key, so quotas,
 strata and `exclude_sectors` never change when a paid feed replaces yfinance. Regions follow the
 same rule: the `listings` entity is an ISO 3166 alpha-2 country code (lower case), and the
-adapter translates it to whatever the provider's screen needs.
+adapter translates it to whatever the provider's screen needs. `ProfileSchema.country` follows the
+same rule: an upper-case ISO 3166 alpha-2 code, mapped by the adapter (yfinance: `YAHOO_COUNTRIES`;
+a name the dict lacks becomes null and the row `suspect` with reason `unmapped_country:<raw>`).
 
 ## Providers
 
@@ -92,7 +94,8 @@ store, so a population snapshot is replayable offline and not refetched inside i
   map (Cboe `.XC`, Aquis `.AQ`, LSE International `.IL`) makes the row `rejected`
   (`unknown_exchange_suffix:<suffix>`, empty exchange): stored, counted by `stats`, hidden from the
   default read. Missing or non-positive price, market cap and volume are null, never 0. Currency stays
-  as quoted; the population converts (M7.7).
+  as quoted, and `market_cap` is converted into that unit: Yahoo's `marketCap` is in the major unit even
+  for a GBp quote, so the adapter multiplies it by the minor-unit divisor (`listings` v2); the population converts (M7.7).
 - **Not here.** Exact filtering (USD market cap, sector, de-duplication of cross-listings) is the
   population's job. Listings carry no sector: Yahoo's screen quotes have none, so sector comes from
   `profile` after the cheap filters, as the Universe campaign says.
@@ -307,6 +310,14 @@ when `period_ending` is missing; first-writer-wins alias collisions.
   local-currency thresholds would make "balanced" meaningless.
 
 ### Known data limitations (documented, not solved in v1)
+
+- **Yahoo's secondary UK venues are not mapped** (TASK-79, recorded `gb` screen of 5,795 quotes:
+  `.L` 3,416 mapped; `.XC` Cboe 1,415; `.IL` LSE International 917; `.AQ` Aquis 47). They stay
+  `rejected` (`unknown_exchange_suffix`). `.AQ`: 35 rows have a market cap, the largest about 650k GBP,
+  so none could pass a realistic `min_mcap_usd`. `.XC`/`.IL`: foreign companies' secondary lines
+  quoted in EUR/CHF/SEK, whose home listings are screened under their own region (de, fr, ch...);
+  mapping them would add hundreds of lines that de-duplication removes again. Revisit if a company
+  is found whose only line is on one of these venues.
 
 - **UK/European fundamentals have no free point-in-time source wired in** equivalent to
   EDGAR, and yfinance typically returns only ~4 annual periods (`pit_reliable=false`).
@@ -682,26 +693,56 @@ across sectors, at least 50 accepted, with a cap on candidates evaluated.
 
 ```yaml
 campaign:
-  population: {source: yfinance_screen, regions: [gb, de, fr, nl, ch, se], min_mcap: 300e6, min_volume: 50e3}
+  population:
+    name: listing_screen
+    params: {regions: [gb, de, fr, nl, ch, se], min_mcap_usd: 300e6, min_adv_usd: 1e6, exclude_sectors: []}
   strata: sector
   quotas: {total_min: 50, mode: equal}          # per-sector min derived from total and strata count
-  stages:
-    - targets: [screen_filters]                 # stage 0: metadata only, no fetches beyond screen
-    - targets: [price_behaviour]                # stage 1: prices only
-      gate: {reject_if: "stance <= -1 or status == 'failed'"}
-    - targets: [quality_value, price_vs_fundamentals]
-  acceptance: {policy: overall_stance_floor, floor: 0.5, reject_on_flags: [veto]}
+  stages:                                       # cumulative lens sets; no stage 0, no non-lens stages
+    - lenses: [price_behaviour]                 # stage 0: prices only
+      gate: {name: lens_gate, params: {lens: price_behaviour, reject_at_or_below: -1}}
+    - lenses: [quality_value, price_vs_fundamentals]
+  acceptance: {name: evidence_floor, params: {min_direction: 0.5, min_evidence_share: 0.5, reject_on_veto: true}}
   budget: {max_evaluated: 400, max_llm_cost_usd: 20}
   batch_size: 20
   seed: 7
 ```
 
+The population is `listing_screen` (`alpha_nodes.universe.ListingScreen`), provider-neutral: it
+reads the `listings`, `profile` and `fx` datasets through the source store, whichever provider the
+config wires to them. Filters live in the snapshot, not in stages; a gate only reads a partial
+dossier (core.md, Campaigns), and an outcome is `pass` or `reject`, never `refer`.
+
+Snapshot steps:
+1. **Screen.** The full listings of each region (paginated by the provider), not the top-N by volume.
+2. **USD filters.** Market cap and liquidity are converted with the latest stored `fx` rate on or
+   before the snapshot date (one fx fetch per currency; pence quotes via `units.py`).
+   `min_mcap_usd` filters market cap; `min_adv_usd` filters the 3-month average daily traded value,
+   `avg_volume_3m x price` in USD, a value and not a share count.
+3. **Profiles.** `profile` is fetched (batched, throttled, cached 90 days) only for listings that
+   passed step 2, so profiles are fetched only for listings that can be drawn. The first snapshot of
+   about 2,000 listings at yfinance's 2 requests/s takes about 15-20 minutes; later ones hit the cache.
+   Sector is the canonical `SECTORS` name from the profile, known before any draw (alpha-capture's
+   sector filter was a no-op because enrichment happened later). `exclude_sectors` is validated
+   against `SECTORS`.
+4. **De-duplication (home-listing rule).** Listings group by a valid ISIN from `profile` where
+   present, else by normalised name (casefold, punctuation removed, trailing legal suffixes plc, ag,
+   sa, se, nv, ab, asa, spa, oyj, as removed). In a group of 2+, the listing whose exchange country
+   (`EXCHANGE_COUNTRY`, MIC -> ISO alpha-2) equals `profile.country` is kept; with none or several
+   such, the highest `adv_usd` among them (all, when none) wins, ties going to the lowest symbol.
+   The ISIN only groups listings; it is never a join key for data.
+
+Members are `CandidateRef(id=symbol, attrs={sector, country, exchange, mcap_usd, adv_usd, name})`,
+sorted by id. Every listing left out is an `Exclusion` with one counted reason: `no market cap`,
+`below min_mcap_usd`, `below min_adv_usd`, `no fx rate for <ccy>`, `no profile`, `no sector`,
+`duplicate_of <symbol>`, `excluded sector`. A provider `GlobalFailure` propagates; delisted-symbol
+detection is out of scope (parked for M8).
+
 Requirements carried over from alpha-capture's failures:
 - The population is the **full screened set** (paginated), not the top-N by volume.
   Liquidity is a filter, not an accidental bias.
-- Strata attributes come from `profile` through the source store (cached, TTL'd). Sector
-  filtering happens *after* sector is known. alpha-capture's sector filter was a no-op
-  because enrichment happened later.
+- Strata attributes come from `profile` through the source store (cached, TTL'd), and sector
+  filtering happens *after* sector is known.
 - Exhausting a stratum is reported, never papered over.
 
 Gate expressions above are illustrative. Policies are registered Python callables with

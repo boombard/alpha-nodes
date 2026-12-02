@@ -57,7 +57,7 @@ class ProfileSchema(pa.DataFrameModel):
     name: Series[str] = pa.Field()
     isin: Series[str] = pa.Field(nullable=True)
     exchange: Series[str] = pa.Field()  # MIC, e.g. "XLON"
-    country: Series[str] = pa.Field(nullable=True)
+    country: Series[str] = pa.Field(str_matches=r"^[A-Z]{2}$", nullable=True)  # ISO 3166 alpha-2, upper case
     trading_currency: Series[str] = pa.Field()
     reporting_currency: Series[str] = pa.Field(nullable=True)
     sector: Series[str] = pa.Field(isin=list(SECTORS), nullable=True)  # canonical, see sectors.py
@@ -81,8 +81,8 @@ class ListingSchema(pa.DataFrameModel):
     """One listed line in a region's equity screen: the population a campaign draws candidates from.
 
     Provider-neutral (a paid feed can replace yfinance); the entity is an ISO 3166 alpha-2
-    country code, lower case (e.g. "gb"). Prices and caps are as quoted, in the listing's
-    `currency` (may be a minor unit such as GBp); the population converts and filters exactly
+    country code, lower case (e.g. "gb"). `price` and `market_cap` are both in the unit of the listing's
+    `currency`, which may be a minor unit such as GBp (the adapter converts a provider's own convention); the population converts and filters exactly
     (documentation/design/finance.md, Datasets and yfinance screen).
     """
 

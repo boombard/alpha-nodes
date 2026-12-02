@@ -359,3 +359,25 @@ def test_profile_schema_rejects_non_canonical_sector(profile_frame: pd.DataFrame
         ProfileSchema.validate(profile_frame)
     profile_frame["sector"] = ["Financials"]
     ProfileSchema.validate(profile_frame)
+
+
+def test_profile_country_mapped_to_iso_alpha2() -> None:
+    assert norm(load("BP.L")).iloc[0]["country"] == "GB"
+    assert norm(load("NESN.SW")).iloc[0]["country"] == "CH"
+
+
+def test_profile_unmapped_country_is_null_with_reason() -> None:
+    payload = load("AAPL")
+    payload.info["country"] = "Atlantis"
+    row = norm(payload).iloc[0]
+    assert pd.isna(row["country"])
+    assert row["quality"] == "suspect"
+    assert "unmapped_country:Atlantis" in row["quality_reasons"]
+
+
+def test_profile_schema_rejects_non_alpha2_country(profile_frame: pd.DataFrame) -> None:
+    profile_frame["country"] = ["United Kingdom"]
+    with pytest.raises(pa.errors.SchemaError):
+        ProfileSchema.validate(profile_frame)
+    profile_frame["country"] = ["GB"]
+    ProfileSchema.validate(profile_frame)

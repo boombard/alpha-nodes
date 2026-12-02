@@ -66,6 +66,8 @@ class Provider(Protocol):
 class SourceStore(Protocol):
     """Point-in-time cache of fetched data, shared across runs."""
 
+    clock: Clock  # the store's clock; callers use it for "today" (fx dates, population snapshots)
+
     async def get(
         self,
         dataset: str,
