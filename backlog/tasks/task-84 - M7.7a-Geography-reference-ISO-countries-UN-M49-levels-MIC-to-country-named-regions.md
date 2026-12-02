@@ -3,13 +3,14 @@ id: TASK-84
 title: >-
   M7.7a Geography reference: ISO countries, UN M49 levels, MIC to country, named
   regions
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-02T00:31:55Z'
+updated_date: '2026-12-02T00:40:44Z'
 labels:
   - finance
-dependencies: []
 milestone: m-6
+dependencies: []
 references:
   - documentation/design/finance.md
 type: feature
@@ -100,3 +101,9 @@ Out of scope: using any of this in listings or the population (TASK-85); MSCI/FT
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_8555d9c03b53, worktree task-84 (Orca run run_dd8bac60ab21)
+<!-- SECTION:NOTES:END -->
