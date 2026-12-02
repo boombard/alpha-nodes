@@ -121,5 +121,5 @@ Review: 3 rounds. Round 1: declare pyyaml; the cached tables are MappingProxyTyp
 
 Verdict: good to land; 4 commits (37530fd, 8bc6b4c, 1f30eb9, 7bdd993), squash on landing. Nothing open.
 
-Landed a01b647..748ac49 on main (rebased onto 45d372f, fast-forward, not squashed per backlog-converge; 1468 passed, ruff/pyright clean on 748ac49).
+Landed a01b647..748ac49 on main (rebased onto 45d372f, fast-forward; not squashed by mistake, squash offered to the user; 1468 passed, ruff/pyright clean on 748ac49).
 <!-- SECTION:FINAL_SUMMARY:END -->
