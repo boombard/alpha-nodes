@@ -7,10 +7,9 @@ disable-model-invocation: true
 # backlog-converge
 
 Land approved work onto `main`. You are the **coordinator** (Opus, on `main`). You
-own the gates, the user conversation, the `backlog/` edits and the git-level
-verification. The mechanical landing of each task (rebase, mechanical conflict
-resolution, checks, ff-merge, worktree removal) is delegated to a **Sonnet
-subworker**, one task at a time, to save tokens. This is the back half of the pair
+own the gates, the user conversation, the `backlog/` edits and the git-level  
+verification. The mechanical landing of each task (rebase, mechanical conflict  
+resolution, checks, ff-merge, worktree removal) is delegated to a Haiku **subworker**, one task at a time, to save tokens. This is the back half of the pair  
 started by `/backlog-unleash`.
 
 Load first: `orchestration` (`ORCA skills get orchestration`), `orca-cli`. `BL` is
@@ -26,8 +25,8 @@ Load first: `orchestration` (`ORCA skills get orchestration`), `orca-cli`. `BL` 
   task number. Each rebase builds on the previous landing. Never run two landing
   subworkers at once: they share `main`.
 - **Delegation:** landing is done by a subworker spawned with the Agent tool,
-  `subagent_type: "general-purpose"`, `model: "sonnet"`, foreground. It cannot talk
-  to the user, so it never decides anything the conflict policy reserves for the
+  `subagent_type: "general-purpose"`, `model: "haiku"`, foreground. It cannot talk  
+  to the user, so it never decides anything the conflict policy reserves for the  
   user: it stops and reports back, and you ask.
 - **Conflict policy:**
   - The subworker resolves mechanical conflicts: imports, adjacent lines, `uv.lock`
@@ -86,9 +85,9 @@ For each approved task, in order:
    subworker and the checks. You land it yourself: `git merge --ff-only task-<n>`,
    then remove the worktree exactly as in step 3.4 below, and go to step 5 (close
    the task).
-3. **Otherwise spawn the landing subworker** (Agent tool, `model: "sonnet"`, foreground). Its
-   prompt must be self-contained, since it starts cold. Give it: the task id, the
-   worktree path and branch, the repo root, the check commands from step 1, the
+3. **Otherwise spawn the landing subworker** (Agent tool, `model: "haiku"`, foreground). Its  
+   prompt must be self-contained, since it starts cold. Give it: the task id, the  
+   worktree path and branch, the repo root, the check commands from step 1, the  
    conflict policy and the no-push rule above, and these steps:
    1. **Rebase in the worktree:** `git -C <path> rebase main`. Resolve mechanical
       conflicts, and commit any resolution as `fix: resolve rebase onto main

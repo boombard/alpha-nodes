@@ -3,10 +3,10 @@ id: TASK-84
 title: >-
   M7.7a Geography reference: ISO countries, UN M49 levels, MIC to country, named
   regions
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-02T00:31:55Z'
-updated_date: '2026-12-02T00:50:35Z'
+updated_date: '2026-12-02T01:26:05Z'
 labels:
   - finance
 milestone: m-6
@@ -87,19 +87,19 @@ Out of scope: using any of this in listings or the population (TASK-85); MSCI/FT
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 countries() covers every M49 country plus TW, upper-case alpha-2, with UN region and sub-region
-- [ ] #2 regions.yaml ships eu_uk, uk, europe, europe_ex_uk, nordics, japan, north_america, australia, australasia, emea, amer, apac; all resolve; unknown names and cycles raise
-- [ ] #3 mic_country resolves operating and segment MICs from the ISO 10383 list
-- [ ] #4 Reference data is committed with source URLs and dates; tests never touch the network
-- [ ] #5 finance.md has a Geography subsection defining country, UN region, region, listing country, company country
+- [x] #1 countries() covers every M49 country plus TW, upper-case alpha-2, with UN region and sub-region
+- [x] #2 regions.yaml ships eu_uk, uk, europe, europe_ex_uk, nordics, japan, north_america, australia, australasia, emea, amer, apac; all resolve; unknown names and cycles raise
+- [x] #3 mic_country resolves operating and segment MICs from the ISO 10383 list
+- [x] #4 Reference data is committed with source URLs and dates; tests never touch the network
+- [x] #5 finance.md has a Geography subsection defining country, UN region, region, listing country, company country
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -120,4 +120,6 @@ alpha_nodes/geography.py: countries() (248 UN M49 countries + TW override; upper
 Review: 3 rounds. Round 1: declare pyyaml; the cached tables are MappingProxyType (read-only test); a no-op sort dropped; a vacuous network test replaced. Round 2: ruff format on the three new files. Round 3 (user ruling): Central Asia (un_central_asia) is in emea and excluded from apac. Worker rulings accepted: resolve_region takes an optional table and load_regions is public (for tmp-yaml tests); country codes in regions.yaml are quoted (a bare NO parses as false); MICs are ACTIVE only; the EU list was scraped from the EU site with a Netherlands alias to the M49 name; AQ has null UN levels.
 
 Verdict: good to land; 4 commits (37530fd, 8bc6b4c, 1f30eb9, 7bdd993), squash on landing. Nothing open.
+
+Landed a01b647..748ac49 on main (rebased onto 45d372f, fast-forward, not squashed per backlog-converge; 1468 passed, ruff/pyright clean on 748ac49).
 <!-- SECTION:FINAL_SUMMARY:END -->
