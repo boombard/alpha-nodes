@@ -3,15 +3,16 @@ id: TASK-85
 title: >-
   M7.7b Select listings by named region and listing country; fix region/country
   terminology
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-02T00:32:01Z'
+updated_date: '2026-12-02T01:29:03Z'
 labels:
   - finance
+milestone: m-6
 dependencies:
   - TASK-79
   - TASK-84
-milestone: m-6
 references:
   - documentation/design/finance.md
 type: feature
@@ -97,3 +98,9 @@ Out of scope: stratifying by region (strata stay `sector`); company-country-base
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_9f0b6fb3deab, worktree task-85. Started alongside TASK-77 despite shared core.md (user accepted the overlap; converge resolves).
+<!-- SECTION:NOTES:END -->

@@ -3,9 +3,10 @@ id: TASK-77
 title: >-
   M7.5 Campaign loop over staged partial panels, reject-only review and
   persistence
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:05:32Z'
+updated_date: '2026-12-02T01:29:03Z'
 labels:
   - core
 milestone: m-6
@@ -112,3 +113,9 @@ Out of scope: the CLI and text report (M7.6), live view (TASK-23, parked), refer
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_fdff03396437, worktree task-77
+<!-- SECTION:NOTES:END -->
