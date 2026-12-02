@@ -13,6 +13,7 @@ dependencies:
   - TASK-78
   - TASK-79
   - TASK-85
+  - TASK-86
 references:
   - documentation/design/finance.md
 type: feature
@@ -46,7 +47,7 @@ def build_campaign_registry() -> CampaignRegistry
 - `brief`: purpose "Screen listed UK and European equities for a long-only private portfolio", horizon "3–5 years", priorities ["balance-sheet resilience", "durable profitability", "avoid heavy dilution"]
 - `nodes.review.show_stances: false`
 - `campaign`:
-  - population `listing_screen {countries: [GB, DE, FR, NL, CH, SE], min_mcap_usd: 3.0e8, min_adv_usd: 1.0e6}`; strata `sector`
+  - population `listing_screen {countries: [GB, DE, NL, AT], broker: ig_uk_share_dealing, min_mcap_usd: 3.0e8, min_adv_usd: 1.0e6}`; strata `sector`
   - quotas `{total_min: 50, mode: equal}`
   - stages: `[{lenses: [price_behaviour], gate: {name: lens_gate, params: {lens: price_behaviour, reject_at_or_below: -1}}}, {lenses: [quality_value, price_vs_fundamentals]}]`
   - acceptance `{name: evidence_floor, params: {min_direction: 0.5, min_evidence_share: 0.5}}`

@@ -80,7 +80,7 @@ test in the owning task:
 | M4 Source store and yfinance prices | task-11 (plan) | sketched |
 | M5 Price-behaviour lens end-to-end | {task-43, task-44} → {task-45, task-46, task-47} → task-48 | detailed |
 | M6 Fundamentals lenses | {task-49, task-50, task-25} → {task-51, task-52, task-53, task-55, task-56} → task-54 → task-57 | detailed |
-| M7 Campaigns and universe construction | {task-73, task-75, task-76} → {task-74, task-79, task-84} → {task-77, task-85} → task-78 → task-80 | detailed |
+| M7 Campaigns and universe construction | {task-73, task-75, task-76} → {task-74, task-79, task-84} → {task-77, task-85} → {task-78, task-86} → task-80 | detailed |
 | M8 As-of runs and lens backtests | task-15 (plan) | sketched |
 
 ```mermaid
