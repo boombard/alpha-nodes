@@ -1,10 +1,10 @@
 ---
 id: TASK-78
 title: M7.6 lensgraph campaign CLI and text report
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T09:05:33Z'
-updated_date: '2026-12-05T02:44:33Z'
+updated_date: '2026-12-05T08:32:23Z'
 labels:
   - core
 milestone: m-6
@@ -68,18 +68,18 @@ Out of scope: a campaign page in the React run view, live events (TASK-23), and 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 lensgraph campaign prints per-batch progress, the per-stratum table, shortfall and stop reason, and writes campaign.json
-- [ ] #2 Run-view reports are written for each batch's last-stage and review runs only
-- [ ] #3 A shortfall exits 0; an abort exits EXIT_ABORTED; config errors are CliErrors
-- [ ] #4 lensgraph campaign-report re-renders a stored campaign
+- [x] #1 lensgraph campaign prints per-batch progress, the per-stratum table, shortfall and stop reason, and writes campaign.json
+- [x] #2 Run-view reports are written for each batch's last-stage and review runs only
+- [x] #3 A shortfall exits 0; an abort exits EXIT_ABORTED; config errors are CliErrors
+- [x] #4 lensgraph campaign-report re-renders a stored campaign
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -104,4 +104,6 @@ Worker summary: `lensgraph campaign` and `lensgraph campaign-report` added; camp
 Open points / rulings for the human:
 - Reported runs are taken from CampaignResult.decisions (stage[last] and review run_ids), since the index has no stage listing. Reports go to report.out_dir/<run_id> or <store>/reports/<run_id>.
 - On RunAborted the CLI prints the aborted run's node status lines and exits 3; it cannot print the campaign id because acampaign only re-raises RunAborted.
+
+Landed d511025..d511025 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
