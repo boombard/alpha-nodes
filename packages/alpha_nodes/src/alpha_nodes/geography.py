@@ -188,9 +188,31 @@ def _resolve(name: str, table: Mapping[str, Region], stack: tuple[str, ...]) -> 
 
 
 @cache
+def _mic_frame() -> pd.DataFrame:
+    """The validated ISO 10383 table (`mics.csv`), read once."""
+    return _MIC_SCHEMA.validate(_read("mics.csv"))
+
+
+@cache
+def _operating_table() -> Mapping[str, str]:
+    frame = _mic_frame()
+    return MappingProxyType(dict(zip(frame["mic"], frame["operating_mic"], strict=True)))
+
+
+@cache
 def _mic_table() -> Mapping[str, str]:
-    frame = _MIC_SCHEMA.validate(_read("mics.csv"))
+    frame = _mic_frame()
     return MappingProxyType(dict(zip(frame["mic"], frame["country"], strict=True)))
+
+
+def operating_mic(mic: str) -> str | None:
+    """Operating MIC of an ISO 10383 MIC (itself for an operating MIC), or None if unknown/inactive."""
+    return _operating_table().get(mic.upper())
+
+
+def is_mic(mic: str) -> bool:
+    """True if `mic` is a MIC in the committed ISO 10383 table."""
+    return mic.upper() in _operating_table()
 
 
 def mic_country(mic: str) -> str | None:

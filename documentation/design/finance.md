@@ -66,12 +66,62 @@ MICs, the EU member list), generated once by `scripts/build_geography.py` and co
   other region names, with optional `exclude`. Built-in base regions are generated: `eu` and one
   `un_<level>` per UN region and sub-region. `resolve_region(name)` returns a frozenset of country
   codes; an unknown name or code raises `UnknownRegion`, a cycle raises `RegionCycle`.
-- **listing country**: the country of a listing's exchange (`mic_country`: MIC to country). It decides region membership.
+- **listing country**: the country of a listing's exchange (`mic_country`: MIC to country). `operating_mic` and `is_mic` read the same validated MIC table. It decides region membership.
 - **company country**: the issuer's country as the profile reports it (`ProfileSchema.country`).
   Used only by the home-listing de-dup rule and as information.
 
 Taiwan is absent from M49 and is added through `country_overrides.csv` (Asia / Eastern Asia).
-Nothing consumes the module until TASK-85.
+`ListingScreen` consumes it (Universe campaign).
+
+### Brokers (user, 2026-12-02)
+
+`alpha_nodes.brokers` holds a fixed **list of exchanges per broker account**
+(`reference/brokers.yaml`, each with a `checked` date). `ListingScreen.broker` names one: a listing
+whose MIC, or whose operating MIC from the ISO 10383 table, is on the list passes (Nasdaq's
+segments XNGS, XNMS, XNCM count as XNAS); any other is excluded with the counted reason
+`exchange not offered by <broker>: <MIC>`. The check runs with the cheap filters, before profiles
+are fetched. Tradability is deliberately **not** tracked stock by stock: a listing on an allowed
+exchange counts as tradable. MICs in the file are validated against the MIC table at load; an
+unknown broker name raises at validation.
+
+**`ig_uk_share_dealing`** (IG UK share dealing; the IG public API does not support share dealing,
+"Stockbroking not supported for Public API users", so the list is the platform's share-dealing
+Exchanges filter; spot-checked 2026-12-02):
+
+| IG filter label | MIC |
+|---|---|
+| London Stock Exchange | XLON |
+| Xetra | XETR |
+| Euronext Amsterdam | XAMS |
+| Vienna Stock Exchange - Cash Market | XWBO |
+| Australian Stock Exchange Ltd | XASX |
+| NASDAQ OMX NASDAQ Basic NYSE | XNYS |
+| NASDAQ OMX NASDAQ Basic Amex | XASE |
+| NASDAQ OMX - NASDAQ BASIC | XNAS |
+
+**Left out: "Euronext Access Brussels"** (MLXB), only the small-company segment of Euronext
+Brussels; AB InBev, on the main market, is not offered. Yahoo's `.BR` suffix cannot tell the
+segments apart, so Brussels is not allowed at all.
+
+IG quirks, recorded and not modelled:
+- **Per stock, not per exchange.** Some big names are not offered at all (LVMH, AB InBev).
+- **Foreign companies' Xetra lines.** Some are offered in EUR (Novo Nordisk, Nestlé; exchange shown
+  as "IBIS" = Xetra), not all (LVMH is not). A foreign company's Xetra line that passes the filters
+  may therefore not be buyable.
+- **Exchanges missing from the filter** are sometimes offered anyway (Neste on Helsinki, "HEX").
+- **IG's "Country Code" is the company's country**, not the exchange's.
+- **Some lines show no prices** but can still be bought.
+
+Check a shortlisted name on the platform before dealing.
+
+**yfinance MICs.** `SUFFIX_MIC` covers `.AX` (XASX) and `.VI` (XWBO). US symbols have no suffix, so
+the listings adapter takes the MIC from the screen quote's `exchange` code (live check 2026-12-05:
+`NYQ` NYSE, `NMS` NasdaqGS, `PNK`/`OID` OTC Markets): `NYQ` -> XNYS, `NMS`/`NGM`/`NCM` -> XNAS,
+`ASE` -> XASE. An OTC (`PNK`, `OID`...), unknown or missing code makes the row `rejected`
+(`unknown_exchange:<code>`), so an OTC line (e.g. Nestlé's NSRGY ADR) never reads as tradable.
+Stored v2 listings have no `exchange` field (the payload dropped it), so renormalising them under v3
+rejects every US row (`unknown_exchange:missing`): US listings stored before v3 must be fetched
+again; renormalising is not enough.
 
 ## Providers
 
@@ -718,7 +768,7 @@ across sectors, at least 50 accepted, with a cap on candidates evaluated.
 campaign:
   population:
     name: listing_screen
-    params: {regions: [eu_uk], min_mcap_usd: 300e6, min_adv_usd: 1e6, exclude_sectors: []}
+    params: {regions: [eu_uk], min_mcap_usd: 300e6, min_adv_usd: 1e6, exclude_sectors: [], broker: ig_uk_share_dealing}
   strata: sector
   quotas: {total_min: 50, mode: equal}          # per-sector min derived from total and strata count
   stages:                                       # cumulative lens sets; no stage 0, no non-lens stages
@@ -746,6 +796,8 @@ Snapshot steps:
    part of the hash). A real fetch error still propagates. **Membership is by listing country:**
    a listing whose exchange country (`mic_country`) is not selected is excluded
    (`listing country <CC> not selected`), which removes foreign lines from a country's screen.
+1b. **Broker (optional).** With `broker` set, a listing on an exchange the broker does not offer is
+   excluded (`exchange not offered by <broker>: <MIC>`); see Brokers.
 2. **USD filters.** Market cap and liquidity are converted with the latest stored `fx` rate on or
    before the snapshot date (one fx fetch per currency; pence quotes via `units.py`).
    `min_mcap_usd` filters market cap; `min_adv_usd` filters the 3-month average daily traded value,

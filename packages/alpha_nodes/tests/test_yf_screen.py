@@ -271,3 +271,31 @@ def test_market_cap_converted_to_the_quoted_unit() -> None:
 def test_recorded_gb_caps_in_pence() -> None:
     frame = normalise_listings(_load("GB"), symbol_mic).set_index("symbol")
     assert 5e10 < frame.loc["BP.L", "market_cap"] / 100 < 4e11  # about GBP 86bn, held in pence
+
+
+def test_suffix_ax_vi() -> None:
+    assert symbol_mic("BHP.AX") == "XASX"
+    assert symbol_mic("VOE.VI") == "XWBO"
+
+
+@pytest.mark.parametrize(
+    ("code", "mic"),
+    [("NYQ", "XNYS"), ("NMS", "XNAS"), ("NGM", "XNAS"), ("NCM", "XNAS"), ("ASE", "XASE")],
+)
+def test_us_quote_exchange_to_mic(code: str, mic: str) -> None:
+    payload = YFScreenPayload(
+        country="US", total=1, quotes=[_quote("AAPL", exchange=code, currency="USD")]
+    )
+    frame = normalise_listings(payload, symbol_mic)
+    assert frame.iloc[0]["exchange"] == mic and frame.iloc[0]["quality"] == "ok"
+
+
+@pytest.mark.parametrize("code", ["PNK", "OID", "XYZ", None])
+def test_us_otc_quote_rejected(code: str | None) -> None:
+    extra = {} if code is None else {"exchange": code}
+    payload = YFScreenPayload(
+        country="US", total=1, quotes=[_quote("NSRGY", currency="USD", **extra)]
+    )
+    row = normalise_listings(payload, symbol_mic).iloc[0]
+    assert row["quality"] == "rejected" and row["exchange"] == ""
+    assert list(row["quality_reasons"]) == [f"unknown_exchange:{code or 'missing'}"]

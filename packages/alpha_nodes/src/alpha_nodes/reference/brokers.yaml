@@ -1,0 +1,18 @@
+# Broker exchange allow-lists: documentation/design/finance.md, Brokers.
+# A listing is allowed when its MIC, or its operating MIC, is listed. No per-stock tradability.
+ig_uk_share_dealing:
+  name: IG UK share dealing
+  description: >-
+    Exchanges in the share-dealing "Exchanges" filter of the IG UK platform (the IG public API
+    does not support share dealing). Brussels is left out: only Euronext Access Brussels is
+    offered, and Yahoo's .BR suffix cannot tell it from the main market.
+  checked: 2026-12-02
+  mics:
+    - XLON  # London Stock Exchange
+    - XETR  # Xetra
+    - XAMS  # Euronext Amsterdam
+    - XWBO  # Vienna Stock Exchange - Cash Market
+    - XASX  # Australian Stock Exchange Ltd
+    - XNYS  # NASDAQ OMX NASDAQ Basic NYSE
+    - XASE  # NASDAQ OMX NASDAQ Basic Amex
+    - XNAS  # NASDAQ OMX - NASDAQ BASIC

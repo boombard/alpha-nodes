@@ -16,11 +16,17 @@ from yfinance import EquityQuery
 from alpha_nodes.geography import is_country
 from alpha_nodes.units import MINOR_UNITS, to_major
 
-LISTINGS_NORMALISER_VERSION = "2"
+LISTINGS_NORMALISER_VERSION = "3"
 """Bump when `normalise_listings` changes behaviour; the store then renormalises.
 
 2: `market_cap` is in the quoted currency's unit (Yahoo reports it in the major unit even for GBp
 quotes, so it is multiplied by the minor-unit divisor); stored v1 listings need `renormalise`.
+
+3: a symbol without a suffix (US) takes its MIC from the quote's Yahoo `exchange` code
+(`YAHOO_US_EXCHANGE_MIC`); OTC and unknown codes make the row `rejected`.
+
+Stored v2 payloads have no `exchange` field (it was dropped), so renormalising them marks every US
+row `rejected` (`unknown_exchange:missing`): US listings stored before v3 must be fetched again.
 """
 
 PAGE_SIZE = 250
@@ -38,6 +44,16 @@ stays inside this adapter. A country absent here is one Yahoo cannot screen: `fe
 returns an empty payload for it, which the provider reports as `empty` ("not covered").
 """
 
+YAHOO_US_EXCHANGE_MIC: dict[str, str] = {
+    "NYQ": "XNYS",
+    "NMS": "XNAS",
+    "NGM": "XNAS",
+    "NCM": "XNAS",
+    "ASE": "XASE",
+}
+"""Yahoo quote `exchange` code of a suffix-less (US) symbol -> MIC. Anything else (PNK, OID and other
+OTC codes, or a code we do not know) is rejected, so an OTC line never reads as tradable."""
+
 _QUOTE_FIELDS = (
     "symbol",
     "longName",
@@ -46,6 +62,7 @@ _QUOTE_FIELDS = (
     "regularMarketPrice",
     "marketCap",
     "averageDailyVolume3Month",
+    "exchange",
 )
 """The screen-quote fields the normaliser reads; everything else Yahoo sends is dropped."""
 
@@ -106,6 +123,12 @@ def fetch_screen(
     return YFScreenPayload(country=country, total=total, quotes=quotes)
 
 
+def has_exchange_suffix(symbol: str) -> bool:
+    """True when a Yahoo symbol carries an exchange suffix (`BP.L`); a suffix-less symbol is a US listing."""
+    head, dot, _ = symbol.rpartition(".")
+    return bool(dot and head)
+
+
 def _positive(value: Any, *, allow_zero: bool = False) -> float | None:
     """`value` as a float when it is a number above zero (or zero when allowed), else None."""
     if isinstance(value, bool) or not isinstance(value, int | float):
@@ -126,11 +149,14 @@ def normalise_listings(payload: YFScreenPayload, mic: Callable[[str], str]) -> p
     """Map a screen payload to `ListingSchema` rows plus the `NormalisedMeta` columns.
 
     A quote without a symbol is dropped, and a repeated symbol keeps its first occurrence. The
-    exchange is `mic(symbol)`, the MIC of the symbol's Yahoo suffix (the provider passes
+    exchange of a suffixed symbol is `mic(symbol)`, the MIC of its Yahoo suffix (the provider passes
     `symbol_mic`, which raises ValueError for a suffix it does not know); a suffix we do not map
     (Cboe, Aquis and similar secondary venues) makes the row `rejected` with
     `unknown_exchange_suffix:<suffix>` and an empty exchange, so it is stored but hidden from
-    the default read. A missing currency is likewise `rejected` (`no_currency`). Price, market
+    the default read. A symbol without a suffix (US) takes its MIC from the quote's Yahoo `exchange`
+    code (`YAHOO_US_EXCHANGE_MIC`); an OTC, unknown or missing code is `rejected` with
+    `unknown_exchange:<code>` (`missing` when absent). A missing currency is likewise `rejected`
+    (`no_currency`). Price, market
     cap and volume that are missing or non-positive become null, never 0. `known_at` is NaT, so
     the store stamps first sight.
 
@@ -146,11 +172,19 @@ def normalise_listings(payload: YFScreenPayload, mic: Callable[[str], str]) -> p
             continue
         seen.add(symbol)
         reasons: list[str] = []
-        try:
-            exchange = mic(symbol)
-        except ValueError:
-            exchange = ""
-            reasons.append(f"unknown_exchange_suffix:{symbol.rpartition('.')[2]}")
+        exchange = ""
+        if has_exchange_suffix(symbol):
+            try:
+                exchange = mic(symbol)
+            except ValueError:
+                reasons.append(f"unknown_exchange_suffix:{symbol.rpartition('.')[2]}")
+        else:
+            code = quote.get("exchange")
+            exchange = YAHOO_US_EXCHANGE_MIC.get(code, "") if isinstance(code, str) else ""
+            if not exchange:
+                reasons.append(
+                    f"unknown_exchange:{code if isinstance(code, str) and code else 'missing'}"
+                )
         currency = quote.get("currency")
         if not isinstance(currency, str) or not currency:
             currency = ""

@@ -18,6 +18,7 @@ from lensgraph.sources import DateInterval, SourceUnavailable
 from lensgraph.types import CandidateRef
 from pydantic import Field, field_validator, model_validator
 
+from alpha_nodes.brokers import broker_allows, brokers
 from alpha_nodes.geography import countries, is_country, mic_country, regions, resolve_region
 from alpha_nodes.sectors import SECTORS
 from alpha_nodes.units import to_major
@@ -100,6 +101,8 @@ class ListingScreen(Population):
         min_adv_usd: minimum 3-month average daily traded value in USD
             (`avg_volume_3m * price`, converted like the market cap).
         exclude_sectors: canonical `SECTORS` names to leave out.
+        broker: name from `alpha_nodes.brokers.brokers()`; listings on exchanges the broker does not
+            offer are excluded (`exchange not offered by <broker>: <MIC>`) before profiles are fetched.
     """
 
     name: ClassVar[str] = "listing_screen"
@@ -109,6 +112,7 @@ class ListingScreen(Population):
     min_mcap_usd: float = Field(ge=0)
     min_adv_usd: float = Field(ge=0)
     exclude_sectors: list[str] = Field(default_factory=list)
+    broker: str | None = None
 
     @field_validator("regions")
     @classmethod
@@ -139,6 +143,13 @@ class ListingScreen(Population):
         for name in self.regions:
             selected |= resolve_region(name)
         return sorted(selected - set(self.exclude_countries))
+
+    @field_validator("broker")
+    @classmethod
+    def _broker_known(cls, name: str | None) -> str | None:
+        if name is not None and name not in brokers():
+            raise ValueError(f"unknown broker {name!r}; known: {', '.join(sorted(brokers()))}")
+        return name
 
     @field_validator("exclude_sectors")
     @classmethod
@@ -179,6 +190,10 @@ class ListingScreen(Population):
 
         passed: list[dict[str, Any]] = []
         for row in listings.to_dict("records"):
+            if self.broker and not broker_allows(self.broker, str(row["exchange"])):
+                reason = f"exchange not offered by {self.broker}: {row['exchange']}"
+                excluded.append(Exclusion(id=str(row["symbol"]), reason=reason))
+                continue
             reason, mcap, adv = self._usd_check(row, rates)
             if reason:
                 excluded.append(Exclusion(id=str(row["symbol"]), reason=reason))

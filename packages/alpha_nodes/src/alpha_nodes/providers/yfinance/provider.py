@@ -60,6 +60,7 @@ from alpha_nodes.providers.yfinance.screen import (
     LISTINGS_NORMALISER_VERSION,
     YFScreenPayload,
     fetch_screen,
+    has_exchange_suffix,
     normalise_listings,
 )
 from alpha_nodes.units import to_major
@@ -79,6 +80,8 @@ SUFFIX_MIC: dict[str, str] = {
     ".CO": "XCSE",
     ".OL": "XOSL",
     ".HE": "XHEL",
+    ".AX": "XASX",
+    ".VI": "XWBO",
 }
 """Yahoo ticker suffix -> MIC; a symbol without a suffix is a US listing."""
 US_MIC = "XNYS"
@@ -116,9 +119,9 @@ _UNREACHABLE = (CurlConnectionError, CurlTimeout, ConnectionError, TimeoutError)
 
 def symbol_mic(symbol: str) -> str:
     """MIC of the listing a Yahoo symbol refers to; ValueError naming an unknown suffix."""
-    head, dot, suffix = symbol.rpartition(".")
-    if not dot or not head:
+    if not has_exchange_suffix(symbol):
         return US_MIC
+    suffix = symbol.rpartition(".")[2]
     try:
         return SUFFIX_MIC[f".{suffix}"]
     except KeyError:

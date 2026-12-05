@@ -423,3 +423,34 @@ async def test_replay_gb_large_caps_have_realistic_usd_magnitude(
     assert {"BP.L", "AZN.L"} <= set(caps)
     for symbol in ("BP.L", "AZN.L"):
         assert 5e10 < float(caps[symbol] or 0) < 4e11
+
+
+# ---- broker allow-list -----------------------------------------------------------------------
+
+
+async def test_listing_screen_broker_excludes_with_reason(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["GB"] = [
+        _quote("BP.L"),
+        _quote("ODD.L", exchange="XLON"),
+        _quote("X.L", exchange="XLIS"),
+    ]
+    feed.profiles.update({"BP.L": {}, "ODD.L": {}, "X.L": {}})
+    snap = await _run(store, countries=["GB", "PT"], broker="ig_uk_share_dealing")
+    assert sorted(m.id for m in snap.members) == ["BP.L", "ODD.L"]
+    assert [(e.id, e.reason) for e in snap.excluded] == [
+        ("X.L", "exchange not offered by ig_uk_share_dealing: XLIS")
+    ]
+
+
+def test_listing_screen_unknown_broker_raises() -> None:
+    with pytest.raises(ValidationError, match="nobroker"):
+        _screen(broker="nobroker")
+
+
+async def test_broker_filter_before_profiles(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["GB"] = [_quote("BP.L"), _quote("X.L", exchange="XLIS")]
+    feed.profiles.update({"BP.L": {}, "X.L": {}})
+    await _run(store, countries=["GB", "PT"], broker="ig_uk_share_dealing")
+    assert [e for d, e in feed.fetched if d == "profile"] == ["BP.L"]
