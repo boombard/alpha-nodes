@@ -3,9 +3,10 @@ id: TASK-89
 title: >-
   M7.7f Data limits never move an AI lens stance; provider history depth in
   depth notes
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T12:18:19Z'
+updated_date: '2026-12-05T12:18:32Z'
 labels:
   - finance
 milestone: m-6
@@ -63,3 +64,9 @@ Out of scope: the price-vs-value check in quality_value, campaign config (TASK-8
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_722ed0c6cae6, worktree task-89
+<!-- SECTION:NOTES:END -->
