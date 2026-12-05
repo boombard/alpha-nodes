@@ -1,9 +1,10 @@
 ---
 id: TASK-92
 title: 'M7.7i quality_value calibration C: prompt, stance rule and flag thresholds'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T13:41:47Z'
+updated_date: '2026-12-05T14:14:56Z'
 labels:
   - finance
 milestone: m-6
@@ -67,3 +68,9 @@ Out of scope: valuation maths (TASK-90), the generic guard-rail and data notes (
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_8698b8389df2, worktree task-92
+<!-- SECTION:NOTES:END -->
