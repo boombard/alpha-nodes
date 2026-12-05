@@ -1,10 +1,10 @@
 ---
 id: TASK-87
 title: Token-cheap unleash/converge as user-level skills with bundled scripts
-status: To Do
+status: In Review
 assignee: []
 created_date: '2026-12-05T02:09:09Z'
-updated_date: '2026-12-05T02:11:41Z'
+updated_date: '2026-12-05T02:28:44Z'
 labels:
   - tooling
 dependencies: []
@@ -125,3 +125,15 @@ Out of scope: changing review judgment (rounds, stubborn findings, escalation), 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Coordinator-implemented on main (not dispatched). Repo commit 8f2cb41: .claude/backlog-ops.toml added, .claude/skills/backlog-{unleash,converge} deleted, documentation/workflow.md updated (user-level skills, config, scripts, fresh session, squash on landing).
+Outside the repo: ~/.claude/skills/backlog-unleash/{SKILL.md, worker.md, scripts/{unleash_ops.py, backlog_common.py, tests/}} and ~/.claude/skills/backlog-converge/{SKILL.md, scripts/{converge_ops.py, tests/}}. converge_ops imports backlog_common from the sibling skill; the converge tests reuse the unleash test kit.
+Tests: 17 script tests (temp git repos with worktrees, fake orca/BL that log argv, no network) pass with uv run --with pytest; ruff and pyright clean on the scripts. Repo: pytest 1520 passed, ruff and pyright clean.
+Dry run on the real repo: `unleash_ops.py ready 78 86` gives both READY with disjoint Files, 3 free slots, exit 0. `converge_ops.py discover` prints "no In Review tasks".
+Sizes: unleash SKILL.md 13278 to 6490 bytes (49%), converge SKILL.md 9162 to 4574 (50%), worker.md 3447 to 2561.
+Rulings: (a) Orca ids are found by prefix (run_, task_, ctx_) in the receipts, not by key name, since the run-create and task-create JSON shapes weren't observed live. The first real `start` is the test. (b) Task data is read from the task files' frontmatter (a small parser for the YAML subset backlog.md writes); BL is used only for writes. (c) In Files lists, parenthesised annotations are ignored, and a bare file name takes the directory of the previous path on its line (TASK-86's `test_universe.py`). (d) The worker spec template lives in SKILL.md and `start` fills it, with `{read_first}` and `{checks}` from the config. (e) `start` flags STALE BASE when a new worktree doesn't contain the base branch. (f) `land` removes worktrees with `--worktree path:<path>` rather than `name:`, because names can repeat across repos.
+Open points: `start`, `land` and `close` haven't run against real Orca/BL yet; the first real wave (/backlog-unleash 78 86) is the demo. ~/.claude/skills is not under version control.
+<!-- SECTION:FINAL_SUMMARY:END -->
