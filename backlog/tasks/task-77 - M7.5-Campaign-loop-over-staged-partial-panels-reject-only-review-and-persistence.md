@@ -3,10 +3,10 @@ id: TASK-77
 title: >-
   M7.5 Campaign loop over staged partial panels, reject-only review and
   persistence
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T09:05:32Z'
-updated_date: '2026-12-02T01:40:08Z'
+updated_date: '2026-12-05T02:01:58Z'
 labels:
   - core
 milestone: m-6
@@ -99,19 +99,19 @@ Out of scope: the CLI and text report (M7.6), live view (TASK-23, parked), refer
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 acampaign snapshots, allocates, draws, runs cumulative stages with gates, acceptance and reject-only review, and stops on quotas, budget, exhaustion or unknown cost
-- [ ] #2 Shortfall per stratum is reported as exhausted or stopped; quotas are never relaxed
-- [ ] #3 Draws, decisions, runs and the result hash are persisted in the run index with portable SQL
-- [ ] #4 Same seed gives the same draws; a rerun with a bigger quota reuses cached lens results
-- [ ] #5 core.md documents the loop, the one-batch cost overshoot bound and the campaign tables
+- [x] #1 acampaign snapshots, allocates, draws, runs cumulative stages with gates, acceptance and reject-only review, and stops on quotas, budget, exhaustion or unknown cost
+- [x] #2 Shortfall per stratum is reported as exhausted or stopped; quotas are never relaxed
+- [x] #3 Draws, decisions, runs and the result hash are persisted in the run index with portable SQL
+- [x] #4 Same seed gives the same draws; a rerun with a bigger quota reuses cached lens results
+- [x] #5 core.md documents the loop, the one-batch cost overshoot bound and the campaign tables
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -127,4 +127,6 @@ Worker: acampaign + BatchProgress (campaign/loop.py): validate names, snapshot o
 Review: 2 rounds. R1 (4 findings, all fixed): _usable keeps every other snapshot field (TASK-85 notes); wall clock starts at acampaign entry (snapshot counts); explicit quotas with sum(per_stratum_min) < total_min raise ParamsError; executemany inserts. R2 (1 finding caused by R1's executemany, fixed): empty record batches return early (an all-rejected last stage crashed the flush).
 Verdict: approve.
 Open points / rulings: campaign methods in a separate CampaignIndex protocol (InMemoryRunIndex untouched); default campaign_id = campaign-<hash(config, snapshot)>, reusing an id discards its rows; zero-based batches; a stage with no gate records a pass (rule no_gate); review passes are recorded as decisions; cost_unknown finishes the batch then stops; per-stage nodes params are filtered to the run's graph; a stratum can end slightly above target. core.md also edited by TASK-85 (separate hunks); converge resolves.
+
+Landed 89cf96f..89cf96f on main (squashed).
 <!-- SECTION:FINAL_SUMMARY:END -->
