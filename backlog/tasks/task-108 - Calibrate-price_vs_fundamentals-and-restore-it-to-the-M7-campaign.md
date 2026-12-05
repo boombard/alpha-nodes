@@ -4,7 +4,7 @@ title: Calibrate price_vs_fundamentals and restore it to the M7 campaign
 status: In Progress
 assignee: []
 created_date: '2026-12-05T23:03:23Z'
-updated_date: '2026-12-05T23:37:21Z'
+updated_date: '2026-12-05T23:41:35Z'
 labels:
   - finance
 dependencies: []
@@ -70,4 +70,6 @@ TASK-90's valuation inputs (3-year median owner earnings, guarded ratios, stale-
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_eee3f7943170, worktree task-108
+
+review ruling: A (pe_change null on same period + period_end fields, v3), B (stance rule, data_notes, flag triggers 20%/25%), C (neutral wording) approved by user
 <!-- SECTION:NOTES:END -->
