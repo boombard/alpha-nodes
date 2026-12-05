@@ -1,10 +1,10 @@
 ---
 id: TASK-86
 title: M7.7c Broker exchange allow-list for listing_screen (IG UK share dealing)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-02T01:18:54Z'
-updated_date: '2026-12-05T02:44:34Z'
+updated_date: '2026-12-05T08:33:30Z'
 labels:
   - finance
 milestone: m-6
@@ -96,18 +96,18 @@ Out of scope: per-stock tradability (deliberately not modelled); any IG API use;
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 brokers.yaml defines ig_uk_share_dealing with XLON, XETR, XAMS, XWBO, XASX, XNYS, XASE, XNAS; MICs validated against the ISO 10383 table
-- [ ] #2 ListingScreen.broker excludes listings on other exchanges with a counted reason, before profiles are fetched; segment MICs match via their operating MIC
-- [ ] #3 yfinance listings map .AX and .VI, and US quotes get their MIC from the quote's exchange code; OTC/unknown US codes are rejected
-- [ ] #4 finance.md has a Brokers subsection with the IG list, the Brussels omission and the IG quirks
+- [x] #1 brokers.yaml defines ig_uk_share_dealing with XLON, XETR, XAMS, XWBO, XASX, XNYS, XASE, XNAS; MICs validated against the ISO 10383 table
+- [x] #2 ListingScreen.broker excludes listings on other exchanges with a counted reason, before profiles are fetched; segment MICs match via their operating MIC
+- [x] #3 yfinance listings map .AX and .VI, and US quotes get their MIC from the quote's exchange code; OTC/unknown US codes are rejected
+- [x] #4 finance.md has a Brokers subsection with the IG list, the Brussels omission and the IG quirks
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -138,4 +138,6 @@ Open points / rulings for the human:
 - The worker made one live yf.screen call (2026-12-05) to confirm the `exchange` field; tests use synthetic US quotes, no recorded fixture.
 - normalise_listings docstring has an awkward short line ("(`no_currency`). Price, market"). Cosmetic.
 - broker_allows raises KeyError for an unknown broker name (ListingScreen validates the name earlier).
+
+Landed 20debcf..20debcf on main
 <!-- SECTION:FINAL_SUMMARY:END -->
