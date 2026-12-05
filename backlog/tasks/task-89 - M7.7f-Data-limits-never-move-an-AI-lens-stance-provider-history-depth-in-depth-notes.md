@@ -3,10 +3,10 @@ id: TASK-89
 title: >-
   M7.7f Data limits never move an AI lens stance; provider history depth in
   depth notes
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T12:18:19Z'
-updated_date: '2026-12-05T12:25:47Z'
+updated_date: '2026-12-05T12:25:48Z'
 labels:
   - finance
 milestone: m-6
@@ -74,3 +74,13 @@ round 1 sent: 2 findings (history_limit over the chain; clear error for an unser
 
 round 2 reviewed: 0 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: ProviderCapabilities gains max_history (per dataset, default empty); yfinance declares fundamentals: 4 (from the recorded fixtures). SourceStore.history_limit(dataset) returns the largest declared limit over the dataset's provider chain, None if any provider declares none, and a ValueError for an unknown dataset. DepthRequirement.source_dataset (default None) lets an AI lens's depth note say "the data source supplies at most N"; without a limit or a sources service the note is unchanged. Coverage is unchanged, and the limit enters the lens memo salt. DATA_LIMIT_RULE (domain-neutral) is appended once to every AI lens system prompt after CITE_RULE; the thin-history lines in quality_value, its persona variant and price_vs_fundamentals now say data limits lower conviction and are not a claim about the company. core.md and finance.md updated. Commits main..HEAD: 45cd99b, plus a round 1 fix commit. pytest 1607 passed; ruff and pyright clean. No live LLM calls.
+
+Rounds: 2. Verdict: approved. Round 1 fixed: history_limit now spans the provider chain instead of the primary only, and an unknown dataset gives a clear error. Accepted rulings: SourceStore.history_limit added to the protocol (base.py, duckdb_store.py, outside the Files list, the only route to the capability); toy-run.json UI fixture regenerated (the prompt token count changed); no lens version bump (the prompt hash is in the memo salt).
+
+Open points: the live effect is measured by the TASK-80 pilot rerun after this lands. The price-vs-value check inside quality_value is still unaddressed.
+<!-- SECTION:FINAL_SUMMARY:END -->
