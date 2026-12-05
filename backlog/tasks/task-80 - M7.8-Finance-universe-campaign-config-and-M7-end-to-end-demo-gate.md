@@ -1,10 +1,10 @@
 ---
 id: TASK-80
 title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
-status: In Review
+status: To Do
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
-updated_date: '2026-12-05T09:01:03Z'
+updated_date: '2026-12-05T09:18:59Z'
 labels:
   - finance
 milestone: m-6
@@ -14,6 +14,7 @@ dependencies:
   - TASK-79
   - TASK-85
   - TASK-86
+  - TASK-88
 references:
   - documentation/design/finance.md
 type: feature
@@ -94,6 +95,8 @@ From TASK-76 (user ruling 2026-11-30): set the campaign's ReviewRule.reject_on_f
 Worker: dispatch ctx_50811976f785, worktree task-80
 
 round 2 sent: user ruling, pilot config (llm cap 0.10 USD, ~10 accepted, scaled params) plus one live pilot run
+
+Parked by the user 2026-12-05: the live pilot failed in the DE screen (77k quotes, count drift, ScreenError). Waits on TASK-88 (venue-scoped listings screen). Work so far is kept on branch boom/task-80 (057ddd6, 713d951) in worktree /Users/guy/orca/workspaces/alpha-nodes/task-80: continue from it; the remaining step is the live pilot run (runs/m7_universe.yaml pilot values) once TASK-88 lands.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
