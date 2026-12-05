@@ -635,6 +635,7 @@ Recorded 2026-11-23 after a research pass; see TASK-16 for the related aggregati
     suspect and rejected row counts (over all stored versions); `--suspect` also lists each suspect row (entity,
     key columns, reasons). Exit 0; exit 2 if there is no source store.
   - `lensgraph report RUN_ID [--store PATH] [--out DIR]` rebuilds the report from the index and blobs alone.
+  - `lensgraph campaign CONFIG.yaml` and `lensgraph campaign-report CAMPAIGN_ID`: see Campaigns, Output and CLI.
   - Store root: `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`.
   - Prints `run id:`, `store:`, a `nodes:` line (counts by status, zero counts omitted, e.g.
     `nodes: 21 ok, 2 failed, 3 skipped`), one `failed: <node>[<candidate>]: <first line of the error>` line per
@@ -1000,6 +1001,24 @@ Loop (`acampaign`):
 5. Abort and resume. `arun` opens and closes `index.duckdb` per run (one writer), so the loop
    opens it only briefly between runs. A `RunAborted` marks the campaign `aborted` and
    re-raises; rerunning resumes from the memo cache, and the same seed gives the same draws.
+
+**Output and CLI** (`lensgraph.campaign.report`, `lensgraph.cli`):
+`lensgraph campaign CONFIG [--store DIR] [--profile NAME] [--offline] [--no-report] [--path DIR]...`
+loads the `CampaignConfig` and registries (`campaign_registry`, else the default) and runs
+`acampaign`, printing `progress_line` after each batch
+(`batch 3: drew 20 (Energy 4, ...) | accepted 17/50 | evaluated 60/400 | cost $1.20/$20.00`). At the
+end it prints the store, then `render_campaign_text`: a header (campaign id, snapshot
+hash, stop reason, evaluated, accepted, cost), a fixed-width per-stratum table (target, available,
+drawn, rejections per stage / acceptance / review, accepted, pass rate), a `Shortfall` section
+(stratum, accepted/target, reason) or `Quotas met`, and the review rejections with their reasons. It
+writes `<store>/campaigns/<campaign_id>/campaign.json` (the `CampaignResult`). Unless `--no-report` or
+`report.enabled: false`, it also writes the normal run-view report (`<store>/reports/<run_id>`, or
+`report.out_dir/<run_id>`) for each batch's last-stage and review runs only, never the gate stages,
+and prints their paths. `--profile` and `--offline` act as in `lensgraph run`. Exit 0 for every stop
+reason, a shortfall included (a shortfall is a result); a `RunAborted` prints what finished and exits 3;
+a config, registry or params error is a one-line exit-2 error. `lensgraph campaign-report CAMPAIGN_ID
+[--store DIR]` re-renders the text from the stored result blob. A campaign page in the run view and
+live events stay parked.
 
 **Acceptance is deterministic; review only demotes** (decided 2026-11-24). The acceptance
 policy decides. The post-panel reviewer (see Assessment brief and post-panel review) runs only

@@ -1,6 +1,6 @@
-"""The `lensgraph` command line (click): run a YAML run config, (re)build a run's report, inspect the source store.
+"""The `lensgraph` command line (click): run a YAML run config or campaign, (re)build reports, inspect the source store.
 
-See documentation/design/core.md, Run configuration (CLI usage) and Reporting: run view.
+See documentation/design/core.md, Run configuration (CLI usage), Campaigns and Reporting: run view.
 A report is the prebuilt app plus the run's data (`install_app` + `write_run_view`), written
 from the run index and blobs alone, so `lensgraph report` can rebuild it any time later.
 
@@ -10,7 +10,7 @@ Exit codes: 0 ok (failed nodes are data, not errors), 2 config or params error, 
 import asyncio
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +20,15 @@ import yaml
 from pydantic import ValidationError
 
 from .ai import PROMPT_DUMP_SERVICE
-from .config import RunConfig, Settings, load_object
+from .campaign import (
+    CampaignConfig,
+    CampaignRegistry,
+    CampaignResult,
+    acampaign,
+    default_campaign_registry,
+)
+from .campaign.report import progress_line, render_campaign_text, write_campaign_json
+from .config import RunConfig, RunWiring, Settings, load_object
 from .executor.base import RunAborted
 from .glossary import Glossary, GlossaryError
 from .graph import GraphError
@@ -139,6 +147,88 @@ def report_command(run_id: str, store: Path | None, out: Path | None) -> None:
     if not (root / "index.duckdb").exists():
         raise CliError(f"no run index in {root}")
     click.echo(f"report: {_write_report(root, run_id, out or root / 'reports' / run_id, None)}")
+
+
+@main.command("campaign")
+@click.argument("config", type=click.Path(path_type=Path))
+@_STORE
+@click.option("--profile", help="Force this model profile on every AI node.")
+@click.option("--no-report", is_flag=True, help="Skip the run-view reports of the final-stage and review runs.")
+@click.option("--offline", is_flag=True, help="Never call a provider: serve the sources from the store only.")
+@click.option(
+    "--path", "paths", multiple=True, type=click.Path(path_type=Path), metavar="DIR",
+    help="Prepend DIR to sys.path before importing the registry/services refs (repeatable).",
+)
+def campaign_command(
+    config: Path, store: Path | None, profile: str | None, no_report: bool, offline: bool,
+    paths: tuple[Path, ...],
+) -> None:
+    """Run the YAML campaign CONFIG: progress per batch, then the text report and campaign.json.
+
+    A shortfall is a result, not an error (exit 0); an aborted run exits 3 (core.md, Campaigns).
+    """
+    cfg = _read_yaml_config(CampaignConfig.from_yaml, config)
+    cfg = cfg.model_copy(update=_wiring_overrides(cfg, profile, offline))
+    registry, services = _load_wiring(cfg, paths)
+    campaigns = _load_campaign_registry(cfg)
+    root = _store_root(store)
+    try:
+        result = asyncio.run(acampaign(
+            cfg, registry, campaigns, store_root=root, services=services,
+            on_batch=lambda p: click.echo(progress_line(p)),
+        ))
+    except RunAborted as exc:
+        click.echo(f"Error: {exc}", err=True)
+        for line in _node_status_lines(exc.result):
+            click.echo(line)
+        sys.exit(EXIT_ABORTED)
+    except GraphError as exc:
+        raise CliError(str(exc)) from exc
+    click.echo(f"store: {root}")
+    click.echo(render_campaign_text(result))
+    click.echo(f"campaign.json: {write_campaign_json(result, root / 'campaigns' / result.campaign_id)}")
+    if cfg.report.enabled and not no_report:
+        for run_id in _reported_run_ids(result, last_stage=len(cfg.campaign.stages) - 1):
+            out_dir = cfg.report.out_dir / run_id if cfg.report.out_dir else root / "reports" / run_id
+            click.echo(f"report: {_write_report(root, run_id, out_dir, cfg.report.max_rows)}")
+
+
+def _load_campaign_registry(config: CampaignConfig) -> CampaignRegistry:
+    """The registry named by `campaign_registry`, or the default one."""
+    if config.campaign_registry is None:
+        return default_campaign_registry()
+    try:
+        registry = load_object(config.campaign_registry)
+    except (ImportError, AttributeError) as exc:
+        raise CliError(str(exc)) from exc
+    if not isinstance(registry, CampaignRegistry):
+        raise CliError(f"campaign_registry {config.campaign_registry!r} is not a CampaignRegistry")
+    return registry
+
+
+def _reported_run_ids(result: CampaignResult, last_stage: int) -> list[str]:
+    """Runs worth a run-view report: each batch's last-stage and review runs, not the gate stages."""
+    wanted = {f"stage[{last_stage}]", "review"}
+    return list(dict.fromkeys(d.run_id for d in result.decisions if d.stage in wanted))
+
+
+@main.command("campaign-report")
+@click.argument("campaign_id")
+@_STORE
+def campaign_report_command(campaign_id: str, store: Path | None) -> None:
+    """Re-render the text report of CAMPAIGN_ID from its stored result blob."""
+    root = _store_root(store)
+    if not (root / "index.duckdb").exists():
+        raise CliError(f"no run index in {root}")
+    index = DuckDBRunIndex(root / "index.duckdb")
+    try:
+        result_hash = index.campaign_result_hash(campaign_id)
+    finally:
+        index.close()
+    if result_hash is None:
+        raise CliError(f"unknown or unfinished campaign {campaign_id!r} in {root}")
+    result = FileBlobStore(root / "blobs").get(result_hash)
+    click.echo(render_campaign_text(result))
 
 
 @main.command("glossary")
@@ -265,25 +355,36 @@ def _store_root(arg: Path | None) -> Path:
 def _load_config(
     path: Path, invalidate: Sequence[str], no_cache: bool, profile: str | None, offline: bool = False
 ) -> RunConfig:
-    """Load the YAML config and apply the command-line overrides; `CliError` on any problem."""
+    """Load the YAML run config and apply the command-line overrides; `CliError` on any problem."""
+    config = _read_yaml_config(RunConfig.from_yaml, path)
+    update: dict[str, Any] = {"invalidate": [*config.invalidate, *invalidate]}
+    if no_cache:
+        update["no_cache"] = True
+    return config.model_copy(update={**update, **_wiring_overrides(config, profile, offline)})
+
+
+def _read_yaml_config[C: RunWiring](load: Callable[[Path], C], path: Path) -> C:
+    """Load a YAML config with `load` (a `from_yaml`); every failure becomes a one-line `CliError`."""
     try:
-        config = RunConfig.from_yaml(path)
+        return load(path)
     except OSError as exc:
         raise CliError(f"cannot read config {path}: {exc.strerror or exc}") from exc
     except yaml.YAMLError as exc:
         raise CliError(f"{path} is not valid YAML: {exc}".replace("\n", " ")) from exc
     except ValidationError as exc:
         raise CliError(_one_line(exc)) from exc
-    update: dict[str, Any] = {"invalidate": [*config.invalidate, *invalidate]}
-    if no_cache:
-        update["no_cache"] = True
+
+
+def _wiring_overrides(config: RunWiring, profile: str | None, offline: bool) -> dict[str, Any]:
+    """Field updates for `--profile` and `--offline`, shared by `run` and `campaign`."""
+    update: dict[str, Any] = {}
     if profile:
         update["profile_override"] = profile
     if offline:
         if config.sources is None:
             raise CliError("--offline needs a `sources:` section in the config")
         update["sources"] = config.sources.model_copy(update={"offline": True})
-    return config.model_copy(update=update)
+    return update
 
 
 def _one_line(exc: ValidationError) -> str:
@@ -292,7 +393,7 @@ def _one_line(exc: ValidationError) -> str:
     return "invalid config: " + "; ".join(parts)
 
 
-def _load_wiring(config: RunConfig, paths: Sequence[Path]) -> tuple[NodeRegistry, Any]:
+def _load_wiring(config: RunWiring, paths: Sequence[Path]) -> tuple[NodeRegistry, Any]:
     """Import the registry and services named in the config (after prepending `--path`)."""
     for path in reversed(list(paths)):
         sys.path.insert(0, str(path.resolve()))
