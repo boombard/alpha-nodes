@@ -1,0 +1,67 @@
+---
+id: TASK-91
+title: >-
+  M7.7h quality_value calibration B: data notes, framework thin_history,
+  not-applicable abstain
+status: To Do
+assignee: []
+created_date: '2026-12-05T13:41:29Z'
+labels:
+  - finance
+milestone: m-6
+dependencies: []
+references:
+  - documentation/design/core.md
+  - documentation/design/finance.md
+type: bug
+ordinal: 91000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Generic guard-rails so data limits stop showing up as directional claims, plus a deterministic not-applicable abstain. A review of pilot 2 (campaign-6ef3418984ef, 43 candidates) found the following.
+
+- **Data-limit claims.** Even after TASK-89's prompt rule, about 27 claims across 26 candidates state data limits ("only four annual periods against eight wanted", "valuation price date is after the latest fundamentals"), some as +1 and some as -1. CITE_RULE forces every statement to be a directional claim, so the model has nowhere else to put them.
+- **thin_history.** The flag fired on 40 of 43 candidates, because the 4 of 8 periods are the provider's limit. Your ruling (TASK-89) stands: keep `desired=8` and keep coverage honest.
+- **Unsuitable instruments.** Banks, insurers and closed-end funds get scored (HSBA -1 on null ROIC and interest cover, NN 0, GCP -1), and BIPS and NBS abstained only after a model call.
+
+lensgraph stays free of finance concepts. Hard rule: AI output passes validation or fails, with no placeholder fallbacks. So the guard-rail rejects and retries; it doesn't edit the output.
+
+## Approach
+1. **data_notes (generic).** Add an optional `data_notes: list[str]` (bounded count and length) to the AI lens answer schema, and carry it to `LensAssessment` and the verdict. Show it in the run report data (run.json), next to the claims. It needs no citations, has no direction, and never enters stance, weights or aggregation. The lensgraph system prompt (next to DATA_LIMIT_RULE) says data limits go in `data_notes`.
+2. **Guard-rail.** Add a lens-configurable list of data-limit patterns. lensgraph gets generic, domain-neutral defaults about periods, history depth, staleness, missing or null inputs and dates; lenses may extend the list. A claim whose text matches is a validation error, and the model retries with a message to move it to `data_notes`. Use the existing retry path, so exhausted retries fail the node. Test false positives too: "revenue fell in each of the last four years" is a fact about the company and must pass. Prefer narrow patterns.
+3. **Framework thin_history.** Remove `thin_history` from the flags the model may emit (`QUALITY_VALUE_FLAGS`). The framework adds a data-quality flag when an input with a `DepthRequirement` has fewer items than desired and also fewer than the provider's declared limit (`history_limit`, TASK-89). When the limit is unknown it falls back to fewer than desired. It is warn below `minimum`-adjacent depth and info otherwise; document the rule. Coverage is unchanged.
+4. **Not-applicable abstain.** Add a generic hook in lensgraph's AI lens: a pre-check returns an abstain reason before any model call, so it costs nothing. `quality_value` implements it from the profile's canonical industry (see `sectors.py`; map Yahoo industries in the adapter if the canonical taxonomy lacks them). It uses a param list, defaulting to banks, insurance and closed-end or investment funds. Without a profile it doesn't abstain.
+5. **Docs.** core.md (AI lenses: data notes, guard-rail, framework flags, pre-check abstain) and finance.md (`quality_value`).
+
+## Files
+- Modify: `packages/lensgraph/src/lensgraph/ai.py`, `packages/lensgraph/src/lensgraph/lens.py`, `packages/lensgraph/src/lensgraph/verdict.py`, `packages/alpha_nodes/src/alpha_nodes/lenses/quality_value.py`, `packages/alpha_nodes/src/alpha_nodes/sectors.py` (only if an industry mapping is missing), `documentation/design/core.md`, `documentation/design/finance.md`; the run-report data builder if `data_notes` needs wiring there; `packages/lensgraph-ui/fixtures/toy-run.json` (regenerate only)
+- Tests: `packages/lensgraph/tests/test_ai_lens.py`, `packages/alpha_nodes/tests/test_quality_value_lens.py`, the lensgraph verdict and report tests that cover the new field
+
+## Steps
+- [ ] Failing tests first: data_notes round-trips to the verdict and report and doesn't change aggregation; a data-limit claim triggers a retry and then passes once moved (FunctionModel); a factual multi-year claim passes; exhausted retries fail the node; the framework thin_history fires below the provider limit and not at it, and the model's thin_history is rejected; the not-applicable abstain makes no model call; without a profile there is no abstain.
+- [ ] Implement; update docs.
+- [ ] No live calls. The TASK-80 pilot rerun is the live check.
+- [ ] `uv run pytest -q`, ruff, pyright.
+- [ ] Commit: `feat: data notes, data-limit guard-rail, framework thin_history, not-applicable abstain (TASK-91)`.
+
+Out of scope: template wording (TASK-92), valuation inputs (TASK-90).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 AI lens output has a non-directional data_notes list carried to the verdict and run report; it never affects stance, weight or aggregation
+- [ ] #2 A configurable guard-rail rejects (model retry) a claim that only states a data limit, telling the model to move it to data_notes; it never strips silently
+- [ ] #3 thin_history is computed by the framework from depth, desired and the provider's declared limit, and the model can no longer emit it
+- [ ] #4 quality_value abstains before any model call when the candidate's canonical industry is in its not-applicable list
+- [ ] #5 core.md and finance.md describe data notes, the guard-rail, the framework flag and the abstain
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
