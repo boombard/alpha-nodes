@@ -1,10 +1,10 @@
 ---
 id: TASK-108
 title: Calibrate price_vs_fundamentals and restore it to the M7 campaign
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T23:03:23Z'
-updated_date: '2026-12-05T23:53:47Z'
+updated_date: '2026-12-05T23:54:12Z'
 labels:
   - finance
 dependencies: []
@@ -77,3 +77,25 @@ pilot campaign-4646d7e6977d: 63% positive stances (was 73% negative); user ruled
 
 round 1 sent: 1 findings (head 2aa5b14)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-108 review summary
+
+Worker: reviewed the price_vs_fundamentals verdicts from pilot 1 (29 verdicts; 73% negative stances, 78% negative claims). Implemented the user-ruled fixes:
+- A: ValuationChange v3. It adds period_end_now and period_end_then, and pe_change is None when both sides use the same fiscal period.
+- B: a stance rule, the data_notes rule, null growth is not evidence, no currency claims about momentum, and numeric flag triggers at ±20% momentum and ±25% pe_change.
+- C: symmetric wording.
+Live pilot campaign-4646d7e6977d, run on a copy of the store with dev/Haiku for $0.09: 41 verdicts, 63% positive, 0 bad-pattern claims, 0.29 flags per verdict (was 0.93). The user ruled to restore the lens to stage 2 of runs/m7_universe.yaml.
+
+Commits: c4635e0 fix(alpha_nodes): calibrate price_vs_fundamentals; feat(alpha_nodes): restore price_vs_fundamentals to the M7 campaign; 17e57ed docs(design): describe the calibrated price_vs_fundamentals lens.
+Checks: pytest 1720 passed, ruff and pyright clean. These were run at round 1; round 2 changed docs only.
+
+Rounds: 2. Round 1 had 1 finding: finance.md lens 3 section did not describe the new rules. It was fixed in round 2.
+Verdict: ready for human review.
+
+Accepted rulings: the metrics.py edit outside the Files list (ValuationChangeResult lives there); the same-period check is a date equality in the node, not a kernel; the -20% and -25% mirror thresholds; momentum.total_return is the 12-1 momentum.
+
+Open points: stances now lean positive (63%) and should be watched in the full M7 run. The branch is 4 commits behind main; converge rebases it.
+<!-- SECTION:FINAL_SUMMARY:END -->
