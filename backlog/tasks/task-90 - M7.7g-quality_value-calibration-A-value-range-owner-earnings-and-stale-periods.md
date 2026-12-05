@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-05T13:41:10Z'
-updated_date: '2026-12-05T13:49:46Z'
+updated_date: '2026-12-05T13:57:05Z'
 labels:
   - finance
 milestone: m-6
@@ -72,4 +72,6 @@ Out of scope: prompts and templates (TASK-92), lens guard-rails (TASK-91).
 Worker: dispatch ctx_a9965c4539e6, worktree task-90
 
 User ruling 2026-12-05: OE = 3-year median of no-boost OE (fallback latest year with a note); value range hurdles 6%-10%; ratio guards, skipped_periods, 15-month stale limit approved
+
+round 1 sent: 5 findings (include_rejected wiring, OE median gap rule, negative-equity reasons, glossary, docstring)
 <!-- SECTION:NOTES:END -->
