@@ -1,7 +1,7 @@
 ---
 id: TASK-92
 title: 'M7.7i quality_value calibration C: prompt, stance rule and flag thresholds'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T13:41:47Z'
 updated_date: '2026-12-05T14:23:50Z'
@@ -78,3 +78,13 @@ round 1 sent: 4 findings (separate computed-number hook, dilution on share_count
 
 round 2 reviewed: 0 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: both quality_value templates (default and persona) state the stance rule. Quality (returns, earnings consistency, cash conversion, balance-sheet resilience) sets the stance; price_to_value then moves it by at most one step (below about 0.7 adds one, above 2 removes one, otherwise none; no adjustment when it is null), and the value range is described as a no-growth floor (also in the glossary). The leverage and discount principles are softened, and no line invites a data-limit claim (data limits go to data_notes). Each flag has an explicit trigger: high_leverage D/E > 2 or interest cover < 3; dilution share_count_cagr > 3%/yr; inconsistent_earnings loss_years >= 1 or net_income_cv > 0.5; stretched_valuation price_to_value > 2; accounting_concern fcf_conversion < 0.5 with positive earnings or contradictory figures. thin_history is gone from the template list. A generic AINode.computed_number_patterns hook (in the memo salt) rejects computed multiples ("about 3.4 times net income") with its own retry message; quoted values such as "interest cover 9.2x" pass, and a hedged quote ("nearly 9.2x") is rejected on purpose. CITE_RULE allows real per-field headings and rejects invented suffixes. The input list matches the lens inputs. finance.md updated; toy-run.json regenerated. Commits main..HEAD: 977d802 plus a round 1 fix. pytest 1703 passed; ruff and pyright clean.
+
+Rounds: 2. Verdict: approved. Round 1 fixed: a separate computed-number hook (it had reused the data-limit hook, which told the model to move computed numbers to data_notes), the dilution trigger on a rendered field, a self-contradicting stance rule now tied to price_to_value levels, and guard-rail tests for quoted values. Accepted rulings: the flag thresholds above, the CITE_RULE rewording, renamed principle headings, and the persona no longer defining owner earnings inline.
+
+Open points: the live effect of TASK-89 to TASK-92 is measured by the TASK-80 pilot rerun. Before it, renormalise the stored profiles to v5 (TASK-91).
+<!-- SECTION:FINAL_SUMMARY:END -->
