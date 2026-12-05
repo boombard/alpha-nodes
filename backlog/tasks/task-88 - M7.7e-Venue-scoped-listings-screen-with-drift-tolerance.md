@@ -1,10 +1,10 @@
 ---
 id: TASK-88
 title: M7.7e Venue-scoped listings screen with drift tolerance
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T09:18:51Z'
-updated_date: '2026-12-05T09:34:05Z'
+updated_date: '2026-12-05T10:36:56Z'
 labels:
   - finance
 milestone: m-6
@@ -44,18 +44,18 @@ Out of scope: lazy or partial populations, cross-stratification, the campaign co
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 listings accepts a country or country:MIC entity; the yfinance adapter scopes the screen to the mapped Yahoo exchange, and an unmapped MIC is empty
-- [ ] #2 listing_screen with a broker fetches only the allowed venues per selected country
-- [ ] #3 Count drift within tolerance is ok and recorded; larger gaps still raise ScreenError; duplicate symbols are kept once
-- [ ] #4 A recorded DE:XETR fixture replays offline; finance.md is updated with the live findings
+- [x] #1 listings accepts a country or country:MIC entity; the yfinance adapter scopes the screen to the mapped Yahoo exchange, and an unmapped MIC is empty
+- [x] #2 listing_screen with a broker fetches only the allowed venues per selected country
+- [x] #3 Count drift within tolerance is ok and recorded; larger gaps still raise ScreenError; duplicate symbols are kept once
+- [x] #4 A recorded DE:XETR fixture replays offline; finance.md is updated with the live findings
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -84,4 +84,6 @@ Rulings:
 - Files outside the list, cleared by the coordinator: test_universe.py, yf_replay.py, datasets.py, record_yfinance_fixtures.py, lensgraph sources/models.py (docstring only).
 
 Open points: TASK-80 resumes on its existing worktree and branch after this lands, to run the live pilot.
+
+Landed 1df6ce1..1df6ce1 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
