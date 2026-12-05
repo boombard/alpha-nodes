@@ -4,7 +4,7 @@ title: M7.6 lensgraph campaign CLI and text report
 status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:33Z'
-updated_date: '2026-12-05T02:43:33Z'
+updated_date: '2026-12-05T02:43:46Z'
 labels:
   - core
 milestone: m-6
@@ -88,6 +88,8 @@ Out of scope: a campaign page in the React run view, live events (TASK-23), and 
 Worker: dispatch ctx_fad625a2e82c, worktree task-78
 
 round 2 sent (user request): 2 findings (base 1c11175)
+
+round 2 (user request) resolved: one-based batch in progress lines, duplicate campaign id line dropped, core.md updated; verdict approve after 2 rounds
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
