@@ -1,10 +1,10 @@
 ---
 id: TASK-80
 title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
-updated_date: '2026-12-05T22:56:10Z'
+updated_date: '2026-12-05T23:01:12Z'
 labels:
   - finance
 milestone: m-6
@@ -73,18 +73,18 @@ Out of scope: lens backtests of review rejections (M8, TASK-15), delisted detect
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 build_campaign_registry adds listing_screen; runs/m7_universe.yaml loads and validates all names
-- [ ] #2 Replayed campaign e2e: per-stratum stats add up, a review rejection is recorded, an oversized quota gives an honest shortfall
-- [ ] #3 A rerun makes no provider fetches and lens nodes are cache hits
-- [ ] #4 worker_done gives the exact live demo commands for the human
+- [x] #1 build_campaign_registry adds listing_screen; runs/m7_universe.yaml loads and validates all names
+- [x] #2 Replayed campaign e2e: per-stratum stats add up, a review rejection is recorded, an oversized quota gives an honest shortfall
+- [x] #3 A rerun makes no provider fetches and lens nodes are cache hits
+- [x] #4 worker_done gives the exact live demo commands for the human
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -133,4 +133,6 @@ Pilot 1 (campaign-fdcafd57345e): stopped on budget_cost at 0.10 USD, 0 accepted 
 Rounds: 8 (3 to 8 after the TASK-88 resume, the user rulings and the TASK-89..92 calibration). Verdict: approved, no open findings.
 
 Open points: (1) the full run (400 evaluated, total_min 50, proportional quotas) projects to about 50-60 accepted at about 15%; Real Estate (pass rate about 0.05) may still miss its 2, and Financials' 9 may be hard because the quality gate rejects the banks and insurers (44 of 113) quality_value abstains on. The pilot's total_min 10 asks nothing of Energy, Real Estate and Utilities. (2) The quality gate rejects only after the lens cost is paid. (3) The Vienna names are untested live since the XWBO fix. (4) STEM.L is a low-conviction accept. (5) price_vs_fundamentals is parked, not fixed. (6) 117 profiles have no sector; no profile maps to Investment Funds. (7) Wrong citation ids are the main retry cost.
+
+Landed a285690..a285690 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
