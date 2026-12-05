@@ -1,15 +1,16 @@
 ---
 id: TASK-86
 title: M7.7c Broker exchange allow-list for listing_screen (IG UK share dealing)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-02T01:18:54Z'
+updated_date: '2026-12-05T02:31:49Z'
 labels:
   - finance
+milestone: m-6
 dependencies:
   - TASK-84
   - TASK-85
-milestone: m-6
 references:
   - documentation/design/finance.md
 type: feature
@@ -108,3 +109,9 @@ Out of scope: per-stock tradability (deliberately not modelled); any IG API use;
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_bf5de7311de9, worktree task-86
+<!-- SECTION:NOTES:END -->

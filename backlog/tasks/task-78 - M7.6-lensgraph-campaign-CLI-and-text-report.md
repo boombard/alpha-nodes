@@ -1,9 +1,10 @@
 ---
 id: TASK-78
 title: M7.6 lensgraph campaign CLI and text report
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:05:33Z'
+updated_date: '2026-12-05T02:31:46Z'
 labels:
   - core
 milestone: m-6
@@ -80,3 +81,9 @@ Out of scope: a campaign page in the React run view, live events (TASK-23), and 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_fad625a2e82c, worktree task-78
+<!-- SECTION:NOTES:END -->
