@@ -4,7 +4,7 @@ title: Cut AI lens retries on unknown citation ids
 status: In Progress
 assignee: []
 created_date: '2026-12-05T23:03:43Z'
-updated_date: '2026-12-05T23:37:21Z'
+updated_date: '2026-12-05T23:58:15Z'
 labels:
   - core
 dependencies: []
@@ -61,4 +61,6 @@ In TASK-80 pilot 3 (campaign-45dc4bad6ec1), 13 of 36 quality_value calls retried
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_6528ccbabdd6, worktree task-110
+
+round 1 sent: 2 findings (head adcec1d)
 <!-- SECTION:NOTES:END -->
