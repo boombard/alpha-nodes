@@ -430,6 +430,17 @@ class DuckDBSourceStore(SourceStore):
         ).fetchone()
         return row is not None
 
+    def history_limit(self, dataset: str) -> int | None:
+        """Largest `max_history` declared over the dataset's provider chain; None when unknown.
+
+        `query` may serve from any provider in the chain, so the bound that is always true is the
+        largest declared limit; one undeclared provider makes it unknown. Raises `ValueError`
+        for a dataset without a chain (a configuration bug).
+        """
+        self._dataset(dataset)
+        limits = [p.capabilities.max_history.get(dataset) for p in self._chains[dataset]]
+        return None if any(v is None for v in limits) else max(v for v in limits if v is not None)
+
     def query(
         self,
         dataset: str,

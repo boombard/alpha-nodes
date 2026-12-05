@@ -12,6 +12,8 @@ from lensgraph.sources import (
     IntervalSet,
     NormalisedMeta,
     Provider,
+    ProviderCapabilities,
+    RateLimitPolicy,
     SystemClock,
     WorkItem,
 )
@@ -137,3 +139,10 @@ def test_normalise_marks_non_positive_rejected() -> None:
     payload = pd.DataFrame({"t": ["2026-01-01", "2026-01-02"], "value": [1.0, -1.0]})
     frame = p.normalise(ASSAYS, make_raw(), payload)
     assert list(frame["quality"]) == ["ok", "rejected"]
+
+
+def test_capabilities_declare_no_history_limit_by_default() -> None:
+    caps = ProviderCapabilities(
+        datasets=frozenset({"d"}), rate_limit=RateLimitPolicy(concurrency=1, per_second=1, burst=1)
+    )
+    assert caps.max_history == {}

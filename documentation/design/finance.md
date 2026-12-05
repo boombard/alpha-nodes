@@ -436,7 +436,13 @@ when `period_ending` is missing; first-writer-wins alias collisions.
     point-in-time provider for this country.
   - **Decision (user):** run on what's available. `quality_value` declares
     `desired_periods=8, min_periods=3` on fundamentals. Thin history lowers coverage, and
-    so the lens's weight and the dossier's confidence (see core.md, aggregation).
+    so the lens's weight and the dossier's confidence (see core.md, aggregation). Coverage is
+    unchanged (4 of 8 = 0.5). The yfinance adapter declares `max_history={"fundamentals": 4}`
+    and the lens's depth note names it ("the data source supplies at most 4"), so the model
+    reads the shortfall as a provider limit, not a weakness of the company. Data limits (thin
+    history, a currency mismatch between inputs) lower conviction and may raise `thin_history`;
+    they are never a -1 claim and never move the stance (the shared `DATA_LIMIT_RULE`; the
+    TASK-80 pilot showed models scoring them as evidence against the company).
   - A paid deep-history provider can be added later as one adapter.
   - Fundamentals-based *backtests* are US-only. Price-based backtests work for all countries.
 - **EDGAR gaps by industry:** banks, insurers and REITs often lack `total_debt`, `capex` and `interest_expense` under

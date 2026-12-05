@@ -227,7 +227,19 @@ Principles:
     0.5 for that input.
 
   The depth actually available is also rendered into AI prompts ("4 of 8 desired years
-  available"), so the model's conviction can reflect it.
+  available"), so the model's conviction can reflect it. A `DepthRequirement` may name the
+  `source_dataset` its input is drawn from. When the provider serving that dataset declares a
+  history limit (`ProviderCapabilities.max_history`, see Source store), the note adds it:
+  "annual_fundamentals: 4 of 8 desired items; the data source supplies at most 4", so a provider
+  limit is not read as a weakness of the company. The lens reaches it through the `sources`
+  service (`SourceStore.history_limit(dataset)`, the largest limit declared over the dataset's provider
+  chain, because `query` may serve from any of them; unknown if one declares none; an unknown
+  dataset is a configuration error). Without a
+  declared limit the note is unchanged. Sufficiency and coverage are the same either way.
+  Data limits never move the stance: `AINode._system_prompt` appends one shared, domain-neutral
+  rule (`DATA_LIMIT_RULE`) after `CITE_RULE`: short or stale history, missing fields and
+  currency or period mismatches are not evidence about the candidate; they lower conviction and
+  may raise a data-quality flag, but are never a claim. Templates must not restate it.
 - **Lens weight** (per verdict, computed, shown in the dossier):
   `weight = lens_weight(config) × coverage × conviction_factor`, with conviction factors
   low/medium/high = 0.5 / 0.75 / 1.0 by default (params). Abstained/failed lenses have weight 0.
@@ -538,7 +550,8 @@ def unit_of(model: type, field: str) -> Unit | None    # pydantic Annotated meta
   alone, with no domain import.
 - **Memoization:** a lens's memo salt covers its bound unit map and the source of
   `lensgraph.units` and `lensgraph.context`, so changing a unit or the formatter reruns the lenses
-  that show it, and nothing else.
+  that show it, and nothing else. An AI lens's salt also covers the provider history limits its
+  depth notes name, so a provider with a different limit does not reuse cached verdicts.
 
 ## Deterministic lenses
 
@@ -666,7 +679,10 @@ identity, never by code. The core provides the mechanics. Domains define dataset
   - Providers are swappable (e.g. a free feed now, a paid one later). The core knows a
     provider only through what it **declares**: entities per request (`max_batch`, 1 =
     no batching), a rate-limit policy (max concurrency, requests/s, burst, backoff
-    schedule, give-up thresholds), and per dataset whether it is `pit_reliable`.
+    schedule, give-up thresholds), per dataset whether it is `pit_reliable`, and optionally per
+    dataset the most history items it can supply per entity (`max_history`; missing = unknown).
+    The store exposes `history_limit(dataset)`: the largest value over the dataset's provider
+    chain (any may serve it), or None when any provider in the chain declares none.
   - The core does the scheduling: gap-fill produces (entity, interval) work items, groups
     them up to `max_batch`, and runs them through one shared limiter per provider. On a
     rate-limit outcome the whole provider pauses (not just one request). After the

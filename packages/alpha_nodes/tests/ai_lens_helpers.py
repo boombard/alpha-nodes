@@ -107,3 +107,13 @@ def bound[L](lens: L) -> L:
     """`lens` after the plan-build binding step (`bind_upstream`), so its data dictionary is rendered."""
     lens.bind_upstream(lens_input_contracts(lens))  # type: ignore[attr-defined]
     return lens
+
+
+class LimitStore:
+    """Stands in for the `sources` service: declares a fixed provider history limit per dataset."""
+
+    def __init__(self, **limits: int) -> None:
+        self.limits = limits
+
+    def history_limit(self, dataset: str) -> int | None:
+        return self.limits.get(dataset)

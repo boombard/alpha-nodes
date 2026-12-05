@@ -8,9 +8,10 @@ from typing import Annotated, Any, ClassVar
 import pandera.pandas as pa
 import pytest
 from lensgraph import RunSpec, run
-from lensgraph.ai import PROMPT_DUMP_SERVICE, AIAssessmentOut, AINode
+from lensgraph.ai import DATA_LIMIT_RULE, PROMPT_DUMP_SERVICE, AIAssessmentOut, AINode
 from lensgraph.glossary import GlossaryError
 from lensgraph.graph import build_plan
+from lensgraph.lens import DepthRequirement
 from lensgraph.llm import DEFAULT_PROFILES, LLMProfile, ProfileRegistry
 from lensgraph.node import CalcNode, FetchNode, NodeContext
 from lensgraph.plan import NodeKey, RunResult
@@ -789,3 +790,56 @@ def test_claim_direction_schema_has_description():
     schema = assessment_schema(5, 300).model_json_schema()
     direction = schema["$defs"]["Claim"]["properties"]["direction"]
     assert "never 0" in direction["description"]
+
+
+class _LimitStore:
+    """Stands in for the `sources` service: declares a fixed history limit per dataset."""
+
+    def __init__(self, limits: dict[str, int]) -> None:
+        self.limits = limits
+
+    def history_limit(self, dataset: str) -> int | None:
+        return self.limits.get(dataset)
+
+
+class _SourcedSafety(SafetyLens):
+    """SafetyLens whose depth requirement names the dataset its input is drawn from."""
+
+    depth: ClassVar[dict[str, DepthRequirement]] = {
+        "tox_notes": DepthRequirement(desired=8, minimum=1, source_dataset="notes")
+    }
+
+
+def _tox_inputs(n: int) -> dict[str, Any]:
+    return {"tox_notes": [f"n{i}" for i in range(n)]}
+
+
+def test_depth_note_names_declared_provider_limit():
+    services = {"sources": _LimitStore({"notes": 4})}
+    notes = _SourcedSafety(profile="dev")._depth_notes(_tox_inputs(4), services)
+    assert notes["tox_notes"] == "tox_notes: 4 of 8 desired items; the data source supplies at most 4"
+
+
+def test_depth_note_unchanged_without_limit():
+    plain = _SourcedSafety(profile="dev")
+    expected = "tox_notes: 4 of 8 desired items"
+    assert plain._depth_notes(_tox_inputs(4), {"sources": _LimitStore({})}) == {"tox_notes": expected}
+    assert plain._depth_notes(_tox_inputs(4), {}) == {"tox_notes": expected}  # no sources service
+    assert SafetyLens(profile="test")._depth_notes(_tox_inputs(2), {}) == {
+        "tox_notes": "tox_notes: 2 of 3 desired items"
+    }
+
+
+def test_declared_limit_enters_memo_salt():
+    lens = _SourcedSafety(profile="dev")
+    salts = {
+        lens.memo_salt({"sources": _LimitStore(limits)}) for limits in ({}, {"notes": 4}, {"notes": 5})
+    }
+    assert len(salts) == 3
+
+
+def test_data_limit_rule_appears_once_in_every_system_prompt():
+    for variant in ("default", "strict"):
+        prompt = SafetyLens(profile="test", variant=variant)._system_prompt()
+        assert prompt.count(DATA_LIMIT_RULE) == 1
+    assert "never a claim" in DATA_LIMIT_RULE and "never move the stance" in DATA_LIMIT_RULE

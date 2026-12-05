@@ -656,3 +656,42 @@ async def test_failing_insert_reports_its_own_error_not_transaction_aborted(make
     assert "transaction is aborted" not in str(raised.value)
     assert "not a number" in str(raised.value) or "convert" in str(raised.value).lower()
     assert store.coverage("assays", "S1", "fake").is_empty()  # rolled back: nothing cached
+
+
+class _DeepProvider(FakeAssayProvider):
+    """A provider that declares it can supply at most 4 items of `assays`."""
+
+    capabilities = FakeAssayProvider.capabilities.model_copy(update={"max_history": {"assays": 4}})
+
+
+def test_history_limit_of_a_declaring_chain(make_store: MakeStore) -> None:
+    store = make_store(assays=[_DeepProvider("deep")])
+    assert store.history_limit("assays") == 4
+    assert store.history_limit("strain_info") is None
+
+
+def test_history_limit_is_unknown_when_undeclared(make_store: MakeStore) -> None:
+    assert make_store().history_limit("assays") is None
+
+
+class _ShallowProvider(FakeAssayProvider):
+    capabilities = FakeAssayProvider.capabilities.model_copy(update={"max_history": {"assays": 4}})
+
+
+class _DeeperProvider(FakeAssayProvider):
+    capabilities = FakeAssayProvider.capabilities.model_copy(update={"max_history": {"assays": 10}})
+
+
+def test_history_limit_is_largest_over_the_chain(make_store: MakeStore) -> None:
+    store = make_store(assays=[_ShallowProvider("a"), _DeeperProvider("b")])
+    assert store.history_limit("assays") == 10
+
+
+def test_history_limit_unknown_when_any_chain_member_undeclared(make_store: MakeStore) -> None:
+    store = make_store(assays=[_ShallowProvider("a"), FakeAssayProvider("b")])
+    assert store.history_limit("assays") is None
+
+
+def test_history_limit_unknown_dataset_is_a_clear_error(make_store: MakeStore) -> None:
+    with pytest.raises(ValueError, match="nope"):
+        make_store().history_limit("nope")

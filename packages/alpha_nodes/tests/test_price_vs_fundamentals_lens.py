@@ -12,6 +12,7 @@ from alpha_nodes.metrics import (
     TrendResult,
     ValuationChangeResult,
 )
+from lensgraph.ai import DATA_LIMIT_RULE
 from lensgraph.node import NodeContext
 from lensgraph.verdict import LensVerdict
 from pydantic_ai.messages import SystemPromptPart, UserPromptPart
@@ -141,3 +142,14 @@ async def test_prompt_mentions_field_periods(make_model):
 def test_docstring_records_no_analyst_inputs():
     doc = PriceVsFundamentals.__doc__ or ""
     assert "analyst" in doc and "herding" in doc
+
+
+def test_depth_requirement_names_the_fundamentals_dataset():
+    assert PriceVsFundamentals.depth["annual_fundamentals"].source_dataset == "fundamentals"
+
+
+@pytest.mark.parametrize("variant", ["default"])
+def test_system_prompt_has_data_limit_rule_once(variant):
+    prompt = bound(PriceVsFundamentals(profile="test", variant=variant))._system_prompt()
+    assert prompt.count(DATA_LIMIT_RULE) == 1
+    assert "invite" not in prompt and "say so when history is thin" not in prompt

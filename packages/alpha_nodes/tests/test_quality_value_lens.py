@@ -13,13 +13,14 @@ from alpha_nodes.metrics import (
     ProfitabilityResult,
     ValuationResult,
 )
+from lensgraph.ai import DATA_LIMIT_RULE
 from lensgraph.node import NodeContext
 from lensgraph.types import Absent
 from lensgraph.verdict import LensVerdict
 from pydantic_ai.exceptions import UnexpectedModelBehavior
 from pydantic_ai.messages import SystemPromptPart, UserPromptPart
 
-from .ai_lens_helpers import Scripted, bound, fundamentals, parts, registry_for, window
+from .ai_lens_helpers import LimitStore, Scripted, bound, fundamentals, parts, registry_for, window
 
 pytestmark = pytest.mark.usefixtures("forbid_real_model_requests")
 
@@ -260,3 +261,44 @@ def test_quality_value_takes_no_news():
     assert "recent_news" not in QualityValue.depth and "recent_news" not in QualityValue.input_weights
     for path in (QualityValue.prompt, *QualityValue.variants.values()):
         assert "news" not in path.read_text().lower(), path.name
+
+
+async def _run_with_store(model: Scripted, store: LimitStore | None, periods: int = 4):
+    lens = bound(QualityValue(profile="test"))
+    services: dict[str, Any] = {"profiles": registry_for(model)}
+    if store is not None:
+        services["sources"] = store
+    ctx = NodeContext(run_id="r", candidate=None, services=services)
+    return await lens.run(ctx, **make_inputs(periods=periods))
+
+
+async def test_depth_note_names_provider_limit_and_coverage_is_unchanged(make_model):
+    with_limit, without = make_model(GOOD), make_model(GOOD)
+    v1 = await _run_with_store(with_limit, LimitStore(fundamentals=4))
+    v2 = await _run_with_store(without, None)
+    assert "4 of 8 desired items; the data source supplies at most 4" in parts(with_limit, UserPromptPart)
+    assert "supplies at most" not in parts(without, UserPromptPart)
+    assert v1.input_sufficiency == v2.input_sufficiency
+    assert v1.input_sufficiency["annual_fundamentals"] == pytest.approx(0.5)
+    assert v1.coverage == v2.coverage
+
+
+def test_provider_limit_changes_memo_salt(make_model):
+    lens = bound(QualityValue(profile="test"))
+    registry = registry_for(make_model(GOOD))
+    salts = {
+        lens.memo_salt({"profiles": registry, "sources": LimitStore(**limits)})
+        for limits in ({}, {"fundamentals": 4}, {"fundamentals": 5})
+    }
+    assert len(salts) == 3
+
+
+@pytest.mark.parametrize("variant", ["default", "buffett_persona"])
+def test_system_prompt_has_data_limit_rule_once(variant):
+    prompt = bound(QualityValue(profile="test", variant=variant))._system_prompt()
+    assert prompt.count(DATA_LIMIT_RULE) == 1
+    assert "say so when history is thin" not in prompt
+
+
+def test_depth_requirement_names_the_fundamentals_dataset():
+    assert QualityValue.depth["annual_fundamentals"].source_dataset == "fundamentals"

@@ -579,3 +579,8 @@ async def test_rejected_null_currency_rows_round_trip_through_the_store(
     assert bool(got["currency"].isna().all())
     assert set(got["quality"]) == {"rejected"}
     assert all("no_currency" in r for r in got["quality_reasons"])
+
+
+def test_declares_four_annual_fundamentals_periods(provider: YFinanceProvider) -> None:
+    """Yahoo serves at most four annual statements; undeclared datasets stay unknown."""
+    assert provider.capabilities.max_history == {datasets.FUNDAMENTALS.name: 4}

@@ -164,6 +164,10 @@ class ProviderCapabilities(BaseModel):
     max_batch: int = 1  # entities per provider call; 1 = no batching
     rate_limit: RateLimitPolicy
     pit_reliable: dict[str, bool] = {}  # per dataset; missing = False
+    # Most history items (rows of the dataset's depth axis, e.g. annual periods) the provider can
+    # supply per entity; per dataset, missing = unknown. Lets AI lenses tell a provider limit from
+    # a thin company history (core.md, Verdicts and dossiers).
+    max_history: dict[str, int] = {}
 
 
 class WorkItem(BaseModel):

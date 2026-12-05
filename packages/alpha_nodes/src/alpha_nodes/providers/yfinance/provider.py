@@ -183,6 +183,9 @@ class YFinanceProvider:
             ),
             max_batch=1,
             rate_limit=YF_POLICY,
+            # Yahoo serves at most four annual statements per symbol (see the recorded fundamentals
+            # fixtures); a lens reads a shorter history as the provider's limit, not the company's.
+            max_history={FUNDAMENTALS.name: 4},
             pit_reliable={
                 PRICES.name: True,
                 FX.name: True,

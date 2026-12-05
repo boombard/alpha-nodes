@@ -32,6 +32,9 @@ class DepthRequirement(BaseModel):
 
     desired: int  # at or above this, the input is fully sufficient
     minimum: int = 1  # below this, the input counts as absent
+    # Source dataset the input is drawn from. When the provider serving it declares a history
+    # limit, an AI lens's depth note names it (core.md, Verdicts and dossiers); coverage is unchanged.
+    source_dataset: str | None = None
 
 
 class LensAssessment(BaseModel):

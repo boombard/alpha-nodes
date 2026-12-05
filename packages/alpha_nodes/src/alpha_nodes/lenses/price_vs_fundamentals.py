@@ -53,7 +53,7 @@ class PriceVsFundamentals(AINode):
         "annual_fundamentals": "annual_fundamentals",
     }
     depth: ClassVar[dict[str, DepthRequirement]] = {
-        "annual_fundamentals": DepthRequirement(desired=4, minimum=2)
+        "annual_fundamentals": DepthRequirement(desired=4, minimum=2, source_dataset="fundamentals")
     }
     flag_codes: ClassVar[frozenset[str] | None] = frozenset(FLAG_SEVERITY)
 

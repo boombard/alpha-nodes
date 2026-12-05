@@ -80,7 +80,7 @@ class QualityValue(AINode):
     }
     optional_inputs: ClassVar[dict[str, str]] = {"profile": "profile"}
     depth: ClassVar[dict[str, DepthRequirement]] = {
-        "annual_fundamentals": DepthRequirement(desired=8, minimum=3),
+        "annual_fundamentals": DepthRequirement(desired=8, minimum=3, source_dataset="fundamentals"),
     }
     input_weights: ClassVar[dict[str, float]] = {"profile": 0.5}
     flag_codes: ClassVar[frozenset[str] | None] = QUALITY_VALUE_FLAGS

@@ -20,7 +20,7 @@ from pydantic_ai.settings import ModelSettings
 from .context import render_context, unavailable_inputs
 from .glossary import Glossary, GlossaryError, contract_model, model_fields
 from .hashing import content_hash
-from .lens import LensAssessment, LensNode
+from .lens import DepthRequirement, LensAssessment, LensNode
 from .llm import ProfileRegistry, describe_model
 from .node import NodeContext
 from .types import Absent, CandidateRef
@@ -69,6 +69,13 @@ CITE_RULE = (
     "suffix to an id: cite exactly the heading id. Every claim needs at least one citation. "
     "Each claim's direction is +1 (supports a higher stance) or -1 (supports a lower one), never 0: "
     "a neutral fact is left out, not claimed with direction 0."
+)
+# Shared by every AI lens (appended after CITE_RULE); domain-neutral, templates must not restate it.
+DATA_LIMIT_RULE = (
+    "Data limits: short or stale history, missing fields, or a currency or period mismatch between "
+    "inputs are not evidence about the candidate. They lower your conviction and may raise a "
+    "data-quality flag (e.g. thin_history) where one is allowed, but they are never a claim and "
+    "never move the stance."
 )
 REJECTION_CHARS = 300  # longest recorded rejection text; keeps provenance and the index small
 
@@ -334,9 +341,22 @@ class AINode(LensNode):
     def memo_salt(self, services: Mapping[str, Any]) -> str:
         """Profile fingerprint, rendered-prompt hash and the units fingerprint; core.md, Memoization."""
         registry = _registry(services)
+        limits = {
+            name: self._history_limit(services, req)
+            for name, req in sorted(self.depth.items())
+            if req.source_dataset is not None
+        }  # the depth note, hence the prompt, names a declared limit
         return content_hash(
-            [registry.fingerprint(self.profile), self._prompt_hash(), super().memo_salt(services)]
+            [registry.fingerprint(self.profile), self._prompt_hash(), super().memo_salt(services), limits]
         )
+
+    @staticmethod
+    def _history_limit(services: Mapping[str, Any], req: DepthRequirement) -> int | None:
+        """The provider's declared history limit for the input's source dataset, if any."""
+        store = services.get("sources")
+        if req.source_dataset is None or store is None:
+            return None
+        return store.history_limit(req.source_dataset)
 
     def _system_prompt(self) -> str:
         """The static system prompt: the rendered template, then the data dictionary unless ablated."""
@@ -345,16 +365,22 @@ class AINode(LensNode):
         codes = sorted(self.flag_codes) if self.flag_codes is not None else None
         prompt = template.render(lens=self.lens_name, flag_codes=codes)
         prompt = (
-            f"{prompt.rstrip()}\n\n{CITE_RULE}\n\nAnswer limits: at most {self.max_claims} claims, each claim text "
+            f"{prompt.rstrip()}\n\n{CITE_RULE}\n\n{DATA_LIMIT_RULE}\n\nAnswer limits: at most {self.max_claims} claims, each claim text "
             f"at most {self.max_claim_chars} characters."
         )
         if self.use_glossary and self._dictionary:
             prompt = f"{prompt.rstrip()}\n\n{self._dictionary}"
         return prompt
 
-    def _depth_notes(self, inputs: Mapping[str, Any]) -> dict[str, str]:
+    def _depth_notes(self, inputs: Mapping[str, Any], services: Mapping[str, Any]) -> dict[str, str]:
+        """Per input, "<name>: N of M desired items", plus the provider's declared limit if any."""
+        def note(name: str, req: DepthRequirement) -> str:
+            text = f"{name}: {len(inputs[name])} of {req.desired} desired items"
+            limit = self._history_limit(services, req)
+            return text if limit is None else f"{text}; the data source supplies at most {limit}"
+
         return {
-            name: f"{name}: {len(inputs[name])} of {req.desired} desired items"
+            name: note(name, req)
             for name, req in self.depth.items()
             if name in inputs
             and not isinstance(inputs[name], Absent)
@@ -367,7 +393,7 @@ class AINode(LensNode):
         """One sampled model run, guard-railed; exhausted retries propagate and fail the node."""
         registry = _registry(ctx.services)
         usable = citables - unavailable_inputs(inputs)
-        user_message = render_context(inputs, self._depth_notes(inputs), units=self._units)
+        user_message = render_context(inputs, self._depth_notes(inputs, ctx.services), units=self._units)
         dump = prompt_dump_stem(ctx.services, self.name, ctx.candidate)
         return await self._sample(registry, usable, user_message, dump)
 

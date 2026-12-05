@@ -105,6 +105,12 @@ class SourceStore(Protocol):
         """Read what is stored; never fetches."""
         ...
 
+    def history_limit(self, dataset: str) -> int | None:
+        """Most history items any provider serving the dataset can supply; None = unknown.
+
+        Raises `ValueError` for an unknown dataset."""
+        ...
+
     def renormalise(self, dataset: str, provider: str) -> int:
         """Rebuild facts from stored raw responses; returns rows written."""
         ...
