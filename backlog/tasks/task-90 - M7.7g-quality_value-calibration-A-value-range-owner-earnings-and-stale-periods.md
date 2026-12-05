@@ -3,10 +3,10 @@ id: TASK-90
 title: >-
   M7.7g quality_value calibration A: value range, owner earnings and stale
   periods
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T13:41:10Z'
-updated_date: '2026-12-05T13:59:56Z'
+updated_date: '2026-12-05T14:13:20Z'
 labels:
   - finance
 milestone: m-6
@@ -52,18 +52,18 @@ Out of scope: prompts and templates (TASK-92), lens guard-rails (TASK-91).
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The value range and owner-earnings changes follow the user's ruling on the worker's design ask, with kernel tests for each
-- [ ] #2 Ratios with a non-positive or near-zero denominator (ROE, FCF conversion, P/E) are None with a recorded reason instead of extreme values
-- [ ] #3 Valuation is None, with a reason, when the latest usable period lags the price date by more than the configured limit, and a rejected latest period is visible in the evidence
-- [ ] #4 finance.md describes the new valuation inputs and the stale-period rule
+- [x] #1 The value range and owner-earnings changes follow the user's ruling on the worker's design ask, with kernel tests for each
+- [x] #2 Ratios with a non-positive or near-zero denominator (ROE, FCF conversion, P/E) are None with a recorded reason instead of extreme values
+- [x] #3 Valuation is None, with a reason, when the latest usable period lags the price date by more than the configured limit, and a rejected latest period is visible in the evidence
+- [x] #4 finance.md describes the new valuation inputs and the stale-period rule
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -86,4 +86,6 @@ Worker summary: owner earnings follow the user ruling. No capex boost (OE = NI +
 Rounds: 2. Verdict: approved. Round 1 fixed: include_rejected wiring (the worker had left it out as outside its Files), no median across gaps, negative versus tiny denominators reported separately, glossary entries, and a docstring. Accepted rulings: skipped_periods on valuation results only; the stale rule also nulls earnings_yield and P/E; the guards cover ROIC, capex/D&A and D/E too; valuation_change note keys renamed pe_now / earnings_yield_now.
 
 Open points: CashGeneration's reported window covers only the latest period while owner earnings now uses up to 3 years (the note carries the span). The live effect is measured by the TASK-80 pilot rerun after TASK-92.
+
+Landed 3ce679c..3ce679c on main
 <!-- SECTION:FINAL_SUMMARY:END -->
