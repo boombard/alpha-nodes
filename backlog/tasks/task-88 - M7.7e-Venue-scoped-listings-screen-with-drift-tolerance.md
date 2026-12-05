@@ -1,9 +1,10 @@
 ---
 id: TASK-88
 title: M7.7e Venue-scoped listings screen with drift tolerance
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T09:18:51Z'
+updated_date: '2026-12-05T09:20:40Z'
 labels:
   - finance
 milestone: m-6
@@ -56,3 +57,9 @@ Out of scope: lazy or partial populations, cross-stratification, the campaign co
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_fc360bbcbcac, worktree task-88
+<!-- SECTION:NOTES:END -->
