@@ -1,0 +1,12 @@
+# Repo settings for the user-level /backlog-unleash and /backlog-converge skills
+# (~/.claude/skills/backlog-*/scripts). Every key is required; see documentation/workflow.md.
+
+bl = "npx -y backlog.md@1.57.4"
+base_branch = "main"
+checks = ["uv run pytest", "uv run ruff check", "uv run pyright"]
+read_first = ["CLAUDE.md", "documentation/workflow.md", "backlog/docs/doc-1 - Implementation-plan.md"]
+wip_cap = 3
+worker_agent = "claude"
+worker_model = "sonnet"
+squash_on_land = true
+commit_trailer = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"

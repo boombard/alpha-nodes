@@ -42,6 +42,7 @@ worktrees. The backlog lives in the repo (Backlog.md). There is no Linear.
    `orchestration send` if needed. Then it sets the task `In Review` and tells the human.
 4. **Human review in Orca.** Feedback goes to the coordinator, which relays it to the worker.
 5. **Merge.** Merge in dependency order into `main` (`/backlog-converge`). For each task:
+   - squash its commits into one `(TASK-<n>)` commit (the tree must not change)
    - rebase it onto `main`, resolving conflicts with the tests as arbiter
    - run the full suite **once**, on the rebased tree, and only if the rebase changed
      anything: a branch already on `main`'s tip was checked by its worker, and a
@@ -57,11 +58,28 @@ worktrees. The backlog lives in the repo (Backlog.md). There is no Linear.
 Start the coordinator as a Claude (Opus) chat in the Orca workspace on `main`, after this
 branch has been merged to `main`.
 
-**Shortcut skills** (project skills in `.claude/skills/`; they implement the loop above):
-- `/backlog-unleash [task-ids]`: dispatch ready tasks (WIP cap 3), give one review round,
-  and leave them `In Review`.
-- `/backlog-converge [task-ids]`: land approved `In Review` tasks onto `main` (rebase,
-  checks, ff-only, remove worktree, mark Done), then offer to unleash what's newly unblocked.
+**Shortcut skills** (user-level, in `~/.claude/skills/`; they implement the loop above):
+- `/backlog-unleash [task-ids]`: dispatch ready tasks (WIP cap 3), review in fix rounds
+  until resolved, and leave them `In Review`.
+- `/backlog-converge [task-ids]`: land approved `In Review` tasks onto `main` (squash,
+  rebase, checks only if the rebase moved the branch, ff-only, remove worktree, mark Done),
+  then report what's newly unblocked.
+
+Start each skill in a **fresh session** (`/clear` first): every coordinator turn re-sends
+the whole context, so a converge at the end of a long unleash session is expensive.
+
+The skills hold no alpha-nodes specifics. Repo settings live in `.claude/backlog-ops.toml`
+(`bl`, `base_branch`, `checks`, `read_first`, `wip_cap`, `worker_agent`/`worker_model`,
+`squash_on_land`, `commit_trailer`); a missing file or key is an error. Every mechanical
+step is a script in the skill's `scripts/` directory, run from the repo root, printing one
+line per item (exit 0 ok, 1 error, 2 needs a decision):
+- `uv run ~/.claude/skills/backlog-unleash/scripts/unleash_ops.py ready|start|check|review-done|note`
+- `uv run ~/.claude/skills/backlog-converge/scripts/converge_ops.py discover|land|close`
+
+The coordinator calls them and only judges what they report: there are no landing or
+ready-set subagents. Script tests (temp git repos, fake `orca`/`BL`) run with
+`uv run --with pytest --with click --with pydantic pytest ~/.claude/skills/backlog-unleash/scripts/tests ~/.claude/skills/backlog-converge/scripts/tests`;
+they are not part of the repo's suite.
 
 The longer prompts below do the same things by hand.
 
