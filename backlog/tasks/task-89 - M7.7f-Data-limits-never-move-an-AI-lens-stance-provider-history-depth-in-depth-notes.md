@@ -3,10 +3,10 @@ id: TASK-89
 title: >-
   M7.7f Data limits never move an AI lens stance; provider history depth in
   depth notes
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T12:18:19Z'
-updated_date: '2026-12-05T12:25:48Z'
+updated_date: '2026-12-05T12:27:14Z'
 labels:
   - finance
 milestone: m-6
@@ -51,18 +51,18 @@ Out of scope: the price-vs-value check in quality_value, campaign config (TASK-8
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 ProviderCapabilities declares an optional per-dataset history limit; yfinance declares its annual fundamentals limit
-- [ ] #2 An AI lens depth note names the provider's declared limit when there is one and is unchanged otherwise; coverage is unchanged either way, and the declared limit enters the lens memo key
-- [ ] #3 Every AI lens system prompt (and the persona variant) carries one domain-neutral rule: data limits lower conviction and may raise a data-quality flag, but are never a claim and never move the stance
-- [ ] #4 core.md and finance.md describe the capability, the depth note and the rule
+- [x] #1 ProviderCapabilities declares an optional per-dataset history limit; yfinance declares its annual fundamentals limit
+- [x] #2 An AI lens depth note names the provider's declared limit when there is one and is unchanged otherwise; coverage is unchanged either way, and the declared limit enters the lens memo key
+- [x] #3 Every AI lens system prompt (and the persona variant) carries one domain-neutral rule: data limits lower conviction and may raise a data-quality flag, but are never a claim and never move the stance
+- [x] #4 core.md and finance.md describe the capability, the depth note and the rule
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -83,4 +83,6 @@ Worker summary: ProviderCapabilities gains max_history (per dataset, default emp
 Rounds: 2. Verdict: approved. Round 1 fixed: history_limit now spans the provider chain instead of the primary only, and an unknown dataset gives a clear error. Accepted rulings: SourceStore.history_limit added to the protocol (base.py, duckdb_store.py, outside the Files list, the only route to the capability); toy-run.json UI fixture regenerated (the prompt token count changed); no lens version bump (the prompt hash is in the memo salt).
 
 Open points: the live effect is measured by the TASK-80 pilot rerun after this lands. The price-vs-value check inside quality_value is still unaddressed.
+
+Landed 153277f..153277f on main
 <!-- SECTION:FINAL_SUMMARY:END -->
