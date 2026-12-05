@@ -4,7 +4,7 @@ title: M7.7e Venue-scoped listings screen with drift tolerance
 status: In Progress
 assignee: []
 created_date: '2026-12-05T09:18:51Z'
-updated_date: '2026-12-05T09:28:43Z'
+updated_date: '2026-12-05T09:32:13Z'
 labels:
   - finance
 milestone: m-6
@@ -64,4 +64,6 @@ Out of scope: lazy or partial populations, cross-stratification, the campaign co
 Worker: dispatch ctx_fc360bbcbcac, worktree task-88
 
 round 1 sent: 7 findings (OUTSIDE test_universe.py and yf_replay.py accepted: the Files list was vague)
+
+round 2 sent: 1 finding (coordinator reversed round-1 item 4: the operating-MIC expansion fired many empty fetches; a broker list must name each segment instead, documented)
 <!-- SECTION:NOTES:END -->
