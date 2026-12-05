@@ -3,10 +3,10 @@ id: TASK-91
 title: >-
   M7.7h quality_value calibration B: data notes, framework thin_history,
   not-applicable abstain
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T13:41:29Z'
-updated_date: '2026-12-05T14:13:36Z'
+updated_date: '2026-12-05T14:14:51Z'
 labels:
   - finance
 milestone: m-6
@@ -52,19 +52,19 @@ Out of scope: template wording (TASK-92), valuation inputs (TASK-90).
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 AI lens output has a non-directional data_notes list carried to the verdict and run report; it never affects stance, weight or aggregation
-- [ ] #2 A configurable guard-rail rejects (model retry) a claim that only states a data limit, telling the model to move it to data_notes; it never strips silently
-- [ ] #3 thin_history is computed by the framework from depth, desired and the provider's declared limit, and the model can no longer emit it
-- [ ] #4 quality_value abstains before any model call when the candidate's canonical industry is in its not-applicable list
-- [ ] #5 core.md and finance.md describe data notes, the guard-rail, the framework flag and the abstain
+- [x] #1 AI lens output has a non-directional data_notes list carried to the verdict and run report; it never affects stance, weight or aggregation
+- [x] #2 A configurable guard-rail rejects (model retry) a claim that only states a data limit, telling the model to move it to data_notes; it never strips silently
+- [x] #3 thin_history is computed by the framework from depth, desired and the provider's declared limit, and the model can no longer emit it
+- [x] #4 quality_value abstains before any model call when the candidate's canonical industry is in its not-applicable list
+- [x] #5 core.md and finance.md describe data notes, the guard-rail, the framework flag and the abstain
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -89,4 +89,6 @@ Worker summary: AI lens output gains data_notes (bounded, default max 3; no cita
 Rounds: 3 (round 3: user ruling on neutral industry names). Verdict: approved. Round 1 fixed: three default patterns hit genuine company facts (now need a data noun, with pass tests), and the docs now say stored profiles are not renormalised automatically. Accepted rulings: industry canonicalisation in the yfinance adapter, the price_vs_fundamentals severity fix (framework flags), the test_m6_e2e change (HSBA.L abstains), the generated UI files, and one true-positive test sentence reworded ("Financial history is short") because bare "History is short" no longer matches.
 
 Open points: (1) OPERATOR STEP before any live run: stored profiles are v4 and nothing renormalises them, so quality_value would never abstain; run the source store's renormalise("profile", "yfinance") on .lensgraph/sources.duckdb (no CLI exists; it reads stored raw responses, no network). (2) data_notes is not rendered in the run-view UI. (3) The pattern list is a heuristic; the TASK-80 pilot rerun measures its hit rate.
+
+Landed 3336142..3336142 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
