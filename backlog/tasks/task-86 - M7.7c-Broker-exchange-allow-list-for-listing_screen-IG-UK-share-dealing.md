@@ -4,7 +4,7 @@ title: M7.7c Broker exchange allow-list for listing_screen (IG UK share dealing)
 status: In Review
 assignee: []
 created_date: '2026-12-02T01:18:54Z'
-updated_date: '2026-12-05T02:42:19Z'
+updated_date: '2026-12-05T02:43:34Z'
 labels:
   - finance
 milestone: m-6
