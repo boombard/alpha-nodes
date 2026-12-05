@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-05T14:30:16Z'
+updated_date: '2026-12-05T23:04:08Z'
 labels:
   - finance
 milestone: m-8
@@ -108,3 +109,9 @@ Out of scope: routes and caching (TASK-100), the company page UI (TASK-104), a b
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Follow-up from TASK-91 (landed 2026-12-05): AI lens verdicts now carry `data_notes` (bounded list of non-directional notes about data limits: short history, stale or missing inputs), and quality_value can abstain before any model call as not applicable (verdict `error` gives the reason). The old lensgraph-ui run view does not show data_notes; the Verdicts & claims section of the CompanyView should show them next to each lens's claims, and show a not-applicable abstain as such. Framework-added flags (e.g. thin_history) also appear in verdict flags.
+<!-- SECTION:NOTES:END -->

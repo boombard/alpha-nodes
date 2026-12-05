@@ -1,0 +1,66 @@
+---
+id: TASK-108
+title: Calibrate price_vs_fundamentals and restore it to the M7 campaign
+status: To Do
+assignee: []
+created_date: '2026-12-05T23:03:23Z'
+labels:
+  - finance
+dependencies: []
+references:
+  - documentation/design/finance.md
+priority: medium
+type: bug
+ordinal: 104000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+`price_vs_fundamentals` was parked in the M7 campaign (TASK-80, user ruling 2026-12-05) because it was negative in 22 of 30 pilot-1 candidates. Some causes are already fixed for every AI lens: data-limit claims (TASK-89, TASK-91), provider history depth, and framework thin_history. Others were never reviewed for this lens:
+- `valuation_change` compares P/E at two dates that use the same fiscal period, so a "re-rating" is price movement alone (ULVR in pilot 1);
+- a GBP price is set against EUR financials;
+- it has no stance rule like quality_value's (TASK-92);
+- its flag codes have no explicit triggers.
+
+TASK-90's valuation inputs (3-year median owner earnings, guarded ratios, stale-period rule) also changed what it sees.
+
+## Approach
+1. **Review first (no fixes yet).** Read the lens, its prompt and its inputs (`valuation_change`, `fundamental_trend`, momentum and trend). Review the stored price_vs_fundamentals verdicts from pilots 1 and 2 (campaign-fdcafd57345e, campaign-6ef3418984ef; run reports under `.lensgraph/reports/<run_id>/run.json`), as the quality_value review did:
+   - stance and conviction distribution;
+   - claim types that are near-always one sign;
+   - factual accuracy on 10 or more candidates;
+   - currency handling;
+   - flag use;
+   - prompt wording that primes a direction.
+
+   Then `ask` with the ranked findings and proposed fixes.
+2. **Fix what the user rules.** Deterministic issues go in the calcs: for example, `valuation_change` should compare different fiscal periods, or say when it can't. Prompt issues go in the template: a stance rule and flag triggers in the TASK-92 style.
+3. **Pilot and restore.** One live pilot with price_vs_fundamentals back in the second stage, using the pilot values. Then `ask` whether to keep it in `runs/m7_universe.yaml`.
+
+## Files
+- Modify: `packages/alpha_nodes/src/alpha_nodes/lenses/price_vs_fundamentals.py`, `packages/alpha_nodes/src/alpha_nodes/prompts/price_vs_fundamentals.md.j2`, `packages/alpha_nodes/src/alpha_nodes/nodes/valuation_calcs.py`, `packages/alpha_nodes/src/alpha_nodes/kernels/fundamentals.py` (if a kernel changes), `packages/alpha_nodes/src/alpha_nodes/glossary/` (entries touched), `runs/m7_universe.yaml`, `documentation/design/finance.md`
+- Tests: `packages/alpha_nodes/tests/test_price_vs_fundamentals_lens.py`, `packages/alpha_nodes/tests/test_valuation_calcs.py`, `packages/alpha_nodes/tests/test_kernels_fundamentals.py`, `packages/alpha_nodes/tests/test_m7_e2e.py`
+
+## Steps
+- [ ] Review (Approach 1), then `ask` and wait for the ruling.
+- [ ] Failing tests first for the ruled fixes; implement; bump calc node versions where outputs change.
+- [ ] One live pilot (pilot values, dev/Haiku), recorded in finance.md Live findings; `ask` about restoring the lens.
+- [ ] `uv run pytest -q`, ruff, pyright.
+- [ ] Commit: `fix(alpha_nodes): calibrate price_vs_fundamentals (TASK-108)`.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A written review of price_vs_fundamentals verdicts from the stored M7 pilots, with counts and examples, is recorded in finance.md Live findings
+- [ ] #2 The fixes ruled on by the user are implemented, with offline tests (calcs as numpy kernels; prompt rules checked on the rendered prompt)
+- [ ] #3 runs/m7_universe.yaml puts price_vs_fundamentals back in the second stage only if the user rules so after a pilot
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
