@@ -1,10 +1,10 @@
 ---
 id: TASK-80
 title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
-updated_date: '2026-11-30T10:54:18Z'
+updated_date: '2026-12-05T08:50:04Z'
 labels:
   - finance
 milestone: m-6
@@ -90,4 +90,6 @@ Out of scope: lens backtests of review rejections (M8, TASK-15), delisted detect
 
 <!-- SECTION:NOTES:BEGIN -->
 From TASK-76 (user ruling 2026-11-30): set the campaign's ReviewRule.reject_on_flags to [brief_conflict] only. evidence_gap fired (warn) on both live tickers (run 20261130T104403-9aa5d4), so rejecting on it would reject nearly every accepted candidate; it stays informational in the dossier.
+
+Worker: dispatch ctx_50811976f785, worktree task-80
 <!-- SECTION:NOTES:END -->
