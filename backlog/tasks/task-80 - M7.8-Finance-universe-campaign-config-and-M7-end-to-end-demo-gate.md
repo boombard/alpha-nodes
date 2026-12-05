@@ -4,7 +4,7 @@ title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
 status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
-updated_date: '2026-12-05T12:03:15Z'
+updated_date: '2026-12-05T12:27:27Z'
 labels:
   - finance
 milestone: m-6
@@ -103,6 +103,8 @@ Resumed 2026-12-05 after TASK-88 landed: coordinator rebased boom/task-80 onto m
 round 3 reviewed: 0 findings sent
 
 round 4 sent: 1 finding (user ruling: min_direction 0.5 -> 0.3, project full-run acceptance)
+
+TASK-89 landed (153277f); coordinator rebased boom/task-80 onto main; round 5 sent: park price_vs_fundamentals, rerun pilot
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
