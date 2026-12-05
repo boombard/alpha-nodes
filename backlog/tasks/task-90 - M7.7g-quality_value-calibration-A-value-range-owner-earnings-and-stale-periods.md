@@ -3,10 +3,10 @@ id: TASK-90
 title: >-
   M7.7g quality_value calibration A: value range, owner earnings and stale
   periods
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T13:41:10Z'
-updated_date: '2026-12-05T13:59:55Z'
+updated_date: '2026-12-05T13:59:56Z'
 labels:
   - finance
 milestone: m-6
@@ -77,3 +77,13 @@ round 1 sent: 5 findings (include_rejected wiring, OE median gap rule, negative-
 
 round 2 reviewed: 0 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: owner earnings follow the user ruling. No capex boost (OE = NI + D&A - max(D&A, capex)), and the value is the median of the last 3 complete years, used only when those period ends fall within about 3 consecutive fiscal years; otherwise it falls back to the latest year with a note, and the note always records the span used. The value range uses hurdles 6% to 10% (node param defaults), so a company looks fairly priced at a 7.5% owner-earnings yield. New guarded_ratio and guarded_sum_ratio kernels give None plus a reason (PeriodWindow.field_notes) for a denominator that is negative, zero or below 1% of revenue; negative values are reported separately with the lowest value (e.g. "common_equity negative (-40)"). They apply to ROE, ROIC, capex/D&A, debt to equity, FCF conversion and P/E. The Fundamentals fetch includes rejected rows (version 2): annual_periods drops them from every window, and valuation reports them in skipped_periods. Valuation nulls the owner-earnings fields, earnings_yield and P/E when the latest usable period ends more than max_period_age_months (default 15) before the price date. Calc node versions are 2. Docs: finance.md and the glossary (value-range, period-window, pe, earnings-yield, pe-change, valuation-dates, return-on-equity, fcf-conversion, owner-earnings). Commits main..HEAD: 81ce6fb plus a round 1 fix. pytest 1637 passed; ruff and pyright clean.
+
+Rounds: 2. Verdict: approved. Round 1 fixed: include_rejected wiring (the worker had left it out as outside its Files), no median across gaps, negative versus tiny denominators reported separately, glossary entries, and a docstring. Accepted rulings: skipped_periods on valuation results only; the stale rule also nulls earnings_yield and P/E; the guards cover ROIC, capex/D&A and D/E too; valuation_change note keys renamed pe_now / earnings_yield_now.
+
+Open points: CashGeneration's reported window covers only the latest period while owner earnings now uses up to 3 years (the note carries the span). The live effect is measured by the TASK-80 pilot rerun after TASK-92.
+<!-- SECTION:FINAL_SUMMARY:END -->
