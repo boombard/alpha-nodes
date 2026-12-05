@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime
 
 import pytest
+from alpha_nodes.brokers import brokers
 from alpha_nodes.markets import (
     MICS,
     fx_settled_through,
@@ -59,4 +60,15 @@ def test_sessions_range_and_non_session_close() -> None:
 def test_unknown_mic_raises() -> None:
     with pytest.raises(ValueError, match="XXXX"):
         is_session("XXXX", date(2026, 1, 7))
-    assert "XLON" in MICS and len(MICS) == 16
+    assert "XLON" in MICS and len(MICS) == 19
+
+
+def test_vienna_has_a_calendar() -> None:
+    """XWBO prices (VOE.VI, WIE.VI, CAI.VI) used to fail with 'unknown MIC'."""
+    assert is_session("XWBO", date(2026, 1, 7))  # a Wednesday
+    assert not is_session("XWBO", date(2026, 1, 10))  # a Saturday
+
+
+def test_every_broker_mic_has_a_calendar() -> None:
+    for name, broker in brokers().items():
+        assert set(broker.mics) <= MICS, name

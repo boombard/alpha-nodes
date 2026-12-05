@@ -30,8 +30,11 @@ _CALENDARS: dict[str, str] = {
     "XCSE": "XCSE",
     "XOSL": "XOSL",
     "XHEL": "XHEL",
+    "XWBO": "XWBO",  # Vienna
+    "XASX": "XASX",  # Australia
     "XNYS": "XNYS",
     "XNAS": "XNYS",  # NASDAQ trades on the NYSE calendar
+    "XASE": "XNYS",  # NYSE American shares the NYSE calendar
 }
 MICS: frozenset[str] = frozenset(_CALENDARS)
 """Market identifier codes this domain supports."""

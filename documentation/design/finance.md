@@ -238,6 +238,106 @@ of this task):
   fixed bound can promise never to drop a listing the exact USD filter would keep. Revisit only
   with a `WorkItem` param.
 
+- **M7 pilot run (live 2026-12-05, TASK-80).** `runs/m7_universe.yaml` with the pilot values (10 accepted,
+  $0.10 LLM cap, 60 evaluated, batches of 5), dev/Haiku, campaign `campaign-fdcafd57345e`, snapshot
+  `e086503e0bbf`. The venue screens (all drift 0, so no snapshot notes): `GB:XLON` 3,472 quotes,
+  `DE:XETR` 2,381, `NL:XAMS` 377, `AT:XWBO` 7,994. Snapshot: 607 members (XLON 344, XETR 191, XAMS 53,
+  XWBO 19) after 10,505 `no market cap`, 1,820 `below min_adv_usd`, 1,142 `below min_mcap_usd`,
+  117 `no sector` and the de-duplications; about 760 profiles were fetched. The first snapshot and the
+  whole run took about 10 minutes (the first attempt on whole-country `DE`, before venue scoping, failed
+  after 10 minutes). **Outcome: stop reason `budget_cost`, 0 accepted of 40 evaluated, cost $0.10**
+  (about $0.0025 per evaluated candidate, two AI lenses; no review call was reached). 9 candidates were
+  rejected at the price gate and all 31 that reached acceptance were rejected by `evidence_floor` (most
+  directions were negative, the closest 0.44 and 0.34 against the 0.5 floor), so the review never ran.
+  The shortfall is `stopped` for 8 strata and `exhausted` for 2. Drift notes: the stored profiles of ten
+  listings carry Yahoo's own sector names (`Consumer Defensive`, `Technology`, `Healthcare`,
+  `Consumer Cyclical`, `Financial Services`), from before the canonical mapping, so they formed extra
+  strata (`Consumer Defensive`, `Financial Services`, `Technology`); renormalising the stored profiles
+  fixes that. The pilot says nothing about the full demo gate: a $0.10 cap bought 40 evaluations and the
+  `evidence_floor` of direction 0.5 passed none, so the full run needs the floor, the cost cap and the
+  quota looked at together. The floor was then lowered to `min_direction: 0.3` (user ruling; 0 of 31 passed
+  at 0.5; 2 of 31 would pass at 0.3).
+
+- **M7 pilot run 2 (live 2026-12-05, TASK-80).** Same snapshot (`e086503e0bbf`), pilot values, `min_direction`
+  0.3, and `price_vs_fundamentals` parked (stages: `price_behaviour` gate, then `quality_value` alone), after
+  the TASK-89 prompt change (data limits lower conviction, never move a stance); campaign
+  `campaign-6ef3418984ef`, dev/Haiku. **Outcome: stop reason `budget_evaluated`, 5 accepted of 60 evaluated,
+  cost $0.075** (about $0.0013 per evaluated candidate, review call included). Decisions: 17 rejected at the price gate
+  (`lens_gate`), 37 at acceptance (`evidence_floor`), 6 passed acceptance, 1 of those rejected at review
+  (`brief_conflict`, ENQ.L: heavy leverage with thin interest cover against the balance-sheet priority).
+  Against the first pilot (`campaign-fdcafd57345e`, 40 evaluated, 0 accepted), the direction of the
+  candidates that reached acceptance moved from min -1.33, quartiles -0.80 / -0.38 / -0.27, max 0.44 (n 31) to
+  min -1.02, quartiles -0.40 / 0.00 / 0.31, max 1.24 (n 43); 11 of 43 clear 0.3 on direction (2 of 31 before)
+  and 6 also clear the evidence share. `quality_value` stances went from -2 x7, -1 x19, 0 x4 (n 30) to -2 x7,
+  -1 x22, 0 x11, +1 x1 (n 41), so the stance mass moved toward 0 with a single positive. Claims that
+  mention a data limit (a rough keyword count: limited, thin, only N, history, periods, sparse and the like,
+  which also catches "thin interest cover") were 49 of 150 before and 60 of 205 after, a share of 33% against
+  29%; the claims still note the four-period depth but the stances no longer track it as hard. The shortfall
+  is `exhausted` for `Consumer Defensive` and `Financial Services` (raw Yahoo sector names from stale
+  profiles, still unrenormalised) and `stopped` for Communication Services, Energy and Information
+  Technology. Projection: 5 accepted per 60 is about 8%, so a 400-candidate run lands near 33 accepted,
+  still under 50.
+
+- **M7 pilot run 3 (live 2026-12-05, TASK-80).** Pilot values and `min_direction` 0.3 as in pilot 2, after the
+  quality_value calibration (TASK-89 data-limit rule, TASK-90 owner earnings and guarded ratios, TASK-91
+  `data_notes`, abstain on Banks, Insurance and Investment Funds, TASK-92 stance rule) and the profile
+  renormalisation to v5 (the raw Yahoo sector names are gone; 10 strata with members plus Utilities); campaign
+  `campaign-45dc4bad6ec1`, snapshot `49c7ede03769` (607 members), dev/Haiku, 250 s. **Outcome: stop reason
+  `quotas_met`, 10 accepted of 60 evaluated, cost $0.098** (about $0.0016 per evaluated candidate, review
+  included; no review rejections). Decisions: 22 rejected at the price gate, 28 at acceptance
+  (`evidence_floor`), 10 passed acceptance and review. Pilots 1 / 2 / 3: accepted 0/40, 5/60, 10/60.
+  - Direction at acceptance (n 31 / 43 / 38): min -1.33 / -1.02 / -1.16, quartiles -0.80, -0.38, -0.27 /
+    -0.40, 0.00, 0.31 / -0.52, 0.13, 0.86, max 0.44 / 1.24 / 1.29; at or above 0.3: 2 / 11 / 16.
+  - quality_value stance (pilot 1 / 2 / 3): -2 x7, -1 x19, 0 x4 / -2 x7, -1 x22, 0 x11, +1 x1 /
+    -2 x11, -1 x9, 0 x7, +1 x7, +2 x2. Conviction medium / low / high: 21 / 7 / 2, 23 / 16 / 2,
+    24 / 11 / 1. Abstentions in pilot 3: 2, both `not applicable to industry 'Banks'` (earlier pilots
+    abstained 1 and 2 times, free text on a bond fund and a bank).
+  - Guard-rail retries (pilot 3, 36 quality_value calls, 13 of them retried, 16 extra attempts): unknown
+    citation ids 8, answer list too long 5 (claims over 5, `data_notes` over 3), data-limit claim 2,
+    computed number 1, unknown priority 1. No quality_value node failed after exhausting its retries.
+    Three `prices` nodes failed, all Vienna lines (`VOE.VI`, `WIE.VI`, `CAI.VI`) with
+    `ValueError: unknown MIC: 'XWBO'`; `alpha_nodes.markets` has no calendar for XWBO, a gap to close
+    before Austria is worth including (pilot 2 had one such failure).
+  - Flags (pilot 1 / 2 / 3): `thin_history` 30 / 39 / 2 (the framework flag now), `stretched_valuation`
+    24 / 27 / 15, `high_leverage` 9 / 16 / 14, `inconsistent_earnings` 15 / 18 / 24,
+    `accounting_concern` 1 / 0 / 5, `dilution` 1 / 1 / 0. `data_notes`: 103 over the 36 verdicts (none before).
+  - Claims that mention a data limit (the same rough keyword count): 49 of 150 / 60 of 205 / 27 of 180,
+    33% / 29% / 15%.
+  - Accepted (direction, quality_value stance, conviction): MOON.L Moonpig (1.25; +1 medium; pre-tax ROIC mean
+    85%, minimum 35%), AUTO.L Autotrader (0.96; +2 medium; ROIC mean 60%), RKT.L Reckitt (1.00; +2 medium;
+    high steady ROIC), SNW.DE Sanofi (0.97; +1 medium; ROIC held in a tight 10-11% band), STEM.L SThree
+    (1.02; +1 low; ROIC mean 36%), DCC.L DCC (0.49; -1 medium; steady ROIC, flagged stretched valuation, accepted
+    on a strong price_behaviour of +2), SGE.L Sage (0.89; +1 medium; ROIC 21%, flags high leverage), EMG.L Man
+    Group (1.08; +1 medium; ROIC mean 24%), CRDA.L Croda (0.61; 0 medium; ROIC 10.7%, no loss years),
+    SUPR.L Supermarket Income REIT (0.50; 0 low; two loss years, accepted on price behaviour). The
+    last two and DCC are the weak acceptances: direction comes mostly from price_behaviour, not quality.
+  - Projection for the full run (607 members): 10 of 38 that reached acceptance, 10 of 60 evaluated (17%),
+    so 400 evaluated would give about 65 accepted and about $0.65 of lens cost. The sector balance is the
+    limit, not the count: the pass rate per sector runs from 0.07 (Real Estate: 26 drawn for 1 accepted, 30
+    members) to 0.67, so the small, low-yield strata (Real Estate, Utilities with 14 members, Energy with 19)
+    would fall short of an equal share of 50 (about 4 to 5 each) and report an honest shortfall.
+- **M7 pilot run 4 (live 2026-12-05, TASK-80).** Pilot 3 plus the user's quality floor: a `lens_gate` on
+  quality_value in stage 2 (`reject_at_or_below: -1`, `reject_abstained: true`) and the "durable profitability"
+  priority made explicit ("no loss years in the window and returns on capital well above the cost of capital").
+  `campaign-03f825ecb88c`, same snapshot as pilot 3 (`49c7ede03769`), dev/Haiku. Stop reason `budget_evaluated`,
+  9 accepted of 60 evaluated, 0.019 USD (52 of the 60 candidates were drawn in pilot 3 too, so their lens calls were
+  memo hits and only the reviews and 8 new candidates were paid; the cost is not comparable with pilot 3's 0.098).
+  Rejections: 23 at the price gate, 20 at the quality gate (9 at stance -2, 9 at -1, 2 abstained: VLK.AS and
+  NBS.L, "not applicable to industry 'Banks'"), 7 at evidence_floor, 1 at review. Offline from pilot 3's stored
+  decisions the gate would have rejected only DCC.L (stance -1) of the 10 accepted; the two abstentions were already
+  rejected at the evidence floor, so the gate only moves them earlier. Pilot 4 confirms it: DCC.L is out. The
+  accepted nine, with quality_value stance: AUTO.L 2, RKT.L 2, EMG.L 1, MOON.L 1, SGE.L 1, SHEL.L 1, SNW.DE 1,
+  STEM.L 1 (low conviction), CRDA.L 0. SUPR.L (stance 0 in pilot 3) was not drawn before the evaluation cap; SHEL.L
+  is new. The tighter brief produced the first review rejection with a concrete reason: VPK.AS (Energy),
+  `brief_conflict`, "the window contains a loss year (2022, ROE -5.64%)". Real Estate again drew 19 candidates and
+  accepted none (shortfall 0/1, 30 members). The four Vienna names (VOE.VI, OMV.VI, WIE.VI, CAI.VI) were rejected
+  at the price gate because their price nodes failed on the missing XWBO calendar; the calendar was added after
+  this run (TASK-80), so the next run prices them.
+  Projection (snapshot 607 members): 9 of 60 is 15 percent, so 400 evaluated gives about 60 accepted, but the
+  equal quotas still bind: Real Estate, Utilities (14 members) and Energy (19) would fall short, and the gate
+  removes candidates without removing their lens cost. The gate trims about 1 in 10 accepted, so expect 50 to 60
+  at the full run, close to the demo gate of 50; below it the report states an honest shortfall.
+
 ### yfinance fetching and throttling
 
 Researched 2026-11-25 by reading the yfinance 1.8.0 source (not executed); items marked
@@ -861,7 +961,7 @@ campaign:
     name: listing_screen
     params: {regions: [eu_uk], min_mcap_usd: 300e6, min_adv_usd: 1e6, exclude_sectors: [], broker: ig_uk_share_dealing}
   strata: sector
-  quotas: {total_min: 50, mode: equal}          # per-sector min derived from total and strata count
+  quotas: {total_min: 50, mode: proportional}    # per-sector min by sector size, leftovers to the largest remainders
   stages:                                       # cumulative lens sets; no stage 0, no non-lens stages
     - lenses: [price_behaviour]                 # stage 0: prices only
       gate: {name: lens_gate, params: {lens: price_behaviour, reject_at_or_below: -1}}
@@ -871,6 +971,20 @@ campaign:
   batch_size: 20
   seed: 7
 ```
+
+The shipped config is `runs/m7_universe.yaml` (UK + Germany, Netherlands and Austria, the IG UK
+share-dealing broker list, a brief, `finance_reviewer` rejecting on `brief_conflict` only, yfinance
+for every dataset); `alpha_nodes.campaigns.build_campaign_registry` registers `listing_screen` next
+to the generic policies. The yaml above is the shape of the full demo gate; the shipped file holds pilot values (10 accepted,
+$0.10 LLM cost cap, 60 evaluated, batches of 5), with the full-run values in its header comment. Run it with
+`uv run lensgraph campaign runs/m7_universe.yaml --store .lensgraph`.
+
+The shipped quotas are `mode: proportional` (user ruling after pilot 4): equal quotas asked Real Estate (30
+members), Utilities (14) and Energy (19) for as many accepted as Industrials (118), and they fell short. For
+`total_min` 50 over the 607-member snapshot the targets are Communication Services 3, Consumer Discretionary 7,
+Consumer Staples 3, Energy 2, Financials 9, Health Care 3, Industrials 10, Information Technology 6, Materials 4,
+Real Estate 2, Utilities 1 (`lensgraph.campaign.allocate.stratum_targets`); the pilot's 10 gives 0 to Energy, Real
+Estate and Utilities. The earlier pilot entries below ran with equal quotas.
 
 The population is `listing_screen` (`alpha_nodes.universe.ListingScreen`), provider-neutral: it
 reads the `listings`, `profile` and `fx` datasets through the source store, whichever provider the

@@ -1,0 +1,64 @@
+# M7 demo gate: a UK + Europe sector-balanced campaign over IG UK share-dealing listings.
+# acceptance.min_direction is 0.3 (user ruling after the pilot: 0 of 31 passed at 0.5); the full run keeps it.
+# price_vs_fundamentals is parked (user ruling): its verdicts add cost and muddy the direction score
+# while the data-limit prompts settle. Put it back in the second stage (`lenses: [quality_value, price_vs_fundamentals]`) to restore it.
+# Quality floor (user ruling after pilot 3): the second stage has a lens_gate on quality_value, so a candidate
+# needs a quality_value stance of 0 or better, and one quality_value abstained on (banks, insurers, funds) is
+# rejected rather than accepted on price momentum alone. The price_behaviour gate stays as it was.
+# PILOT VALUES: quotas.total_min 10, budget.max_llm_cost_usd 0.10, max_evaluated 60, batch_size 5.
+# Quotas are proportional (user ruling): the target per sector follows its size in the snapshot, leftovers going
+# to the largest remainders. Equal quotas would ask tiny sectors (Real Estate, Utilities, Energy) for as many
+# accepted as large ones and fall short there. With total_min 50 over the 607-member snapshot (sizes
+# Communication Services 34, Consumer Discretionary 81, Consumer Staples 35, Energy 19, Financials 113,
+# Health Care 40, Industrials 118, Information Technology 73, Materials 50, Real Estate 30, Utilities 14)
+# the targets are: Communication Services 3, Consumer Discretionary 7, Consumer Staples 3, Energy 2,
+# Financials 9, Health Care 3, Industrials 10, Information Technology 6, Materials 4, Real Estate 2,
+# Utilities 1. The pilot's total_min 10 gives 1 or 2 per large sector and 0 for Energy, Real Estate and Utilities.
+# For the full demo gate
+# (>= 50 accepted) raise total_min to 50, max_llm_cost_usd to 20, max_evaluated to 400, batch_size to 20.
+# Needs ANTHROPIC_API_KEY (the AI lenses and the reviewer run on the default `dev` profile, Haiku 5.5).
+# Fundamentals come from yfinance only (no EDGAR), so no SEC User-Agent is needed.
+#   uv run lensgraph campaign runs/m7_universe.yaml --store .lensgraph
+# The first snapshot fetches listings and a profile per screened listing (about 15-20 minutes at
+# yfinance's 2 requests/s); later runs hit the source cache. `lensgraph campaign-report <id>`
+# re-renders the text report. A shortfall is a result (exit 0), not an error.
+registry: alpha_nodes.registry:build_registry
+campaign_registry: alpha_nodes.campaigns:build_campaign_registry
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    listings: [yfinance]
+    prices: [yfinance]
+    profile: [yfinance]
+    fx: [yfinance]
+    fundamentals: [yfinance]
+brief:
+  purpose: Screen listed UK and European equities for a long-only private portfolio
+  horizon: 3–5 years
+  priorities:
+    - balance-sheet resilience
+    - "durable profitability: no loss years in the window and returns on capital well above the cost of capital"
+    - avoid heavy dilution
+nodes:
+  review:
+    show_stances: false
+campaign:
+  population:
+    name: listing_screen
+    params:
+      countries: [GB, DE, NL, AT]
+      broker: ig_uk_share_dealing
+      min_mcap_usd: 3.0e8
+      min_adv_usd: 1.0e6
+  strata: sector
+  quotas: {total_min: 10, mode: proportional}
+  stages:
+    - lenses: [price_behaviour]
+      gate: {name: lens_gate, params: {lens: price_behaviour, reject_at_or_below: -1}}
+    - lenses: [quality_value]
+      gate: {name: lens_gate, params: {lens: quality_value, reject_at_or_below: -1, reject_abstained: true}}
+  acceptance: {name: evidence_floor, params: {min_direction: 0.3, min_evidence_share: 0.5}}
+  review: {reviewer: finance_reviewer, reject_on_flags: [brief_conflict]}
+  budget: {max_evaluated: 60, max_llm_cost_usd: 0.10}
+  batch_size: 5
+  seed: 7
