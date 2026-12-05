@@ -4,7 +4,7 @@ title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
 status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
-updated_date: '2026-12-05T12:34:05Z'
+updated_date: '2026-12-05T12:34:06Z'
 labels:
   - finance
 milestone: m-6
@@ -112,9 +112,11 @@ round 5 reviewed: 0 findings; pilot 2 campaign-6ef3418984ef 5/60 accepted
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: build_campaign_registry adds listing_screen and runs/m7_universe.yaml (pilot values; full-run values in its header comment) loads and validates. The replayed e2e covers per-stratum stats, a review rejection and an honest shortfall, and a rerun makes no fetches with cache-hit lenses. Resumed after TASK-88: the coordinator rebased onto main, and the worker moved the e2e replay to venue-scoped entities (GB:XLON, NL:XAMS, DE:XETR; AT:XWBO has no fixture and reads as not covered). One live pilot ran: campaign-fdcafd57345e (snapshot e086503e0bbf, dev/Haiku, about 10 min). Venue screens had no drift (XLON 3,472, XETR 2,381, XAMS 377, XWBO 7,994 quotes); the snapshot had 607 members. It stopped on budget_cost at 0.10 USD with 0 accepted of 40 evaluated: 9 rejected at the price gate, and all 31 that reached acceptance failed evidence_floor (best direction 0.44 vs the 0.5 floor). That is about 0.0025 USD per candidate for the two AI lenses; review cost is unmeasured. Recorded in finance.md Live findings. Commits main..HEAD: 2cbd220, 95f99e5, d606f14, 877bac8. pytest 1595 passed; ruff and pyright clean.
+Worker summary: build_campaign_registry adds listing_screen, and runs/m7_universe.yaml (pilot values; full-run values in its header comment) loads and validates. The replayed e2e covers per-stratum stats, a review rejection and an honest shortfall, and a rerun makes no fetches with cache-hit lenses. After TASK-88 the e2e replays venue-scoped listings (GB:XLON, NL:XAMS, DE:XETR). User rulings after pilot 1: evidence_floor min_direction 0.5 -> 0.3, and price_vs_fundamentals parked (the campaign runs price_behaviour, then quality_value). TASK-89 (data limits never move a lens stance) landed in between.
 
-Rounds: 3 (round 3 after the TASK-88 resume). Verdict: approved, no open findings. The round 3 review noted that test_m7_e2e.py isn't ruff-formatted; main isn't format-clean either (113 files), so that wasn't sent to the worker.
+Pilot 1 (campaign-fdcafd57345e): stopped on budget_cost at 0.10 USD, 0 accepted of 40; all 31 at acceptance failed the 0.5 floor. Pilot 2 (campaign-6ef3418984ef, same snapshot e086503e0bbf, dev/Haiku): stopped on budget_evaluated, 5 accepted of 60, 0.075 USD (about 0.0013 USD per candidate, review included). 17 rejected at the price_behaviour gate and 37 at evidence_floor; 1 of 6 rejected at review (brief_conflict, ENQ.L). Direction at acceptance moved from median -0.38 / max 0.44 (n 31) to median 0.00 / Q3 0.31 / max 1.24 (n 43). quality_value stances moved toward 0 (+1 x1, 0 x11, -1 x22, -2 x7). Both pilots are recorded in finance.md Live findings. Commits main..HEAD: the original two, the e2e venue fix, the pilot docs, the floor change, 245c7d8 (park price_vs_fundamentals), 88388b1 (pilot 2 docs). pytest 1613 passed; ruff and pyright clean.
 
-Open points: (1) the evidence_floor min_direction 0.5 passed none of 31, so a full run of 50 accepted needs a decision on the floor, the quota and the cost cap before the demo gate. (2) Ten stored profiles carry raw Yahoo sector names, which create extra strata; renormalising the stored profiles fixes it. (3) 117 listings were excluded for having no sector.
+Rounds: 5 (3 to 5 after the TASK-88 resume and the user rulings). Verdict: approved, no open findings.
+
+Open points: (1) at about 8 percent accepted, the full run's documented max_evaluated 400 projects to about 33 accepted, under 50; the snapshot has 607 members (about 50 if all are evaluated, at about 0.80 USD). (2) Stale raw Yahoo sector names in stored profiles create extra strata; renormalise the stored profiles. (3) The data-limit claim share (29 vs 33 percent) is a keyword heuristic, and the four-period depth is still mentioned in claims. (4) The price-vs-value check inside quality_value is unaddressed; price_vs_fundamentals is parked, not fixed.
 <!-- SECTION:FINAL_SUMMARY:END -->
