@@ -4,7 +4,7 @@ title: M7.6 lensgraph campaign CLI and text report
 status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:33Z'
-updated_date: '2026-12-05T02:43:46Z'
+updated_date: '2026-12-05T02:44:33Z'
 labels:
   - core
 milestone: m-6
@@ -95,13 +95,13 @@ round 2 (user request) resolved: one-based batch in progress lines, duplicate ca
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Review summary (coordinator), 1 round, verdict: approve.
+Review summary (coordinator), 2 rounds, verdict: approve.
+
+Round 2 (user request, fixed): progress lines are one-based ("batch 1" first); the duplicate "campaign id:" line is gone; core.md updated.
 
 Worker summary: `lensgraph campaign` and `lensgraph campaign-report` added; campaign/report.py provides progress_line, render_campaign_text (header, fixed-width stratum table with one rejection column per stage seen, Shortfall or Quotas met, review rejections) and write_campaign_json. run and campaign share _read_yaml_config and _wiring_overrides for --profile/--offline. core.md gained Campaigns: Output and CLI. Commit 1c11175; pytest 1534 passed, ruff and pyright clean.
 
 Open points / rulings for the human:
-- Progress lines show the zero-based batch number (first line "batch 0"). Cosmetic.
 - Reported runs are taken from CampaignResult.decisions (stage[last] and review run_ids), since the index has no stage listing. Reports go to report.out_dir/<run_id> or <store>/reports/<run_id>.
 - On RunAborted the CLI prints the aborted run's node status lines and exits 3; it cannot print the campaign id because acampaign only re-raises RunAborted.
-- The CLI prints the campaign id twice (a "campaign id:" line and the report header). Cosmetic.
 <!-- SECTION:FINAL_SUMMARY:END -->
