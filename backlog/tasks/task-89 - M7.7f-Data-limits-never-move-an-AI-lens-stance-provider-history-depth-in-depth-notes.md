@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-05T12:18:19Z'
-updated_date: '2026-12-05T12:18:32Z'
+updated_date: '2026-12-05T12:24:21Z'
 labels:
   - finance
 milestone: m-6
@@ -69,4 +69,6 @@ Out of scope: the price-vs-value check in quality_value, campaign config (TASK-8
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_722ed0c6cae6, worktree task-89
+
+round 1 sent: 2 findings (history_limit over the chain; clear error for an unserved dataset)
 <!-- SECTION:NOTES:END -->
