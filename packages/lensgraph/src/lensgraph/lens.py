@@ -49,6 +49,7 @@ class LensAssessment(BaseModel):
     components: dict[str, float] = {}
     claims: list[Claim] = []
     flags: list[Flag] = []
+    data_notes: list[str] = []  # data limits stated by the lens; carried to the verdict, never scored
     abstain_reason: str | None = None  # becomes the verdict's `error`
     provenance_extra: dict[str, Any] = {}  # merged into Provenance (model, tokens, ...)
 
@@ -151,6 +152,14 @@ class LensNode(Node):
             raise ValueError(f"critical_inputs names unknown inputs {unknown}; known: {known}")
         return self
 
+    def not_applicable(self, inputs: Mapping[str, Any]) -> str | None:
+        """Pre-check hook: a reason this lens does not apply to the candidate, else None.
+
+        Runs in `run` before coverage and before `assess`, so an AI lens makes no model call
+        when it abstains. The default never abstains. See core.md, Verdicts and dossiers.
+        """
+        return None
+
     def _abstain_reason(self, suff: dict[str, float], coverage: float) -> str | None:
         """Why the lens must not judge (unmet critical input, then low coverage), else None."""
         missing = sorted(n for n in self.critical_inputs if suff[n] == 0.0)
@@ -176,7 +185,7 @@ class LensNode(Node):
         weights = {n: self.input_weights.get(n, 1.0) for n in suff}
         total = sum(weights.values())
         coverage = sum(suff[n] * weights[n] for n in suff) / total if total else 0.0
-        reason = self._abstain_reason(suff, coverage)
+        reason = self.not_applicable(inputs) or self._abstain_reason(suff, coverage)
         if reason is not None:  # no assess() call, hence no model call for AI lenses
             return LensVerdict(
                 lens=self.lens_name,
@@ -228,6 +237,7 @@ class LensNode(Node):
             components=assessment.components,
             claims=assessment.claims,
             flags=assessment.flags,
+            data_notes=assessment.data_notes,
             error=assessment.abstain_reason,
             provenance=Provenance(
                 lens_version=self.code_version(),

@@ -62,9 +62,13 @@ class PriceVsFundamentals(AINode):
     async def assess(  # type: ignore[override]
         self, ctx: NodeContext, citables: frozenset[str], **inputs: Any
     ) -> LensAssessment:
-        """Run the guard-railed model call, then set each flag's severity from `FLAG_SEVERITY`."""
+        """Run the guard-railed model call, then set each model flag's severity from `FLAG_SEVERITY`.
+
+        Framework flags (`thin_history`) are not in the table and keep their own severity.
+        """
         assessment = await super().assess(ctx, citables, **inputs)
         assessment.flags = [
-            f.model_copy(update={"severity": FLAG_SEVERITY[f.code]}) for f in assessment.flags
+            f.model_copy(update={"severity": FLAG_SEVERITY[f.code]}) if f.code in FLAG_SEVERITY else f
+            for f in assessment.flags
         ]
         return assessment

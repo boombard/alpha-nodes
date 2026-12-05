@@ -43,6 +43,7 @@ RUN_YAML = ROOT / "runs" / "m6_fundamentals.yaml"
 COMPARE_SCRIPT = ROOT / "packages" / "alpha_nodes" / "scripts" / "compare_variants.py"
 SYMBOLS = ["AAPL", "BP.L", "HSBA.L", "BOOT.L", "ASML.AS", "SAP.DE", "NESN.SW", "NOVO-B.CO"]
 UNKNOWN = "NOSUCH.L"
+NOT_APPLICABLE = {"HSBA.L"}  # a bank: quality_value abstains before any model call (TASK-91)
 LENSES = ["price_behaviour", "quality_value", "price_vs_fundamentals"]
 PREFERRED_CITES = ("profitability.roe_mean", "momentum.total_return")
 
@@ -137,7 +138,8 @@ async def test_every_candidate_gets_three_verdicts(run_once: Runner, tmp_path: P
     for symbol in SYMBOLS:
         dossier = result.values[NodeKey(name="dossier", candidate=symbol)]
         assert sorted(v.lens for v in dossier.verdicts) == sorted(LENSES)
-        assert all(v.status == "ok" for v in dossier.verdicts), (
+        not_ok = [v.lens for v in dossier.verdicts if v.status != "ok"]
+        assert not_ok == (["quality_value"] if symbol in NOT_APPLICABLE else []), (
             symbol,
             [(v.lens, v.status, (v.error or "")[:140]) for v in dossier.verdicts],
         )
@@ -192,9 +194,11 @@ async def test_variant_change_reruns_only_quality_value_and_dossier(
     model.calls = 0
     second = await run_once(variant="buffett_persona")
     assert replay.calls == [] and edgar_replay.requests == []
-    assert model.calls == len(SYMBOLS)  # one quality_value call per candidate with fundamentals
+    assert model.calls == len(SYMBOLS) - len(NOT_APPLICABLE)  # one call per applicable candidate with fundamentals
     for key, result in second.results.items():
-        if key.name in ("quality_value", "dossier") and key.candidate != UNKNOWN:
+        if key.name == "dossier" and key.candidate in NOT_APPLICABLE:
+            assert result.cache_hit, key  # the abstained verdict is the same under both variants
+        elif key.name in ("quality_value", "dossier") and key.candidate != UNKNOWN:
             assert not result.cache_hit, key
         elif key.name in ("price_behaviour", "price_vs_fundamentals"):
             assert result.cache_hit, key
@@ -231,7 +235,7 @@ async def test_compare_variants_on_two_runs(run_once: Runner, tmp_path: Path) ->
     assert [r.candidate for r in comparison.rows] == sorted(SYMBOLS)
     assert 0.0 <= comparison.agreement_exact <= comparison.agreement_within_1 <= 1.0
     assert comparison.mean_abs_difference == 1.0  # the stub says 1 for the rubric and 2 for the persona
-    assert comparison.cites_per_input_a["profitability"] == len(SYMBOLS)
+    assert comparison.cites_per_input_a["profitability"] == len(SYMBOLS) - len(NOT_APPLICABLE)
     assert "stance agreement" in comparison.render()
 
 

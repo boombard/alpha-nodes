@@ -8,7 +8,13 @@ from typing import Annotated, Any, ClassVar
 import pandera.pandas as pa
 import pytest
 from lensgraph import RunSpec, run
-from lensgraph.ai import DATA_LIMIT_RULE, PROMPT_DUMP_SERVICE, AIAssessmentOut, AINode
+from lensgraph.ai import (
+    DATA_LIMIT_RULE,
+    PROMPT_DUMP_SERVICE,
+    AIAssessmentOut,
+    AINode,
+    data_limit_hit,
+)
 from lensgraph.glossary import GlossaryError
 from lensgraph.graph import build_plan
 from lensgraph.lens import DepthRequirement
@@ -20,6 +26,7 @@ from lensgraph.units import NUMBER
 from lensgraph.verdict import LensVerdict
 from pandera.typing import Series
 from pydantic import BaseModel
+from pydantic_ai import ModelRetry
 from pydantic_ai.messages import ModelRequest, SystemPromptPart, ToolReturnPart, UserPromptPart
 from toy.nodes import ToxNote
 from toy.registry import build_registry
@@ -173,7 +180,7 @@ def test_unknown_flag_code_rejected(ai_registry, s1, toy_services, scripted_prof
     result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
     verdict = result.values[_key("S1")]
     assert verdict.provenance.attempts == 2
-    assert [f.code for f in verdict.flags] == ["tox_signal"]
+    assert [f.code for f in verdict.flags if f.code != "thin_history"] == ["tox_signal"]
 
 
 def test_ok_without_stance_or_conviction_retried(
@@ -254,7 +261,7 @@ def test_no_real_model_requests_allowed(
 
 def test_output_schema_is_subset_of_verdict():
     assert set(AIAssessmentOut.model_fields) == {
-        "status", "stance", "conviction", "claims", "flags", "abstain_reason"
+        "status", "stance", "conviction", "claims", "flags", "data_notes", "abstain_reason"
     }
 
 
@@ -843,3 +850,115 @@ def test_data_limit_rule_appears_once_in_every_system_prompt():
         prompt = SafetyLens(profile="test", variant=variant)._system_prompt()
         assert prompt.count(DATA_LIMIT_RULE) == 1
     assert "never a claim" in DATA_LIMIT_RULE and "never move the stance" in DATA_LIMIT_RULE
+
+
+# --- data notes, the data-limit guard-rail ---------------------------------------------------
+
+DATA_LIMIT_CLAIM = {
+    "text": "Only four annual periods against eight wanted",
+    "direction": -1,
+    "cites": ["growth_rate"],
+}
+
+
+def test_data_notes_reach_the_verdict_without_changing_stance(
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+):
+    notes = ["history is short", "price date is after the latest period"]
+    with_notes = _run(ai_registry, s1, toy_services, scripted_profiles(_with(data_notes=notes)), tmp_path)
+    plain = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path / "plain")
+    v, p = with_notes.values[_key("S1")], plain.values[_key("S1")]
+    assert v.data_notes == notes and p.data_notes == []
+    assert (v.stance, v.stance_mean, v.conviction, v.coverage) == (p.stance, p.stance_mean, p.conviction, p.coverage)
+    assert LensVerdict.model_validate_json(v.model_dump_json()).data_notes == notes
+
+
+def test_data_notes_are_bounded(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    too_many = _with(data_notes=[f"n{i}" for i in range(4)])
+    profiles = scripted_profiles(too_many, _with(data_notes=["ok"]))
+    result = _run(ai_registry, s1, toy_services, profiles, tmp_path, max_data_notes=3)
+    assert result.values[_key("S1")].provenance.attempts == 2
+
+
+def test_data_limit_claim_retried_then_passes_once_moved(
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+):
+    bad = _with(claims=[*GOOD["claims"], DATA_LIMIT_CLAIM])
+    moved = _with(data_notes=[DATA_LIMIT_CLAIM["text"]])
+    profiles = scripted_profiles(bad, moved)
+    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    assert verdict.provenance.attempts == 2
+    assert verdict.data_notes == [DATA_LIMIT_CLAIM["text"]]
+    assert [c.text for c in verdict.claims] == ["grows steadily"]
+    retry_text = "\n".join(_text_parts(profiles.model_for("test").calls[1], ToolReturnPart))
+    assert "data_notes" in retry_text and "Only four annual periods" in retry_text
+
+
+def test_exhausted_data_limit_retries_fail_the_node(
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+):
+    bad = _with(claims=[DATA_LIMIT_CLAIM])
+    result = _run(ai_registry, s1, toy_services, scripted_profiles(bad), tmp_path)
+    node_result = result.results[_key("S1")]
+    assert node_result.status == "failed" and "data_notes" in (node_result.error or "")
+
+
+def test_factual_multi_year_claim_passes(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    fact = {"text": "Revenue fell in each of the last four years", "direction": -1, "cites": ["growth_rate"]}
+    verdict = _run(ai_registry, s1, toy_services, scripted_profiles(_with(claims=[fact])), tmp_path).values[_key("S1")]
+    assert verdict.provenance.attempts == 1
+
+
+def test_lens_can_extend_data_limit_patterns(
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, monkeypatch
+):
+    claim = {"text": "Assay coverage is patchy", "direction": -1, "cites": ["growth_rate"]}
+    ok = _run(ai_registry, s1, toy_services, scripted_profiles(_with(claims=[claim])), tmp_path)
+    assert ok.values[_key("S1")].provenance.attempts == 1
+    monkeypatch.setattr(SafetyLens, "data_limit_patterns", (*SafetyLens.data_limit_patterns, r"\bpatchy\b"))
+    profiles = scripted_profiles(_with(claims=[claim]), GOOD)
+    result = _run(ai_registry, s1, toy_services, profiles, tmp_path / "ext")
+    assert result.values[_key("S1")].provenance.attempts == 2
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Only four annual periods against eight wanted",
+        "Valuation price date is after the latest fundamentals",
+        "ROIC is null so returns cannot be judged",
+        "Financial history is short, so the trend is unreliable",
+        "Net debt is missing",
+        "4 of 8 desired periods are available",
+        "The data are stale",
+    ],
+)
+def test_default_patterns_flag_data_limits(text):
+    assert data_limit_hit(text) is not None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Revenue fell in each of the last four years",
+        "Returns on equity are high and steady",
+        "Only two loss years in the decade",
+        "Debt rose over the past four annual periods",
+        "Margins held above 20% for eight years",
+        "The company has a limited operating history as a listed business",
+        "Its products risk becoming outdated as rivals iterate",
+        "Top client is absent from the list",
+    ],
+)
+def test_default_patterns_pass_facts_about_the_candidate(text):
+    assert data_limit_hit(text) is None
+
+
+def test_framework_rejects_model_thin_history_flag_even_without_flag_codes():
+    from lensgraph.ai import guard_rail
+
+    out = AIAssessmentOut.model_validate(
+        _with(flags=[{"severity": "info", "code": "thin_history", "text": "t", "cites": []}])
+    )
+    with pytest.raises(ModelRetry, match="thin_history"):
+        guard_rail(out, frozenset({"growth_rate", "tox_notes[S1-n1]"}), None)

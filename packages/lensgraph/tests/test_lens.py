@@ -417,3 +417,25 @@ def test_unrelated_unit_change_keeps_memo_salt():
     other._units = {**other._units, "elsewhere.x": next(iter(other._units.values()))}  # another lens's units
     assert lens.memo_salt({}) == before
     assert other.memo_salt({}) != before  # ... but a lens that sees them does change
+
+
+class _NotApplicable(_Critical):
+    """Lens whose `not_applicable` hook refuses a candidate before `assess`."""
+
+    name: ClassVar[str] = "not_applicable"
+
+    def not_applicable(self, inputs: dict[str, Any]) -> str | None:
+        return "not for this one" if inputs.get("a") == ["skip"] else None
+
+    def assess(self, ctx, citables, **inputs: Any) -> LensAssessment:
+        if inputs.get("a") == ["skip"]:
+            raise AssertionError("assess must not be called")
+        return LensAssessment(status="ok", stance=1, conviction="low", data_notes=["short history"])
+
+
+async def test_not_applicable_hook_abstains_before_assess():
+    lens = _NotApplicable()
+    skipped = await lens.run(_ctx(), a=["skip"], b=[1, 2, 3, 4])
+    assert skipped.status == "abstained" and skipped.error == "not for this one"
+    ran = await lens.run(_ctx(), a=["x"], b=[1, 2, 3, 4])
+    assert ran.status == "ok" and ran.data_notes == ["short history"]

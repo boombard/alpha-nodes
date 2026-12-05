@@ -6,9 +6,10 @@ retried by pydantic-ai, or the node fails (no placeholder fallback).
 """
 
 import json
+import re
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, ClassVar, Literal, Self
+from typing import Annotated, Any, ClassVar, Literal, Self
 
 from jinja2 import Environment, StrictUndefined
 from pydantic import BaseModel, Field, PrivateAttr, create_model, model_validator
@@ -40,11 +41,20 @@ class AIAssessmentOut(BaseModel):
     conviction: Conviction | None = None
     claims: list[Claim] = []
     flags: list[Flag] = []
+    data_notes: list[str] = []
     abstain_reason: str | None = None
 
 
-def assessment_schema(max_claims: int, max_claim_chars: int) -> type[AIAssessmentOut]:
-    """`AIAssessmentOut` with at most `max_claims` claims of at most `max_claim_chars` characters.
+THIN_HISTORY = "thin_history"
+"""Flag code the framework raises for shallow inputs (`AINode._depth_flags`); a model may never emit it."""
+
+
+def assessment_schema(
+    max_claims: int, max_claim_chars: int, max_data_notes: int = 3
+) -> type[AIAssessmentOut]:
+    """`AIAssessmentOut` with at most `max_claims` claims and `max_data_notes` data notes.
+
+    Claims and notes are each at most `max_claim_chars` characters.
 
     The bounds live in the JSON schema the model sees and are enforced on its answer; an answer
     over them fails validation like any other malformed one. See core.md, Model profiles.
@@ -58,6 +68,10 @@ def assessment_schema(max_claims: int, max_claim_chars: int) -> type[AIAssessmen
         "AIAssessmentOut",
         __base__=AIAssessmentOut,
         claims=(list[bounded_claim], Field(default=[], max_length=max_claims)),  # type: ignore[valid-type]
+        data_notes=(
+            list[Annotated[str, Field(max_length=max_claim_chars)]],
+            Field(default=[], max_length=max_data_notes),
+        ),
     )
 
 
@@ -73,10 +87,35 @@ CITE_RULE = (
 # Shared by every AI lens (appended after CITE_RULE); domain-neutral, templates must not restate it.
 DATA_LIMIT_RULE = (
     "Data limits: short or stale history, missing fields, or a currency or period mismatch between "
-    "inputs are not evidence about the candidate. They lower your conviction and may raise a "
-    "data-quality flag (e.g. thin_history) where one is allowed, but they are never a claim and "
-    "never move the stance."
+    "inputs are not evidence about the candidate. They lower your conviction and never move the "
+    "stance. State them as short plain sentences in `data_notes` (no citations); they are never a claim."
 )
+# Domain-neutral regexes (case-insensitive, searched in a claim's text) for claims that only state a
+# data limit. Narrow on purpose: a fact about the company ("revenue fell in each of the last four
+# years") must pass. A lens extends the list through `AINode.data_limit_patterns`.
+DATA_LIMIT_PATTERNS: tuple[str, ...] = (
+    r"\b(?:only|just)\s+(?:\w+\s+){1,3}?(?:periods?|data points|observations)\b",  # only four annual periods
+    r"\b(?:only|just)\s+(?:\w+\s+){1,2}?(?:years?|quarters?)\s+of\s+(?:data|history)\b",
+    r"\b(?:of|against|versus|vs\.?)\s+\w+\s+(?:desired|wanted|requested)\b",  # 4 of 8 desired
+    r"\b(?:short|limited|thin|shallow|insufficient|sparse)\s+(?:(?:price|financial|data|fundamentals?)\s+)?data\b",
+    r"\b(?:short|limited|thin|shallow|insufficient|sparse)\s+(?:price|financial|data|fundamentals?)\s+history\b",
+    r"\b(?:price|financial|data|fundamentals?)\s+(?:history|data)\s+(?:is|are)\s+(?:short|limited|thin|sparse|insufficient)\b",
+    r"\bdates?\s+(?:is|are)\s+(?:after|before|later than|earlier than)\b",  # price date after fundamentals
+    r"\b(?:post-?dates?|pre-?dates?|predates?)\s+the\s+(?:latest|last|most recent)\b",
+    r"\b(?:stale|out[- ]of[- ]date|outdated)\s+(?:\w+\s+)?(?:data|prices?|fundamentals?|inputs?|figures|numbers|filings?)\b",
+    r"\b(?:data|prices?|fundamentals?|inputs?|figures|filings?)\s+(?:is|are)\s+(?:stale|out[- ]of[- ]date|outdated)\b",
+    r"\b(?:null|nan|n/a)\b",
+    r"\b(?:data|values?|fields?|inputs?|periods?|figures|fundamentals?|prices?|[A-Za-z_]*(?:roic|cover|debt|earnings|revenue|income|margin|equity|capex))\s+(?:is|are|was|were)\s+(?:missing|unavailable|not available|absent)\b",
+    r"\b(?:missing|unavailable|absent)\s+(?:value|values|data|inputs?|fields?)\b",
+    r"\b(?:currency|period)\s+mismatch\b",
+)
+
+
+def data_limit_hit(text: str, patterns: Sequence[str] = DATA_LIMIT_PATTERNS) -> str | None:
+    """The first of `patterns` found in `text` (case-insensitive), else None."""
+    return next((p for p in patterns if re.search(p, text, re.IGNORECASE)), None)
+
+
 REJECTION_CHARS = 300  # longest recorded rejection text; keeps provenance and the index small
 
 
@@ -222,11 +261,17 @@ def _cite_hints(unknown: list[str], citables: frozenset[str]) -> str:
 
 
 def guard_rail(
-    out: AIAssessmentOut, citables: frozenset[str], flag_codes: frozenset[str] | None
+    out: AIAssessmentOut,
+    citables: frozenset[str],
+    flag_codes: frozenset[str] | None,
+    data_limit_patterns: Sequence[str] = DATA_LIMIT_PATTERNS,
 ) -> AIAssessmentOut:
     """Check a model answer, raising `ModelRetry` with a precise message when it is unusable.
 
-    Citation ids match exactly: never case-folded or trimmed.
+    Citation ids match exactly: never case-folded or trimmed. A claim whose text matches a
+    data-limit pattern is rejected with a request to move it to `data_notes`; it is never
+    edited or dropped silently. The framework-owned `thin_history` flag is always rejected.
+    See core.md, AI nodes (guard rails).
     """
     cites = [c for claim in out.claims for c in claim.cites] + [
         c for flag in out.flags for c in flag.cites
@@ -236,6 +281,14 @@ def guard_rail(
         raise ModelRetry(
             f"Unknown citation ids: {unknown}. Valid ids: {sorted(citables)}{_cite_hints(unknown, citables)}"
         )
+    for claim in out.claims:
+        if data_limit_hit(claim.text, data_limit_patterns) is not None:
+            raise ModelRetry(
+                f"Claim states a data limit, not a fact about the candidate: {claim.text!r}. "
+                "Move it to `data_notes` (no citations) or drop it; claims are only for evidence."
+            )
+    if any(f.code == THIN_HISTORY for f in out.flags):
+        raise ModelRetry(f"Flag code {THIN_HISTORY!r} is computed by the framework; do not emit it.")
     if flag_codes is not None:
         bad = sorted({f.code for f in out.flags if f.code not in flag_codes})
         if bad:
@@ -269,6 +322,8 @@ class AINode(LensNode):
     prompt: ClassVar[Path]
     variants: ClassVar[dict[str, Path]] = {}
     flag_codes: ClassVar[frozenset[str] | None] = None
+    # Regexes for claims that only state a data limit (guard rail); a lens may extend the defaults.
+    data_limit_patterns: ClassVar[tuple[str, ...]] = DATA_LIMIT_PATTERNS
     glossary: ClassVar[Path | None] = None  # glossary directory; loaded in bind_upstream, never at import
     glossary_concepts: ClassVar[frozenset[str]] = frozenset()  # extra ids for non-field concepts the prompt uses
     resource = "llm"
@@ -277,6 +332,7 @@ class AINode(LensNode):
     variant: str = "default"  # "default" (the `prompt`) or a key of `variants`; else rejected
     max_claims: int = Field(default=5, ge=1)  # most claims the answer may carry (output schema + prompt)
     max_claim_chars: int = Field(default=300, ge=1)  # longest claim text, in characters (schema + prompt)
+    max_data_notes: int = Field(default=3, ge=0)  # most data notes the answer may carry (schema)
     use_glossary: bool = True  # include the data dictionary in the prompt; False is for ablation only
 
     _bound: bool = PrivateAttr(default=False)
@@ -347,7 +403,14 @@ class AINode(LensNode):
             if req.source_dataset is not None
         }  # the depth note, hence the prompt, names a declared limit
         return content_hash(
-            [registry.fingerprint(self.profile), self._prompt_hash(), super().memo_salt(services), limits]
+            [
+                registry.fingerprint(self.profile),
+                self._prompt_hash(),
+                super().memo_salt(services),
+                limits,
+                list(self.data_limit_patterns),
+                self.max_data_notes,
+            ]
         )
 
     @staticmethod
@@ -395,7 +458,35 @@ class AINode(LensNode):
         usable = citables - unavailable_inputs(inputs)
         user_message = render_context(inputs, self._depth_notes(inputs, ctx.services), units=self._units)
         dump = prompt_dump_stem(ctx.services, self.name, ctx.candidate)
-        return await self._sample(registry, usable, user_message, dump)
+        assessment = await self._sample(registry, usable, user_message, dump)
+        return assessment.model_copy(
+            update={"flags": [*assessment.flags, *self._depth_flags(inputs, ctx.services)]}
+        )
+
+    def _depth_flags(self, inputs: Mapping[str, Any], services: Mapping[str, Any]) -> list[Flag]:
+        """Framework `thin_history` flags: an input with a `DepthRequirement` shallower than it could be.
+
+        Fires when the input has fewer items than `desired` and also fewer than the provider's
+        declared history limit (`history_limit`); with no declared limit, fewer than `desired`.
+        So depth the provider cannot supply raises no flag. Severity is `warn` at or below the
+        requirement's `minimum`, else `info`. Coverage is unchanged. See core.md, AI nodes.
+        """
+        flags: list[Flag] = []
+        for name, req in self.depth.items():
+            value = inputs.get(name)
+            if value is None or isinstance(value, Absent) or not hasattr(value, "__len__"):
+                continue
+            size = len(value)
+            limit = self._history_limit(services, req)
+            if size < req.desired and (limit is None or size < limit):
+                flags.append(
+                    Flag(
+                        severity="warn" if size <= req.minimum else "info",
+                        code=THIN_HISTORY,
+                        text=f"{name}: {size} of {req.desired} desired items",
+                    )
+                )
+        return flags
 
     async def _sample(
         self,
@@ -408,10 +499,10 @@ class AINode(LensNode):
         out, extra = await call_structured(
             registry=registry,
             profile_name=self.profile,
-            output_type=assessment_schema(self.max_claims, self.max_claim_chars),
+            output_type=assessment_schema(self.max_claims, self.max_claim_chars, self.max_data_notes),
             system_prompt=self._system_prompt(),
             user_message=user_message,
-            validate=lambda out: guard_rail(out, citables, self.flag_codes),
+            validate=lambda out: guard_rail(out, citables, self.flag_codes, self.data_limit_patterns),
             dump=dump,
         )
         return LensAssessment(
@@ -420,6 +511,7 @@ class AINode(LensNode):
             conviction=out.conviction,
             claims=out.claims,
             flags=out.flags,
+            data_notes=out.data_notes,
             abstain_reason=out.abstain_reason,
             provenance_extra={
                 "model": extra["model"],

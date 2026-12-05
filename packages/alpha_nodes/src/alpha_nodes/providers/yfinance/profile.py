@@ -13,16 +13,25 @@ import pandas as pd
 from pydantic import BaseModel
 
 from alpha_nodes.geography import countries
+from alpha_nodes.sectors import INDUSTRY_BANKS, INDUSTRY_INSURANCE, INDUSTRY_INVESTMENT_FUNDS
 from alpha_nodes.units import to_major
 
-PROFILE_NORMALISER_VERSION = "4"
-"""Bump when `normalise_profile` changes behaviour; the store then renormalises.
+PROFILE_NORMALISER_VERSION = "5"
+"""Bump when `normalise_profile` changes behaviour.
+
+Nothing renormalises stored profiles automatically: the store stamps `normaliser_version` on write
+but never compares it on read, and profiles have a 90-day TTL. Run
+`store.renormalise("profile", "yfinance")` (no CLI command exists) after a bump, or industry-based
+abstains (v5) silently never fire on stored profiles.
+
 
 2: `sector` is a canonical `SECTORS` name (mapped from Yahoo's); stored v1 profiles need `renormalise`.
 3: `country` is an upper-case ISO 3166 alpha-2 code (mapped from Yahoo's country name); stored v2
 profiles need `renormalise`.
 4: `YAHOO_COUNTRIES` is built from the M49 country names plus `_YAHOO_COUNTRY_ALIASES`; stored v3
 profiles need `renormalise`.
+5: `industry` is a canonical `FINANCIAL_INDUSTRIES` name for banks, insurers and closed-end funds
+(`canonical_industry`); stored v4 profiles need `renormalise`.
 """
 
 YAHOO_SECTORS: dict[str, str] = {
@@ -39,6 +48,22 @@ YAHOO_SECTORS: dict[str, str] = {
     "Utilities": "Utilities",
 }
 """Yahoo's sector names -> the canonical `alpha_nodes.sectors.SECTORS`. A name not here is never guessed."""
+
+_YAHOO_INDUSTRY_PREFIXES: dict[str, str] = {
+    "Banks - ": INDUSTRY_BANKS,
+    "Insurance - ": INDUSTRY_INSURANCE,
+    "Closed-End Fund - ": INDUSTRY_INVESTMENT_FUNDS,
+}
+"""Prefixes of Yahoo's industry names -> canonical industry. Insurance brokers and asset managers are
+operating businesses and keep Yahoo's label."""
+
+
+def canonical_industry(raw: str | None) -> str | None:
+    """Yahoo's industry mapped to a canonical not-applicable industry, else the label unchanged."""
+    if raw is None:
+        return None
+    return next((v for k, v in _YAHOO_INDUSTRY_PREFIXES.items() if raw.startswith(k)), raw)
+
 
 _YAHOO_COUNTRY_ALIASES: dict[str, str] = {
     "United Kingdom": "GB", "United States": "US", "Czech Republic": "CZ",
@@ -174,7 +199,7 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
             "trading_currency": [trading],
             "reporting_currency": [reporting],
             "sector": [sector],
-            "industry": [_text(info, "industry")],
+            "industry": [canonical_industry(_text(info, "industry"))],
             "shares_outstanding": pd.array([shares], dtype="float64"),
             "listing_date": pd.to_datetime([_listing_date(info)]).astype("datetime64[ns]"),
             "business_summary": [_text(info, "longBusinessSummary")],

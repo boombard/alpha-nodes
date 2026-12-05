@@ -279,6 +279,31 @@ Principles:
   queried for why calls were retried, even when they finally succeeded. A call that exhausts its
   retries still fails the node with the last rejection in the error.
 
+- **Data notes.** The answer may carry `data_notes`: a bounded list (`max_data_notes`, default 3;
+  each at most `max_claim_chars`) of plain statements of data limits (short or stale history, a
+  missing field, a date mismatch). They need no citations and have no direction. They go to
+  `LensAssessment.data_notes` and `LensVerdict.data_notes` (so into the run index and report
+  data) and never enter stance, weights or aggregation. The shared `DATA_LIMIT_RULE` tells the
+  model to put data limits there; `CITE_RULE` forces every claim to be directional, so without
+  this the model had nowhere else to put them.
+- **Data-limit guard rail.** A claim whose text matches a data-limit pattern is rejected with a
+  `ModelRetry` ("move it to `data_notes`"); the output is never edited or stripped. The patterns
+  are case-insensitive regexes: `DATA_LIMIT_PATTERNS` holds domain-neutral defaults (period
+  counts against wanted, short history, staleness, null or missing inputs, date and currency
+  mismatch), and a lens extends them with the `data_limit_patterns` class variable. They are
+  narrow on purpose: a fact about the company ("revenue fell in each of the last four years")
+  passes. Exhausted retries fail the node like any other rejection.
+- **Framework data-quality flag.** `thin_history` is computed by the framework, never emitted by
+  the model (the guard rail rejects the code, whatever `flag_codes` says). For each input with a
+  `DepthRequirement` it is raised when the input has fewer items than `desired` and also fewer
+  than the provider's declared `history_limit` for the input's `source_dataset`; with no declared
+  limit it falls back to fewer than `desired`. So depth the provider cannot supply raises no flag.
+  Severity is `warn` at or below the requirement's `minimum`, else `info`. The flag carries no
+  citations and coverage is unchanged.
+- **Not-applicable pre-check.** `LensNode.not_applicable(inputs)` returns an abstain reason before
+  coverage and before `assess`, so an AI lens abstains at no model cost. The default never
+  abstains; a lens overrides it (finance: `quality_value`, by industry).
+
 ### Model profiles (user decision: cheapest by default; local and API both supported)
 
 A named profile resolves to a pydantic-ai model string plus model settings. Profiles live

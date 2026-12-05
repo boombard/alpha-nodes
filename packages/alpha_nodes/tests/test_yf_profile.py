@@ -406,3 +406,22 @@ def test_yahoo_countries_are_known_codes_and_unmapped_stays_suspect() -> None:
     payload.info["country"] = "Atlantis"
     row = norm(payload).iloc[0]
     assert pd.isna(row["country"]) and row["quality"] == "suspect"
+
+
+@pytest.mark.parametrize(
+    ("raw", "canonical"),
+    [
+        ("Banks - Regional", "Banks"),
+        ("Banks - Diversified", "Banks"),
+        ("Insurance - Life", "Insurance"),
+        ("Insurance - Property & Casualty", "Insurance"),
+        ("Closed-End Fund - Debt", "Investment Funds"),
+        ("Closed-End Fund - Equity", "Investment Funds"),
+        ("Machinery", "Machinery"),
+        ("Insurance Brokers", "Insurance Brokers"),
+    ],
+)
+def test_industry_is_canonicalised_for_not_applicable_groups(raw, canonical):
+    from alpha_nodes.providers.yfinance.profile import canonical_industry
+
+    assert canonical_industry(raw) == canonical

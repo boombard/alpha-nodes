@@ -45,3 +45,9 @@ def test_stance_mean_bounded_and_spread_non_negative():
     with pytest.raises(ValidationError):
         _verdict(**ok, stance_mean=1.6, stance_spread=-0.1)
     assert _verdict(**ok, stance_mean=1.6, stance_spread=0.49).stance_spread == 0.49
+
+
+def test_data_notes_default_empty_and_round_trip():
+    assert _verdict(status="failed", coverage=0.0).data_notes == []
+    v = _verdict(data_notes=["history is short"], status="abstained", coverage=0.0)
+    assert LensVerdict.model_validate_json(v.model_dump_json()).data_notes == ["history is short"]

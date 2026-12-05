@@ -302,3 +302,64 @@ def test_system_prompt_has_data_limit_rule_once(variant):
 
 def test_depth_requirement_names_the_fundamentals_dataset():
     assert QualityValue.depth["annual_fundamentals"].source_dataset == "fundamentals"
+
+
+# --- framework thin_history, not-applicable abstain ------------------------------------------
+
+
+def thin_flags(v: LensVerdict) -> list[Any]:
+    return [f for f in v.flags if f.code == "thin_history"]
+
+
+async def test_model_cannot_emit_thin_history(make_model):
+    flag = {"severity": "warn", "code": "thin_history", "text": "t", "cites": []}
+    assert "thin_history" not in QUALITY_VALUE_FLAGS
+    with pytest.raises(UnexpectedModelBehavior, match="thin_history"):
+        await run_lens(make_model({**GOOD, "flags": [flag]}))
+
+
+async def test_thin_history_fires_below_provider_limit_and_not_at_it(make_model):
+    below = await _run_with_store(make_model(GOOD), LimitStore(fundamentals=6), periods=4)
+    at = await _run_with_store(make_model(GOOD), LimitStore(fundamentals=4), periods=4)
+    assert [f.severity for f in thin_flags(below)] == ["info"]
+    assert thin_flags(at) == []
+
+
+async def test_thin_history_falls_back_to_desired_when_limit_unknown(make_model):
+    v = await _run_with_store(make_model(GOOD), None, periods=4)
+    assert len(thin_flags(v)) == 1
+    full = await _run_with_store(make_model(GOOD), None, periods=8)
+    assert thin_flags(full) == []
+
+
+async def test_thin_history_is_warn_at_the_minimum(make_model):
+    v = await _run_with_store(make_model(GOOD), None, periods=3)
+    assert [f.severity for f in thin_flags(v)] == ["warn"]
+    assert thin_flags(v)[0].cites == []
+
+
+def with_industry(industry: str | None) -> pd.DataFrame:
+    frame = profile_frame()
+    frame["industry"] = industry
+    return frame
+
+
+@pytest.mark.parametrize("industry", ["Banks", "Insurance", "Investment Funds"])
+async def test_not_applicable_industry_abstains_without_model_call(make_model, industry):
+    model = make_model(GOOD)
+    v = await run_lens(model, profile=with_industry(industry))
+    assert v.status == "abstained" and industry in (v.error or "")
+    assert model.calls == []
+
+
+async def test_other_industry_and_missing_profile_do_not_abstain(make_model):
+    assert (await run_lens(make_model(GOOD), profile=with_industry("Machinery"))).status == "ok"
+    assert (await run_lens(make_model(GOOD), profile=with_industry(None))).status == "ok"
+    assert (await run_lens(make_model(GOOD), profile=Absent(reason="no profile"))).status == "ok"
+
+
+async def test_not_applicable_industries_is_a_param(make_model):
+    lens = bound(QualityValue(profile="test", not_applicable_industries=["Machinery"]))
+    model = make_model(GOOD)
+    assert (await run_lens(model, lens, profile=with_industry("Machinery"))).status == "abstained"
+    assert (await run_lens(make_model(GOOD), lens, profile=with_industry("Banks"))).status == "ok"

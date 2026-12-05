@@ -36,6 +36,11 @@ Every downstream node relies on that schema and never on provider-specific colum
 LLM for AI lenses: the `dev` model profile by default (Claude Haiku 5.5, low effort), with
 `local` (Ollama) and `quality` (Sonnet 5.5) profiles available. See core.md, Model profiles.
 
+Industry (TASK-91): only the financial industries are canonical (`alpha_nodes.sectors.FINANCIAL_INDUSTRIES`:
+Banks, Insurance, Investment Funds); the provider adapter maps its labels onto them (yfinance: `Banks - *`,
+`Insurance - *`, `Closed-End Fund - *`, via `canonical_industry`). `ProfileSchema.industry` otherwise holds
+the provider's label.
+
 Sector taxonomy (user, 2026-11-30): finance owns one canonical, provider-neutral list,
 `alpha_nodes.sectors.SECTORS`: the 11 GICS-style names (Communication Services, Consumer
 Discretionary, Consumer Staples, Energy, Financials, Health Care, Industrials, Information
@@ -440,9 +445,11 @@ when `period_ending` is missing; first-writer-wins alias collisions.
     unchanged (4 of 8 = 0.5). The yfinance adapter declares `max_history={"fundamentals": 4}`
     and the lens's depth note names it ("the data source supplies at most 4"), so the model
     reads the shortfall as a provider limit, not a weakness of the company. Data limits (thin
-    history, a currency mismatch between inputs) lower conviction and may raise `thin_history`;
-    they are never a -1 claim and never move the stance (the shared `DATA_LIMIT_RULE`; the
-    TASK-80 pilot showed models scoring them as evidence against the company).
+    history, a currency mismatch between inputs) lower conviction; they are never a claim and never
+    move the stance (the shared `DATA_LIMIT_RULE`; the TASK-80 pilot showed models scoring them
+    as evidence against the company). The model states them in `data_notes`, a claim that only
+    states one is rejected and retried, and `thin_history` is a framework flag (fewer items than
+    desired and than the provider's limit; see core.md, AI nodes), no longer a model flag.
   - A paid deep-history provider can be added later as one adapter.
   - Fundamentals-based *backtests* are US-only. Price-based backtests work for all countries.
 - **EDGAR gaps by industry:** banks, insurers and REITs often lack `total_debt`, `capex` and `interest_expense` under
@@ -523,6 +530,17 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
   - `capital_returns`: the measurable signatures of a durable advantage: pre-tax ROIC level and spread, incremental ROIC, the worst-year operating margin, and capex intensity. The lens still judges the advantage; there is no moat score. These are signs, not proof.
   - a valuation range: owner-earnings yield vs. a hurdle, plus a simple intrinsic-value band
 - **Text inputs**: profile business summary. News is **parked** as a lens input (up to 10 items x 90 days was unselective and cost too many tokens for what it added; the redesign is TASK-71). The `news` dataset, `News` fetch node and `RecentNews` stay and stay tested; `quality_value` no longer takes `recent_news` and the M6 run fetches none. (A 10-K business section for US names waits for `filings_text`, deferred.)
+- **Not applicable (abstain):** `quality_value` excludes the financial industries by default: it
+  abstains before any model call when the profile's canonical industry is in its
+  `not_applicable_industries` param (default `QUALITY_VALUE_EXCLUDED_INDUSTRIES`, built from
+  `FINANCIAL_INDUSTRIES`: `Banks`, `Insurance`, `Investment Funds`). Their accounts have no meaningful
+  ROIC, interest cover or owner earnings. The industry names come from the yfinance adapter
+  (`canonical_industry`; normaliser v5, stored
+  profiles need `renormalise`: nothing does it automatically, since the store stamps `normaliser_version`
+  on write but never compares it on read and profiles have a 90-day TTL, so without the step
+  `quality_value` silently never abstains on stored profiles. The operator step is
+  `store.renormalise("profile", "yfinance")` on the source store; no CLI command exists); other industries keep Yahoo's label. Without a profile, or with no
+  industry, it does not abstain.
 - **Default prompt**: a rubric of seven principles stated neutrally and operationally, with
   no investor, company, letter, year or book names, so the model isn't primed to recall
   Buffett's holdings or views (several demo names are famous Berkshire holdings) and the

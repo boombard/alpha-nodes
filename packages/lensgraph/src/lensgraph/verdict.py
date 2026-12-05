@@ -92,6 +92,9 @@ class LensVerdict(_Model):
     components: dict[str, float] = {}
     claims: list[Claim] = []
     flags: list[Flag] = []
+    # AI lenses: plain statements of data limits (short history, stale or missing inputs). No
+    # citations, no direction; never part of stance, weights or aggregation. See core.md, AI nodes.
+    data_notes: list[str] = []
     error: str | None = None  # failure message, or the abstain reason
     provenance: Provenance
 

@@ -19,3 +19,14 @@ SECTORS: tuple[str, ...] = (
     "Utilities",
 )
 """The 11 GICS-style sector names; `ProfileSchema.sector` is one of these or null."""
+
+INDUSTRY_BANKS = "Banks"
+INDUSTRY_INSURANCE = "Insurance"
+INDUSTRY_INVESTMENT_FUNDS = "Investment Funds"
+
+FINANCIAL_INDUSTRIES: tuple[str, ...] = (INDUSTRY_BANKS, INDUSTRY_INSURANCE, INDUSTRY_INVESTMENT_FUNDS)
+"""The canonical financial industries: banks, insurers and closed-end or investment funds.
+
+`ProfileSchema.industry` carries exactly these names for such companies (providers map onto them
+in their adapters); any other industry keeps the provider's own label. See finance.md, Sector taxonomy.
+"""

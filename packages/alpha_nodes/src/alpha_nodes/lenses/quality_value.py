@@ -4,6 +4,7 @@ See documentation/design/finance.md, v1 lenses (2. quality_value) and Fundamenta
 inputs and abstention; the guard rails are in documentation/design/core.md, AI nodes.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -15,6 +16,7 @@ from lensgraph.types import Absent
 from pydantic import Field
 
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
+from alpha_nodes.sectors import FINANCIAL_INDUSTRIES
 
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
 
@@ -24,11 +26,17 @@ QUALITY_VALUE_FLAGS = frozenset(
         "dilution",
         "inconsistent_earnings",
         "stretched_valuation",
-        "thin_history",
         "accounting_concern",
     }
 )
-"""The closed list of flag codes `quality_value` may raise."""
+"""The closed list of flag codes the model may raise; `thin_history` is the framework's (AINode._depth_flags)."""
+
+QUALITY_VALUE_EXCLUDED_INDUSTRIES: tuple[str, ...] = FINANCIAL_INDUSTRIES
+"""Canonical industries `quality_value` abstains on by default.
+
+Banks, insurers and investment funds have no meaningful ROIC, interest cover or owner earnings in
+their accounts, so the lens's calc inputs cannot be read for them.
+"""
 
 _PROFILE_COLUMNS = ["name", "sector", "industry", "country", "business_summary"]
 
@@ -39,7 +47,8 @@ class QualityValue(AINode):
     The default prompt is a rubric of seven principles with their primary sources; the
     `buffett_persona` variant asks for the same judgement "as Warren Buffett would". Both share one
     output contract and flag list. Abstains, with no model call, when `annual_fundamentals` is
-    missing or has fewer than 3 periods (critical input).
+    missing or has fewer than 3 periods (critical input), or when the candidate's
+    canonical industry is in `not_applicable_industries` (banks, insurance, investment funds).
 
     Rubric sources (for audit; deliberately not in the default prompt). Naming the investor, his
     letters or years would invite the model to recall his holdings and views (several demo names
@@ -86,6 +95,21 @@ class QualityValue(AINode):
     flag_codes: ClassVar[frozenset[str] | None] = QUALITY_VALUE_FLAGS
 
     critical_inputs: frozenset[str] = Field(default=frozenset({"annual_fundamentals"}))
+    # Canonical industries (sectors.py) the lens does not apply to; it abstains before any model call.
+    not_applicable_industries: list[str] = Field(default_factory=lambda: list(QUALITY_VALUE_EXCLUDED_INDUSTRIES))
+
+    def not_applicable(self, inputs: Mapping[str, Any]) -> str | None:
+        """Abstain reason when the profile's canonical industry is in `not_applicable_industries`.
+
+        Without a profile (absent, or no industry) it does not abstain. See finance.md, `quality_value`.
+        """
+        profile = inputs.get("profile")
+        if not isinstance(profile, pd.DataFrame) or profile.empty or "industry" not in profile.columns:
+            return None
+        industry = profile["industry"].iloc[0]
+        if isinstance(industry, str) and industry in self.not_applicable_industries:
+            return f"not applicable to industry '{industry}'"
+        return None
 
     async def assess(  # type: ignore[override]
         self, ctx: NodeContext, citables: frozenset[str], **inputs: Any
