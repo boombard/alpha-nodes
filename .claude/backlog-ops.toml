@@ -10,3 +10,20 @@ worker_agent = "claude"
 worker_model = "sonnet"
 squash_on_land = true
 commit_trailer = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+
+[[skills]]
+match = ["**/*.tsx", "**/*.ts"]
+labels = ["ui"]
+worker = ["vercel-react-best-practices"]
+review = ["vercel-react-best-practices"]
+
+[[skills]]
+match = ["**/*.spec.ts", "**/*.spec.tsx", "**/playwright.config.ts", "**/e2e/**/*.ts"]
+worker = ["playwright-best-practices"]
+review = ["playwright-best-practices"]
+
+[[skills]]
+match = ["packages/lensgraph/src/lensgraph/ai.py", "packages/lensgraph/src/lensgraph/llm.py",
+         "packages/lensgraph/src/lensgraph/review.py", "**/tests/**/*ai_lens*.py"]
+worker = ["building-pydantic-ai-agents"]
+review = ["building-pydantic-ai-agents"]
