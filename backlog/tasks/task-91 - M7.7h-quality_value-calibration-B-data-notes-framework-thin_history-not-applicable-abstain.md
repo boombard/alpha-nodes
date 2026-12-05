@@ -3,10 +3,10 @@ id: TASK-91
 title: >-
   M7.7h quality_value calibration B: data notes, framework thin_history,
   not-applicable abstain
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T13:41:29Z'
-updated_date: '2026-12-05T13:57:52Z'
+updated_date: '2026-12-05T13:57:53Z'
 labels:
   - finance
 milestone: m-6
@@ -76,3 +76,13 @@ round 1 sent: 3 findings (narrow data-limit patterns, false-positive tests, reno
 
 round 2 reviewed: 0 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: AI lens output gains data_notes (bounded, default max 3; no citations or direction), carried to LensAssessment, the verdict and run.json, never to stance, weights or aggregation, and not shown in the UI yet. A lens-extendable list of domain-neutral DATA_LIMIT_PATTERNS rejects a claim that states a data limit through the existing ModelRetry path (asking the model to move it to data_notes); exhausted retries fail the node. The patterns need a data noun nearby, so facts such as "limited operating history", "products becoming outdated" or "client is absent" pass. thin_history is now a framework flag: an input with a DepthRequirement below desired and below the provider's history_limit (or below desired when the limit is unknown); warn at or below minimum, else info. The model may not emit it, and it applies to every AI lens with a depth requirement (price_vs_fundamentals included). A not_applicable hook on LensNode abstains before any model call; quality_value abstains for the canonical industries Banks, Insurance and Investment Funds (param not_applicable_industries), mapped in the yfinance profile adapter (canonical_industry). The profile normaliser is v5. Docs: core.md (AI nodes) and finance.md. Commits main..HEAD: a7e5092 plus a round 1 fix. pytest, ruff and pyright clean.
+
+Rounds: 2. Verdict: approved. Round 1 fixed: three default patterns hit genuine company facts (now need a data noun, with pass tests), and the docs now say stored profiles are not renormalised automatically. Accepted rulings: industry canonicalisation in the yfinance adapter, the price_vs_fundamentals severity fix (framework flags), the test_m6_e2e change (HSBA.L abstains), the generated UI files, and one true-positive test sentence reworded ("Financial history is short") because bare "History is short" no longer matches.
+
+Open points: (1) OPERATOR STEP before any live run: stored profiles are v4 and nothing renormalises them, so quality_value would never abstain; run the source store's renormalise("profile", "yfinance") on .lensgraph/sources.duckdb (no CLI exists; it reads stored raw responses, no network). (2) data_notes is not rendered in the run-view UI. (3) The pattern list is a heuristic; the TASK-80 pilot rerun measures its hit rate.
+<!-- SECTION:FINAL_SUMMARY:END -->
