@@ -9,11 +9,13 @@ import pandera.pandas as pa
 import pytest
 from lensgraph import RunSpec, run
 from lensgraph.ai import (
+    CITE_RULE,
     DATA_LIMIT_RULE,
     PROMPT_DUMP_SERVICE,
     AIAssessmentOut,
     AINode,
     data_limit_hit,
+    guard_rail,
 )
 from lensgraph.glossary import GlossaryError
 from lensgraph.graph import build_plan
@@ -23,7 +25,7 @@ from lensgraph.node import CalcNode, FetchNode, NodeContext
 from lensgraph.plan import NodeKey, RunResult
 from lensgraph.sources import DatasetFetch
 from lensgraph.units import NUMBER
-from lensgraph.verdict import LensVerdict
+from lensgraph.verdict import Claim, LensVerdict
 from pandera.typing import Series
 from pydantic import BaseModel
 from pydantic_ai import ModelRetry
@@ -787,7 +789,7 @@ def test_system_prompt_carries_suffix_and_direction_rules(
     profiles = scripted_profiles(GOOD)
     _run(ai_registry, s1, toy_services, profiles, tmp_path)
     system = "\n".join(_text_parts(profiles.model_for("test").calls[0], SystemPromptPart))
-    assert "never add a `.field` or column suffix" in system
+    assert "never add a field or column suffix" in system
     assert "never 0" in system and "left out" in system
 
 
@@ -962,3 +964,21 @@ def test_framework_rejects_model_thin_history_flag_even_without_flag_codes():
     )
     with pytest.raises(ModelRetry, match="thin_history"):
         guard_rail(out, frozenset({"growth_rate", "tox_notes[S1-n1]"}), None)
+
+
+def test_cite_rule_allows_field_headings_but_not_invented_suffixes():
+    assert "a heading shown as `input.field` is its own id and may be cited" in CITE_RULE
+    assert "never add a field or column suffix to a heading that does not show one" in CITE_RULE
+
+
+def test_guard_rail_messages_differ_for_data_limits_and_computed_numbers():
+    out = AIAssessmentOut(
+        status="ok", stance=0, conviction="low",
+        claims=[Claim(text="Debt is about 3.4x net income", direction=-1, cites=["x"])],
+    )
+    citables = frozenset({"x"})
+    guard_rail(out, citables, None)  # no computed patterns by default: passes
+    with pytest.raises(ModelRetry, match=r"states a number you computed.*Quote evidence values exactly or drop"):
+        guard_rail(out, citables, None, computed_number_patterns=(r"\babout\s+\d",))
+    with pytest.raises(ModelRetry, match=r"states a data limit.*Move it to `data_notes`"):
+        guard_rail(out, citables, None, data_limit_patterns=(r"\babout\b",))

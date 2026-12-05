@@ -557,6 +557,26 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
   It is not the default.
 - The LLM judges moat/management/understandability from text and interprets the calc
   numbers. It never computes them.
+- **Stance rule (TASK-92)**: quality (returns, consistency, cash conversion, balance-sheet
+  resilience) sets the stance. Valuation then moves it by at most one step, tied to
+  `price_to_value`: below about 0.7 adds a step, above 2 removes one (matching `stretched_valuation`),
+  otherwise no change; no adjustment when it is null. The value range is a no-growth floor
+  (glossary: `value-range`), so a price above it is not by itself a reason to avoid a business.
+  Leverage is judged against interest cover and the business's stability, not "little or no debt".
+- **No computed numbers**: claims quote evidence values only. A narrow lens pattern list
+  (`QualityValue.computed_number_patterns` = `COMPUTED_MULTIPLE_PATTERNS`: "about 3.4x", "roughly 4
+  times") rejects the obvious approximated multiples through the generic `AINode.computed_number_patterns`
+  hook, whose retry message is "Claim states a number you computed; quote evidence values exactly or
+  drop the claim." A hedged quote ("nearly 9.2x") is rejected too, deliberately. Broader detection
+  would risk false positives on quoted values, so the prompt carries the rule.
+- **Flag triggers** (in both templates): `high_leverage` `debt_to_equity` above 2 or `interest_cover`
+  below 3; `dilution` `share_count_cagr` above 3%/yr (about 10% over three years); `inconsistent_earnings`
+  `loss_years` of 1 or more or `net_income_cv` above 0.5; `stretched_valuation` `price_to_value`
+  above 2; `accounting_concern` `fcf_conversion` below 0.5 with positive earnings, or figures that
+  contradict each other. `thin_history` is the framework's, not in the list.
+- **Cites**: per-field headings (`### [valuation.price_to_value]`) are citable ids and the validator
+  accepts them; `CITE_RULE` says so and still rejects a suffix on a heading that shows none.
+  Limits such as stale or short data go in `data_notes`, never in claims.
 
 ### 3. `price_vs_fundamentals` (AI, hybrid)
 

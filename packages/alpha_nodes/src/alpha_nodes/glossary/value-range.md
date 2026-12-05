@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-A rough value band in the reporting currency: owner earnings capitalised at the default 10% (low) and 6% (high) required returns. Null when owner earnings are not positive or the data is more than 15 months old, see field_notes. Assumes no growth; an anchor, not a forecast.
+A rough value band in the reporting currency: owner earnings capitalised at 10% (low) and 6% (high). Null when owner earnings are not positive or data is over 15 months old, see field_notes. Assumes no growth, so it is a floor: a price above it is not by itself overpricing.

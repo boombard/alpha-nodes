@@ -146,12 +146,12 @@
                   "growth_rate": "2ffde053d982db220b1c7b5881cc79d08ce963330f02dda2b19e4922f6ab2cfe",
                   "tox_notes": "60290af994e9abf7f8bed9a787b481324432bb09c54d7af5dbdf61804fdbd282"
                 },
-                "input_tokens": 305,
-                "lens_version": "66ba1b7b1243b652",
+                "input_tokens": 321,
+                "lens_version": "3c6e4e22a5da4d46",
                 "model": "function:_scripted:",
                 "model_settings": {},
                 "output_tokens": 20,
-                "prompt_hash": "13e6ec7007073d56233aef5f1eeedc4245c5f8f7f44956dc7c574ca359a46d1d",
+                "prompt_hash": "408c985d834d919b73e1ecc9f9030ed60091bb98f77e1c6c4005d657ef0e45e7",
                 "rejections": [],
                 "stance_samples": [],
                 "variant": "default"
@@ -187,7 +187,7 @@
             "cite_units": {},
             "glossary_terms": [],
             "input_hashes": {
-              "dossier": "24a18cb274f47ee99e7f0fdfa81030708c28953f87085f0c203f5ff080f408b1"
+              "dossier": "d28844c03452746916dd7f439d707a774117e85f55046478e49016700a12a71e"
             },
             "input_tokens": 297,
             "lens_version": "a15f60ff547197d2",
@@ -316,7 +316,7 @@
                   "tox_notes": "5c28d529a964745c7ba2651b5591b0935543c054e7b00d25ed2139686c4a8ede"
                 },
                 "input_tokens": 0,
-                "lens_version": "66ba1b7b1243b652",
+                "lens_version": "3c6e4e22a5da4d46",
                 "model": null,
                 "model_settings": {},
                 "output_tokens": 0,
@@ -356,7 +356,7 @@
             "cite_units": {},
             "glossary_terms": [],
             "input_hashes": {
-              "dossier": "85d5869748bb047058b822e20069b269541df5b7d07a4e4597f9bd6b80217212"
+              "dossier": "c7f406b0c37367988a7c26a386ed3d47fdfc10d900057a3d749ebb120a74d928"
             },
             "input_tokens": 272,
             "lens_version": "a15f60ff547197d2",
@@ -457,7 +457,7 @@
                 "glossary_terms": [],
                 "input_hashes": {},
                 "input_tokens": 0,
-                "lens_version": "66ba1b7b1243b652",
+                "lens_version": "3c6e4e22a5da4d46",
                 "model": null,
                 "model_settings": {},
                 "output_tokens": 0,
@@ -497,7 +497,7 @@
             "cite_units": {},
             "glossary_terms": [],
             "input_hashes": {
-              "dossier": "d4dd8ffb751ca54ce615caba27203ed2ac1d6a72b9b842d0d06076371b304092"
+              "dossier": "aeece9a20c858ad4c258f552b704c6a0ed7f1c40528578dbb4145ebcfe593786"
             },
             "input_tokens": 271,
             "lens_version": "a15f60ff547197d2",
@@ -575,7 +575,7 @@
       "attempts": 1,
       "candidate": "S1",
       "cost_usd": null,
-      "input_tokens": 305,
+      "input_tokens": 321,
       "model": "function:_scripted:",
       "node": "safety_lens",
       "output_tokens": 20,
@@ -1168,7 +1168,7 @@
     },
     "finished_at": "2026-01-01T00:00:05Z",
     "llm_cost_usd": null,
-    "llm_input_tokens": 1145,
+    "llm_input_tokens": 1161,
     "llm_output_tokens": 98,
     "node_counts": {
       "failed": 1,

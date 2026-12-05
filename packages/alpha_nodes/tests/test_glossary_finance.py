@@ -132,3 +132,8 @@ def test_prompt_notes_restate_no_units(glossary: Glossary) -> None:
 def test_templates_leave_the_cite_rule_to_the_shared_prompt(template: Path) -> None:
     """The cite rule lives once, in `AINode._system_prompt`; templates must not restate it."""
     assert "### [id]" not in template.read_text()
+
+
+@pytest.mark.parametrize("entry_id", ["value-range", "price-to-value"])
+def test_value_range_notes_call_it_a_floor(glossary: Glossary, entry_id: str) -> None:
+    assert "floor" in glossary.entries[entry_id].prompt_note

@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-Proxy for owner earnings in the reporting currency: per year net income less any capex above D&A (capex below D&A adds nothing), then the median of the last three years. With fewer than three years it is the latest year alone, see field_notes. An estimate, not reported. May come from an older period, see field_periods.
+Proxy for owner earnings in the reporting currency: net income less any capex above D&A, as the median of the last three years (the latest year alone if fewer, see field_notes). An estimate, not reported, and not a conversion ratio (that is fcf_conversion). May be from an older period, see field_periods.

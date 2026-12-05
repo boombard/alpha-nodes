@@ -38,6 +38,16 @@ Banks, insurers and investment funds have no meaningful ROIC, interest cover or 
 their accounts, so the lens's calc inputs cannot be read for them.
 """
 
+COMPUTED_MULTIPLE_PATTERNS: tuple[str, ...] = (
+    r"\b(?:about|around|roughly|approximately|nearly|almost)\s+\d+(?:\.\d+)?\s*(?:x|times)\b",
+)
+"""Claims that restate a figure as an approximate multiple ("net debt about 3.4x net income").
+
+Evidence values are quoted exactly ("interest cover 12.0x"), so an approximating word before a
+multiple marks a number the model computed itself. Deliberately narrow: it catches the obvious
+cases only; the prompt carries the rule. See documentation/design/finance.md, `quality_value`.
+"""
+
 _PROFILE_COLUMNS = ["name", "sector", "industry", "country", "business_summary"]
 
 
@@ -93,6 +103,7 @@ class QualityValue(AINode):
     }
     input_weights: ClassVar[dict[str, float]] = {"profile": 0.5}
     flag_codes: ClassVar[frozenset[str] | None] = QUALITY_VALUE_FLAGS
+    computed_number_patterns: ClassVar[tuple[str, ...]] = COMPUTED_MULTIPLE_PATTERNS
 
     critical_inputs: frozenset[str] = Field(default=frozenset({"annual_fundamentals"}))
     # Canonical industries (sectors.py) the lens does not apply to; it abstains before any model call.

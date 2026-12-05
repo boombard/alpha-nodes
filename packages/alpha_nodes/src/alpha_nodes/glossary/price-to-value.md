@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-Market cap divided by the midpoint of the value band; below 1 means priced under the midpoint, above 1 over it. Null when the band is null. Inherits the band's crude no-growth assumptions.
+Market cap divided by the midpoint of the value band; below 1 means priced under the midpoint. Null when the band is null. The band is a no-growth floor, so above 1 is not by itself expensive.

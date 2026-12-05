@@ -154,12 +154,12 @@ def test_unknown_variant_rejected():
 
 PRINCIPLE_HEADINGS = [
     "Consistent earning power",
-    "Good returns on equity with little or no debt",
+    "Good returns on equity, with debt the business can carry",
     "Management in place",
     "A simple, understandable business",
     "A durable competitive advantage",
     "Earnings after the reinvestment",
-    "Buy only at a clear discount",
+    "A price that leaves a margin of safety",
 ]
 EVIDENCE_ONLY = "Judge only from the evidence given"
 
@@ -363,3 +363,88 @@ async def test_not_applicable_industries_is_a_param(make_model):
     model = make_model(GOOD)
     assert (await run_lens(model, lens, profile=with_industry("Machinery"))).status == "abstained"
     assert (await run_lens(make_model(GOOD), lens, profile=with_industry("Banks"))).status == "ok"
+
+
+# --- TASK-92: stance rule, flag triggers, inputs, no data-limit invitations ------------------
+
+VARIANTS = ["default", "buffett_persona"]
+
+
+def system_prompt(variant: str) -> str:
+    return bound(QualityValue(profile="test", variant=variant))._system_prompt()
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_prompt_states_stance_rule(variant):
+    system = system_prompt(variant)
+    assert "Quality sets the stance" in system
+    assert "at most one step" in system
+    assert "no-growth floor" in system
+    assert "strong buy at this price" not in system
+    assert "below about 0.7 adds a step, above 2 removes one" in system
+    assert "never grounds" not in system
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_prompt_never_invites_data_limit_claims(variant):
+    system = system_prompt(variant)
+    assert "say so" not in system
+    assert "data_notes" in system
+    assert "little or no debt" not in system and "clear discount" not in system
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_prompt_states_each_flag_trigger_and_no_thin_history(variant):
+    system = system_prompt(variant)
+    assert "thin_history" not in system
+    for trigger in (
+        "`high_leverage`: `debt_to_equity` above 2 or `interest_cover` below 3",
+        "`dilution`: `share_count_cagr` above 3%/yr",
+        "`inconsistent_earnings`: `loss_years` of 1 or more or `net_income_cv` above 0.5",
+        "`stretched_valuation`: `price_to_value` above 2",
+        "`accounting_concern`: ",
+    ):
+        assert trigger in system, trigger
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_prompt_lists_every_lens_input_to_interpret(variant):
+    system = system_prompt(variant)
+    bullet = next(line for line in system.splitlines() if line.startswith("- Interpret the numbers"))
+    for name in QualityValue.inputs:
+        assert f"`{name}`" in bullet, name
+    assert "Claims quote evidence values only" in system
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Net debt is about 3.4x net income",
+        "Net debt is about 3.4 times net income",
+        "Debt is nearly 9.2x",  # a hedged quote is rejected on purpose: hedging marks a computed number
+        "Debt is roughly 4 times earnings",
+        "Leverage sits at approximately 2.5x cash flow",
+    ],
+)
+async def test_guard_rail_rejects_computed_multiples(make_model, text):
+    bad = {**GOOD, "claims": [{**GOOD["claims"][0], "text": text}]}
+    with pytest.raises(UnexpectedModelBehavior):
+        await run_lens(make_model(bad))
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Interest cover is 12.0x", "interest cover 9.2x", "P/E 14.1x", "capex to D&A 0.45x", "Debt to equity is 0.3 and interest cover 12", "Returns held above 15% for 8 years"],
+)
+async def test_guard_rail_passes_quoted_evidence(make_model, text):
+    good = {**GOOD, "claims": [{**GOOD["claims"][0], "text": text}]}
+    assert (await run_lens(make_model(good))).status == "ok"
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+async def test_field_level_cites_are_allowed_by_the_rule(make_model, variant):
+    model = make_model(GOOD)
+    await run_lens(model, lens=bound(QualityValue(profile="test", variant=variant)))
+    system = parts(model, SystemPromptPart)
+    assert "never add a `.field`" not in system
+    assert "a heading shown as `input.field`" in system

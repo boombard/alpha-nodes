@@ -79,8 +79,9 @@ def assessment_schema(
 CITE_RULE = (
     "Citations: each piece of evidence has a heading `### [id]`. Cite the id inside the brackets, "
     "without the brackets (e.g. growth_rate, not [growth_rate]). Only ids of the headings shown can "
-    "be cited. A heading's id covers everything shown under it, so never add a `.field` or column "
-    "suffix to an id: cite exactly the heading id. Every claim needs at least one citation. "
+    "be cited, exactly as shown: a heading shown as `input.field` is its own id and may be cited, "
+    "but never add a field or column suffix to a heading that does not show one. A heading's id "
+    "covers everything shown under it. Every claim needs at least one citation. "
     "Each claim's direction is +1 (supports a higher stance) or -1 (supports a lower one), never 0: "
     "a neutral fact is left out, not claimed with direction 0."
 )
@@ -265,12 +266,14 @@ def guard_rail(
     citables: frozenset[str],
     flag_codes: frozenset[str] | None,
     data_limit_patterns: Sequence[str] = DATA_LIMIT_PATTERNS,
+    computed_number_patterns: Sequence[str] = (),
 ) -> AIAssessmentOut:
     """Check a model answer, raising `ModelRetry` with a precise message when it is unusable.
 
     Citation ids match exactly: never case-folded or trimmed. A claim whose text matches a
     data-limit pattern is rejected with a request to move it to `data_notes`; it is never
-    edited or dropped silently. The framework-owned `thin_history` flag is always rejected.
+    edited or dropped silently. A claim matching `computed_number_patterns` (a lens's regexes for
+    numbers the model worked out itself rather than quoted) is rejected with its own message. The framework-owned `thin_history` flag is always rejected.
     See core.md, AI nodes (guard rails).
     """
     cites = [c for claim in out.claims for c in claim.cites] + [
@@ -286,6 +289,11 @@ def guard_rail(
             raise ModelRetry(
                 f"Claim states a data limit, not a fact about the candidate: {claim.text!r}. "
                 "Move it to `data_notes` (no citations) or drop it; claims are only for evidence."
+            )
+        if data_limit_hit(claim.text, computed_number_patterns) is not None:
+            raise ModelRetry(
+                f"Claim states a number you computed: {claim.text!r}. "
+                "Quote evidence values exactly or drop the claim."
             )
     if any(f.code == THIN_HISTORY for f in out.flags):
         raise ModelRetry(f"Flag code {THIN_HISTORY!r} is computed by the framework; do not emit it.")
@@ -324,6 +332,8 @@ class AINode(LensNode):
     flag_codes: ClassVar[frozenset[str] | None] = None
     # Regexes for claims that only state a data limit (guard rail); a lens may extend the defaults.
     data_limit_patterns: ClassVar[tuple[str, ...]] = DATA_LIMIT_PATTERNS
+    # Regexes for claims that state a number the model computed rather than quoted (guard rail); none by default.
+    computed_number_patterns: ClassVar[tuple[str, ...]] = ()
     glossary: ClassVar[Path | None] = None  # glossary directory; loaded in bind_upstream, never at import
     glossary_concepts: ClassVar[frozenset[str]] = frozenset()  # extra ids for non-field concepts the prompt uses
     resource = "llm"
@@ -409,6 +419,7 @@ class AINode(LensNode):
                 super().memo_salt(services),
                 limits,
                 list(self.data_limit_patterns),
+                list(self.computed_number_patterns),
                 self.max_data_notes,
             ]
         )
@@ -502,7 +513,9 @@ class AINode(LensNode):
             output_type=assessment_schema(self.max_claims, self.max_claim_chars, self.max_data_notes),
             system_prompt=self._system_prompt(),
             user_message=user_message,
-            validate=lambda out: guard_rail(out, citables, self.flag_codes, self.data_limit_patterns),
+            validate=lambda out: guard_rail(
+                out, citables, self.flag_codes, self.data_limit_patterns, self.computed_number_patterns
+            ),
             dump=dump,
         )
         return LensAssessment(
