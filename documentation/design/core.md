@@ -760,7 +760,13 @@ Everything a report or a future frontend needs:
     record none); cost from the bundled genai-prices snapshot, NULL for unknown models
   - `plan_nodes`, `plan_edges`: the plan graph (node kind and scope; edge kwarg and optionality),
     written at run start so reports and live views can draw the DAG
-  - `campaigns` / `campaign_draws`
+  - Campaign tables (portable SQL; ordering is an explicit `seq` column, never a DuckDB rowid):
+    `campaigns` (id, config, snapshot hash, status `running|ok|aborted|failed`, result hash),
+    `campaign_runs` (the per-candidate-set runs, with batch and stage), `campaign_draws` (batch,
+    stratum, candidate), `campaign_decisions` (candidate, stratum, batch, stage, outcome, rule,
+    reason, run id). The `CampaignResult` is a blob; `campaigns.result_hash` points to it. The
+    methods are the `CampaignIndex` protocol (`DuckDBRunIndex` implements it); restarting a
+    campaign id discards that campaign's rows.
 - Any citable id resolves to a stored output: `(run_id, candidate, node[, field/item])` → blob.
   That is the drill-down path for "show me the prices behind this claim". Implemented in
   `lineage.resolve_citation`: it needs no table, because a verdict's provenance `input_hashes`
@@ -912,7 +918,7 @@ reading **the same data contract**.
 
 A generic outer loop around the per-candidate graph. It is the first "downstream,
 cross-candidate" consumer of dossiers. The contracts live in `lensgraph.campaign` (M7.1); the
-allocation maths and the loop come in later M7 tasks.
+allocation maths (M7.2) and the loop, `acampaign` in `lensgraph.campaign.loop` (M7.5).
 
 ```python
 class CampaignSpec(BaseModel):
@@ -948,9 +954,17 @@ class CampaignSpec(BaseModel):
   `campaign_registry` ("module:attr"; default registry otherwise) and the `campaign:` spec.
   Unknown keys are rejected.
 
-Loop:
-1. Snapshot the population (store the snapshot hash).
-2. Until stopped:
+Loop (`acampaign`):
+1. Setup, before any fetch: every registered name (population, gates, acceptance, reviewer class,
+   stage lenses in the node registry, `reject_on_flags` among the reviewer's flag codes) is
+   validated; a bad one is a `ParamsError` naming it. The source store is built once from
+   `sources` and shared by the snapshot and every run. The snapshot is stored as a blob (its hash
+   goes to `start_campaign`); members without the `strata` attr move to `excluded` ("no <attr>"):
+   they are in the snapshot, never drawn. Explicit quotas whose `per_stratum_min` sum is below
+   `total_min` are a `ParamsError` (they could never report a shortfall).
+2. Until stopped, one batch at a time. Before each batch, stop with the first that holds:
+   `quotas_met`, `budget_evaluated` (evaluated = candidates drawn), `cost_unknown`,
+   `budget_cost`, `budget_wall_time`, or `exhausted` (`allocate` returns all zeros).
    - **allocate** the next batch across strata in deficit, sized by
      deficit ÷ estimated pass rate (Beta prior, updated by observed pass/fail per stratum),
      capped by remaining budget
@@ -959,14 +973,32 @@ Loop:
      A stratum requests `ceil(deficit / posterior pass rate)`, capped by its undrawn members;
      requests scale down to `min(batch_size, remaining evaluations)` by largest remainder, every
      requesting stratum getting at least 1 while the cap allows. Each stratum's members are
-     shuffled once by `random.Random(hash(seed, stratum))` and drawn in that order.)
-   - run stage 0's lenses → its gate → survivors run stage 1's added lenses → … → acceptance
-   - record every draw and decision
-3. Stop when quotas are met, the budget is exhausted, or all deficit strata are exhausted.
-4. Output (`CampaignResult`): accepted set, per-stratum stats (drawn / rejected at which stage /
-   accepted / pass rate), every draw and decision, the run ids, and a **shortfall report**.
-   Quotas are never relaxed silently. Optional explicit relaxation policies (e.g. borrow from
+     shuffled once by `random.Random(hash(seed, stratum))` and drawn in that order.) Because a
+     batch is sized by pass rate, a stratum can end a little above its target.
+   - stage k is one `arun` over the batch's survivors with the panel of `stage_lenses(k)`; its
+     gate's decision (`stage[k]`; a stage without a gate records a pass, rule `no_gate`) removes
+     the rejected. A candidate with no dossier (the aggregator failed) is rejected, rule
+     `run_failed`. The last stage's survivors go to the acceptance policy (`acceptance`).
+   - review (reject-only, when set): one more `arun` over the accepted with all lenses and the
+     reviewer (dossiers are cache hits). A flag code in `reject_on_flags` rejects (`review`, the
+     codes and flag texts as reason); a failed review rejects (`review_failed`). Rejected
+     candidates are never reviewed.
+   - record every draw and decision (and each run, with its batch and stage) as it happens
+3. Budget semantics. After each run the `cost_usd` of its `llm_calls` is added to the spend. The
+   cost cap is checked between batches, so the last batch can overshoot it by at most one
+   batch's cost. An unknown price (`cost_usd` NULL) while `max_llm_cost_usd` is set stops the
+   campaign (`cost_unknown`): a cost is never guessed; without a cap unknown prices count as 0.
+   The wall clock starts when `acampaign` starts, so a slow population snapshot counts against
+   `max_wall_s`; it is injectable for tests.
+4. Output (`CampaignResult`, saved as a blob and recorded by `finish_campaign`): accepted set,
+   per-stratum stats (drawn / rejected at which stage / accepted / pass rate), every draw and
+   decision, the run ids, and a **shortfall report**: each stratum below its target is
+   `exhausted` (no undrawn members) or `stopped` (a budget ran out first). Quotas are never
+   relaxed silently. Optional explicit relaxation policies (e.g. borrow from
    other strata) are opt-in.
+5. Abort and resume. `arun` opens and closes `index.duckdb` per run (one writer), so the loop
+   opens it only briefly between runs. A `RunAborted` marks the campaign `aborted` and
+   re-raises; rerunning resumes from the memo cache, and the same seed gives the same draws.
 
 **Acceptance is deterministic; review only demotes** (decided 2026-11-24). The acceptance
 policy decides. The post-panel reviewer (see Assessment brief and post-panel review) runs only

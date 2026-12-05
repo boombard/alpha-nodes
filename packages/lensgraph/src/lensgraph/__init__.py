@@ -2,6 +2,7 @@
 
 from .aggregate import Aggregator, ShrunkMeanAggregator, VetoAggregator
 from .campaign import (
+    BatchProgress,
     CampaignConfig,
     CampaignRegistry,
     CampaignResult,
@@ -11,6 +12,7 @@ from .campaign import (
     LensGate,
     Population,
     PopulationSnapshot,
+    acampaign,
     default_campaign_registry,
 )
 from .charts import LineChart
@@ -81,6 +83,7 @@ __all__ = [
     "Absent",
     "Aggregator",
     "AssessmentBrief",
+    "BatchProgress",
     "CalcNode",
     "CampaignConfig",
     "CampaignRegistry",
@@ -137,6 +140,7 @@ __all__ = [
     "Unit",
     "UnitError",
     "VetoAggregator",
+    "acampaign",
     "arun",
     "build_plan",
     "build_run_view",

@@ -4,10 +4,10 @@ See documentation/design/core.md, Artifact store and run index.
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 
@@ -15,7 +15,10 @@ from ..plan import ExecutionPlan, NodeKey, NodeResult
 from ..plangraph import PlanEdge, PlanGraph, PlanNode
 from ..records import LLMCall, RunInfo
 from ..types import Failed
-from .base import RunIndex
+from .base import CampaignIndex, RunIndex
+
+if TYPE_CHECKING:  # campaign.config imports run, which imports this module
+    from ..campaign.models import CandidateDecision, DrawRecord
 
 _SCHEMA = [
     """CREATE TABLE IF NOT EXISTS runs (
@@ -38,10 +41,24 @@ _SCHEMA = [
         target_candidate VARCHAR, kwarg VARCHAR, optional BOOLEAN)""",
     """CREATE TABLE IF NOT EXISTS memo (
         memo_key VARCHAR PRIMARY KEY, output_hash VARCHAR, created_at TIMESTAMP)""",
+    # Campaign tables (see core.md, Artifact store and run index). Portable SQL: ordering is an
+    # explicit `seq` column, never a DuckDB rowid.
+    """CREATE TABLE IF NOT EXISTS campaigns (
+        campaign_id VARCHAR PRIMARY KEY, config_json VARCHAR, snapshot_hash VARCHAR,
+        started_at TIMESTAMP, finished_at TIMESTAMP, status VARCHAR, result_hash VARCHAR)""",
+    """CREATE TABLE IF NOT EXISTS campaign_runs (
+        campaign_id VARCHAR, seq INTEGER, run_id VARCHAR, batch INTEGER, stage VARCHAR)""",
+    """CREATE TABLE IF NOT EXISTS campaign_draws (
+        campaign_id VARCHAR, seq INTEGER, batch INTEGER, stratum VARCHAR, candidate VARCHAR)""",
+    """CREATE TABLE IF NOT EXISTS campaign_decisions (
+        campaign_id VARCHAR, seq INTEGER, candidate VARCHAR, stratum VARCHAR, batch INTEGER,
+        stage VARCHAR, outcome VARCHAR, rule VARCHAR, reason VARCHAR, run_id VARCHAR)""",
 ]
 
+_CAMPAIGN_CHILDREN = ("campaign_runs", "campaign_draws", "campaign_decisions")
 
-class DuckDBRunIndex(RunIndex):
+
+class DuckDBRunIndex(RunIndex, CampaignIndex):
     """RunIndex backed by a DuckDB file.
 
     Holds one connection, so call it from the event-loop thread only. Call `close()` to
@@ -216,3 +233,66 @@ class DuckDBRunIndex(RunIndex):
                             target=NodeKey(name=tn, candidate=tc), kwarg=kw, optional=o)
                    for sn, sc, tn, tc, kw, o in edges],
         )
+
+    # -- campaigns (see core.md, Campaigns and Artifact store and run index) -----------------
+
+    def start_campaign(self, campaign_id: str, config: Mapping[str, Any], snapshot_hash: str) -> None:
+        """Record a new campaign as "running"; restarting an id discards its old rows."""
+        for table in _CAMPAIGN_CHILDREN:
+            self._con.execute(f"DELETE FROM {table} WHERE campaign_id = ?", [campaign_id])
+        self._con.execute("DELETE FROM campaigns WHERE campaign_id = ?", [campaign_id])
+        self._con.execute(
+            "INSERT INTO campaigns VALUES (?, ?, ?, now() AT TIME ZONE 'UTC', NULL, 'running', NULL)",
+            [campaign_id, json.dumps(dict(config), default=str), snapshot_hash],
+        )
+
+    def _next_seq(self, table: str, campaign_id: str) -> int:
+        """The next insertion-order number in `table` for the campaign (0 for the first row)."""
+        row = self._con.execute(
+            f"SELECT COALESCE(MAX(seq) + 1, 0) FROM {table} WHERE campaign_id = ?",
+            [campaign_id],
+        ).fetchone()
+        return int(row[0]) if row else 0
+
+    def record_campaign_run(self, campaign_id: str, run_id: str, batch: int, stage: str) -> None:
+        """Link a per-candidate-set run to the campaign batch and stage ("stage[k]" or "review") it served."""
+        seq = self._next_seq("campaign_runs", campaign_id)
+        self._con.execute(
+            "INSERT INTO campaign_runs VALUES (?, ?, ?, ?, ?)", [campaign_id, seq, run_id, batch, stage]
+        )
+
+    def record_draws(self, campaign_id: str, draws: Sequence["DrawRecord"]) -> None:
+        """Append the candidates drawn into a batch, in draw order."""
+        if not draws:  # executemany rejects an empty list
+            return
+        seq = self._next_seq("campaign_draws", campaign_id)
+        self._con.executemany(
+            "INSERT INTO campaign_draws VALUES (?, ?, ?, ?, ?)",
+            [[campaign_id, seq + i, d.batch, d.stratum, d.candidate] for i, d in enumerate(draws)],
+        )
+
+    def record_decisions(self, campaign_id: str, decisions: Sequence["CandidateDecision"]) -> None:
+        """Append gate, acceptance and review decisions, in decision order."""
+        if not decisions:  # executemany rejects an empty list
+            return
+        seq = self._next_seq("campaign_decisions", campaign_id)
+        self._con.executemany(
+            "INSERT INTO campaign_decisions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [[campaign_id, seq + i, d.candidate, d.stratum, d.batch, d.stage, d.outcome,
+              d.rule, d.reason, d.run_id] for i, d in enumerate(decisions)],
+        )
+
+    def finish_campaign(self, campaign_id: str, status: str, result_hash: str | None) -> None:
+        """Stamp the campaign's finish time, final status ("ok", "aborted", "failed") and result blob hash."""
+        self._con.execute(
+            "UPDATE campaigns SET finished_at = now() AT TIME ZONE 'UTC', status = ?, result_hash = ?"
+            " WHERE campaign_id = ?",
+            [status, result_hash, campaign_id],
+        )
+
+    def campaign_result_hash(self, campaign_id: str) -> str | None:
+        """Blob hash of the campaign's `CampaignResult`, or None if unknown or unfinished."""
+        row = self._con.execute(
+            "SELECT result_hash FROM campaigns WHERE campaign_id = ?", [campaign_id]
+        ).fetchone()
+        return row[0] if row else None

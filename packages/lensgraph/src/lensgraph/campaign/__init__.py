@@ -1,10 +1,11 @@
 """Campaign contracts (M7): spec, config, population, policies, registry and records.
 
-See documentation/design/core.md, Campaigns.
+See documentation/design/core.md, Campaigns. `acampaign` (M7.5) is the loop.
 """
 
 from .allocate import StratumState, allocate, draw_order, pass_rate, stratum_targets
 from .config import CampaignConfig
+from .loop import BatchProgress, acampaign
 from .models import (
     BetaPrior,
     Budget,
@@ -28,9 +29,9 @@ from .population import Population
 from .registry import CampaignRegistry, default_campaign_registry
 
 __all__ = [
-    "BetaPrior", "Budget", "CampaignConfig", "CampaignRegistry", "CampaignResult", "CampaignSpec",
+    "BatchProgress", "BetaPrior", "Budget", "CampaignConfig", "CampaignRegistry", "CampaignResult", "CampaignSpec",
     "CandidateDecision", "Decision", "DossierPolicy", "DrawRecord", "EvidenceFloor", "Exclusion",
     "LensGate", "Outcome", "Population", "PopulationSnapshot", "Quotas", "RegisteredRef",
-    "ReviewRule", "Shortfall", "Stage", "StopReason", "StratumState", "StratumStats", "allocate",
+    "ReviewRule", "Shortfall", "Stage", "StopReason", "StratumState", "StratumStats", "acampaign", "allocate",
     "default_campaign_registry", "draw_order", "pass_rate", "stratum_targets",
 ]

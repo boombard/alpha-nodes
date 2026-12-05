@@ -2,12 +2,15 @@
 Artifact store and run index.
 """
 
-from collections.abc import Mapping
-from typing import Any, Protocol
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Protocol
 
 from ..plan import ExecutionPlan, NodeResult
 from ..plangraph import PlanGraph
 from ..records import LLMCall, RunInfo
+
+if TYPE_CHECKING:  # campaign.config imports run, which imports the stores
+    from ..campaign.models import CandidateDecision, DrawRecord
 
 
 class BlobStore(Protocol):
@@ -34,3 +37,18 @@ class RunIndex(Protocol):
     def record_plan(self, run_id: str, plan: ExecutionPlan) -> None: ...
     def plan_graph(self, run_id: str) -> PlanGraph: ...
     def run_info(self, run_id: str) -> RunInfo: ...
+
+
+class CampaignIndex(Protocol):
+    """Campaign bookkeeping beside the run index: draws, decisions, the runs they used, the result hash.
+
+    A separate protocol so in-memory run indexes need not implement it; `DuckDBRunIndex` does both.
+    See documentation/design/core.md, Artifact store and run index (campaign tables).
+    """
+
+    def start_campaign(self, campaign_id: str, config: Mapping[str, Any], snapshot_hash: str) -> None: ...
+    def record_campaign_run(self, campaign_id: str, run_id: str, batch: int, stage: str) -> None: ...
+    def record_draws(self, campaign_id: str, draws: Sequence["DrawRecord"]) -> None: ...
+    def record_decisions(self, campaign_id: str, decisions: Sequence["CandidateDecision"]) -> None: ...
+    def finish_campaign(self, campaign_id: str, status: str, result_hash: str | None) -> None: ...
+    def campaign_result_hash(self, campaign_id: str) -> str | None: ...
