@@ -1,10 +1,10 @@
 ---
 id: TASK-87
 title: Token-cheap unleash/converge as user-level skills with bundled scripts
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T02:09:09Z'
-updated_date: '2026-12-05T02:28:44Z'
+updated_date: '2026-12-05T08:34:25Z'
 labels:
   - tooling
 dependencies: []
@@ -111,19 +111,19 @@ Out of scope: changing review judgment (rounds, stubborn findings, escalation), 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 unleash_ops.py (ready, start, check, review-done, note) and converge_ops.py (discover, land, close) live in their skills' scripts/ dirs, share backlog_common.py, print compact output and exit 2 when a decision is needed
-- [ ] #2 land squashes, verifies the tree, rebases, runs checks only when the branch moved, fast-forwards, verifies the landed sha and removes the worktree without --force; a conflict aborts and exits 2
-- [ ] #3 Both skills live in ~/.claude/skills with no alpha-nodes specifics; repo settings come from .claude/backlog-ops.toml; the repo skill dirs are deleted
-- [ ] #4 No Haiku subagents remain; the coordinator no longer loads the orchestration guide; review reads source diffs and test names only; each SKILL.md is under about 60% of its old size
-- [ ] #5 Script tests use temp git repos and fake orca/BL executables, no network, and pass with uv run --with pytest
+- [x] #1 unleash_ops.py (ready, start, check, review-done, note) and converge_ops.py (discover, land, close) live in their skills' scripts/ dirs, share backlog_common.py, print compact output and exit 2 when a decision is needed
+- [x] #2 land squashes, verifies the tree, rebases, runs checks only when the branch moved, fast-forwards, verifies the landed sha and removes the worktree without --force; a conflict aborts and exits 2
+- [x] #3 Both skills live in ~/.claude/skills with no alpha-nodes specifics; repo settings come from .claude/backlog-ops.toml; the repo skill dirs are deleted
+- [x] #4 No Haiku subagents remain; the coordinator no longer loads the orchestration guide; review reads source diffs and test names only; each SKILL.md is under about 60% of its old size
+- [x] #5 Script tests use temp git repos and fake orca/BL executables, no network, and pass with uv run --with pytest
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Final Summary
@@ -136,4 +136,6 @@ Dry run on the real repo: `unleash_ops.py ready 78 86` gives both READY with dis
 Sizes: unleash SKILL.md 13278 to 6490 bytes (49%), converge SKILL.md 9162 to 4574 (50%), worker.md 3447 to 2561.
 Rulings: (a) Orca ids are found by prefix (run_, task_, ctx_) in the receipts, not by key name, since the run-create and task-create JSON shapes weren't observed live. The first real `start` is the test. (b) Task data is read from the task files' frontmatter (a small parser for the YAML subset backlog.md writes); BL is used only for writes. (c) In Files lists, parenthesised annotations are ignored, and a bare file name takes the directory of the previous path on its line (TASK-86's `test_universe.py`). (d) The worker spec template lives in SKILL.md and `start` fills it, with `{read_first}` and `{checks}` from the config. (e) `start` flags STALE BASE when a new worktree doesn't contain the base branch. (f) `land` removes worktrees with `--worktree path:<path>` rather than `name:`, because names can repeat across repos.
 Open points: `start`, `land` and `close` haven't run against real Orca/BL yet; the first real wave (/backlog-unleash 78 86) is the demo. ~/.claude/skills is not under version control.
+
+Landed 8f2cb41..8f2cb41 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
