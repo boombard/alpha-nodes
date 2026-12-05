@@ -3,10 +3,10 @@ id: TASK-85
 title: >-
   M7.7b Select listings by named region and listing country; fix region/country
   terminology
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-02T00:32:01Z'
-updated_date: '2026-12-02T01:37:56Z'
+updated_date: '2026-12-05T02:03:49Z'
 labels:
   - finance
 milestone: m-6
@@ -83,20 +83,20 @@ Out of scope: stratifying by region (strata stay `sector`); company-country-base
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 listings entity is an upper-case ISO country; YAHOO_REGION renamed YAHOO_SCREEN_COUNTRY; fixtures re-keyed
-- [ ] #2 ListingScreen selects by regions and/or countries minus exclude_countries; unknown names/codes raise
-- [ ] #3 Membership is by listing country (MIC); foreign lines in a country screen are excluded with a counted reason
-- [ ] #4 Uncovered countries appear as snapshot notes, not errors; PopulationSnapshot.notes is in the hash
-- [ ] #5 Member attrs carry listing_country, company_country, un_region, un_subregion; EXCHANGE_COUNTRY removed
-- [ ] #6 No code or doc uses 'region' to mean a country outside the yfinance adapter
+- [x] #1 listings entity is an upper-case ISO country; YAHOO_REGION renamed YAHOO_SCREEN_COUNTRY; fixtures re-keyed
+- [x] #2 ListingScreen selects by regions and/or countries minus exclude_countries; unknown names/codes raise
+- [x] #3 Membership is by listing country (MIC); foreign lines in a country screen are excluded with a counted reason
+- [x] #4 Uncovered countries appear as snapshot notes, not errors; PopulationSnapshot.notes is in the hash
+- [x] #5 Member attrs carry listing_country, company_country, un_region, un_subregion; EXCHANGE_COUNTRY removed
+- [x] #6 No code or doc uses 'region' to mean a country outside the yfinance adapter
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -112,4 +112,6 @@ Worker: ListingScreen selects by regions/countries minus exclude_countries (unio
 Review: 1 round, 3 findings, all resolved (provider.py docstrings; record_yfinance_fixtures.py takes upper-case countries; unknown-MIC reason 'unknown listing country (exchange <MIC>)'). provider.py and scripts/record_yfinance_fixtures.py are outside Files: coordinator authorised.
 Verdict: approve.
 Open points: (a) Ruling: 'not covered' signal invented without asking (the task said ask): fetch_screen returns an empty payload for an ISO country Yahoo cannot screen; a truly empty screen gets the same note. Coordinator accepted. (b) YFScreenPayload.region renamed to country: stored raw screen payloads need re-storing. (c) Real stores: re-store listings entities (upper case) and renormalise profiles (v4). (d) core.md is also edited by TASK-77 (separate hunks); converge resolves.
+
+Landed dcbd0ca..dcbd0ca on main (squashed; rebased cleanly onto TASK-77, 1520 tests passed).
 <!-- SECTION:FINAL_SUMMARY:END -->
