@@ -1,10 +1,10 @@
 ---
 id: TASK-80
 title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
-updated_date: '2026-12-05T08:50:04Z'
+updated_date: '2026-12-05T08:56:53Z'
 labels:
   - finance
 milestone: m-6
@@ -93,3 +93,23 @@ From TASK-76 (user ruling 2026-11-30): set the campaign's ReviewRule.reject_on_f
 
 Worker: dispatch ctx_50811976f785, worktree task-80
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: added build_campaign_registry (default registry plus listing_screen), runs/m7_universe.yaml (UK + Europe sector-balanced campaign with a brief and the finance reviewer), and test_m7_e2e.py (6 tests, replayed fixtures, FunctionModel, no network). Also pointed finance.md Universe campaign at the config. pytest 1558 passed; ruff and pyright clean. One commit, 057ddd6.
+
+Rounds: 1. Verdict: NO FINDINGS.
+
+Rulings accepted:
+- The tests replay a 5-member universe (4 GB listings plus ASML.AS and SAP.DE), giving 4 sectors. They don't exercise real screen volume.
+- The FunctionModel carries the priced name anthropic:claude-haiku-5-5 so the budget cap works.
+- A review rejection is recorded with rule "review" and brief_conflict in the reason.
+- The YAML uses yfinance for prices, profile and fx as well as listings and fundamentals (still no EDGAR).
+- The CLI shortfall test injects services via a factory in the test module.
+- The tests were written after the implementation, so there was no watched-fail run.
+
+Open points: the live demo has not been run. That is the M7 demo gate (>= 50 accepted, or an honest shortfall within budget). Command:
+(set -a; source .env; set +a; uv run lensgraph campaign runs/m7_universe.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph)
+First snapshot takes about 15-20 min.
+<!-- SECTION:FINAL_SUMMARY:END -->
