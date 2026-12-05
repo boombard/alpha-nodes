@@ -2,8 +2,9 @@
 
 Run once, commit the output, never import from tests:
     uv run python packages/alpha_nodes/scripts/record_yfinance_fixtures.py [--only NAME ...]
-`--screen COUNTRY ...` records the listings screen of those upper-case ISO alpha-2 countries
-instead (the only screen recorder; writes `screen/screen_<COUNTRY>.json`). Without `--only` only fixtures that do not exist yet are recorded; `--only` re-records exactly
+`--screen ENTITY ...` records the listings screen of those `listings` entities instead: upper-case
+ISO alpha-2 countries (`GB`) or `CC:MIC` venues (`DE:XETR`); the only screen recorder; writes
+`screen/screen_<CC>.json` or `screen/screen_<CC>_<MIC>.json`. Without `--only` only fixtures that do not exist yet are recorded; `--only` re-records exactly
 the named ones (file stems, e.g. `profile_BP.L`). Existing TASK-31 price/fx fixtures are
 therefore never re-recorded by accident. Payloads are written exactly as
 `payload_from_history` / `payload_from_ticker` capture them; never hand-edit.
@@ -126,16 +127,17 @@ def record_news(symbol: str, name: str) -> str | None:
     return doc.get("exception")
 
 
-def record_screen(country: str) -> None:
-    """Fetch every page of the equity screen for `country` (upper-case ISO alpha-2) and write `screen/screen_<country>.json`.
+def record_screen(entity: str) -> None:
+    """Fetch every page of the equity screen for a `listings` entity (`CC` or `CC:MIC`) and write `screen/screen_<CC>[_<MIC>].json`.
 
     Written as the `YFScreenPayload` JSON the provider stores; an error propagates (no partial file).
     """
     out = OUT / "screen"
     out.mkdir(parents=True, exist_ok=True)
-    payload = fetch_screen(country)
-    (out / f"screen_{country}.json").write_text(payload.model_dump_json())
-    print(f"screen_{country}: {payload.total} listings")
+    payload = fetch_screen(entity)
+    name = entity.replace(":", "_")
+    (out / f"screen_{name}.json").write_text(payload.model_dump_json())
+    print(f"screen_{name}: {payload.total} listings")
 
 
 def print_price_stats() -> None:
@@ -175,8 +177,8 @@ def main() -> None:
     parser.add_argument(
         "--screen",
         nargs="+",
-        metavar="COUNTRY",
-        help="record the full equity screen of these upper-case ISO alpha-2 countries (e.g. GB CH) and nothing else",
+        metavar="ENTITY",
+        help="record the full equity screen of these listings entities, a country or CC:MIC venue (e.g. GB CH DE:XETR), and nothing else",
     )
     args = parser.parse_args()
     yf.config.debug.hide_exceptions = False
@@ -185,8 +187,8 @@ def main() -> None:
     )  # fresh tz cache: unknown symbols behave as on a first run
     OUT.mkdir(parents=True, exist_ok=True)
     if args.screen:
-        for country in args.screen:
-            record_screen(country)
+        for entity in args.screen:
+            record_screen(entity)
         return
     wanted = targets()
     if args.only:

@@ -13,9 +13,11 @@ from alpha_nodes.providers.yfinance import provider as provider_mod
 from alpha_nodes.providers.yfinance import screen as screen_mod
 from alpha_nodes.providers.yfinance.provider import YFinanceProvider, symbol_mic
 from alpha_nodes.providers.yfinance.screen import (
+    YAHOO_SCREEN_EXCHANGE,
     YFScreenPayload,
     fetch_screen,
     normalise_listings,
+    parse_listings_entity,
 )
 from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError
 from lensgraph.sources import DuckDBSourceStore, FakeClock, NormalisedMeta, RawResponse, WorkItem
@@ -123,13 +125,13 @@ def test_screen_page_failure_is_error_not_partial(fake_screen: Any, tmp_path: Pa
 
 
 def test_screen_short_count_is_error(fake_screen: Any, tmp_path: Path) -> None:
-    fake_screen([[_quote("A.L"), _quote("B.L")], []], 4)  # Yahoo promised 4, served 2
+    fake_screen([[_quote("A.L"), _quote("B.L")], []], 40)  # Yahoo promised 40, served 2
     with pytest.raises(screen_mod.ScreenError):
         fetch_screen("GB", page_size=2)
     provider = YFinanceProvider(tmp_path, FakeClock(NOW))
-    fake_screen([[_quote("A.L"), _quote("B.L")], []], 4)
+    fake_screen([[_quote("A.L"), _quote("B.L")], []], 40)
     (outcome,) = provider.fetch(LISTINGS, [_item("GB")])
-    assert outcome.kind == "error" and "2" in outcome.message and "4" in outcome.message
+    assert outcome.kind == "error" and "2" in outcome.message and "40" in outcome.message
 
 
 def test_screen_empty_country_is_empty(replay: YFReplay, tmp_path: Path) -> None:
@@ -299,3 +301,130 @@ def test_us_otc_quote_rejected(code: str | None) -> None:
     row = normalise_listings(payload, symbol_mic).iloc[0]
     assert row["quality"] == "rejected" and row["exchange"] == ""
     assert list(row["quality_reasons"]) == [f"unknown_exchange:{code or 'missing'}"]
+
+
+# ---- venue-scoped entities and drift tolerance (TASK-88) -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("entity", "parsed"), [("DE", ("DE", None)), ("DE:XETR", ("DE", "XETR")), ("GB:XLON", ("GB", "XLON"))]
+)
+def test_parse_listings_entity(entity: str, parsed: tuple[str, str | None]) -> None:
+    assert parse_listings_entity(entity) == parsed
+
+
+@pytest.mark.parametrize("entity", ["de", "DE:", ":XETR", "DE:xetr", "DE:XETR:X", "ZZ:XETR", "DE:ZZZZ", "DE:XLON"])
+def test_parse_listings_entity_malformed_raises(entity: str) -> None:
+    with pytest.raises(ValueError, match="listings entity|unknown country|not a MIC|not in"):
+        parse_listings_entity(entity)
+
+
+def test_venue_query_adds_the_mapped_exchange_with_and(fake_screen: Any, monkeypatch: Any) -> None:
+    seen: list[Any] = []
+    fake = fake_screen([[_quote("A.DE")]], 1)
+    monkeypatch.setattr(
+        screen_mod.yf, "screen", lambda q, **kw: (seen.append(q.to_dict()), fake(q, **kw))[1]
+    )
+    payload = fetch_screen("DE:XETR")
+    assert seen[0]["operator"] == "AND"
+    flat = str(seen[0])
+    assert "'region', 'de'" in flat and f"'exchange', '{YAHOO_SCREEN_EXCHANGE['XETR'][0]}'" in flat
+    assert payload.country == "DE" and payload.mic == "XETR"
+
+
+def test_whole_country_query_has_no_exchange(fake_screen: Any, monkeypatch: Any) -> None:
+    seen: list[Any] = []
+    fake = fake_screen([[_quote("A.L")]], 1)
+    monkeypatch.setattr(
+        screen_mod.yf, "screen", lambda q, **kw: (seen.append(q.to_dict()), fake(q, **kw))[1]
+    )
+    fetch_screen("GB")
+    assert "exchange" not in str(seen[0])
+
+
+def test_unmapped_mic_is_empty_without_a_request(replay: YFReplay, tmp_path: Path) -> None:
+    provider = YFinanceProvider(tmp_path, FakeClock(NOW))
+    (outcome,) = provider.fetch(LISTINGS, [_item("DE:XFRA")])  # a real DE MIC the adapter does not map
+    assert outcome.kind == "empty" and replay.calls == []
+
+
+def test_ig_mics_are_all_mapped() -> None:
+    from alpha_nodes.brokers import brokers
+
+    unmapped = [
+        m for m in brokers()["ig_uk_share_dealing"].mics
+        if m not in YAHOO_SCREEN_EXCHANGE and m not in screen_mod.YAHOO_US_MICS
+    ]
+    assert unmapped == []
+
+
+def _paged(symbols: list[str], size: int) -> list[list[dict[str, Any]]]:
+    return [[_quote(s) for s in symbols[i : i + size]] for i in range(0, len(symbols), size)]
+
+
+def test_drift_within_tolerance_is_ok_and_recorded(fake_screen: Any) -> None:
+    symbols = [f"S{i:03}.L" for i in range(100)]
+    fake_screen(_paged(symbols, 50), 104)  # Yahoo's total moved by 4 during the walk
+    payload = fetch_screen("GB", page_size=50)
+    assert len(payload.quotes) == 100 and payload.total == 104 and payload.drift == 4
+
+
+def test_no_drift_is_recorded_as_zero(fake_screen: Any) -> None:
+    fake_screen(_paged([f"S{i}.L" for i in range(4)], 2), 4)
+    assert fetch_screen("GB", page_size=2).drift == 0
+
+
+def test_drift_beyond_tolerance_raises(fake_screen: Any) -> None:
+    fake_screen(_paged([f"S{i:03}.L" for i in range(100)], 50), 106)  # 6 > max(5, 0.5%)
+    with pytest.raises(screen_mod.ScreenError):
+        fetch_screen("GB", page_size=50)
+
+
+def test_tolerance_scales_with_total(fake_screen: Any) -> None:
+    assert screen_mod.drift_tolerance(100) == 5
+    assert screen_mod.drift_tolerance(10_000) == 50
+    symbols = [f"S{i:05}.L" for i in range(10_000)]
+    fake_screen(_paged(symbols, 250), 10_045)
+    assert fetch_screen("GB").drift == 45  # the TASK-80 pilot's drift now passes
+
+
+def test_early_empty_page_beyond_tolerance_raises(fake_screen: Any) -> None:
+    fake_screen([[_quote("A.L"), _quote("B.L")], []], 100)
+    with pytest.raises(screen_mod.ScreenError):
+        fetch_screen("GB", page_size=2)
+
+
+def test_early_empty_page_within_tolerance_ends_the_walk(fake_screen: Any) -> None:
+    fake_screen([[_quote("A.L"), _quote("B.L")], []], 4)  # total grew; the screen ran dry first
+    payload = fetch_screen("GB", page_size=2)
+    assert len(payload.quotes) == 2 and payload.drift == 2
+
+
+def test_duplicate_symbols_across_pages_kept_once(fake_screen: Any) -> None:
+    pages = [[_quote("A.L"), _quote("B.L")], [_quote("B.L"), _quote("C.L")], [_quote("D.L")]]
+    fake_screen(pages, 5)
+    payload = fetch_screen("GB", page_size=2)
+    assert [q["symbol"] for q in payload.quotes] == ["A.L", "B.L", "C.L", "D.L"]
+    assert payload.drift == 1
+
+
+def test_drift_reaches_the_attempt_message(fake_screen: Any, tmp_path: Path) -> None:
+    fake_screen(_paged([f"S{i}.L" for i in range(4)], 2), 6)
+    provider = YFinanceProvider(tmp_path, FakeClock(NOW))
+    (outcome,) = provider.fetch(LISTINGS, [_item("GB")])
+    assert outcome.kind == "ok" and outcome.message == screen_mod.drift_message(2)
+
+
+async def test_replay_de_xetr_fixture(replay: YFReplay, store: DuckDBSourceStore) -> None:
+    frame = (await store.get("listings", "DE:XETR", None)).frame
+    assert len(frame) > 0
+    assert set(frame.loc[frame["quality"] == "ok", "exchange"]) == {"XETR"}
+    assert len(replay.calls) >= 1
+
+
+def test_symbol_less_quotes_are_skipped_and_do_not_skew_drift(fake_screen: Any) -> None:
+    pages = [[_quote("A.L"), _quote(None)], [_quote(""), _quote("B.L")]]
+    fake_screen(pages, 4)
+    payload = fetch_screen("GB", page_size=2)
+    assert [q["symbol"] for q in payload.quotes] == ["A.L", "B.L"]
+    assert payload.drift == 2

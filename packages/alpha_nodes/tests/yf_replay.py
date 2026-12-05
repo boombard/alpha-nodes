@@ -27,6 +27,18 @@ FX_DERIVED_FROM = "EURUSD=X"
 """No SEK/NOK/PLN fx fixtures were recorded; those currencies replay the EUR payload, relabelled."""
 
 
+def _screen_entity(query: dict[str, Any]) -> str:
+    """The `listings` entity (`CC` or `CC:MIC`) a screen query asks for, read back from its Yahoo codes."""
+    from alpha_nodes.providers.yfinance.screen import YAHOO_SCREEN_EXCHANGE
+
+    if query["operator"] != "AND":
+        return str(query["operands"][1]).upper()
+    region, venue = query["operands"]
+    codes = {str(o["operands"][1]) for o in ([venue] if venue["operator"] == "EQ" else venue["operands"])}
+    (mic,) = (m for m, ex in YAHOO_SCREEN_EXCHANGE.items() if set(ex) == codes)
+    return f"{str(region['operands'][1]).upper()}:{mic}"
+
+
 class ReplayCall(BaseModel):
     """One yfinance access served by the replay."""
 
@@ -39,7 +51,7 @@ class YFReplay:
 
     Args:
         fixtures: directory of `prices_*`, `fx_*`, `profile_*`, `fundamentals_*` and `news_*` payload files;
-            its `screen/` subdirectory holds the `screen_<COUNTRY>.json` listings payloads (upper-case ISO alpha-2).
+            its `screen/` subdirectory holds the `screen_<COUNTRY>.json` (or `screen_<COUNTRY>_<MIC>.json`) listings payloads.
 
     Attributes:
         calls: every history/info access, in order; empty means the network was never needed.
@@ -56,7 +68,7 @@ class YFReplay:
 
     def _screen(self, country: str) -> YFScreenPayload | None:
         if country not in self.screens:
-            path = self.fixtures / "screen" / f"screen_{country}.json"
+            path = self.fixtures / "screen" / f"screen_{country.replace(':', '_')}.json"
             if not path.exists():
                 return None
             self.screens[country] = YFScreenPayload.model_validate_json(path.read_text())
@@ -64,9 +76,9 @@ class YFReplay:
 
     def screen(self, query: Any, *, offset: int, size: int, **_: Any) -> dict[str, Any]:
         """Stand-in for `yfinance.screen`: one page of the recorded country screen (empty if none)."""
-        yahoo_code = query.to_dict()["operands"][1]
-        self.calls.append(ReplayCall(symbol=yahoo_code, kind="screen"))
-        payload = self._screen(yahoo_code.upper())
+        entity = _screen_entity(query.to_dict())
+        self.calls.append(ReplayCall(symbol=entity, kind="screen"))
+        payload = self._screen(entity)
         if payload is None:
             return {"total": 0, "quotes": []}
         return {"total": payload.total, "quotes": payload.quotes[offset : offset + size]}

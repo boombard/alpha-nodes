@@ -181,8 +181,11 @@ OutcomeKind = Literal["ok", "empty", "error", "rate_limited", "unreachable"]
 
 
 class FetchOutcome(BaseModel):
-    """A provider's answer for one work item (see core.md, Source store, outcome classes)."""
+    """A provider's answer for one work item (see core.md, Source store, outcome classes).
 
+    A non-empty `message` on an `ok` outcome is a provider note that consumers may surface; it is
+    logged with the attempt and is not part of the normalised frame.
+    """
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
     item: WorkItem

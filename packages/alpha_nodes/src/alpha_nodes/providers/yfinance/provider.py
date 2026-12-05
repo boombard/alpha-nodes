@@ -59,6 +59,7 @@ from alpha_nodes.providers.yfinance.profile import (
 from alpha_nodes.providers.yfinance.screen import (
     LISTINGS_NORMALISER_VERSION,
     YFScreenPayload,
+    drift_message,
     fetch_screen,
     has_exchange_suffix,
     normalise_listings,
@@ -140,14 +141,18 @@ def _known_timezone(symbol: str) -> str | None:
 
 
 class YFinanceProvider:
-    """Provider for `prices`, `fx`, `profile`, `fundamentals`, `news` and `listings`; one yfinance call group per item.
+    """Provider for `prices`, `fx`, `profile`, `fundamentals`, `news` and `listings`.
+
+    One yfinance call group per item.
 
     Entities are Yahoo symbols for prices and profile (e.g. "BP.L") and currency codes for
     fx ("GBP"). Prices and fx fetch one `Ticker.history` and store a `YFHistoryPayload`;
     profile reads `Ticker.info` and `.isin` (about 3 requests, finance.md "Profile cost") and
-    stores a `YFProfilePayload`; listings takes an upper-case ISO alpha-2 country (the entity) and pages through that
-    country's whole equity screen (`YFScreenPayload`, finance.md "yfinance screen"); fundamentals reads the yearly statements plus two `.info`
-    facts (`YFStatementsPayload`); news reads `get_news` (`YFNewsPayload`). Payloads are stored verbatim and normalised by `normalise`.
+    stores a `YFProfilePayload`; listings takes an upper-case ISO alpha-2 country, or `CC:MIC`
+    for one venue (the entity), and pages through that country's (or venue's) whole equity
+    screen (`YFScreenPayload`, finance.md "yfinance screen"); fundamentals reads the yearly
+    statements plus two `.info` facts (`YFStatementsPayload`); news reads `get_news`
+    (`YFNewsPayload`). Payloads are stored verbatim and normalised by `normalise`.
 
     Args:
         cache_dir: where yfinance keeps its timezone, cookie and ISIN caches.
@@ -270,12 +275,13 @@ class YFinanceProvider:
         return FetchOutcome(item=item, kind="ok", payload=payload)
 
     def _fetch_listings(self, item: WorkItem) -> FetchOutcome:
-        """The whole equity screen of one country, all pages or an `error`; never a partial `ok`.
+        """The whole equity screen of one country or venue, all pages or an `error`; never a partial `ok`.
 
-        The entity is an upper-case ISO country. A known country Yahoo cannot screen, or a screen
-        with no quotes, is `empty`, which the population reports as "listings not covered". A code
-        that is not an upper-case ISO country is an `error` naming it (a bad request, retried but
-        never cached).
+        The entity is an upper-case ISO country, or `CC:MIC` for one venue of it. A known country
+        or an unmapped MIC Yahoo cannot screen, or a screen with no quotes, is `empty`, which the
+        population reports as "listings not covered". A malformed entity is an `error` naming it (a
+        bad request, retried but never cached). A screen whose count drifted within tolerance is
+        `ok` and its message carries the drift (`drift_message`), which lands in the attempt log.
         """
         try:
             payload = fetch_screen(item.entity)
@@ -283,7 +289,8 @@ class YFinanceProvider:
             return _classify(item, exc, known_tz=True)
         if not payload.quotes:
             return FetchOutcome(item=item, kind="empty", message=f"no listings for {item.entity!r}")
-        return FetchOutcome(item=item, kind="ok", payload=payload)
+        message = drift_message(payload.drift) if payload.drift else ""
+        return FetchOutcome(item=item, kind="ok", payload=payload, message=message)
 
     def _fetch_news(self, item: WorkItem) -> FetchOutcome:
         """`Ticker.get_news(count=20)`; no items is `ok` with an empty payload (a quiet week)."""

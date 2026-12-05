@@ -30,7 +30,7 @@ Every downstream node relies on that schema and never on provider-specific colum
 | `fundamentals` | none (snapshot, keyed by period and filing) | annual income/balance/cash-flow line items with `period_end`, `filed_at` where available (M6: annual only; see Fundamentals below) |
 | `news` | none (snapshot, keyed by item id) | id, published_at, headline, source, url, summary. Providers may only serve recent items; stored items accumulate across fetches |
 | `filings_text` | filing date | e.g. 10-K "Business" + "Risk factors" sections (US). **Deferred** (M6 plan): US-only and fragile HTML section extraction; the profile business summary covers every country |
-| `listings` | none (snapshot, keyed by symbol; entity = ISO 3166 alpha-2 country, upper case, e.g. `GB`) | the full equity screen of one country, the population a campaign draws from: symbol, name, exchange (MIC), currency **as quoted** (may be a minor unit such as `GBp`), price, market cap, 3-month average volume. No sector or country column: sector comes from `profile` (see yfinance screen). TTL 7 days |
+| `listings` | none (snapshot, keyed by symbol; entity = ISO 3166 alpha-2 country, upper case, e.g. `GB`, or `CC:MIC` for one venue of it, e.g. `DE:XETR`) | the full equity screen of one country or venue, the population a campaign draws from: symbol, name, exchange (MIC), currency **as quoted** (may be a minor unit such as `GBp`), price, market cap, 3-month average volume. No sector or country column: sector comes from `profile` (see yfinance screen). TTL 7 days |
 | `fx` | date | daily FX rates to USD, for comparable absolute thresholds |
 
 LLM for AI lenses: the `dev` model profile by default (Claude Haiku 5.5, low effort), with
@@ -47,7 +47,8 @@ Technology, Materials, Real Estate, Utilities). `ProfileSchema.sector` is checke
 Defensive" -> "Consumer Staples"). A name the dict lacks becomes null and the row `suspect`
 with reason `unmapped_sector:<raw>`; it is never guessed. The sector is a stratum key, so quotas,
 strata and `exclude_sectors` never change when a paid feed replaces yfinance. Countries follow the
-same rule: the `listings` entity is an ISO 3166 alpha-2 country code (upper case), and the
+same rule: the `listings` entity is an ISO 3166 alpha-2 country code (upper case), optionally
+with an ISO 10383 MIC (`CC:MIC`, e.g. `DE:XETR`: one venue of that country), and the
 adapter translates it to whatever the provider's screen needs. `ProfileSchema.country` follows the
 same rule: an upper-case ISO 3166 alpha-2 code, mapped by the adapter (yfinance: `YAHOO_COUNTRIES`;
 a name the dict lacks becomes null and the row `suspect` with reason `unmapped_country:<raw>`).
@@ -83,6 +84,12 @@ segments XNGS, XNMS, XNCM count as XNAS); any other is excluded with the counted
 are fetched. Tradability is deliberately **not** tracked stock by stock: a listing on an allowed
 exchange counts as tradable. MICs in the file are validated against the MIC table at load; an
 unknown broker name raises at validation.
+
+**A broker list must name every venue segment it wants fetched.** `listing_entities` requests
+exactly the listed MICs, one `listings` entity each; a list naming only XNYS fetches only
+`US:XNYS`, not its segment XASE. The operating-MIC match above is only the backstop on fetched rows,
+never a way to widen the fetch (it would add dozens of segment MICs that the provider mostly
+cannot screen). `ig_uk_share_dealing` already names XNYS, XASE and XNAS explicitly.
 
 **`ig_uk_share_dealing`** (IG UK share dealing; the IG public API does not support share dealing,
 "Stockbroking not supported for Public API users", so the list is the platform's share-dealing
@@ -145,29 +152,45 @@ again; renormalising is not enough.
 
 ### yfinance screen (listings)
 
-`listings` is one full, paginated equity screen per country (`yfinance.screen` with an
-`EquityQuery("eq", ["region", <yahoo screen code>])`; "region" is Yahoo's word, used only here), stored as a `YFScreenPayload` through the source
-store, so a population snapshot is replayable offline and not refetched inside its 7-day TTL. Code:
-`providers/yfinance/screen.py`; fixtures: `tests/fixtures/yfinance/screen/` (GB, CH).
+`listings` is one full, paginated equity screen per country, or per venue of a country
+(`yfinance.screen` with an `EquityQuery("eq", ["region", <yahoo screen code>])`, and for a venue
+`and` an `eq`/`is-in` on `exchange`; "region" and "exchange" are Yahoo's words, used only here),
+stored as a `YFScreenPayload` through the source store, so a population snapshot is replayable
+offline and not refetched inside its 7-day TTL. Code:
+`providers/yfinance/screen.py`; fixtures: `tests/fixtures/yfinance/screen/` (GB, CH, DE:XETR).
 
-- **Country.** The `listings` entity is an upper-case ISO 3166 alpha-2 code (lower case is an
-  `error`). `YAHOO_SCREEN_COUNTRY` maps it to the code Yahoo's screen filter takes (identical for
-  every country Yahoo lists, but explicit). A real country Yahoo does not list is `empty` (no
-  request is made), which the population reports as a `listings not covered: <CC>` note; a
-  malformed code is an `error` naming it.
+- **Country and venue.** The `listings` entity is an upper-case ISO 3166 alpha-2 code, or `CC:MIC`
+  (an ISO 10383 MIC that belongs to that country; `parse_listings_entity`); lower case or any other
+  malformed entity is an `error` naming it. `YAHOO_SCREEN_COUNTRY` maps the country to the code
+  Yahoo's screen filter takes (identical for every country Yahoo lists, but explicit).
+  `YAHOO_SCREEN_EXCHANGE` (in `screen.py`, next to the suffix and US exchange tables) maps a MIC to
+  the Yahoo `exchange` code(s) the screen takes (XLON LSE, XETR GER, XAMS AMS, XWBO VIE, US MICs the
+  inverse of `YAHOO_US_EXCHANGE_MIC`, and the other `SUFFIX_MIC` venues); the screen is the country
+  filter `and` the exchange. A real country Yahoo does not list, or a MIC with no mapping, is
+  `empty` (no request is made), which the population reports as a `listings not covered: <entity>`
+  note.
 - **Pages.** `size=250` (Yahoo's maximum; `yf.screen` refuses more), `sortField="ticker"` ascending
   so offsets stay stable across the walk. Pages are requested until the offset reaches the reported
   `total`.
+- **Tolerant count.** Yahoo's `total` moves while a long walk runs (the TASK-80 pilot on whole-country `DE`,
+  about 77k quotes, saw it move by 45 and failed an exact check). Symbols are de-duplicated across pages; the gap
+  between the symbols collected and the last `total` is the payload's `drift`, accepted up to
+  `max(5, 0.5% of total)` (`drift_tolerance`). A non-zero drift is an `ok` outcome whose message
+  (`count drift <n>`) is in the attempt log, and the population turns it into a snapshot note.
+  An empty page ends the walk, even an early one: if the gap is then within the tolerance the screen
+  is `ok` with that drift (a deliberate choice, since the total can move while the screen runs dry),
+  and beyond it `ScreenError`. Symbol-less quotes are skipped before the de-duplication, so they
+  never count as collected.
 - **All or nothing.** A page that fails makes the whole item an error (classified like any
-  yfinance call: rate limit, unreachable, else retryable `error`); pages that do not add up to
-  `total` are an `error` too (`ScreenError`). Neither is ever cached or stored as a partial `ok`. A
-  country with no quotes is `empty`.
+  yfinance call: rate limit, unreachable, else retryable `error`); a gap beyond the tolerance is an
+  `error` too (`ScreenError`). Neither is ever cached or stored as a partial `ok`. A
+  country or venue with no quotes is `empty`.
 - **Normalisation.** Quotes without a symbol are dropped; a repeated symbol keeps its first
   occurrence. The exchange is the MIC of the symbol's Yahoo suffix (`symbol_mic`). A suffix we do not
   map (Cboe `.XC`, Aquis `.AQ`, LSE International `.IL`) makes the row `rejected`
   (`unknown_exchange_suffix:<suffix>`, empty exchange): stored, counted by `stats`, hidden from the
   default read. Missing or non-positive price, market cap and volume are null, never 0. Currency stays
-  as quoted, and `market_cap` is converted into that unit: Yahoo's `marketCap` is in the major unit even
+  as quoted (`listings` v4 adds `mic` and `drift` to the payload; rows are unchanged), and `market_cap` is converted into that unit: Yahoo's `marketCap` is in the major unit even
   for a GBp quote, so the adapter multiplies it by the minor-unit divisor (`listings` v2); the population converts (M7.7).
 - **Not here.** Exact filtering (USD market cap, sector, de-duplication of cross-listings) is the
   population's job. Listings carry no sector: Yahoo's screen quotes have none, so sector comes from
@@ -195,6 +218,20 @@ of this task):
 - **Floor decision: none.** A full country is 3 to 24 requests, so the fetch has no server-side floor
   and no `WorkItem` param; a floor in local currency would be wrong across currencies anyway. If a
   country ever needs one, it must be a `WorkItem` param (part of the cache key).
+- **Venue screens (live 2026-12-05, TASK-88).** One run of the venue-scoped screen for each MIC
+  `ig_uk_share_dealing` offers in GB, DE, NL and AT, all with drift 0: `GB:XLON` 3,475 quotes (14
+  pages, 8 s), `DE:XETR` 2,381 (10 pages, 7 s; recorded as the fixture: 2,344 EUR, 36 USD, 1 CHF;
+  1,237 have no market cap, 899 are at or above 300m), `NL:XAMS` 377 (2 pages, 1 s), `AT:XWBO` 7,995
+  (32 pages, 17 s: Vienna lists many foreign lines under the Austrian region). Whole-country `DE`
+  (about 77k quotes, mostly Frankfurt and Stuttgart lines) took about 10 minutes. The Yahoo exchange
+  codes accepted per region are in yfinance's `EQUITY_SCREENER_EQ_MAP["exchange"]`: `LSE`, `GER`,
+  `AMS`, `VIE` for these four.
+- **Size floor decision (TASK-88): none.** `GB:XLON`, `DE:XETR` and `AT:XWBO` exceed 10 pages, but
+  the longest venue screen took 17 s, so there is nothing to save. A server-side `intradaymarketcap`
+  floor would also drop quotes with no market cap from the snapshot (their `no market cap`
+  exclusions would vanish from the counts), and the adapter does not know `min_mcap_usd`, so no
+  fixed bound can promise never to drop a listing the exact USD filter would keep. Revisit only
+  with a `WorkItem` param.
 
 ### yfinance fetching and throttling
 
@@ -791,13 +828,26 @@ Snapshot steps:
    (upper-case ISO codes; unknown raise) are unioned, resolved to countries, minus
    `exclude_countries`, sorted (`ListingScreen.selected_countries()`); at least one of
    `regions`/`countries` is required. The full listings of each selected country are read
-   (paginated by the provider), not the top-N by volume. A country the provider cannot screen is
-   not an error: the snapshot carries the note `listings not covered: <CC>` (`PopulationSnapshot.notes`,
-   part of the hash). A real fetch error still propagates. **Membership is by listing country:**
+   (paginated by the provider), not the top-N by volume; with a `broker`, the entities read are
+   the venues it offers (step 1b). A country or venue the provider cannot screen is
+   not an error: the snapshot carries the note `listings not covered: <entity>` (`CC` or `CC:MIC`; `PopulationSnapshot.notes`,
+   part of the hash). A screen whose count drifted while it was fetched (within tolerance, see yfinance screen)
+   adds `listings fetch note: <entity>: count drift <n>`; the population reads it from the
+   provider's message on the latest `ok` fetch attempt. The drift is not in the normalised frame,
+   so this note depends on the attempt log (a non-empty `ok` message is a provider note any
+   consumer may surface). A real fetch error still propagates. **Membership is by listing country:**
    a listing whose exchange country (`mic_country`) is not selected is excluded
    (`listing country <CC> not selected`), which removes foreign lines from a country's screen.
-1b. **Broker (optional).** With `broker` set, a listing on an exchange the broker does not offer is
-   excluded (`exchange not offered by <broker>: <MIC>`); see Brokers.
+1b. **Broker (optional).** With `broker` set, the population requests one `listings` entity per MIC
+   the broker lists in each selected country (`CC:MIC`, `ListingScreen.listing_entities`; the list
+   must name every venue segment it wants fetched, see Brokers), and the
+   whole country (`CC`) only when there is no broker or it allows no MIC there. So only venues a
+   campaign can draw from are fetched (whole-country `DE` is about 77k quotes and 10 minutes;
+   `DE:XETR` is 2.4k and 7 s), and the exclusions for broker-excluded venues no longer appear in the
+   snapshot (those venues are not fetched). The exact check stays as a backstop: a fetched listing
+   on an exchange the broker does not offer is
+   excluded (`exchange not offered by <broker>: <MIC>`); see Brokers. The population still
+   holds every listing that passes the filters, so it is as complete and reproducible as before.
 2. **USD filters.** Market cap and liquidity are converted with the latest stored `fx` rate on or
    before the snapshot date (one fx fetch per currency; pence quotes via `units.py`).
    `min_mcap_usd` filters market cap; `min_adv_usd` filters the 3-month average daily traded value,

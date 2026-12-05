@@ -19,7 +19,13 @@ from lensgraph.types import CandidateRef
 from pydantic import Field, field_validator, model_validator
 
 from alpha_nodes.brokers import broker_allows, brokers
-from alpha_nodes.geography import countries, is_country, mic_country, regions, resolve_region
+from alpha_nodes.geography import (
+    countries,
+    is_country,
+    mic_country,
+    regions,
+    resolve_region,
+)
 from alpha_nodes.sectors import SECTORS
 from alpha_nodes.units import to_major
 
@@ -101,8 +107,11 @@ class ListingScreen(Population):
         min_adv_usd: minimum 3-month average daily traded value in USD
             (`avg_volume_3m * price`, converted like the market cap).
         exclude_sectors: canonical `SECTORS` names to leave out.
-        broker: name from `alpha_nodes.brokers.brokers()`; listings on exchanges the broker does not
-            offer are excluded (`exchange not offered by <broker>: <MIC>`) before profiles are fetched.
+        broker: name from `alpha_nodes.brokers.brokers()`; only the venues it offers are fetched
+            (one `listings` entity `CC:MIC` per allowed MIC in each selected country, `listing_entities`),
+            and a listing on an exchange it does not offer is still excluded
+            (`exchange not offered by <broker>: <MIC>`) before profiles are fetched. Exclusion counts for the
+            venues that are not fetched do not appear.
     """
 
     name: ClassVar[str] = "listing_screen"
@@ -161,11 +170,26 @@ class ListingScreen(Population):
                 )
         return sectors
 
+    def listing_entities(self, country: str) -> list[str]:
+        """The `listings` entities to fetch for one selected country, sorted.
+
+        Without a broker, or when the broker offers no venue in `country`, the whole country (`CC`).
+        Otherwise one `CC:MIC` per MIC the broker lists literally in that country, so only listings a
+        campaign can draw from are fetched (finance.md, Universe campaign). A broker list must name
+        every venue segment it wants fetched; the operating-MIC match in `broker_allows` is only the
+        backstop on fetched rows.
+        """
+        if self.broker is None:
+            return [country]
+        mics = sorted(m for m in brokers()[self.broker].mics if mic_country(m) == country)
+        return [f"{country}:{mic}" for mic in mics] or [country]
+
     async def snapshot(self, services: Mapping[str, Any]) -> PopulationSnapshot:
         """Screen, filter in USD, attach profile sector and countries, de-duplicate; sorted by symbol.
 
-        A selected country whose listings the provider cannot serve (an empty result) adds the
-        note `listings not covered: <CC>`; a listing whose exchange country is not selected is
+        A selected country (or broker venue, `CC:MIC`) whose listings the provider cannot serve (an
+        empty result) adds the note `listings not covered: <entity>`; a screen whose count drifted
+        while it was fetched adds `listings fetch note: <entity>: <provider message>`; a listing whose exchange country is not selected is
         excluded (`listing country <CC> not selected`, or `unknown listing country (exchange <MIC>)`).
 
         Uses the latest stored fx rate on or before today on the store's clock
@@ -174,7 +198,7 @@ class ListingScreen(Population):
         store = services["sources"]
         today = store.clock.now().date()
         selected = set(self.selected_countries())
-        listings, uncovered = await self._load_listings(store, sorted(selected))
+        listings, uncovered, fetch_notes = await self._load_listings(store, sorted(selected))
         excluded: list[Exclusion] = []
         in_selection = listings["listing_country"].isin(sorted(selected))
         for row in listings.loc[~in_selection].to_dict("records"):
@@ -244,26 +268,31 @@ class ListingScreen(Population):
         return PopulationSnapshot(
             members=members,
             excluded=sorted(excluded, key=lambda e: (e.id, e.reason)),
-            notes=[f"listings not covered: {cc}" for cc in uncovered],
+            notes=[f"listings not covered: {entity}" for entity in uncovered] + fetch_notes,
         )
 
     async def _load_listings(
         self, store: Any, selected: list[str]
-    ) -> tuple[pd.DataFrame, list[str]]:
-        """The selected countries' listings in one frame, and the countries the provider did not cover.
+    ) -> tuple[pd.DataFrame, list[str], list[str]]:
+        """The selected countries' listings in one frame, the entities the provider did not cover, and fetch notes.
 
-        First occurrence of a symbol wins. Adds `listing_country` (from the exchange MIC; None
-        when unknown), `major` and `divisor`. A country whose listings come back empty is
-        reported as uncovered; a `SourceUnavailable` from the store still propagates.
+        Fetches `listing_entities(country)` for each country. First occurrence of a symbol wins.
+        Adds `listing_country` (from the exchange MIC; None when unknown), `major` and `divisor`.
+        An entity whose listings come back empty is reported as uncovered; a non-empty message on
+        the entity's latest `ok` fetch attempt (the provider's drift record) becomes a note; a
+        `SourceUnavailable` from the store still propagates.
         """
         columns = ["symbol", "name", "exchange", "currency", "price", "market_cap", "avg_volume_3m"]
-        frames, uncovered = [], []
-        for country in selected:
-            frame = (await store.get("listings", country)).frame
+        frames, uncovered, notes = [], [], []
+        for entity in (e for country in selected for e in self.listing_entities(country)):
+            frame = (await store.get("listings", entity)).frame
             if frame.empty:
-                uncovered.append(country)
-            else:
-                frames.append(frame[columns])
+                uncovered.append(entity)
+                continue
+            frames.append(frame[columns])
+            message = _latest_ok_message(store, entity)
+            if message:
+                notes.append(f"listings fetch note: {entity}: {message}")
         frame = (
             pd.concat(frames, ignore_index=True).drop_duplicates("symbol")
             if frames
@@ -279,7 +308,7 @@ class ListingScreen(Population):
             divisors.append(divisor)
         listing_country = [mic_country(str(mic)) for mic in frame["exchange"]]
         frame = frame.assign(major=majors, divisor=divisors, listing_country=listing_country)
-        return frame, uncovered
+        return frame, uncovered, notes
 
     def _usd_check(
         self, row: Mapping[str, Any], rates: Mapping[str, float]
@@ -299,6 +328,18 @@ class ListingScreen(Population):
         if adv < self.min_adv_usd:
             return "below min_adv_usd", mcap, adv
         return None, mcap, adv
+
+
+def _latest_ok_message(store: Any, entity: str) -> str:
+    """Message of the latest `ok` listings fetch attempt for `entity` ("" when none or silent).
+
+    Non-ok attempts and earlier `ok` ones are ignored. The provider's drift record is not in the
+    normalised frame, so the population's drift note depends on the attempt log.
+    """
+    for attempt in reversed(store.attempts("listings", entity)):
+        if attempt.kind == "ok":
+            return attempt.message
+    return ""
 
 
 async def _fx_rates(store: Any, currencies: set[str], today: Any) -> dict[str, float]:

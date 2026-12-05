@@ -78,11 +78,13 @@ class ProfileSchema(pa.DataFrameModel):
 
 
 class ListingSchema(pa.DataFrameModel):
-    """One listed line in a country's equity screen: the population a campaign draws candidates from.
+    """One listed line in a country's or venue's equity screen: the population a campaign draws candidates from.
 
     Provider-neutral (a paid feed can replace yfinance); the entity is an ISO 3166 alpha-2
-    country code, upper case (e.g. "GB"). `price` and `market_cap` are both in the unit of the listing's
-    `currency`, which may be a minor unit such as GBp (the adapter converts a provider's own convention); the population converts and filters exactly
+    country code, upper case (e.g. "GB"), or `CC:MIC` for one venue of that country
+    (e.g. "DE:XETR"). `price` and `market_cap` are both in the unit of the listing's
+    `currency`, which may be a minor unit such as GBp (the adapter converts a provider's own
+    convention); the population converts and filters exactly
     (documentation/design/finance.md, Datasets and yfinance screen).
     """
 
@@ -207,7 +209,7 @@ LISTINGS = Dataset(
     axis="none",
     ttl=_WEEK,
     empty_ttl=_WEEK,
-)  # entity = ISO 3166 alpha-2 country code, upper case, e.g. "GB"
+)  # entity = ISO 3166 alpha-2 country, upper case, e.g. "GB", or CC:MIC for one venue, e.g. "DE:XETR"
 
 DATASETS: dict[str, Dataset] = {
     d.name: d for d in (PRICES, PROFILE, FX, FUNDAMENTALS, NEWS, LISTINGS)

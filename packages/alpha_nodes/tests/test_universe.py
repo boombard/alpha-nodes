@@ -1,8 +1,9 @@
 """`listing_screen` population and the home-listing de-dup (documentation/design/finance.md, Universe campaign)."""
 
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pandas as pd
@@ -11,7 +12,7 @@ from alpha_nodes.datasets import FX, LISTINGS, PROFILE
 from alpha_nodes.providers.yfinance.profile import YFProfilePayload
 from alpha_nodes.providers.yfinance.provider import YFinanceProvider
 from alpha_nodes.providers.yfinance.screen import YFScreenPayload
-from alpha_nodes.universe import ListingScreen, dedupe_listings
+from alpha_nodes.universe import ListingScreen, _latest_ok_message, dedupe_listings
 from lensgraph.sources import DuckDBSourceStore, FakeClock, RawResponse, WorkItem
 from lensgraph.sources.models import (
     Dataset,
@@ -147,6 +148,7 @@ class FakeFeed:
         fx: dict[str, float],
     ) -> None:  # fmt: skip
         self.listings, self.profiles, self.fx = listings, profiles, fx
+        self.messages: dict[str, str] = {}  # entity -> message on its `ok` listings outcome
         self.fetched: list[tuple[str, str]] = []
 
     def normaliser_version(self, dataset: str) -> str:
@@ -174,7 +176,11 @@ class FakeFeed:
             else:
                 out.append(FetchOutcome(item=item, kind="empty"))
                 continue
-            out.append(FetchOutcome(item=item, kind="ok", payload=payload))
+            out.append(
+                FetchOutcome(
+                    item=item, kind="ok", payload=payload, message=self.messages.get(item.entity, "")
+                )
+            )
         return out
 
     def normalise(self, dataset: Dataset, raw: RawResponse, payload: Any) -> pd.DataFrame:
@@ -430,11 +436,8 @@ async def test_replay_gb_large_caps_have_realistic_usd_magnitude(
 
 async def test_listing_screen_broker_excludes_with_reason(feed_store) -> None:
     store, feed = feed_store
-    feed.listings["GB"] = [
-        _quote("BP.L"),
-        _quote("ODD.L", exchange="XLON"),
-        _quote("X.L", exchange="XLIS"),
-    ]
+    feed.listings["GB:XLON"] = [_quote("BP.L"), _quote("ODD.L", exchange="XLON")]
+    feed.listings["PT"] = [_quote("X.L", exchange="XLIS")]  # the broker offers no venue in PT
     feed.profiles.update({"BP.L": {}, "ODD.L": {}, "X.L": {}})
     snap = await _run(store, countries=["GB", "PT"], broker="ig_uk_share_dealing")
     assert sorted(m.id for m in snap.members) == ["BP.L", "ODD.L"]
@@ -450,7 +453,101 @@ def test_listing_screen_unknown_broker_raises() -> None:
 
 async def test_broker_filter_before_profiles(feed_store) -> None:
     store, feed = feed_store
-    feed.listings["GB"] = [_quote("BP.L"), _quote("X.L", exchange="XLIS")]
+    feed.listings["GB:XLON"] = [_quote("BP.L"), _quote("X.L", exchange="XLIS")]
     feed.profiles.update({"BP.L": {}, "X.L": {}})
     await _run(store, countries=["GB", "PT"], broker="ig_uk_share_dealing")
     assert [e for d, e in feed.fetched if d == "profile"] == ["BP.L"]
+
+
+# ---- venue-scoped listings (TASK-88) -----------------------------------------------------------
+
+
+def test_listing_entities_without_broker_is_the_whole_country() -> None:
+    assert _screen().listing_entities("GB") == ["GB"]
+
+
+def test_listing_entities_with_broker_is_one_per_allowed_mic() -> None:
+    screen = _screen(broker="ig_uk_share_dealing")
+    assert screen.listing_entities("GB") == ["GB:XLON"]
+    assert screen.listing_entities("DE") == ["DE:XETR"]
+    assert screen.listing_entities("US") == ["US:XASE", "US:XNAS", "US:XNYS"]
+
+
+def test_listing_entities_request_only_the_mics_the_broker_lists(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A broker listing only XNYS gets only US:XNYS: segments such as XASE must be named to be fetched."""
+    from alpha_nodes import universe
+    from alpha_nodes.brokers import Broker
+
+    nyse_only = Broker(name="x", description="x", checked=date(2026, 12, 5), mics=["XNYS"])
+    monkeypatch.setattr(universe, "brokers", lambda: {"nyse_only": nyse_only})
+    entities = ListingScreen.model_construct(broker="nyse_only").listing_entities("US")
+    assert entities == ["US:XNYS"]
+
+
+def test_listing_entities_falls_back_to_country_when_broker_offers_none() -> None:
+    assert _screen(broker="ig_uk_share_dealing").listing_entities("PT") == ["PT"]
+
+
+async def test_broker_snapshot_requests_only_venue_entities(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings.update({"GB:XLON": [_quote("BP.L")], "DE:XETR": [_quote("SAP.DE", exchange="XETR", currency="EUR")]})
+    feed.profiles.update({"BP.L": {}, "SAP.DE": {"exchange": "XETR"}})
+    snap = await _run(store, countries=["GB", "DE"], broker="ig_uk_share_dealing")
+    assert [m.id for m in snap.members] == ["BP.L", "SAP.DE"]
+    assert sorted(e for d, e in feed.fetched if d == "listings") == ["DE:XETR", "GB:XLON"]
+
+
+async def test_no_broker_requests_the_whole_country(feed_store) -> None:
+    store, feed = feed_store
+    await _run(store)
+    assert [e for d, e in feed.fetched if d == "listings"] == ["GB"]
+
+
+async def test_uncovered_venue_is_a_note_naming_the_entity(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["GB:XLON"] = [_quote("BP.L")]
+    feed.profiles["BP.L"] = {}
+    snap = await _run(store, countries=["GB", "DE"], broker="ig_uk_share_dealing")
+    assert snap.notes == ["listings not covered: DE:XETR"]
+
+
+async def test_fetch_drift_is_a_snapshot_note(feed_store) -> None:
+    store, feed = feed_store
+    feed.messages["GB"] = "count drift 3"
+    snap = await _run(store)
+    assert snap.notes == ["listings fetch note: GB: count drift 3"]
+    assert snap.snapshot_hash() != (await _run(store, countries=["GB", "FR"])).snapshot_hash()
+
+
+async def test_no_drift_no_note(feed_store) -> None:
+    store, _ = feed_store
+    assert (await _run(store)).notes == []
+
+
+# ---- the ok-outcome message contract -----------------------------------------------------------
+
+
+class _Attempts:
+    """A store stand-in whose attempt log is a fixed list of (kind, message)."""
+
+    def __init__(self, *attempts: tuple[str, str]) -> None:
+        self._attempts = [SimpleNamespace(kind=k, message=m) for k, m in attempts]
+
+    def attempts(self, dataset: str, entity: str) -> list[Any]:
+        return self._attempts
+
+
+def test_latest_ok_message_ignores_a_later_error() -> None:
+    store = _Attempts(("ok", "count drift 3"), ("error", "boom"))
+    assert _latest_ok_message(store, "GB") == "count drift 3"
+
+
+def test_latest_ok_message_ignores_earlier_ok_attempts() -> None:
+    store = _Attempts(("ok", "count drift 3"), ("ok", ""))
+    assert _latest_ok_message(store, "GB") == ""
+
+
+def test_latest_ok_message_without_attempts_is_silent() -> None:
+    assert _latest_ok_message(_Attempts(("error", "boom")), "GB") == ""
