@@ -3,9 +3,10 @@ id: TASK-91
 title: >-
   M7.7h quality_value calibration B: data notes, framework thin_history,
   not-applicable abstain
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T13:41:29Z'
+updated_date: '2026-12-05T13:45:21Z'
 labels:
   - finance
 milestone: m-6
@@ -65,3 +66,9 @@ Out of scope: template wording (TASK-92), valuation inputs (TASK-90).
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_e6f224ade9ac, worktree task-91
+<!-- SECTION:NOTES:END -->

@@ -3,9 +3,10 @@ id: TASK-90
 title: >-
   M7.7g quality_value calibration A: value range, owner earnings and stale
   periods
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T13:41:10Z'
+updated_date: '2026-12-05T13:45:20Z'
 labels:
   - finance
 milestone: m-6
@@ -64,3 +65,9 @@ Out of scope: prompts and templates (TASK-92), lens guard-rails (TASK-91).
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_a9965c4539e6, worktree task-90
+<!-- SECTION:NOTES:END -->
