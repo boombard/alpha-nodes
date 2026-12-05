@@ -1,7 +1,7 @@
 ---
 id: TASK-80
 title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
-status: To Do
+status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
 updated_date: '2026-12-05T10:56:27Z'
@@ -106,19 +106,9 @@ round 3 reviewed: 0 findings sent
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: added build_campaign_registry (default registry plus listing_screen), runs/m7_universe.yaml (UK + Europe sector-balanced campaign with a brief and the finance reviewer), and test_m7_e2e.py (6 tests, replayed fixtures, FunctionModel, no network). Also pointed finance.md Universe campaign at the config. pytest 1558 passed; ruff and pyright clean. One commit, 057ddd6.
+Worker summary: build_campaign_registry adds listing_screen and runs/m7_universe.yaml (pilot values; full-run values in its header comment) loads and validates. The replayed e2e covers per-stratum stats, a review rejection and an honest shortfall, and a rerun makes no fetches with cache-hit lenses. Resumed after TASK-88: the coordinator rebased onto main, and the worker moved the e2e replay to venue-scoped entities (GB:XLON, NL:XAMS, DE:XETR; AT:XWBO has no fixture and reads as not covered). One live pilot ran: campaign-fdcafd57345e (snapshot e086503e0bbf, dev/Haiku, about 10 min). Venue screens had no drift (XLON 3,472, XETR 2,381, XAMS 377, XWBO 7,994 quotes); the snapshot had 607 members. It stopped on budget_cost at 0.10 USD with 0 accepted of 40 evaluated: 9 rejected at the price gate, and all 31 that reached acceptance failed evidence_floor (best direction 0.44 vs the 0.5 floor). That is about 0.0025 USD per candidate for the two AI lenses; review cost is unmeasured. Recorded in finance.md Live findings. Commits main..HEAD: 2cbd220, 95f99e5, d606f14, 877bac8. pytest 1595 passed; ruff and pyright clean.
 
-Rounds: 1. Verdict: NO FINDINGS.
+Rounds: 3 (round 3 after the TASK-88 resume). Verdict: approved, no open findings. The round 3 review noted that test_m7_e2e.py isn't ruff-formatted; main isn't format-clean either (113 files), so that wasn't sent to the worker.
 
-Rulings accepted:
-- The tests replay a 5-member universe (4 GB listings plus ASML.AS and SAP.DE), giving 4 sectors. They don't exercise real screen volume.
-- The FunctionModel carries the priced name anthropic:claude-haiku-5-5 so the budget cap works.
-- A review rejection is recorded with rule "review" and brief_conflict in the reason.
-- The YAML uses yfinance for prices, profile and fx as well as listings and fundamentals (still no EDGAR).
-- The CLI shortfall test injects services via a factory in the test module.
-- The tests were written after the implementation, so there was no watched-fail run.
-
-Open points: the live demo has not been run. That is the M7 demo gate (>= 50 accepted, or an honest shortfall within budget). Command:
-(set -a; source .env; set +a; uv run lensgraph campaign runs/m7_universe.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph)
-First snapshot takes about 15-20 min.
+Open points: (1) the evidence_floor min_direction 0.5 passed none of 31, so a full run of 50 accepted needs a decision on the floor, the quota and the cost cap before the demo gate. (2) Ten stored profiles carry raw Yahoo sector names, which create extra strata; renormalising the stored profiles fixes it. (3) 117 listings were excluded for having no sector.
 <!-- SECTION:FINAL_SUMMARY:END -->
