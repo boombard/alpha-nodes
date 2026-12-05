@@ -136,10 +136,15 @@ class Exclusion(_Model):
 
 
 class PopulationSnapshot(_Model):
-    """The frozen candidate pool a campaign draws from; its hash is recorded in the result."""
+    """The frozen candidate pool a campaign draws from; its hash is recorded in the result.
+
+    `notes` are population-level remarks that are not per-member exclusions (e.g. a part of the
+    universe the data source could not cover); they are part of the hash.
+    """
 
     members: list[CandidateRef]
     excluded: list[Exclusion] = []
+    notes: list[str] = []
 
     @model_validator(mode="after")
     def _unique_sorted(self) -> Self:
@@ -151,7 +156,7 @@ class PopulationSnapshot(_Model):
         return self
 
     def snapshot_hash(self) -> str:
-        """Content hash of the snapshot (members and exclusions)."""
+        """Content hash of the snapshot (members, exclusions and notes)."""
         return content_hash(self.model_dump(mode="json"))
 
 

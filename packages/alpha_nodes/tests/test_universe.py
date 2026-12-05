@@ -11,7 +11,7 @@ from alpha_nodes.datasets import FX, LISTINGS, PROFILE
 from alpha_nodes.providers.yfinance.profile import YFProfilePayload
 from alpha_nodes.providers.yfinance.provider import YFinanceProvider
 from alpha_nodes.providers.yfinance.screen import YFScreenPayload
-from alpha_nodes.universe import EXCHANGE_COUNTRY, ListingScreen, dedupe_listings
+from alpha_nodes.universe import ListingScreen, dedupe_listings
 from lensgraph.sources import DuckDBSourceStore, FakeClock, RawResponse, WorkItem
 from lensgraph.sources.models import (
     Dataset,
@@ -32,7 +32,13 @@ NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 
 
 def _listings(*rows: dict[str, Any]) -> pd.DataFrame:
-    base = {"name": "Acme", "exchange": "XLON", "isin": None, "country": "GB", "adv_usd": 1.0}
+    base = {
+        "name": "Acme",
+        "exchange": "XLON",
+        "isin": None,
+        "company_country": "GB",
+        "adv_usd": 1.0,
+    }
     return pd.DataFrame([{**base, **r} for r in rows])
 
 
@@ -54,8 +60,18 @@ def test_dedupe_by_isin_keeps_home_listing() -> None:
 
 def test_dedupe_by_name_when_no_isin() -> None:
     frame = _listings(
-        {"symbol": "NOVO-B.CO", "name": "Novo Nordisk A/S", "exchange": "XCSE", "country": "DK"},
-        {"symbol": "NOVOB.DE", "name": "NOVO NORDISK AS", "exchange": "XETR", "country": "DK"},
+        {
+            "symbol": "NOVO-B.CO",
+            "name": "Novo Nordisk A/S",
+            "exchange": "XCSE",
+            "company_country": "DK",
+        },
+        {
+            "symbol": "NOVOB.DE",
+            "name": "NOVO NORDISK AS",
+            "exchange": "XETR",
+            "company_country": "DK",
+        },
         {"symbol": "X.L", "name": "Novo Nordisk Holdings"},
     )
     kept, dropped = dedupe_listings(frame)
@@ -65,8 +81,8 @@ def test_dedupe_by_name_when_no_isin() -> None:
 
 def test_dedupe_no_home_match_keeps_most_liquid() -> None:
     frame = _listings(
-        {"symbol": "A.PA", "exchange": "XPAR", "country": "US", "adv_usd": 5.0},
-        {"symbol": "A.DE", "exchange": "XETR", "country": "US", "adv_usd": 7.0},
+        {"symbol": "A.PA", "exchange": "XPAR", "company_country": "US", "adv_usd": 5.0},
+        {"symbol": "A.DE", "exchange": "XETR", "company_country": "US", "adv_usd": 7.0},
     )
     kept, dropped = dedupe_listings(frame)
     assert _kept(kept) == ["A.DE"]
@@ -176,7 +192,7 @@ FX_RATES = {"GBP": 1.25, "EUR": 1.1}
 def feed_store(tmp_path: Path) -> Iterator[tuple[DuckDBSourceStore, FakeFeed]]:
     """A store over a `FakeFeed` with a small gb/de universe; `feed.listings`/`profiles` may be edited."""
     feed = FakeFeed(
-        {"gb": [_quote("BP.L", name="BP plc"), _quote("SHEL.L", name="Shell plc")], "de": []},
+        {"GB": [_quote("BP.L", name="BP plc"), _quote("SHEL.L", name="Shell plc")], "DE": []},
         {"BP.L": {"name": "BP plc"}, "SHEL.L": {"name": "Shell plc", "sector": "Utilities"}},
         FX_RATES,
     )
@@ -190,7 +206,7 @@ def feed_store(tmp_path: Path) -> Iterator[tuple[DuckDBSourceStore, FakeFeed]]:
 
 def _screen(**params: Any) -> ListingScreen:
     return ListingScreen.model_validate(
-        {"regions": ["gb"], "min_mcap_usd": 0, "min_adv_usd": 0, **params}
+        {"countries": ["GB"], "min_mcap_usd": 0, "min_adv_usd": 0, **params}
     )
 
 
@@ -204,7 +220,10 @@ async def test_population_with_fake_listings_provider(feed_store) -> None:
     assert [m.id for m in snap.members] == ["BP.L", "SHEL.L"]
     assert set(snap.members[0].attrs) == {
         "sector",
-        "country",
+        "listing_country",
+        "company_country",
+        "un_region",
+        "un_subregion",
         "exchange",
         "mcap_usd",
         "adv_usd",
@@ -216,7 +235,7 @@ async def test_population_with_fake_listings_provider(feed_store) -> None:
 
 async def test_usd_filters_convert_pence(feed_store) -> None:
     store, feed = feed_store
-    feed.listings["gb"] = [_quote("PENCE.L", market_cap=8e9, price=250.0, avg_volume_3m=4e5)]
+    feed.listings["GB"] = [_quote("PENCE.L", market_cap=8e9, price=250.0, avg_volume_3m=4e5)]
     feed.profiles["PENCE.L"] = {}
     snap = await _run(store)
     attrs = snap.members[0].attrs
@@ -238,7 +257,7 @@ async def test_usd_filters_convert_pence(feed_store) -> None:
 )  # fmt: skip
 async def test_exclusion_reasons_counted(feed_store, quote, params, profile, reason) -> None:
     store, feed = feed_store
-    feed.listings["gb"] = [_quote("X.L", **quote)]
+    feed.listings["GB"] = [_quote("X.L", **quote)]
     if profile is None:
         feed.profiles.clear()
     else:
@@ -250,17 +269,17 @@ async def test_exclusion_reasons_counted(feed_store, quote, params, profile, rea
 
 async def test_duplicates_become_exclusions(feed_store) -> None:
     store, feed = feed_store
-    feed.listings["gb"] = [_quote("ABC.L", name="Abc plc")]
-    feed.listings["de"] = [_quote("ABC.DE", name="ABC PLC", exchange="XETR", currency="EUR")]
+    feed.listings["GB"] = [_quote("ABC.L", name="Abc plc")]
+    feed.listings["DE"] = [_quote("ABC.DE", name="ABC PLC", exchange="XETR", currency="EUR")]
     feed.profiles.update({"ABC.L": {}, "ABC.DE": {"exchange": "XETR"}})
-    snap = await _run(store, regions=["gb", "de"])
+    snap = await _run(store, countries=["GB", "DE"])
     assert [m.id for m in snap.members] == ["ABC.L"]
     assert [(e.id, e.reason) for e in snap.excluded] == [("ABC.DE", "duplicate_of ABC.L")]
 
 
 async def test_profiles_only_fetched_after_usd_filters(feed_store) -> None:
     store, feed = feed_store
-    feed.listings["gb"] = [
+    feed.listings["GB"] = [
         _quote("BIG.L"),
         _quote("SMALL.L", market_cap=1e6),
         _quote("NOVOL.L", avg_volume_3m=1.0),
@@ -280,10 +299,77 @@ def test_exclude_sectors_unknown_name_raises() -> None:
         _screen(exclude_sectors=["Tech"])
 
 
-def test_exchange_country_is_upper_alpha2() -> None:
-    assert EXCHANGE_COUNTRY["XLON"] == "GB" and all(
-        len(c) == 2 and c.isupper() for c in EXCHANGE_COUNTRY.values()
+def test_unknown_region_or_country_raises() -> None:
+    with pytest.raises(ValidationError, match="nowhere"):
+        _screen(regions=["nowhere"])
+    with pytest.raises(ValidationError, match="ZZ"):
+        _screen(countries=["ZZ"])
+    with pytest.raises(ValidationError, match="gb"):  # lower case is not a country code
+        _screen(countries=["gb"])
+    with pytest.raises(ValidationError, match="ZZ"):
+        _screen(exclude_countries=["ZZ"])
+
+
+def test_requires_region_or_country() -> None:
+    with pytest.raises(ValidationError, match="regions or countries"):
+        ListingScreen(min_mcap_usd=0, min_adv_usd=0)
+
+
+def test_selection_union_minus_excludes() -> None:
+    screen = ListingScreen(
+        regions=["eu_uk"], countries=["JP"], exclude_countries=["IE"], min_mcap_usd=0, min_adv_usd=0
     )
+    selected = screen.selected_countries()
+    assert selected == sorted(selected)
+    assert {"GB", "DE", "FR", "JP"} <= set(selected)
+    assert "IE" not in selected and "US" not in selected
+
+
+async def test_uncovered_country_is_a_note_not_an_error(feed_store) -> None:
+    store, _ = feed_store  # the feed knows GB and DE only; FR is not covered
+    snap = await _run(store, countries=["GB", "FR"])
+    assert [m.id for m in snap.members] == ["BP.L", "SHEL.L"]
+    assert snap.notes == ["listings not covered: FR"]
+    assert snap.snapshot_hash() != (await _run(store)).snapshot_hash()
+
+
+async def test_foreign_line_excluded_by_listing_country(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["GB"] = [_quote("BP.L"), _quote("ABC.DE", exchange="XETR", currency="EUR")]
+    feed.profiles.update({"BP.L": {}, "ABC.DE": {"exchange": "XETR"}})
+    snap = await _run(store)
+    assert [m.id for m in snap.members] == ["BP.L"]
+    assert [(e.id, e.reason) for e in snap.excluded] == [
+        ("ABC.DE", "listing country DE not selected")
+    ]
+
+
+async def test_unknown_exchange_is_excluded_as_unknown_listing_country(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["GB"] = [_quote("BP.L"), _quote("ODD.XX", exchange="ZZZZ")]
+    feed.profiles.update({"BP.L": {}, "ODD.XX": {}})
+    snap = await _run(store)
+    assert [m.id for m in snap.members] == ["BP.L"]
+    assert [(e.id, e.reason) for e in snap.excluded] == [
+        ("ODD.XX", "unknown listing country (exchange ZZZZ)")
+    ]
+
+
+async def test_member_attrs_listing_and_company_country(feed_store) -> None:
+    store, feed = feed_store
+    feed.profiles["BP.L"] = {"country": "IE"}
+    feed.profiles["SHEL.L"] = {"country": None}
+    snap = await _run(store)
+    bp, shel = (m.attrs for m in snap.members)
+    assert bp["listing_country"] == "GB" and bp["company_country"] == "IE"
+    assert bp["un_region"] == "Europe" and bp["un_subregion"] == "Northern Europe"
+    assert shel["listing_country"] == "GB" and shel["company_country"] is None
+
+
+def test_listings_entity_upper_case() -> None:
+    from alpha_nodes.providers.yfinance.screen import YAHOO_SCREEN_COUNTRY
+
+    assert "GB" in YAHOO_SCREEN_COUNTRY and "gb" not in YAHOO_SCREEN_COUNTRY
 
 
 async def test_snapshot_replay_members_have_sector_and_usd_attrs(
@@ -295,13 +381,13 @@ async def test_snapshot_replay_members_have_sector_and_usd_attrs(
         {"listings": [provider], "profile": [provider], "fx": [provider]}, clock=FakeClock(NOW),
     )  # fmt: skip
     try:
-        snap = await ListingScreen(regions=["ch"], min_mcap_usd=2e11, min_adv_usd=1e6).snapshot(
+        snap = await ListingScreen(countries=["CH"], min_mcap_usd=2e11, min_adv_usd=1e6).snapshot(
             {"sources": store}
         )
     finally:
         store.close()
     nesn = next(m for m in snap.members if m.id == "NESN.SW")
-    assert nesn.attrs["sector"] == "Consumer Staples" and nesn.attrs["country"] == "CH"
+    assert nesn.attrs["sector"] == "Consumer Staples" and nesn.attrs["listing_country"] == "CH"
     assert nesn.attrs["exchange"] == "XSWX"
     assert isinstance(nesn.attrs["mcap_usd"], float) and nesn.attrs["mcap_usd"] > 2e11
     assert all(m.attrs["sector"] for m in snap.members)
@@ -328,7 +414,7 @@ async def test_replay_gb_large_caps_have_realistic_usd_magnitude(
         {"listings": [provider], "profile": [provider], "fx": [provider]}, clock=FakeClock(NOW),
     )  # fmt: skip
     try:
-        snap = await ListingScreen(regions=["gb"], min_mcap_usd=1e11, min_adv_usd=0).snapshot(
+        snap = await ListingScreen(countries=["GB"], min_mcap_usd=1e11, min_adv_usd=0).snapshot(
             {"sources": store}
         )
     finally:

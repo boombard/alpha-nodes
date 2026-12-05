@@ -937,7 +937,8 @@ class CampaignSpec(BaseModel):
 
 - **Stratum = a candidate attr.** `strata` names a `CandidateRef.attrs` key. The population fills
   it; members without it are excluded at snapshot time, with a reason in
-  `PopulationSnapshot.excluded`. There is no stratum-key registry.
+  `PopulationSnapshot.excluded`. There is no stratum-key registry. `PopulationSnapshot.notes` holds
+  population-level remarks that are not exclusions (e.g. an uncovered country); it is part of the hash.
 - **A stage is a cumulative lens set.** Stage k runs the panel over the lenses of stages 0..k
   (`CampaignSpec.stage_lenses(k)`; earlier lenses are cache hits) and its gate reads that partial
   dossier. A lens may appear in only one stage. The last stage's dossier goes to acceptance.

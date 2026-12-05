@@ -29,8 +29,8 @@ Every downstream node relies on that schema and never on provider-specific colum
 | `profile` | none (snapshot) | name, country, exchange, currency, sector, industry, shares outstanding (**no market cap**: computed as price × shares), listing date, business summary |
 | `fundamentals` | none (snapshot, keyed by period and filing) | annual income/balance/cash-flow line items with `period_end`, `filed_at` where available (M6: annual only; see Fundamentals below) |
 | `news` | none (snapshot, keyed by item id) | id, published_at, headline, source, url, summary. Providers may only serve recent items; stored items accumulate across fetches |
-| `filings_text` | filing date | e.g. 10-K "Business" + "Risk factors" sections (US). **Deferred** (M6 plan): US-only and fragile HTML section extraction; the profile business summary covers every region |
-| `listings` | none (snapshot, keyed by symbol; entity = ISO 3166 alpha-2 country, lower case, e.g. `gb`) | the full equity screen of one region, the population a campaign draws from: symbol, name, exchange (MIC), currency **as quoted** (may be a minor unit such as `GBp`), price, market cap, 3-month average volume. No sector or country column: sector comes from `profile` (see yfinance screen). TTL 7 days |
+| `filings_text` | filing date | e.g. 10-K "Business" + "Risk factors" sections (US). **Deferred** (M6 plan): US-only and fragile HTML section extraction; the profile business summary covers every country |
+| `listings` | none (snapshot, keyed by symbol; entity = ISO 3166 alpha-2 country, upper case, e.g. `GB`) | the full equity screen of one country, the population a campaign draws from: symbol, name, exchange (MIC), currency **as quoted** (may be a minor unit such as `GBp`), price, market cap, 3-month average volume. No sector or country column: sector comes from `profile` (see yfinance screen). TTL 7 days |
 | `fx` | date | daily FX rates to USD, for comparable absolute thresholds |
 
 LLM for AI lenses: the `dev` model profile by default (Claude Haiku 5.5, low effort), with
@@ -46,8 +46,8 @@ Technology, Materials, Real Estate, Utilities). `ProfileSchema.sector` is checke
 "Basic Materials" -> "Materials", "Consumer Cyclical" -> "Consumer Discretionary", "Consumer
 Defensive" -> "Consumer Staples"). A name the dict lacks becomes null and the row `suspect`
 with reason `unmapped_sector:<raw>`; it is never guessed. The sector is a stratum key, so quotas,
-strata and `exclude_sectors` never change when a paid feed replaces yfinance. Regions follow the
-same rule: the `listings` entity is an ISO 3166 alpha-2 country code (lower case), and the
+strata and `exclude_sectors` never change when a paid feed replaces yfinance. Countries follow the
+same rule: the `listings` entity is an ISO 3166 alpha-2 country code (upper case), and the
 adapter translates it to whatever the provider's screen needs. `ProfileSchema.country` follows the
 same rule: an upper-case ISO 3166 alpha-2 code, mapped by the adapter (yfinance: `YAHOO_COUNTRIES`;
 a name the dict lacks becomes null and the row `suspect` with reason `unmapped_country:<raw>`).
@@ -76,8 +76,8 @@ Nothing consumes the module until TASK-85.
 ## Providers
 
 - **`YFinanceProvider`**: prices, profile, fundamentals (no filing dates →
-  `pit_reliable=false`), news (recent only), screen (`yf.screen` + `EquityQuery`, regions
-  e.g. `gb`, `de`, `fr`, `nl`, `ch`, `se`).
+  `pit_reliable=false`), news (recent only), screen (`yf.screen` + `EquityQuery`, countries
+  e.g. `GB`, `DE`, `FR`, `NL`, `CH`, `SE`).
   - The only place that knows yfinance column names, quirks, throttling, retry and
     error classification.
   - Must classify: rate-limit → backoff/retry; unknown ticker → `empty`; repeated
@@ -95,21 +95,23 @@ Nothing consumes the module until TASK-85.
 
 ### yfinance screen (listings)
 
-`listings` is one full, paginated equity screen per region (`yfinance.screen` with an
-`EquityQuery("eq", ["region", <yahoo region>])`), stored as a `YFScreenPayload` through the source
+`listings` is one full, paginated equity screen per country (`yfinance.screen` with an
+`EquityQuery("eq", ["region", <yahoo screen code>])`; "region" is Yahoo's word, used only here), stored as a `YFScreenPayload` through the source
 store, so a population snapshot is replayable offline and not refetched inside its 7-day TTL. Code:
-`providers/yfinance/screen.py`; fixtures: `tests/fixtures/yfinance/screen/` (gb, ch).
+`providers/yfinance/screen.py`; fixtures: `tests/fixtures/yfinance/screen/` (GB, CH).
 
-- **Region.** The `listings` entity is an ISO 3166 alpha-2 code. `YAHOO_REGION` maps it to Yahoo's
-  screen region code (identical for every code Yahoo lists, but explicit). A code Yahoo does not
-  list is an `error` naming it, never a silent empty screen.
+- **Country.** The `listings` entity is an upper-case ISO 3166 alpha-2 code (lower case is an
+  `error`). `YAHOO_SCREEN_COUNTRY` maps it to the code Yahoo's screen filter takes (identical for
+  every country Yahoo lists, but explicit). A real country Yahoo does not list is `empty` (no
+  request is made), which the population reports as a `listings not covered: <CC>` note; a
+  malformed code is an `error` naming it.
 - **Pages.** `size=250` (Yahoo's maximum; `yf.screen` refuses more), `sortField="ticker"` ascending
   so offsets stay stable across the walk. Pages are requested until the offset reaches the reported
   `total`.
 - **All or nothing.** A page that fails makes the whole item an error (classified like any
   yfinance call: rate limit, unreachable, else retryable `error`); pages that do not add up to
   `total` are an `error` too (`ScreenError`). Neither is ever cached or stored as a partial `ok`. A
-  region with no quotes is `empty`.
+  country with no quotes is `empty`.
 - **Normalisation.** Quotes without a symbol are dropped; a repeated symbol keeps its first
   occurrence. The exchange is the MIC of the symbol's Yahoo suffix (`symbol_mic`). A suffix we do not
   map (Cboe `.XC`, Aquis `.AQ`, LSE International `.IL`) makes the row `rejected`
@@ -121,28 +123,28 @@ store, so a population snapshot is replayable offline and not refetched inside i
   population's job. Listings carry no sector: Yahoo's screen quotes have none, so sector comes from
   `profile` after the cheap filters, as the Universe campaign says.
 
-**Live findings** (recorded 2026-11-30, yfinance 1.8.0, regions `gb` and `ch`; the only network use
+**Live findings** (recorded 2026-11-30, yfinance 1.8.0, countries `GB` and `CH`; the only network use
 of this task):
 
 - **Market-cap filter currency.** `intradaymarketcap` filters in the **quote currency, not USD**, and
-  for minor-unit currencies in the minor unit: with `gt 1e9` on `gb`, AFP.L (quoted in GBp, `marketCap`
+  for minor-unit currencies in the minor unit: with `gt 1e9` on `GB`, AFP.L (quoted in GBp, `marketCap`
   10.0m GBP = 1.0e9 pence) and BCG.L (EUR 1.0e9) both pass. A single USD floor therefore cannot be
   expressed server-side, and the screen's `marketCap` field itself is in the major unit.
-- **Page size and caps.** 250 per page. No total-result cap seen: `gb` paged to its full 5,795 with
+- **Page size and caps.** 250 per page. No total-result cap seen: `GB` paged to its full 5,795 with
   offsets up to 5,750 (a page at offset 10,000 was empty with `total` unchanged). Paging by `ticker`
-  gave no duplicate symbols and no missing ones (collected equals `total` in both regions).
-- **Region sizes.** `gb`: 5,795 listings (24 pages); `ch`: 601 (3 pages). `gb` includes foreign
+  gave no duplicate symbols and no missing ones (collected equals `total` in both countries).
+- **Country sizes.** `GB`: 5,795 listings (24 pages); `CH`: 601 (3 pages). `GB` includes foreign
   lines quoted on London venues (JPY, USD, EUR, CHF, SEK...): 2,129 GBp, 1,486 EUR, 1,191 USD of 5,795.
-  Venues by symbol suffix in `gb`: `.L` 3,416, `.XC` 1,415, `.IL` 917, `.AQ` 47. `ch` is all `.SW`
+  Venues by symbol suffix in `GB`: `.L` 3,416, `.XC` 1,415, `.IL` 917, `.AQ` 47. `CH` is all `.SW`
   (563 CHF, 38 USD).
 - **Quote fields.** Each quote has dozens of fields; the ones read are `symbol`, `longName` /
   `shortName`, `currency` (as quoted, e.g. `GBp`), `regularMarketPrice`, `marketCap` (int, major
-  unit) and `averageDailyVolume3Month`. Gaps are common: in `gb`, `marketCap` is null on 2,353 of
-  5,795 quotes, volume missing on 483, `longName` on 267; in `ch`, 331 / 309 / 301 of 601. Price and
+  unit) and `averageDailyVolume3Month`. Gaps are common: in `GB`, `marketCap` is null on 2,353 of
+  5,795 quotes, volume missing on 483, `longName` on 267; in `CH`, 331 / 309 / 301 of 601. Price and
   currency were always present. The payload keeps only these fields. No sector or country field.
-- **Floor decision: none.** A full region is 3 to 24 requests, so the fetch has no server-side floor
+- **Floor decision: none.** A full country is 3 to 24 requests, so the fetch has no server-side floor
   and no `WorkItem` param; a floor in local currency would be wrong across currencies anyway. If a
-  region ever needs one, it must be a `WorkItem` param (part of the cache key).
+  country ever needs one, it must be a `WorkItem` param (part of the cache key).
 
 ### yfinance fetching and throttling
 
@@ -327,16 +329,16 @@ when `period_ending` is missing; first-writer-wins alias collisions.
 - Absolute thresholds (market cap, traded value) are expressed in **USD**, using an `fx`
   dataset (daily FX rates from yfinance) converted point-in-time.
   USD is kept as the base currency (user, 2026-11-25) even with a UK + Europe focus.
-- Cross-region campaigns (UK + several European currencies) need comparable thresholds;
+- Cross-country campaigns (UK + several European currencies) need comparable thresholds;
   local-currency thresholds would make "balanced" meaningless.
 
 ### Known data limitations (documented, not solved in v1)
 
-- **Yahoo's secondary UK venues are not mapped** (TASK-79, recorded `gb` screen of 5,795 quotes:
+- **Yahoo's secondary UK venues are not mapped** (TASK-79, recorded `GB` screen of 5,795 quotes:
   `.L` 3,416 mapped; `.XC` Cboe 1,415; `.IL` LSE International 917; `.AQ` Aquis 47). They stay
   `rejected` (`unknown_exchange_suffix`). `.AQ`: 35 rows have a market cap, the largest about 650k GBP,
   so none could pass a realistic `min_mcap_usd`. `.XC`/`.IL`: foreign companies' secondary lines
-  quoted in EUR/CHF/SEK, whose home listings are screened under their own region (de, fr, ch...);
+  quoted in EUR/CHF/SEK, whose home listings are screened under their own country (DE, FR, CH...);
   mapping them would add hundreds of lines that de-duplication removes again. Revisit if a company
   is found whose only line is on one of these venues.
 
@@ -344,12 +346,12 @@ when `period_ending` is missing; first-writer-wins alias collisions.
   EDGAR, and yfinance typically returns only ~4 annual periods (`pit_reliable=false`).
   - Lead for M6 (*unverified*): listed UK/EU companies file ESEF iXBRL annual reports;
     filings.xbrl.org may provide them with filing dates for free, i.e. a possible
-    point-in-time provider for this region.
+    point-in-time provider for this country.
   - **Decision (user):** run on what's available. `quality_value` declares
     `desired_periods=8, min_periods=3` on fundamentals. Thin history lowers coverage, and
     so the lens's weight and the dossier's confidence (see core.md, aggregation).
   - A paid deep-history provider can be added later as one adapter.
-  - Fundamentals-based *backtests* are US-only. Price-based backtests work for all regions.
+  - Fundamentals-based *backtests* are US-only. Price-based backtests work for all countries.
 - **EDGAR gaps by industry:** banks, insurers and REITs often lack `total_debt`, `capex` and `interest_expense` under
   the mapped tags, and banks, insurers and some pharma (JNJ, PFE) report no operating income line. These fields stay
   None; there is no derivation (revenue minus costs does not reconcile to pre-tax income), so operating margin and
@@ -716,7 +718,7 @@ across sectors, at least 50 accepted, with a cap on candidates evaluated.
 campaign:
   population:
     name: listing_screen
-    params: {regions: [gb, de, fr, nl, ch, se], min_mcap_usd: 300e6, min_adv_usd: 1e6, exclude_sectors: []}
+    params: {regions: [eu_uk], min_mcap_usd: 300e6, min_adv_usd: 1e6, exclude_sectors: []}
   strata: sector
   quotas: {total_min: 50, mode: equal}          # per-sector min derived from total and strata count
   stages:                                       # cumulative lens sets; no stage 0, no non-lens stages
@@ -735,7 +737,15 @@ config wires to them. Filters live in the snapshot, not in stages; a gate only r
 dossier (core.md, Campaigns), and an outcome is `pass` or `reject`, never `refer`.
 
 Snapshot steps:
-1. **Screen.** The full listings of each region (paginated by the provider), not the top-N by volume.
+1. **Select and screen.** `regions` (names from `regions()`; unknown names raise) and `countries`
+   (upper-case ISO codes; unknown raise) are unioned, resolved to countries, minus
+   `exclude_countries`, sorted (`ListingScreen.selected_countries()`); at least one of
+   `regions`/`countries` is required. The full listings of each selected country are read
+   (paginated by the provider), not the top-N by volume. A country the provider cannot screen is
+   not an error: the snapshot carries the note `listings not covered: <CC>` (`PopulationSnapshot.notes`,
+   part of the hash). A real fetch error still propagates. **Membership is by listing country:**
+   a listing whose exchange country (`mic_country`) is not selected is excluded
+   (`listing country <CC> not selected`), which removes foreign lines from a country's screen.
 2. **USD filters.** Market cap and liquidity are converted with the latest stored `fx` rate on or
    before the snapshot date (one fx fetch per currency; pence quotes via `units.py`).
    `min_mcap_usd` filters market cap; `min_adv_usd` filters the 3-month average daily traded value,
@@ -749,14 +759,14 @@ Snapshot steps:
 4. **De-duplication (home-listing rule).** Listings group by a valid ISIN from `profile` where
    present, else by normalised name (casefold, punctuation removed, trailing legal suffixes plc, ag,
    sa, se, nv, ab, asa, spa, oyj, as removed). In a group of 2+, the listing whose exchange country
-   (`EXCHANGE_COUNTRY`, MIC -> ISO alpha-2) equals `profile.country` is kept; with none or several
+   (`mic_country`, MIC -> ISO alpha-2) equals the company country (`profile.country`) is kept; with none or several
    such, the highest `adv_usd` among them (all, when none) wins, ties going to the lowest symbol.
    The ISIN only groups listings; it is never a join key for data.
 
-Members are `CandidateRef(id=symbol, attrs={sector, country, exchange, mcap_usd, adv_usd, name})`,
+Members are `CandidateRef(id=symbol, attrs={sector, listing_country, company_country, un_region, un_subregion, exchange, mcap_usd, adv_usd, name})`,
 sorted by id. Every listing left out is an `Exclusion` with one counted reason: `no market cap`,
 `below min_mcap_usd`, `below min_adv_usd`, `no fx rate for <ccy>`, `no profile`, `no sector`,
-`duplicate_of <symbol>`, `excluded sector`. A provider `GlobalFailure` propagates; delisted-symbol
+`duplicate_of <symbol>`, `excluded sector`, `listing country <CC> not selected`. `company_country` (from the profile) may be null. A provider `GlobalFailure` propagates; delisted-symbol
 detection is out of scope (parked for M8).
 
 Requirements carried over from alpha-capture's failures:

@@ -381,3 +381,28 @@ def test_profile_schema_rejects_non_alpha2_country(profile_frame: pd.DataFrame) 
         ProfileSchema.validate(profile_frame)
     profile_frame["country"] = ["GB"]
     ProfileSchema.validate(profile_frame)
+
+
+@pytest.mark.parametrize(
+    ("raw", "code"),
+    [
+        ("United Kingdom", "GB"), ("Czech Republic", "CZ"), ("Hong Kong", "HK"),
+        ("South Korea", "KR"), ("Germany", "DE"), ("Taiwan", "TW"), ("Russia", "RU"),
+        ("Turkey", "TR"), ("Vietnam", "VN"), ("United States", "US"),
+    ],
+)  # fmt: skip
+def test_yahoo_country_aliases(raw: str, code: str) -> None:
+    from alpha_nodes.providers.yfinance.profile import YAHOO_COUNTRIES
+
+    assert YAHOO_COUNTRIES[raw] == code
+
+
+def test_yahoo_countries_are_known_codes_and_unmapped_stays_suspect() -> None:
+    from alpha_nodes.geography import is_country
+    from alpha_nodes.providers.yfinance.profile import YAHOO_COUNTRIES
+
+    assert all(is_country(c) for c in YAHOO_COUNTRIES.values())
+    payload = load("BP.L")
+    payload.info["country"] = "Atlantis"
+    row = norm(payload).iloc[0]
+    assert pd.isna(row["country"]) and row["quality"] == "suspect"

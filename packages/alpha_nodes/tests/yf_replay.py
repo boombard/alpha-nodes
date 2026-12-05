@@ -39,7 +39,7 @@ class YFReplay:
 
     Args:
         fixtures: directory of `prices_*`, `fx_*`, `profile_*`, `fundamentals_*` and `news_*` payload files;
-            its `screen/` subdirectory holds the `screen_<region>.json` listings payloads.
+            its `screen/` subdirectory holds the `screen_<COUNTRY>.json` listings payloads (upper-case ISO alpha-2).
 
     Attributes:
         calls: every history/info access, in order; empty means the network was never needed.
@@ -54,19 +54,19 @@ class YFReplay:
         self.news: dict[str, YFNewsPayload] = {}
         self.screens: dict[str, YFScreenPayload] = {}
 
-    def _screen(self, region: str) -> YFScreenPayload | None:
-        if region not in self.screens:
-            path = self.fixtures / "screen" / f"screen_{region}.json"
+    def _screen(self, country: str) -> YFScreenPayload | None:
+        if country not in self.screens:
+            path = self.fixtures / "screen" / f"screen_{country}.json"
             if not path.exists():
                 return None
-            self.screens[region] = YFScreenPayload.model_validate_json(path.read_text())
-        return self.screens[region]
+            self.screens[country] = YFScreenPayload.model_validate_json(path.read_text())
+        return self.screens[country]
 
     def screen(self, query: Any, *, offset: int, size: int, **_: Any) -> dict[str, Any]:
-        """Stand-in for `yfinance.screen`: one page of the recorded region screen (empty if none)."""
-        region = query.to_dict()["operands"][1]
-        self.calls.append(ReplayCall(symbol=region, kind="screen"))
-        payload = self._screen(region)
+        """Stand-in for `yfinance.screen`: one page of the recorded country screen (empty if none)."""
+        yahoo_code = query.to_dict()["operands"][1]
+        self.calls.append(ReplayCall(symbol=yahoo_code, kind="screen"))
+        payload = self._screen(yahoo_code.upper())
         if payload is None:
             return {"total": 0, "quotes": []}
         return {"total": payload.total, "quotes": payload.quotes[offset : offset + size]}

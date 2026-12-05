@@ -142,8 +142,8 @@ class YFinanceProvider:
     Entities are Yahoo symbols for prices and profile (e.g. "BP.L") and currency codes for
     fx ("GBP"). Prices and fx fetch one `Ticker.history` and store a `YFHistoryPayload`;
     profile reads `Ticker.info` and `.isin` (about 3 requests, finance.md "Profile cost") and
-    stores a `YFProfilePayload`; listings takes an ISO alpha-2 country and pages through that
-    region's whole equity screen (`YFScreenPayload`, finance.md "yfinance screen"); fundamentals reads the yearly statements plus two `.info`
+    stores a `YFProfilePayload`; listings takes an upper-case ISO alpha-2 country (the entity) and pages through that
+    country's whole equity screen (`YFScreenPayload`, finance.md "yfinance screen"); fundamentals reads the yearly statements plus two `.info`
     facts (`YFStatementsPayload`); news reads `get_news` (`YFNewsPayload`). Payloads are stored verbatim and normalised by `normalise`.
 
     Args:
@@ -267,10 +267,12 @@ class YFinanceProvider:
         return FetchOutcome(item=item, kind="ok", payload=payload)
 
     def _fetch_listings(self, item: WorkItem) -> FetchOutcome:
-        """The whole equity screen of one region, all pages or an `error`; never a partial `ok`.
+        """The whole equity screen of one country, all pages or an `error`; never a partial `ok`.
 
-        An unsupported region code is an `error` naming it (a bad request, retried but never
-        cached); a region Yahoo reports no quotes for is `empty`.
+        The entity is an upper-case ISO country. A known country Yahoo cannot screen, or a screen
+        with no quotes, is `empty`, which the population reports as "listings not covered". A code
+        that is not an upper-case ISO country is an `error` naming it (a bad request, retried but
+        never cached).
         """
         try:
             payload = fetch_screen(item.entity)

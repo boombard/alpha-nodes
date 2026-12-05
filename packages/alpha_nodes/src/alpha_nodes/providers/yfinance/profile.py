@@ -12,13 +12,16 @@ from typing import Any
 import pandas as pd
 from pydantic import BaseModel
 
+from alpha_nodes.geography import countries
 from alpha_nodes.units import to_major
 
-PROFILE_NORMALISER_VERSION = "3"
+PROFILE_NORMALISER_VERSION = "4"
 """Bump when `normalise_profile` changes behaviour; the store then renormalises.
 
 2: `sector` is a canonical `SECTORS` name (mapped from Yahoo's); stored v1 profiles need `renormalise`.
 3: `country` is an upper-case ISO 3166 alpha-2 code (mapped from Yahoo's country name); stored v2
+profiles need `renormalise`.
+4: `YAHOO_COUNTRIES` is built from the M49 country names plus `_YAHOO_COUNTRY_ALIASES`; stored v3
 profiles need `renormalise`.
 """
 
@@ -37,19 +40,26 @@ YAHOO_SECTORS: dict[str, str] = {
 }
 """Yahoo's sector names -> the canonical `alpha_nodes.sectors.SECTORS`. A name not here is never guessed."""
 
-YAHOO_COUNTRIES: dict[str, str] = {
-    "United Kingdom": "GB", "Germany": "DE", "France": "FR", "Netherlands": "NL",
-    "Switzerland": "CH", "Sweden": "SE", "Denmark": "DK", "Norway": "NO", "Finland": "FI",
-    "Belgium": "BE", "Ireland": "IE", "Italy": "IT", "Spain": "ES", "Portugal": "PT",
-    "Austria": "AT", "Luxembourg": "LU", "Poland": "PL", "Czech Republic": "CZ", "Greece": "GR",
-    "Hungary": "HU", "Iceland": "IS", "Estonia": "EE", "Latvia": "LV", "Lithuania": "LT",
-    "Romania": "RO", "United States": "US", "Canada": "CA", "Australia": "AU", "Japan": "JP",
-    "China": "CN", "Hong Kong": "HK", "Singapore": "SG", "India": "IN", "Israel": "IL",
-    "South Africa": "ZA", "Brazil": "BR", "Mexico": "MX", "Bermuda": "BM", "Jersey": "JE",
-    "Guernsey": "GG", "Isle of Man": "IM", "Cayman Islands": "KY", "Malta": "MT", "Cyprus": "CY",
+_YAHOO_COUNTRY_ALIASES: dict[str, str] = {
+    "United Kingdom": "GB", "United States": "US", "Czech Republic": "CZ",
+    "Hong Kong": "HK", "Macau": "MO", "South Korea": "KR", "North Korea": "KP",
+    "Russia": "RU", "Turkey": "TR", "Vietnam": "VN", "Netherlands": "NL", "Taiwan": "TW",
+    "Iran": "IR", "Syria": "SY", "Laos": "LA", "Moldova": "MD", "Tanzania": "TZ",
+    "Venezuela": "VE", "Bolivia": "BO", "Brunei": "BN", "Palestine": "PS",
+    "Ivory Coast": "CI", "Macedonia": "MK", "Cape Verde": "CV", "Swaziland": "SZ",
+    "Falkland Islands": "FK", "Vatican City": "VA", "Micronesia": "FM", "East Timor": "TL",
+    "Congo (Kinshasa)": "CD", "Congo (Brazzaville)": "CG", "Curacao": "CW",
+    "U.S. Virgin Islands": "VI", "British Virgin Islands": "VG",
 }  # fmt: skip
-"""Yahoo's country names -> ISO 3166 alpha-2 (upper case), covering the screened regions and the
-common offshore domiciles. A name not here is never guessed (`unmapped_country:<raw>`)."""
+"""Yahoo country names that differ from the M49 names in `countries()`, -> upper-case ISO alpha-2."""
+
+YAHOO_COUNTRIES: dict[str, str] = {
+    **{c.name: c.code for c in countries().values()},
+    **_YAHOO_COUNTRY_ALIASES,
+}
+"""Yahoo's country names -> upper-case ISO 3166 alpha-2: the M49 names, then the aliases.
+
+A name not here is never guessed (`unmapped_country:<raw>`)."""
 
 
 class YFProfilePayload(BaseModel):

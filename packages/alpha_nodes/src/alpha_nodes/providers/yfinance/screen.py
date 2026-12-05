@@ -1,8 +1,8 @@
 """yfinance equity screen: the stored raw model, the paginated fetch, and the `listings` normalisation.
 
-The population snapshot of one region comes from here (finance.md, "yfinance screen"). Region is an
-ISO 3166 alpha-2 country code on our side; the Yahoo screen region code and every other Yahoo quirk
-stay in this module, so the `listings` contract is replaceable by a paid feed.
+The listings of one country come from here (finance.md, "yfinance screen"). The country is an
+upper-case ISO 3166 alpha-2 code on our side; Yahoo's screen "region" code and every other Yahoo
+quirk stay in this module, so the `listings` contract is replaceable by a paid feed.
 """
 
 from collections.abc import Callable
@@ -13,6 +13,7 @@ import yfinance as yf
 from pydantic import BaseModel
 from yfinance import EquityQuery
 
+from alpha_nodes.geography import is_country
 from alpha_nodes.units import MINOR_UNITS, to_major
 
 LISTINGS_NORMALISER_VERSION = "2"
@@ -29,12 +30,12 @@ _YAHOO_REGION_CODES = (
     "ae ar at au be br ca ch cl cn co cz de dk ee eg es fi fr gb gr hk hu id ie il in is it jp "
     "kr kw lk lt lv mx my nl no nz pe ph pk pl pt qa ro ru sa se sg sr th tr tw us ve vn za"
 )
-YAHOO_REGION: dict[str, str] = {code: code for code in _YAHOO_REGION_CODES.split()}
-"""ISO 3166 alpha-2 code (lower case) -> the region code Yahoo's screen filter takes.
+YAHOO_SCREEN_COUNTRY: dict[str, str] = {code.upper(): code for code in _YAHOO_REGION_CODES.split()}
+"""Canonical country (upper-case ISO 3166 alpha-2) -> the code Yahoo's screen filter takes.
 
-Yahoo's codes happen to equal ISO's for every region it lists (yfinance 1.8.0
-`EQUITY_SCREENER_EQ_MAP["region"]`); the map is explicit so a code Yahoo does not support is an
-error naming it, never a silent empty screen.
+Yahoo calls this filter "region" (yfinance 1.8.0 `EQUITY_SCREENER_EQ_MAP["region"]`); that word
+stays inside this adapter. A country absent here is one Yahoo cannot screen: `fetch_screen`
+returns an empty payload for it, which the provider reports as `empty` ("not covered").
 """
 
 _QUOTE_FIELDS = (
@@ -50,13 +51,13 @@ _QUOTE_FIELDS = (
 
 
 class YFScreenPayload(BaseModel):
-    """The collected pages of one region's equity screen, reduced to the fields we normalise.
+    """The collected pages of one country's equity screen, reduced to the fields we normalise.
 
     Stored as the raw payload; facts are rebuilt from it on renormalise (core.md, Source store).
     `total` is Yahoo's reported result count; `quotes` holds every page, in screen order.
     """
 
-    region: str
+    country: str
     total: int
     quotes: list[dict[str, Any]]
 
@@ -66,21 +67,25 @@ class ScreenError(Exception):
 
 
 def fetch_screen(
-    region: str, *, page_size: int = PAGE_SIZE, session: Any = None
+    country: str, *, page_size: int = PAGE_SIZE, session: Any = None
 ) -> YFScreenPayload:
-    """Every page of the equity screen for `region` (ISO alpha-2), or raises; never a partial result.
+    """Every page of the equity screen for `country` (upper-case ISO alpha-2), or raises; never partial.
 
     Pages are requested sorted by ticker, so offsets stay stable across the walk. A failing page
     propagates its exception; pages that do not add up to Yahoo's reported `total` raise
-    `ScreenError`. An unsupported region raises `ValueError` naming it.
+    `ScreenError`. A known country Yahoo cannot screen gives an empty payload (no request is made; the provider
+    reports `empty`, which the population turns into a "not covered" note); anything that is not an
+    upper-case ISO country code (e.g. lower case) raises `ValueError` naming it.
     """
     try:
-        yahoo_region = YAHOO_REGION[region]
+        yahoo_code = YAHOO_SCREEN_COUNTRY[country]
     except KeyError:
+        if is_country(country):
+            return YFScreenPayload(country=country, total=0, quotes=[])
         raise ValueError(
-            f"unknown region {region!r}: not an ISO 3166 alpha-2 code Yahoo screens"
+            f"unknown country {country!r}: not an upper-case ISO 3166 alpha-2 code"
         ) from None
-    query = EquityQuery("eq", ["region", yahoo_region])
+    query = EquityQuery("eq", ["region", yahoo_code])
     quotes: list[dict[str, Any]] = []
     total = 0
     offset = 0
@@ -96,9 +101,9 @@ def fetch_screen(
             break
     if len(quotes) != total:
         raise ScreenError(
-            f"screen {region!r}: collected {len(quotes)} quotes, Yahoo reported {total}"
+            f"screen {country!r}: collected {len(quotes)} quotes, Yahoo reported {total}"
         )
-    return YFScreenPayload(region=region, total=total, quotes=quotes)
+    return YFScreenPayload(country=country, total=total, quotes=quotes)
 
 
 def _positive(value: Any, *, allow_zero: bool = False) -> float | None:

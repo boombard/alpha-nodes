@@ -27,8 +27,8 @@ from .yf_replay import YFReplay
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 
 
-def _load(region: str) -> YFScreenPayload:
-    path = YF_FIXTURES / "screen" / f"screen_{region}.json"
+def _load(country: str) -> YFScreenPayload:
+    path = YF_FIXTURES / "screen" / f"screen_{country}.json"
     return YFScreenPayload.model_validate_json(path.read_text())
 
 
@@ -64,9 +64,9 @@ def fake_screen(monkeypatch: pytest.MonkeyPatch) -> Any:
     return install
 
 
-@pytest.mark.parametrize("region", ["gb", "ch"])
-def test_screen_replay_normalises(region: str) -> None:
-    payload = _load(region)
+@pytest.mark.parametrize("country", ["GB", "CH"])
+def test_screen_replay_normalises(country: str) -> None:
+    payload = _load(country)
     frame = normalise_listings(payload, symbol_mic)
     ListingSchema.validate(frame)
     NormalisedMeta.validate(frame)
@@ -77,7 +77,7 @@ def test_screen_replay_normalises(region: str) -> None:
 
 
 def test_screen_replay_gb_normalises() -> None:
-    frame = normalise_listings(_load("gb"), symbol_mic)
+    frame = normalise_listings(_load("GB"), symbol_mic)
     assert len(frame) > 3000
     bp = frame[frame["symbol"] == "BP.L"].iloc[0]
     assert (
@@ -87,7 +87,7 @@ def test_screen_replay_gb_normalises() -> None:
 
 
 def test_unknown_suffix_listing_is_rejected_with_reason() -> None:
-    frame = normalise_listings(_load("gb"), symbol_mic)
+    frame = normalise_listings(_load("GB"), symbol_mic)
     rejected = frame[frame["quality"] == "rejected"]
     assert len(rejected) > 0
     assert all(r[0].startswith("unknown_exchange_suffix:") for r in rejected["quality_reasons"])
@@ -100,7 +100,7 @@ def test_screen_paginates_until_total(fake_screen: Any) -> None:
         [_quote("C0.L")],
     ]
     fake = fake_screen(pages, 5)
-    payload = fetch_screen("gb", page_size=2)
+    payload = fetch_screen("GB", page_size=2)
     assert fake.offsets == [0, 2, 4]
     assert payload.total == 5 and [q["symbol"] for q in payload.quotes][-1] == "C0.L"
     assert len(payload.quotes) == 5
@@ -108,46 +108,63 @@ def test_screen_paginates_until_total(fake_screen: Any) -> None:
 
 def test_screen_keeps_only_the_normalised_fields(fake_screen: Any) -> None:
     fake_screen([[_quote("A.L", beta=1.2, marketState="REGULAR")]], 1)
-    (quote,) = fetch_screen("gb").quotes
+    (quote,) = fetch_screen("GB").quotes
     assert set(quote) == {"symbol", "currency", "regularMarketPrice", "marketCap", "longName"}
 
 
 def test_screen_page_failure_is_error_not_partial(fake_screen: Any, tmp_path: Path) -> None:
     fake_screen([[_quote("A.L"), _quote("B.L")], RuntimeError("boom")], 4)
     with pytest.raises(RuntimeError):
-        fetch_screen("gb", page_size=2)
+        fetch_screen("GB", page_size=2)
     provider = YFinanceProvider(tmp_path, FakeClock(NOW))
     fake_screen([[_quote("A.L"), _quote("B.L")], CurlHTTPError("HTTP Error 500: ")], 4)
-    (outcome,) = provider.fetch(LISTINGS, [_item("gb")])
+    (outcome,) = provider.fetch(LISTINGS, [_item("GB")])
     assert outcome.kind == "error" and outcome.payload is None
 
 
 def test_screen_short_count_is_error(fake_screen: Any, tmp_path: Path) -> None:
     fake_screen([[_quote("A.L"), _quote("B.L")], []], 4)  # Yahoo promised 4, served 2
     with pytest.raises(screen_mod.ScreenError):
-        fetch_screen("gb", page_size=2)
+        fetch_screen("GB", page_size=2)
     provider = YFinanceProvider(tmp_path, FakeClock(NOW))
     fake_screen([[_quote("A.L"), _quote("B.L")], []], 4)
-    (outcome,) = provider.fetch(LISTINGS, [_item("gb")])
+    (outcome,) = provider.fetch(LISTINGS, [_item("GB")])
     assert outcome.kind == "error" and "2" in outcome.message and "4" in outcome.message
 
 
-def test_screen_empty_region_is_empty(replay: YFReplay, tmp_path: Path) -> None:
+def test_screen_empty_country_is_empty(replay: YFReplay, tmp_path: Path) -> None:
     provider = YFinanceProvider(tmp_path, FakeClock(NOW))
-    (outcome,) = provider.fetch(LISTINGS, [_item("lt")])  # a valid region with no recorded screen
+    (outcome,) = provider.fetch(LISTINGS, [_item("LT")])  # a valid region with no recorded screen
     assert outcome.kind == "empty"
 
 
-def test_unknown_region_is_error(replay: YFReplay, tmp_path: Path) -> None:
+def test_country_yahoo_does_not_screen_is_empty_not_covered(
+    replay: YFReplay, tmp_path: Path
+) -> None:
     provider = YFinanceProvider(tmp_path, FakeClock(NOW))
-    (outcome,) = provider.fetch(LISTINGS, [_item("zz")])
-    assert outcome.kind == "error" and "'zz'" in outcome.message
+    (outcome,) = provider.fetch(
+        LISTINGS, [_item("LU")]
+    )  # a real country, not in YAHOO_SCREEN_COUNTRY
+    assert outcome.kind == "empty"
+    assert replay.calls == []
+
+
+def test_lower_case_country_is_error(replay: YFReplay, tmp_path: Path) -> None:
+    provider = YFinanceProvider(tmp_path, FakeClock(NOW))
+    (outcome,) = provider.fetch(LISTINGS, [_item("gb")])
+    assert outcome.kind == "error"
+
+
+def test_unknown_country_is_error(replay: YFReplay, tmp_path: Path) -> None:
+    provider = YFinanceProvider(tmp_path, FakeClock(NOW))
+    (outcome,) = provider.fetch(LISTINGS, [_item("ZZ")])
+    assert outcome.kind == "error" and "'ZZ'" in outcome.message
     assert replay.calls == []  # never reached the network
 
 
 def test_no_symbol_dropped_and_duplicate_kept_once() -> None:
     payload = YFScreenPayload(
-        region="gb",
+        country="GB",
         total=4,
         quotes=[
             _quote("A.L", marketCap=1e9),
@@ -164,7 +181,7 @@ def test_no_symbol_dropped_and_duplicate_kept_once() -> None:
 
 def test_missing_numbers_are_null_not_zero() -> None:
     payload = YFScreenPayload(
-        region="gb",
+        country="GB",
         total=1,
         quotes=[
             _quote("A.L", marketCap=None, regularMarketPrice=0.0, averageDailyVolume3Month=None)
@@ -182,8 +199,8 @@ def test_listings_dataset_registered() -> None:
     assert datasets.LISTINGS.frame_schema is ListingSchema
 
 
-def _item(region: str) -> WorkItem:
-    return WorkItem(dataset="listings", entity=region, interval=None)
+def _item(country: str) -> WorkItem:
+    return WorkItem(dataset="listings", entity=country, interval=None)
 
 
 @pytest.fixture
@@ -203,10 +220,10 @@ def store(replay: YFReplay, tmp_path: Path) -> Iterator[DuckDBSourceStore]:
 async def test_listings_through_source_store_cached(
     replay: YFReplay, store: DuckDBSourceStore
 ) -> None:
-    first = (await store.get("listings", "ch", None)).frame
+    first = (await store.get("listings", "CH", None)).frame
     calls = len(replay.calls)
     assert calls >= 1 and len(first) > 0
-    second = (await store.get("listings", "ch", None)).frame
+    second = (await store.get("listings", "CH", None)).frame
     assert len(replay.calls) == calls  # no provider call: served from the store
     assert len(second) == len(first)
 
@@ -214,10 +231,10 @@ async def test_listings_through_source_store_cached(
 def test_provider_normalise_dispatches_listings(tmp_path: Path) -> None:
     provider = YFinanceProvider(tmp_path, FakeClock(NOW))
     raw = RawResponse(
-        raw_id="r1", provider="yfinance", dataset="listings", entity="ch", interval=None,
+        raw_id="r1", provider="yfinance", dataset="listings", entity="CH", interval=None,
         payload_hash="h", fetched_at=NOW, library_version="1.8.0",
     )  # fmt: skip
-    frame = provider.normalise(LISTINGS, raw, _load("ch").model_dump())
+    frame = provider.normalise(LISTINGS, raw, _load("CH").model_dump())
     ListingSchema.validate(frame)
     assert provider.normaliser_version("listings") == screen_mod.LISTINGS_NORMALISER_VERSION
     assert provider_mod  # imported for the monkeypatch targets above
@@ -230,7 +247,7 @@ def test_normalise_uses_the_injected_mic_function() -> None:
         return "XTST"
 
     frame = normalise_listings(
-        YFScreenPayload(region="gb", total=2, quotes=[_quote("A.L"), _quote("B.ZZ")]), mic
+        YFScreenPayload(country="GB", total=2, quotes=[_quote("A.L"), _quote("B.ZZ")]), mic
     )
     assert list(frame["exchange"]) == ["XTST", ""]
     assert list(frame["quality"]) == ["ok", "rejected"]
@@ -238,7 +255,7 @@ def test_normalise_uses_the_injected_mic_function() -> None:
 
 def test_market_cap_converted_to_the_quoted_unit() -> None:
     payload = YFScreenPayload(
-        region="gb",
+        country="GB",
         total=3,
         quotes=[
             _quote("A.L", marketCap=2e9),  # GBp: Yahoo's cap is in pounds, price in pence
@@ -252,5 +269,5 @@ def test_market_cap_converted_to_the_quoted_unit() -> None:
 
 
 def test_recorded_gb_caps_in_pence() -> None:
-    frame = normalise_listings(_load("gb"), symbol_mic).set_index("symbol")
+    frame = normalise_listings(_load("GB"), symbol_mic).set_index("symbol")
     assert 5e10 < frame.loc["BP.L", "market_cap"] / 100 < 4e11  # about GBP 86bn, held in pence

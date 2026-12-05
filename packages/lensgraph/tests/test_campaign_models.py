@@ -82,6 +82,13 @@ def test_snapshot_members_unique_and_sorted() -> None:
         PopulationSnapshot(members=[b, a])
 
 
+def test_snapshot_notes_are_part_of_the_hash() -> None:
+    a = CandidateRef(id="a", attrs={})
+    plain = PopulationSnapshot(members=[a])
+    noted = PopulationSnapshot(members=[a], notes=["listings not covered: FR"])
+    assert plain.notes == [] and plain.snapshot_hash() != noted.snapshot_hash()
+
+
 def test_snapshot_hash_stable_and_content_sensitive() -> None:
     a, b = CandidateRef(id="a"), CandidateRef(id="b")
     base = PopulationSnapshot(members=[a, b])
