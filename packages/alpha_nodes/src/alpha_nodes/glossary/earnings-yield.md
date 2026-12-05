@@ -19,7 +19,7 @@ The yearly profit you get per unit of price paid, expressed as a percentage-like
 
 ## How we calculate it
 
-$\text{net income} / \text{market cap}$ using the latest known annual period; the `_now` and `_then` fields are the same at the two dates of a [valuation change](pe-change.md), each with the periods known on its own day.
+$\text{net income} / \text{market cap}$ using the latest known annual period (null, with the reason in `field_notes`, when that period ends more than 15 months before the price date); the `_now` and `_then` fields are the same at the two dates of a [valuation change](pe-change.md), each with the periods known on its own day.
 
 ## Why it matters
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-Latest annual net income over market cap. The _now and _then fields are the same measure at the two comparison dates. Annual, not trailing-twelve-month. Negative when earnings were negative.
+Latest annual net income over market cap. The _now and _then fields are the same measure at the two comparison dates. Null when the period is more than 15 months old (see field_notes). Annual, not trailing-twelve-month. Negative when earnings were negative.

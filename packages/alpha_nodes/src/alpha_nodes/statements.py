@@ -9,14 +9,15 @@ See documentation/design/finance.md, Calculation layers and Fundamentals: pinned
 from datetime import date
 from typing import cast
 
+import numpy as np
 import pandas as pd
 import pandera.pandas as pa
 from pandera.typing.pandas import Series
 
 from alpha_nodes.conventions import FILING_LAG_DAYS, MAX_ANNUAL_PERIODS, MAX_STALE_PERIODS
 from alpha_nodes.datasets import FundamentalsSchema
-from alpha_nodes.kernels import split_factor
-from alpha_nodes.metrics import PeriodWindow
+from alpha_nodes.kernels import median_tail, owner_earnings, split_factor
+from alpha_nodes.metrics import PeriodWindow, SkippedPeriod
 from alpha_nodes.money import require_same_currency
 
 
@@ -96,7 +97,7 @@ def annual_periods(
     so a restatement beats the original but a later filing that omits a field (a 10-K whose
     balance sheet no longer shows an old year) does not erase it. `filed_at` is the latest
     filing merged into the period. Then the last `max_periods` periods in ascending order.
-    `suspect` is true if any filing merged into the period has `quality == "suspect"` (False
+    Rows labelled `rejected` are never periods (see `skipped_periods`). `suspect` is true if any filing merged into the period has `quality == "suspect"` (False
     without a quality column). An empty input gives an empty frame with the schema's columns.
 
     Raises:
@@ -108,7 +109,8 @@ def annual_periods(
     if "period_type" in rows:
         rows = rows[rows["period_type"] == "annual"]
     quality = rows["quality"] if "quality" in rows else pd.Series("ok", index=rows.index)
-    rows = rows.assign(suspect=(quality == "suspect").astype(bool))
+    kept = (quality != "rejected").to_numpy()  # a rejected row is not a period
+    rows = cast(pd.DataFrame, rows[kept]).assign(suspect=(quality[kept] == "suspect").astype(bool))
     rows = rows.sort_values(["period_end", "filed_at"], kind="stable", na_position="first")
     rows = _to_latest_split_basis(rows)  # per filing, before the field-by-field merge below
     sorted_filings = rows
@@ -126,6 +128,34 @@ def annual_periods(
     if out.empty:
         out = out.astype({name: col.dtype.type for name, col in schema_columns.items()})
     return out
+
+
+def skipped_periods(
+    frame: pd.DataFrame, day: date, max_periods: int = MAX_ANNUAL_PERIODS
+) -> list[SkippedPeriod]:
+    """Annual periods known on `day` whose every filing is `rejected`, newest last, with the reason.
+
+    These are the periods `annual_periods` leaves out. Reporting them keeps a gap visible: a
+    valuation that falls back to the year before a rejected one says so instead of silently
+    pricing today's share price against old earnings. The reason is `rejected:` plus the
+    latest filing's `quality_reasons` (when the frame has them). At most the last `max_periods`.
+    """
+    rows = known_on(frame, day)
+    if "period_type" in rows:
+        rows = rows[rows["period_type"] == "annual"]
+    if "quality" not in rows:
+        return []
+    rows = cast(pd.DataFrame, rows)
+    usable = rows.loc[rows["quality"] != "rejected", "period_end"].tolist()
+    rejected = cast(pd.DataFrame, rows[(rows["quality"] == "rejected") & ~rows["period_end"].isin(usable)])
+    rejected = rejected.sort_values(by=["period_end", "filed_at"], na_position="first")
+    out: list[SkippedPeriod] = []
+    for end, group in rejected.groupby("period_end"):
+        reasons = group["quality_reasons"].iloc[-1] if "quality_reasons" in group else None
+        listed = list(reasons) if isinstance(reasons, list | tuple | np.ndarray) else []
+        text = ", ".join(map(str, listed)) or "no reason recorded"
+        out.append(SkippedPeriod(period_end=cast(pd.Timestamp, pd.Timestamp(str(end))).date(), reason=f"rejected: {text}"))
+    return out[-max_periods:]
 
 
 def period_window(annual: pd.DataFrame) -> PeriodWindow:
@@ -161,6 +191,42 @@ def latest_complete(
     recent = annual.tail(max_stale + 1)
     complete = recent.dropna(subset=list(columns))
     return complete.tail(1)
+
+
+OWNER_EARNINGS_YEARS = 3  # owner earnings are the median of this many recent years
+OWNER_EARNINGS_MAX_SPAN_DAYS = 2 * 366 + 183  # three consecutive fiscal years end about two years apart, plus 6 months of slack
+OWNER_EARNINGS_COLUMNS = ("net_income", "depreciation_amortization", "capex")
+
+
+def normalised_owner_earnings(annual: pd.DataFrame) -> tuple[float | None, pd.DataFrame, str | None]:
+    """Owner earnings at the latest complete period, normalised over the last `OWNER_EARNINGS_YEARS` such periods.
+
+    Returns `(value, row, note)`. `row` is the single-row frame of the latest period (among the
+    last `MAX_STALE_PERIODS + 1`) with all `OWNER_EARNINGS_COLUMNS`, the period the value is dated
+    by (empty, with value None and no note, when none qualifies). The value is the median of the
+    `owner_earnings` kernel over the last `OWNER_EARNINGS_YEARS` complete periods ending at `row`,
+    used only when their period ends fall within about that many consecutive fiscal years
+    (`OWNER_EARNINGS_MAX_SPAN_DAYS` from first to last): a gap such as 2019, 2021, 2022 is not three
+    years. Otherwise, or with fewer complete periods, it is the latest year's alone. `note` always
+    records the span used (first and last `period_end`) and, for the fallback, why. Backs
+    `CashGeneration.owner_earnings` and the valuation band (finance.md, Valuation).
+    """
+    row = latest_complete(annual, *OWNER_EARNINGS_COLUMNS)
+    if row.empty:
+        return None, row, None
+    complete = annual.dropna(subset=list(OWNER_EARNINGS_COLUMNS))
+    upto = cast(pd.DataFrame, complete[complete["period_end"] <= row["period_end"].iloc[0]])
+    recent = cast(pd.DataFrame, upto.tail(OWNER_EARNINGS_YEARS))
+    oe = owner_earnings(*(recent[c].to_numpy(float) for c in OWNER_EARNINGS_COLUMNS))
+    first, last = recent["period_end"].iloc[0], recent["period_end"].iloc[-1]
+    if len(recent) < OWNER_EARNINGS_YEARS:
+        why = f"{len(recent)} complete period(s), {OWNER_EARNINGS_YEARS} needed to take the median"
+    elif (last - first).days > OWNER_EARNINGS_MAX_SPAN_DAYS:
+        why = f"the last {OWNER_EARNINGS_YEARS} complete periods ({first.date()} to {last.date()}) are not consecutive years"
+    else:
+        median = median_tail(oe, OWNER_EARNINGS_YEARS)
+        return float(median), row, f"owner earnings: median of {OWNER_EARNINGS_YEARS} years, {first.date()} to {last.date()}"
+    return float(oe[-1]), row, f"owner earnings of the latest year only ({last.date()}): {why}"
 
 
 def years_between(start: pd.Timestamp, end: pd.Timestamp) -> float:

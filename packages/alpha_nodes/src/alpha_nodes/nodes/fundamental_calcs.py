@@ -25,14 +25,16 @@ from alpha_nodes.kernels import (
     cagr,
     coefficient_of_variation,
     growth,
+    guarded_ratio,
+    guarded_sum_ratio,
     incremental_return,
     invested_capital,
     mean_std,
     owner_earnings,
     safe_ratio,
     split_factor,
-    sum_ratio,
 )
+from alpha_nodes.kernels.fundamentals import MIN_DENOMINATOR_SHARE
 from alpha_nodes.metrics import (
     BalanceSheetResult,
     CapitalReturnsResult,
@@ -50,6 +52,7 @@ from alpha_nodes.statements import (
     annual_periods,
     known_on,
     latest_complete,
+    normalised_owner_earnings,
     period_window,
     values,
     years_between,
@@ -98,14 +101,43 @@ def _col(frame: pd.DataFrame, name: str) -> np.ndarray:
     return frame[name].to_numpy(float)
 
 
+def _scale(frame: pd.DataFrame) -> np.ndarray:
+    """Revenue per row as the ratio guard's scale; 0 (guard off, only `den > 0` needed) where revenue is missing."""
+    return frame["revenue"].fillna(0.0).to_numpy(float) if len(frame) else np.array([])
+
+
+def _excluded(den_name: str, den: np.ndarray, scale: np.ndarray) -> str:
+    """Why periods were left out of a ratio, `den_name` being its denominator; "" if none were.
+
+    Negative denominators (real information: negative equity, negative invested capital) are
+    counted apart from ones that are zero or below `MIN_DENOMINATOR_SHARE` of revenue, which are
+    only too small to give a meaningful ratio. Mirrors the test in `guarded_ratio`.
+    """
+    negative = den < 0
+    small = ~negative & ((den == 0) | (den < MIN_DENOMINATOR_SHARE * np.abs(scale)))
+    parts = []
+    if negative.any():
+        parts.append(f"{int(negative.sum())} with {den_name} negative (lowest {den.min():g})")
+    if small.any():
+        parts.append(f"{int(small.sum())} with {den_name} zero or below 1% of revenue")
+    return f"of {len(den)} periods excluded: " + "; ".join(parts) if parts else ""
+
+
 def _fcf(frame: pd.DataFrame) -> np.ndarray:
     """Free cash flow per row, `operating_cash_flow - capex` (finance.md, Pinned conventions); `nan` where either is missing."""
     return _col(frame, "operating_cash_flow") - _col(frame, "capex")
 
 
-def _ratio_on(row: pd.DataFrame, num: str, den: str) -> float:
-    """`num / den` on a single-row frame via `safe_ratio`; `nan` when `row` is empty or `den <= 0`."""
-    return float(safe_ratio(_col(row, num), _col(row, den))[0]) if len(row) else float("nan")
+def _ratio_on(row: pd.DataFrame, num: str, den: str, guard: bool = False) -> float:
+    """`num / den` on a single-row frame via `safe_ratio`; `nan` when `row` is empty or `den <= 0`.
+
+    With `guard` a `den` below 1% of the row's revenue is `nan` too (`guarded_ratio`).
+    """
+    if not len(row):
+        return float("nan")
+    if guard:
+        return float(guarded_ratio(_col(row, num), _col(row, den), _scale(row))[0])
+    return float(safe_ratio(_col(row, num), _col(row, den))[0])
 
 
 def _latest_point(
@@ -159,18 +191,30 @@ class Profitability(CalcNode):
     """
 
     name: ClassVar[str] = "profitability"
+    version: ClassVar[str] = "2"
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"annual": "annual_fundamentals"}
     output: ClassVar = ProfitabilityResult
-    code_deps: ClassVar = (safe_ratio, mean_std, coefficient_of_variation, opt, _thin, *_WINDOW_DEPS)
+    code_deps: ClassVar = (
+        guarded_ratio,
+        safe_ratio,
+        mean_std,
+        coefficient_of_variation,
+        opt,
+        _thin,
+        _scale,
+        _excluded,
+        *_WINDOW_DEPS,
+    )
 
     def run(self, ctx: NodeContext, annual: pd.DataFrame) -> ProfitabilityResult:
         """Compute the profitability fields over `annual`."""
         roe_rows, roe_win = values(annual, "net_income", "common_equity")
         mgn_rows, mgn_win = values(annual, "operating_income", "revenue")
         ni_rows, ni_win = values(annual, "net_income")
-        roe = safe_ratio(_col(roe_rows, "net_income"), _col(roe_rows, "common_equity"))
-        roe = roe[~np.isnan(roe)]  # non-positive equity periods have no ROE
+        roe = guarded_ratio(_col(roe_rows, "net_income"), _col(roe_rows, "common_equity"), _scale(roe_rows))
+        roe_note = _excluded("common_equity", _col(roe_rows, "common_equity"), _scale(roe_rows))
+        roe = roe[~np.isnan(roe)]  # non-positive or near-zero equity periods have no ROE
         margin = safe_ratio(_col(mgn_rows, "operating_income"), _col(mgn_rows, "revenue"))
         margin = margin[~np.isnan(margin)]
         roe_mean, roe_std = mean_std(roe)
@@ -192,8 +236,9 @@ class Profitability(CalcNode):
             **dict.fromkeys(("net_income_cv", "loss_years"), int(net_income.size)),
         }
         return ProfitabilityResult(
-            **window.model_dump(exclude={"field_depth"}),
+            **window.model_dump(exclude={"field_depth", "field_notes"}),
             field_depth=_thin(window, depths, fields),
+            field_notes=dict.fromkeys(("roe_mean", "roe_min", "roe_std"), roe_note) if roe_note else {},
             roe_mean=fields["roe_mean"],
             roe_min=fields["roe_min"],
             roe_std=fields["roe_std"],
@@ -214,10 +259,20 @@ class BalanceSheet(CalcNode):
     """
 
     name: ClassVar[str] = "balance_sheet"
+    version: ClassVar[str] = "2"
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"annual": "annual_fundamentals"}
     output: ClassVar = BalanceSheetResult
-    code_deps: ClassVar = (safe_ratio, _ratio_on, _latest_point, latest_complete, opt, *_WINDOW_DEPS)
+    code_deps: ClassVar = (
+        safe_ratio,
+        guarded_ratio,
+        _ratio_on,
+        _scale,
+        _latest_point,
+        latest_complete,
+        opt,
+        *_WINDOW_DEPS,
+    )
 
     def run(self, ctx: NodeContext, annual: pd.DataFrame) -> BalanceSheetResult:
         """Compute debt-to-equity, interest cover and net debt from their newest complete periods."""
@@ -230,9 +285,20 @@ class BalanceSheet(CalcNode):
             },
         )
         debt = rows["net_debt"]
+        debt_to_equity = opt(_ratio_on(rows["debt_to_equity"], "total_debt", "common_equity", guard=True))
+        notes = {}
+        equity_row = rows["debt_to_equity"]
+        if len(equity_row) and debt_to_equity is None:
+            equity = float(_col(equity_row, "common_equity")[0])
+            notes["debt_to_equity"] = (
+                f"common_equity negative ({equity:g}): ratio not meaningful"
+                if equity < 0
+                else "common_equity zero or below 1% of revenue: ratio not meaningful"
+            )
         return BalanceSheetResult(
-            **window.model_dump(exclude={"field_periods"}),
-            debt_to_equity=opt(_ratio_on(rows["debt_to_equity"], "total_debt", "common_equity")),
+            **window.model_dump(exclude={"field_periods", "field_notes"}),
+            field_notes=notes,
+            debt_to_equity=debt_to_equity,
             interest_cover=opt(
                 _ratio_on(rows["interest_cover"], "operating_income", "interest_expense")
             ),
@@ -251,12 +317,15 @@ class CashGeneration(CalcNode):
     """
 
     name: ClassVar[str] = "cash_generation"
+    version: ClassVar[str] = "2"
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"annual": "annual_fundamentals"}
     output: ClassVar = CashGenerationResult
     code_deps: ClassVar = (
         owner_earnings,
-        sum_ratio,
+        normalised_owner_earnings,
+        guarded_sum_ratio,
+        _scale,
         cagr,
         _fcf,
         years_between,
@@ -273,17 +342,13 @@ class CashGeneration(CalcNode):
         rows, stale, latest_win = _latest_point(
             annual, {"owner_earnings": _OE_COLUMNS, "fcf": ("operating_cash_flow", "capex")}
         )
-        oe_rows, fcf_rows = rows["owner_earnings"], rows["fcf"]
+        fcf_rows = rows["fcf"]
         conv_rows, conv_win = values(annual, "operating_cash_flow", "capex", "net_income")
         share_rows, share_win = values(annual, "shares_diluted")
-        oe = (
-            opt(float(owner_earnings(*(_col(oe_rows, c) for c in _OE_COLUMNS))[0]))
-            if len(oe_rows)
-            else None
-        )
+        oe, _, oe_note = normalised_owner_earnings(annual)
         fcf = opt(float(_fcf(fcf_rows)[0])) if len(fcf_rows) else None
         conversion = (
-            sum_ratio(_fcf(conv_rows), _col(conv_rows, "net_income"))
+            guarded_sum_ratio(_fcf(conv_rows), _col(conv_rows, "net_income"), _scale(conv_rows))
             if len(conv_rows)
             else float("nan")
         )
@@ -298,8 +363,16 @@ class CashGeneration(CalcNode):
         window = _span(annual, conv_win, share_win, latest_win)
         # safeguard: list only fields older than the reported window's end (drops nothing now)
         older = {n: d for n, d in stale.items() if window.last_period_end and d < window.last_period_end}
+        notes: dict[str, str] = (
+            {"fcf_conversion": "summed net_income is non-positive or below 1% of summed revenue: ratio not meaningful"}
+            if len(conv_rows) and np.isnan(conversion)
+            else {}
+        )
+        if oe_note:
+            notes["owner_earnings"] = oe_note
         return CashGenerationResult(
-            **window.model_dump(exclude={"field_periods"}),
+            **window.model_dump(exclude={"field_periods", "field_notes"}),
+            field_notes=notes,
             owner_earnings=oe,
             fcf=fcf,
             fcf_conversion=opt(conversion),
@@ -358,10 +431,13 @@ class FundamentalTrend(CalcNode):
 
 
 def _ratio_stats(
-    num: np.ndarray, den: np.ndarray
+    num: np.ndarray, den: np.ndarray, scale: np.ndarray | None = None
 ) -> tuple[float | None, float | None, float | None, int]:
-    """Mean, min, sample std (ddof=1, >= 3 periods) and count of `num / den` over periods with `den > 0`; stats None where empty."""
-    ratio = safe_ratio(num, den)
+    """Mean, min, sample std (ddof=1, >= 3 periods) and count of `num / den` over periods with `den > 0`; stats None where empty.
+
+    With `scale` (revenue) a `den` below 1% of it also drops the period (`guarded_ratio`).
+    """
+    ratio = safe_ratio(num, den) if scale is None else guarded_ratio(num, den, scale)
     ratio = ratio[~np.isnan(ratio)]
     mean, std = mean_std(ratio)
     return opt(mean), float(ratio.min()) if ratio.size else None, opt(std), int(ratio.size)
@@ -391,11 +467,15 @@ class CapitalReturns(CalcNode):
     """
 
     name: ClassVar[str] = "capital_returns"
+    version: ClassVar[str] = "2"
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"annual": "annual_fundamentals"}
     output: ClassVar = CapitalReturnsResult
     code_deps: ClassVar = (
         safe_ratio,
+        guarded_ratio,
+        _scale,
+        _excluded,
         mean_std,
         invested_capital,
         incremental_return,
@@ -418,11 +498,22 @@ class CapitalReturns(CalcNode):
         capital = invested_capital(
             _col(cap_rows, "total_debt"), _col(cap_rows, "total_equity"), _col(cap_rows, "cash")
         )
-        roic_mean, roic_min, roic_std, roic_n = _ratio_stats(_col(cap_rows, "operating_income"), capital)
+        roic_mean, roic_min, roic_std, roic_n = _ratio_stats(
+            _col(cap_rows, "operating_income"), capital, _scale(cap_rows)
+        )
         _, margin_min, _, margin_n = _ratio_stats(_col(mgn_rows, "operating_income"), _col(mgn_rows, "revenue"))
         capex_rev, _, _, rev_n = _ratio_stats(_col(rev_rows, "capex"), _col(rev_rows, "revenue"))
-        capex_da, _, _, da_n = _ratio_stats(_col(da_rows, "capex"), _col(da_rows, "depreciation_amortization"))
+        capex_da, _, _, da_n = _ratio_stats(
+            _col(da_rows, "capex"), _col(da_rows, "depreciation_amortization"), _scale(da_rows)
+        )
         window = _widest(cap_win, mgn_win, rev_win, da_win)
+        roic_note = _excluded("invested_capital", capital, _scale(cap_rows))
+        notes = {
+            **dict.fromkeys(("roic_pretax_mean", "roic_pretax_min", "roic_pretax_std"), roic_note),
+            "capex_to_da_mean": _excluded(
+                "depreciation_amortization", _col(da_rows, "depreciation_amortization"), _scale(da_rows)
+            ),
+        }
         fields: dict[str, float | None] = {
             "roic_pretax_mean": roic_mean,
             "roic_pretax_min": roic_min,
@@ -439,8 +530,9 @@ class CapitalReturns(CalcNode):
             "capex_to_da_mean": da_n,
         }
         return CapitalReturnsResult(
-            **window.model_dump(exclude={"field_periods", "field_depth"}),
+            **window.model_dump(exclude={"field_periods", "field_depth", "field_notes"}),
             field_depth=_thin(window, depths, fields),
+            field_notes={n: t for n, t in notes.items() if t},
             roic_pretax_mean=fields["roic_pretax_mean"],
             roic_pretax_min=fields["roic_pretax_min"],
             roic_pretax_std=fields["roic_pretax_std"],

@@ -11,12 +11,12 @@ from alpha_nodes.kernels import (
     cagr,
     coefficient_of_variation,
     growth,
+    guarded_sum_ratio,
     incremental_return,
     invested_capital,
     mean_std,
     owner_earnings,
     safe_ratio,
-    sum_ratio,
 )
 from alpha_nodes.metrics import PeriodWindow, ProfitabilityResult
 from alpha_nodes.nodes.fundamental_calcs import (
@@ -165,7 +165,7 @@ def test_cash_generation_hand_values(ctx: NodeContext, annual: Callable[..., pd.
         },
     )
     out = CashGeneration().run(ctx, annual=frame)
-    assert out.owner_earnings == pytest.approx(22.0)  # capex 3 < D&A 5: 20 + 5 - 3
+    assert out.owner_earnings == pytest.approx(20.0)  # capex 3 < D&A 5: no boost, net income only
     assert out.fcf == pytest.approx(27.0)
     assert out.fcf_conversion == pytest.approx((16 + 32 + 27) / 60)
     years = (date(2022, 12, 31) - date(2020, 12, 31)).days / 365.25
@@ -174,8 +174,8 @@ def test_cash_generation_hand_values(ctx: NodeContext, annual: Callable[..., pd.
 
     above = annual({**base, "net_income": 20.0, "operating_cash_flow": 30.0, "capex": 8.0})
     assert CashGeneration().run(ctx, annual=above).owner_earnings == pytest.approx(
-        20.0
-    )  # capex capped at D&A
+        17.0
+    )  # capex 8 > D&A 5: 20 + 5 - 8
 
 
 def test_cash_generation_none_without_items(
@@ -254,7 +254,7 @@ def test_trend_none_with_one_period(ctx: NodeContext, annual: Callable[..., pd.D
     out = FundamentalTrend().run(ctx, annual=annual({"revenue": 100.0, "operating_income": 10.0}))
     assert out.periods == 1
     assert out.model_dump(
-        exclude={"periods", "first_period_end", "last_period_end", "suspect_periods", "currency", "field_periods", "field_depth"}
+        exclude={"periods", "first_period_end", "last_period_end", "suspect_periods", "currency", "field_periods", "field_depth", "field_notes", "skipped_periods"}
     ) == {
         "revenue_growth_1y": None,
         "revenue_cagr_3y": None,
@@ -295,6 +295,8 @@ def test_empty_fundamentals_give_zero_period_results(
                 "currency",
                 "field_periods",
                 "field_depth",
+                "field_notes",
+                "skipped_periods",
             }
         )
         assert all(v is None for v in fields.values())
@@ -306,7 +308,7 @@ def test_calc_nodes_declare_their_kernels() -> None:
         Profitability.code_deps
     )
     assert {safe_ratio, statements.values} <= set(BalanceSheet.code_deps)
-    assert {owner_earnings, sum_ratio, cagr, statements.values} <= set(CashGeneration.code_deps)
+    assert {owner_earnings, guarded_sum_ratio, cagr, statements.values} <= set(CashGeneration.code_deps)
     assert {growth, cagr, statements.values} <= set(FundamentalTrend.code_deps)
     assert {statements.annual_periods, statements.known_on} <= set(AnnualFundamentals.code_deps)
 
@@ -415,7 +417,7 @@ def test_cash_generation_owner_earnings_fallback(
              "operating_cash_flow": 80.0}
     latest = {"net_income": 120.0, "operating_cash_flow": 90.0, "capex": 40.0}
     out = CashGeneration().run(ctx, annual=annual(older, latest))
-    assert out.owner_earnings == pytest.approx(100.0 + 20.0 - 20.0)
+    assert out.owner_earnings == pytest.approx(100.0 + 20.0 - 30.0)  # capex above D&A is deducted
     assert out.fcf == pytest.approx(50.0)
     assert out.field_periods == {"owner_earnings": date(2020, 12, 31)}
 
@@ -631,3 +633,137 @@ def test_incremental_none_when_capital_barely_grew(
     out = CapitalReturns().run(ctx, annual=frame)
     assert out.incremental_roic_pretax is None
     assert out.roic_pretax_mean is not None
+
+
+def test_roe_guard_drops_near_zero_equity_with_a_note(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    base = {"revenue": 1000.0, "net_income": 50.0}
+    frame = annual(
+        {**base, "common_equity": 250.0},
+        {**base, "common_equity": 5.0},  # 0.5% of revenue: ROE would be 1000%
+        {**base, "common_equity": 250.0},
+    )
+    out = Profitability().run(ctx, annual=frame)
+    assert out.roe_mean == pytest.approx(0.2)
+    assert out.roe_min == pytest.approx(0.2)
+    assert "below 1% of revenue" in out.field_notes["roe_mean"]
+    assert out.field_depth["roe_mean"] == 2
+
+
+def test_roe_none_with_note_when_every_period_is_guarded(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    out = Profitability().run(
+        ctx, annual=annual({"revenue": 1000.0, "net_income": 50.0, "common_equity": 5.0})
+    )
+    assert out.roe_mean is None
+    assert "roe_mean" in out.field_notes
+
+
+def test_fcf_conversion_none_for_near_zero_net_income(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    row = {"revenue": 1000.0, "net_income": 1.0, "operating_cash_flow": 90.0, "capex": 10.0}  # 80x
+    out = CashGeneration().run(ctx, annual=annual(row))
+    assert out.fcf_conversion is None
+    assert "net_income" in out.field_notes["fcf_conversion"]
+    ok = CashGeneration().run(ctx, annual=annual({**row, "net_income": 40.0}))
+    assert ok.fcf_conversion == pytest.approx(2.0)
+    assert "fcf_conversion" not in ok.field_notes
+
+
+def test_roic_guard_skips_near_zero_invested_capital(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    base = {"revenue": 1000.0, "operating_income": 100.0, "total_debt": 0.0, "cash": 0.0}
+    frame = annual({**base, "total_equity": 500.0}, {**base, "total_equity": 2.0})
+    out = CapitalReturns().run(ctx, annual=frame)
+    assert out.roic_pretax_mean == pytest.approx(0.2)
+    assert "roic_pretax_mean" in out.field_notes
+
+
+def test_owner_earnings_is_the_median_of_the_last_three_years(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    base = {"depreciation_amortization": 20.0, "capex": 30.0}  # capex above D&A: 10 deducted each year
+    frame = annual(
+        {**base, "net_income": 500.0},  # too old to count
+        {**base, "net_income": 110.0},  # 100
+        {**base, "net_income": 20.0},  # 10: the one-off year
+        {**base, "net_income": 50.0},  # 40
+    )
+    out = CashGeneration().run(ctx, annual=frame)
+    assert out.owner_earnings == pytest.approx(40.0)  # median(100, 10, 40)
+    assert out.field_notes["owner_earnings"] == "owner earnings: median of 3 years, 2021-12-31 to 2023-12-31"
+
+
+def test_owner_earnings_falls_back_to_the_latest_year_with_a_note(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    base = {"depreciation_amortization": 20.0, "capex": 30.0}
+    out = CashGeneration().run(
+        ctx, annual=annual({**base, "net_income": 110.0}, {**base, "net_income": 50.0})
+    )
+    assert out.owner_earnings == pytest.approx(40.0)  # latest year alone
+    assert "latest year only" in out.field_notes["owner_earnings"]
+
+
+def test_rejected_rows_are_not_periods_but_are_reported_as_skipped(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(
+        {"period_end": "2028-12-31", "net_income": 1.0},
+        {"period_end": "2029-12-31", "filed_at": "2029-12-31", "net_income": 2.0, "quality": "rejected", "quality_reasons": ["sparse_period"]},
+    )
+    frame = frame.assign(quality_reasons=[[], ["sparse_period"]])
+    assert list(statements.annual_periods(frame, DAY)["period_end"].dt.year) == [2028]
+    skipped = statements.skipped_periods(frame, DAY)
+    assert [(s.period_end, s.reason) for s in skipped] == [(date(2029, 12, 31), "rejected: sparse_period")]
+
+
+def test_period_with_a_usable_refiling_is_not_skipped(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(
+        {"period_end": "2028-12-31", "filed_at": "2029-03-01", "quality": "rejected"},
+        {"period_end": "2028-12-31", "filed_at": "2029-06-01", "net_income": 1.0},
+    )
+    assert statements.skipped_periods(frame, DAY) == []
+
+
+def test_owner_earnings_median_not_taken_across_a_gap(
+    ctx: NodeContext, fundamentals_rows: Rows
+) -> None:
+    base = {"depreciation_amortization": 20.0, "capex": 30.0}
+    rows = fundamentals_rows(  # 2019, 2021, 2022: three complete rows, but not three years
+        {**base, "period_end": "2019-12-31", "net_income": 510.0},
+        {**base, "period_end": "2021-12-31", "net_income": 20.0},
+        {**base, "period_end": "2022-12-31", "net_income": 50.0},
+    )
+    out = CashGeneration().run(ctx, annual=statements.annual_periods(rows, DAY))
+    assert out.owner_earnings == pytest.approx(40.0)  # latest year only
+    note = out.field_notes["owner_earnings"]
+    assert "latest year only (2022-12-31)" in note and "2019-12-31 to 2022-12-31" in note and "not consecutive" in note
+
+
+def test_negative_equity_is_reported_apart_from_tiny_equity(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    base = {"revenue": 1000.0, "net_income": 50.0}
+    frame = annual(
+        {**base, "common_equity": 250.0},
+        {**base, "common_equity": -80.0},
+        {**base, "common_equity": 5.0},
+    )
+    note = Profitability().run(ctx, annual=frame).field_notes["roe_mean"]
+    assert note == (
+        "of 3 periods excluded: 1 with common_equity negative (lowest -80); "
+        "1 with common_equity zero or below 1% of revenue"
+    )
+
+
+def test_debt_to_equity_note_says_negative_equity(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    out = BalanceSheet().run(
+        ctx, annual=annual({"revenue": 1000.0, "total_debt": 100.0, "common_equity": -40.0})
+    )
+    assert out.debt_to_equity is None
+    assert out.field_notes["debt_to_equity"] == "common_equity negative (-40): ratio not meaningful"

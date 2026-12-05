@@ -1,4 +1,4 @@
-"""Fundamentals kernels: ratios, growth, CAGR, dispersion, owner earnings, invested capital, incremental return, capitalised value.
+"""Fundamentals kernels: ratios, growth, CAGR, dispersion, guarded ratios, owner earnings, median of recent years, invested capital, incremental return, capitalised value.
 
 Pure numpy on 1-D float64 arrays and plain floats; non-finite input raises `ValueError`
 and scalars that cannot be computed return `nan`. Pandas adapters and calc nodes build on
@@ -27,6 +27,27 @@ def safe_ratio(num: np.ndarray, den: np.ndarray) -> np.ndarray:
     num, den = _pair(num, den)
     out = np.full(num.shape, np.nan)
     ok = den > 0
+    out[ok] = num[ok] / den[ok]
+    return out
+
+
+MIN_DENOMINATOR_SHARE = 0.01  # a denominator below this share of its scale makes a ratio meaningless
+
+
+def guarded_ratio(
+    num: np.ndarray, den: np.ndarray, scale: np.ndarray, min_share: float = MIN_DENOMINATOR_SHARE
+) -> np.ndarray:
+    """Elementwise `num / den`; `nan` where `den <= 0` or `den < min_share * |scale|`.
+
+    Like `safe_ratio`, plus a near-zero guard: a denominator that is tiny next to `scale` (the
+    size of the business, normally revenue) gives 891% ROEs and 2000x P/Es, which are noise.
+    A `scale` of 0 turns the near-zero guard off. Equal lengths required.
+    """
+    num, den = _pair(num, den)
+    scale = as_series(scale, "scale")
+    check_same_length(num, scale, "scale")
+    out = np.full(num.shape, np.nan)
+    ok = (den > 0) & (den >= min_share * np.abs(scale))
     out[ok] = num[ok] / den[ok]
     return out
 
@@ -74,14 +95,29 @@ def coefficient_of_variation(x: np.ndarray, min_n: int = 3) -> float:
 
 
 def owner_earnings(net_income: np.ndarray, dep_amort: np.ndarray, capex: np.ndarray) -> np.ndarray:
-    """Owner earnings `net_income + dep_amort - minimum(capex, dep_amort)`.
+    """Owner earnings `net_income + dep_amort - maximum(capex, dep_amort)`: net income less any capex above D&A.
 
-    Maintenance capex is approximated by D&A, capped at actual capex. Equal lengths.
+    Maintenance capex is approximated by D&A, floored at actual capex, so underinvestment
+    (capex below D&A) never adds to earnings: it is `net_income`, not `net_income + (D&A - capex)`.
+    Capex above D&A is deducted. Equal lengths. See documentation/design/finance.md, Valuation.
     """
     net_income, dep_amort = _pair(net_income, dep_amort)
     capex = as_series(capex, "capex")
     check_same_length(net_income, capex, "capex")
-    return net_income + dep_amort - np.minimum(capex, dep_amort)
+    return net_income + dep_amort - np.maximum(capex, dep_amort)
+
+
+def median_tail(x: np.ndarray, n: int) -> float:
+    """Median of the last `n` values of `x` (ordered oldest first); `nan` when `len(x) < n`.
+
+    Normalises a lumpy yearly series (e.g. owner earnings hit by a one-off year).
+    """
+    x = as_series(x, "x")
+    if n <= 0:
+        raise ValueError(f"n must be > 0, got {n}")
+    if x.size < n:
+        return float("nan")
+    return float(np.median(x[-n:]))
 
 
 def sum_ratio(num: np.ndarray, den: np.ndarray) -> float:
@@ -91,6 +127,24 @@ def sum_ratio(num: np.ndarray, den: np.ndarray) -> float:
         return float("nan")
     total = float(den.sum())
     if total <= 0:
+        return float("nan")
+    return float(num.sum()) / total
+
+
+def guarded_sum_ratio(
+    num: np.ndarray, den: np.ndarray, scale: np.ndarray, min_share: float = MIN_DENOMINATOR_SHARE
+) -> float:
+    """`sum(num) / sum(den)`; `nan` when empty, `sum(den) <= 0` or `sum(den) < min_share * |sum(scale)|`.
+
+    The pooled version of `guarded_ratio`, e.g. FCF conversion over several periods.
+    """
+    num, den = _pair(num, den)
+    scale = as_series(scale, "scale")
+    check_same_length(num, scale, "scale")
+    if num.size == 0:
+        return float("nan")
+    total = float(den.sum())
+    if total <= 0 or total < min_share * abs(float(scale.sum())):
         return float("nan")
     return float(num.sum()) / total
 

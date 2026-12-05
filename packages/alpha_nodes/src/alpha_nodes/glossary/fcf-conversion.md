@@ -19,7 +19,7 @@ How much of reported profit turned into free cash over the window.
 
 ## How we calculate it
 
-$\sum \text{FCF} / \sum \text{net income}$ over the periods holding all inputs; null when the summed net income is not positive.
+$\sum \text{FCF} / \sum \text{net income}$ over the periods holding all inputs; null when the summed net income is not positive or below 1% of summed revenue (reason in `field_notes`).
 
 ## Why it matters
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-Summed free cash flow divided by summed net income over the window; 1 means free cash matches earnings. Null when summed net income is not positive. A growing business may legitimately be below 1.
+Summed free cash flow divided by summed net income over the window; 1 means free cash matches earnings. Null when summed net income is not positive or tiny next to revenue (see field_notes). A growing business may legitimately be below 1.

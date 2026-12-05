@@ -34,11 +34,19 @@ class Profile(DatasetFetch):
 
 
 class Fundamentals(DatasetFetch):
-    """The candidate's annual statements, every filing known as of the run; a snapshot, so no lookback."""
+    """The candidate's annual statements, every filing known as of the run; a snapshot, so no lookback.
+
+    Rejected rows are included on purpose (`include_rejected=True`): `annual_periods` drops them
+    from every period window, and `valuation_on` reports them in `skipped_periods`, so a rejected
+    latest year is visible rather than silently replaced by the one before. See
+    documentation/design/finance.md, Valuation (Stale and rejected periods).
+    """
 
     name: ClassVar[str] = "fundamentals"
+    version: ClassVar[str] = "2"
     dataset: ClassVar[str] = "fundamentals"
     frame_schema = DATASETS["fundamentals"].frame_schema
+    include_rejected: bool = True
 
 
 class News(DatasetFetch):

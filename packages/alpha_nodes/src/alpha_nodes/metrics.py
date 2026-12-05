@@ -68,6 +68,15 @@ class DrawdownResult(PriceWindow):
     trough_date: date | None
 
 
+class SkippedPeriod(BaseModel):
+    """An annual period the calc left out, and why; see documentation/design/finance.md, Fundamentals pinned conventions."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    period_end: date
+    reason: str  # e.g. "rejected: sparse_period"
+
+
 class PeriodWindow(BaseModel):
     """The annual periods a fundamentals metric was computed from; base of every fundamentals result.
 
@@ -83,6 +92,8 @@ class PeriodWindow(BaseModel):
     currency: str | None  # reporting currency; None when periods == 0
     field_periods: dict[str, date] = {}  # field -> period_end it came from; only fields older than last_period_end
     field_depth: dict[str, int] = {}  # field -> periods it was computed over; only fields with fewer than `periods`
+    field_notes: dict[str, str] = {}  # field -> why it is None or rests on fewer periods than the data holds (ratio guard, stale period)
+    skipped_periods: list[SkippedPeriod] = []  # rejected periods known on the day but left out, so a lens sees the gap
 
     @model_validator(mode="after")
     def _check_suspect(self) -> Self:
@@ -104,6 +115,14 @@ class PeriodWindow(BaseModel):
         for name, period in self.field_periods.items():
             if self.last_period_end is None or period >= self.last_period_end:
                 raise ValueError(f"field_periods[{name!r}] must be older than last_period_end")
+        return self
+
+    @model_validator(mode="after")
+    def _check_field_notes(self) -> Self:
+        """Every `field_notes` key is a field of the model."""
+        unknown = set(self.field_notes) - set(type(self).model_fields)
+        if unknown:
+            raise ValueError(f"field_notes has unknown fields: {sorted(unknown)}")
         return self
 
     @model_validator(mode="after")

@@ -671,7 +671,7 @@ with no reporting currency (`no_currency`). `tag_conflict` as above.
 - **Known on a date:** a period counts as known on day `d` if `filed_at <= d`, or, when
   `filed_at` is null, if `period_end + FILING_LAG_DAYS (90) <= d`. Calcs use `as_of`, else the
   run's today. Windows take the last ≤ `MAX_ANNUAL_PERIODS` (10) known periods.
-- **ROE and operating margin:** [`return-on-equity`](../../packages/alpha_nodes/src/alpha_nodes/glossary/return-on-equity.md) (None when equity ≤ 0; spread needs ≥ 3 periods) and
+- **ROE and operating margin:** [`return-on-equity`](../../packages/alpha_nodes/src/alpha_nodes/glossary/return-on-equity.md) (None when equity ≤ 0 or below 1% of revenue; spread needs ≥ 3 periods) and
   [`operating-margin`](../../packages/alpha_nodes/src/alpha_nodes/glossary/operating-margin.md) (None when revenue ≤ 0).
 - **Latest-point fields and older-period fallback.** "Latest" for leverage, coverage, net
   debt, owner earnings and FCF means the newest of the last `MAX_STALE_PERIODS + 1` (3) periods
@@ -688,7 +688,13 @@ with no reporting currency (`no_currency`). `tag_conflict` as above.
   design). The lenses see it next to `field_periods` and weigh such fields as thin history.
 - **Leverage** (latest point): [`debt-to-equity`](../../packages/alpha_nodes/src/alpha_nodes/glossary/debt-to-equity.md), [`interest-cover`](../../packages/alpha_nodes/src/alpha_nodes/glossary/interest-cover.md), [`net-debt`](../../packages/alpha_nodes/src/alpha_nodes/glossary/net-debt.md). Total debt
   includes finance leases and excludes operating lease liabilities (see Providers).
-- **Owner earnings** (latest point): [`owner-earnings`](../../packages/alpha_nodes/src/alpha_nodes/glossary/owner-earnings.md); maintenance capex is proxied by D&A, capped at actual capex.
+- **Ratio guards** (`guarded_ratio`, `guarded_sum_ratio`, `MIN_DENOMINATOR_SHARE` = 1%): a ratio whose denominator is non-positive, or below 1% of revenue
+  (the stated scale; the guard is off for a period with no revenue), is None, never an extreme value (ROE of 891%, FCF conversion of 80x, P/E of 2000x). Applies to ROE, pre-tax ROIC, capex/D&A,
+  debt-to-equity, FCF conversion (the summed denominator against summed revenue) and P/E. Negative denominators (negative equity) are real information and are reported apart from tiny ones in the note. The result's `field_notes` (field name → reason) says why a field is None or left periods out.
+- **Owner earnings** (latest point, TASK-90 ruling): [`owner-earnings`](../../packages/alpha_nodes/src/alpha_nodes/glossary/owner-earnings.md) per year is `net income + D&A - max(capex, D&A)`: maintenance capex is proxied by D&A,
+  floored at actual capex, so capex below D&A adds nothing (the old `- min(capex, D&A)` added the gap back: ENQ.L showed 94.7m on 1.6m of net income) and capex above D&A is deducted. The reported value is
+  the **median of the last three years** (`statements.normalised_owner_earnings`, kernel `median_tail`) that hold all inputs, ending at the latest complete period, used only when their `period_end`s span at most about 2.5 years (a gap such as 2019, 2021, 2022 does not count); with fewer than three, or across a gap, it is the latest year's
+  alone. `field_notes` always records the span used (first and last `period_end`) and, for the fallback, why. Option C (excluding unusual items, which needs a provider-neutral field) was not chosen; a one-off impairment is damped by the median but not removed.
 - **FCF** (latest point): [`fcf`](../../packages/alpha_nodes/src/alpha_nodes/glossary/fcf.md); capex sign pinned positive (see Providers). [`fcf-conversion`](../../packages/alpha_nodes/src/alpha_nodes/glossary/fcf-conversion.md) sums over
   the window.
 - **Share-count trend:** [`share-count-cagr`](../../packages/alpha_nodes/src/alpha_nodes/glossary/share-count-cagr.md), in years between the `period_end`s (needs ≥ 2 periods).
@@ -707,8 +713,12 @@ with no reporting currency (`no_currency`). `tag_conflict` as above.
 - **Market cap:** [`market-cap`](../../packages/alpha_nodes/src/alpha_nodes/glossary/market-cap.md) is level-based (see Prices and point-in-time); mixing currencies without fx
   raises `CurrencyMismatch` (`alpha_nodes.money`); see [`fx-rate`](../../packages/alpha_nodes/src/alpha_nodes/glossary/fx-rate.md).
 - **Valuation** (latest known period): [`earnings-yield`](../../packages/alpha_nodes/src/alpha_nodes/glossary/earnings-yield.md), [`pe`](../../packages/alpha_nodes/src/alpha_nodes/glossary/pe.md), [`owner-earnings-yield`](../../packages/alpha_nodes/src/alpha_nodes/glossary/owner-earnings-yield.md),
-  [`value-range`](../../packages/alpha_nodes/src/alpha_nodes/glossary/value-range.md) (hurdle rates are params, default 12% low and 8% high) and [`price-to-value`](../../packages/alpha_nodes/src/alpha_nodes/glossary/price-to-value.md).
+  [`value-range`](../../packages/alpha_nodes/src/alpha_nodes/glossary/value-range.md) (hurdle rates are params, default 10% low and 6% high: fair value at a 7.5% owner-earnings yield, TASK-90 ruling; the band is the three-year median owner earnings over each) and [`price-to-value`](../../packages/alpha_nodes/src/alpha_nodes/glossary/price-to-value.md).
   Shares, net income and owner earnings each come from their newest complete period (as above); every valuation field built on an older one is listed in `field_periods`. A missing fx rate gives `fx_rate` and `market_cap` None and every field derived from market cap None (never 1.0); the band needs no fx.
+  **Stale and rejected periods.** Rows labelled `rejected` are never periods (`annual_periods` drops them) and a period whose filings are all rejected is listed in the result's `skipped_periods` (`period_end`, `reason: "rejected: <quality reasons>"`),
+  so a lens sees a gap instead of a silent fall back to the year before. The `Valuation` param `max_period_age_months` (default 15) limits how old the period behind an earnings-based field may be: when
+  the net-income or owner-earnings period ends more than that before the price date, `earnings_yield` and `pe` (net income) or `owner_earnings_yield`, `value_low`, `value_high` and `price_to_value`
+  (owner earnings) are None with the reason in `field_notes`; `market_cap` is unaffected. The `fundamentals` fetch node is built with `include_rejected=True` so these rows arrive; `annual_periods` drops them before any period window, so every other calc and the depth requirements ignore them.
 - **Valuation change:** the same at `as_of` and 252 bars earlier, each with the periods known on its own
   day: [`pe-change`](../../packages/alpha_nodes/src/alpha_nodes/glossary/pe-change.md), [`valuation-dates`](../../packages/alpha_nodes/src/alpha_nodes/glossary/valuation-dates.md).
 - Every fundamentals result reports its window (`periods`, first and last `period_end`,

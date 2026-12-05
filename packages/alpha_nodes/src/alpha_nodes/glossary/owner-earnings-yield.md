@@ -19,7 +19,7 @@ The cash-style earnings return on the price paid, using our owner-earnings proxy
 
 ## How we calculate it
 
-$\text{owner earnings} / \text{market cap}$ at the latest known period.
+$\text{owner earnings} / \text{market cap}$, with owner earnings the median of the last three years at the latest known period. Null, with a reason in `field_notes`, when that period ends more than 15 months before the price date.
 
 ## Why it matters
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-Owner earnings over market cap at the latest known period. Inherits the maintenance-capex assumption of owner earnings. Negative when owner earnings are negative.
+Owner earnings (median of the last three years) over market cap. Null when the latest period is more than 15 months before the price date, see field_notes. Inherits the maintenance-capex assumption of owner earnings. Negative when owner earnings are negative.

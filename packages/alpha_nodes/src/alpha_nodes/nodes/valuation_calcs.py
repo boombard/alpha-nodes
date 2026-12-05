@@ -16,17 +16,44 @@ from lensgraph.node import CalcNode, NodeContext
 from pydantic import model_validator
 
 from alpha_nodes.conventions import BARS_PER_YEAR
-from alpha_nodes.kernels import capitalised_value, owner_earnings, safe_ratio
+from alpha_nodes.kernels import (
+    capitalised_value,
+    guarded_ratio,
+    median_tail,
+    owner_earnings,
+    safe_ratio,
+)
 from alpha_nodes.metrics import PeriodWindow, ValuationChangeResult, ValuationResult
 from alpha_nodes.money import fx_factor
 from alpha_nodes.reference import reference_day
 from alpha_nodes.scalars import opt, ratio
 from alpha_nodes.series import bars_back, close_on
-from alpha_nodes.statements import annual_periods, latest_complete, period_window
-from alpha_nodes.valuation import valuation_on
+from alpha_nodes.statements import (
+    annual_periods,
+    latest_complete,
+    normalised_owner_earnings,
+    period_window,
+    skipped_periods,
+)
+from alpha_nodes.valuation import (
+    DEFAULT_HURDLE_HIGH,
+    DEFAULT_HURDLE_LOW,
+    MAX_PERIOD_AGE_MONTHS,
+    valuation_on,
+)
 
-_VALUATION_DEPS = (valuation_on, close_on, annual_periods, latest_complete, period_window, fx_factor)
-_KERNEL_DEPS = (capitalised_value, owner_earnings, safe_ratio, opt, ratio)
+_VALUATION_DEPS = (
+    normalised_owner_earnings,
+    median_tail,
+    valuation_on,
+    close_on,
+    annual_periods,
+    skipped_periods,
+    latest_complete,
+    period_window,
+    fx_factor,
+)
+_KERNEL_DEPS = (capitalised_value, guarded_ratio, owner_earnings, safe_ratio, opt, ratio)
 
 
 class Valuation(CalcNode):
@@ -35,15 +62,19 @@ class Valuation(CalcNode):
     Attributes:
         hurdle_low: yield at the optimistic end of the band (gives `value_high`).
         hurdle_high: yield at the pessimistic end (gives `value_low`); must exceed `hurdle_low`.
+        max_period_age_months: earnings-based fields are None, with a reason in `field_notes`, when
+            the latest usable period ends more than this many months before the price date.
     """
 
     name: ClassVar[str] = "valuation"
+    version: ClassVar[str] = "2"
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"prices": "prices", "fundamentals": "fundamentals", "fx": "fx"}
     output: ClassVar = ValuationResult
     code_deps: ClassVar = (reference_day, *_VALUATION_DEPS, *_KERNEL_DEPS)
-    hurdle_low: float = 0.08
-    hurdle_high: float = 0.12
+    hurdle_low: float = DEFAULT_HURDLE_LOW
+    hurdle_high: float = DEFAULT_HURDLE_HIGH
+    max_period_age_months: int = MAX_PERIOD_AGE_MONTHS
 
     @model_validator(mode="after")
     def _check_hurdles(self) -> Self:
@@ -57,7 +88,13 @@ class Valuation(CalcNode):
     ) -> ValuationResult:
         """Value the company on `reference_day(ctx)`."""
         return valuation_on(
-            prices, fundamentals, fx, reference_day(ctx), self.hurdle_low, self.hurdle_high
+            prices,
+            fundamentals,
+            fx,
+            reference_day(ctx),
+            self.hurdle_low,
+            self.hurdle_high,
+            self.max_period_age_months,
         )
 
 
@@ -73,6 +110,7 @@ class ValuationChange(CalcNode):
     """
 
     name: ClassVar[str] = "valuation_change"
+    version: ClassVar[str] = "2"
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"prices": "prices", "fundamentals": "fundamentals", "fx": "fx"}
     output: ClassVar = ValuationChangeResult
@@ -89,8 +127,11 @@ class ValuationChange(CalcNode):
         then = None if then_day is None else valuation_on(prices, fundamentals, fx, then_day)
         pe_now, pe_then = now.pe, None if then is None else then.pe
         change = None if pe_now is None or not pe_then else pe_now / pe_then - 1  # pe_then > 0 when set
+        renamed = {"pe": "pe_now", "earnings_yield": "earnings_yield_now"}  # the "now" side's notes, under this result's names
         return ValuationChangeResult(
-            **now.model_dump(include=set(PeriodWindow.model_fields)),
+            **now.model_dump(include=set(PeriodWindow.model_fields) - {"field_notes", "field_periods"}),
+            field_notes={renamed[n]: t for n, t in now.field_notes.items() if n in renamed},
+            field_periods={renamed[n]: d for n, d in now.field_periods.items() if n in renamed},
             date_now=now.price_date,
             date_then=then_day,
             pe_now=pe_now,

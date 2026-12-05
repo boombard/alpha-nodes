@@ -19,7 +19,7 @@ A low and a high estimate of what the business is worth if owner earnings stayed
 
 ## How we calculate it
 
-$\text{owner earnings} / r$ at the hurdle rates $r$ (default 12% gives the low value, 8% the high one); null when owner earnings are not positive. Reporting currency.
+$\text{owner earnings} / r$ at the hurdle rates $r$ (default 10% gives the low value, 6% the high one, so the price is fair at a 7.5% yield); null when owner earnings are not positive or the latest period ends more than 15 months before the price date (reason in `field_notes`). Owner earnings are the three-year median. Reporting currency.
 
 ## Why it matters
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-A rough value band in the reporting currency: owner earnings capitalised at the default 12% (low) and 8% (high) required returns. Null when owner earnings are not positive. Assumes no growth; an anchor, not a forecast.
+A rough value band in the reporting currency: owner earnings capitalised at the default 10% (low) and 6% (high) required returns. Null when owner earnings are not positive or the data is more than 15 months old, see field_notes. Assumes no growth; an anchor, not a forecast.

@@ -8,6 +8,8 @@ import pytest
 from alpha_nodes import series, statements, valuation
 from alpha_nodes.conventions import BARS_PER_YEAR
 from alpha_nodes.kernels import capitalised_value, owner_earnings, safe_ratio
+from alpha_nodes.nodes.fetch import Fundamentals
+from alpha_nodes.nodes.fundamental_calcs import AnnualFundamentals, Profitability
 from alpha_nodes.nodes.valuation_calcs import Valuation, ValuationChange
 from lensgraph.node import NodeContext
 from lensgraph.types import CandidateRef
@@ -98,6 +100,13 @@ def test_valuation_node_matches_adapter(fundamentals_rows: Rows) -> None:
     assert node_out == valuation.valuation_on(prices, frame, EMPTY_FX, NOW, 0.05, 0.10)
 
 
+def test_valuation_node_passes_the_stale_limit(fundamentals_rows: Rows) -> None:
+    frame, prices = fundamentals_rows(period(2028, 10.0, "2029-03-01")), prices_frame([10.0] * 5)
+    assert Valuation().run(ctx_on(), prices=prices, fundamentals=frame, fx=EMPTY_FX).value_low is not None
+    out = Valuation(max_period_age_months=6).run(ctx_on(), prices=prices, fundamentals=frame, fx=EMPTY_FX)
+    assert out.value_low is None and "value_low" in out.field_notes  # 2028-12-31 is 12 months old
+
+
 @pytest.mark.parametrize("low, high", [(0.0, 0.1), (-0.1, 0.1), (0.12, 0.08), (0.1, 0.1)])
 def test_hurdles_validated(low: float, high: float) -> None:
     with pytest.raises(ValidationError):
@@ -110,3 +119,25 @@ def test_valuation_nodes_are_not_memoized_and_declare_code_deps() -> None:
         assert {valuation.valuation_on, series.close_on} & set(node.code_deps)
     assert {valuation.valuation_on, capitalised_value, owner_earnings, safe_ratio} <= set(Valuation.code_deps)
     assert {series.bars_back, statements.annual_periods} <= set(ValuationChange.code_deps)
+
+
+def test_valuation_change_carries_the_now_side_notes_under_its_own_names(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(period(2026, 10.0, "2027-03-01"))  # 36 months before the 2029-12-31 price
+    out = ValuationChange().run(ctx_on(), prices=prices_frame([10.0] * 5), fundamentals=frame, fx=EMPTY_FX)
+    assert out.pe_now is None and out.earnings_yield_now is None
+    assert set(out.field_notes) == {"pe_now", "earnings_yield_now"}
+
+
+def test_fundamentals_fetch_keeps_rejected_rows_so_valuation_can_report_them(fundamentals_rows: Rows) -> None:
+    assert Fundamentals().include_rejected is True
+    rejected = {**period(2029, 99.0, "2029-12-30"), "quality": "rejected", "quality_reasons": ["sparse_period"]}
+    frame = fundamentals_rows(period(2028, 10.0, "2029-03-01"), rejected)
+    frame = frame.assign(quality_reasons=[[], ["sparse_period"]])
+    out = Valuation().run(ctx_on(), prices=prices_frame([10.0] * 5), fundamentals=frame, fx=EMPTY_FX)
+    assert [(s.period_end, s.reason) for s in out.skipped_periods] == [
+        (date(2029, 12, 31), "rejected: sparse_period")
+    ]
+    assert out.last_period_end == date(2028, 12, 31)
+    annual = AnnualFundamentals().run(ctx_on(), fundamentals=frame)
+    assert list(annual["period_end"].dt.year) == [2028]  # the other calcs never see the rejected year
+    assert Profitability().run(ctx_on(), annual=annual).periods == 1

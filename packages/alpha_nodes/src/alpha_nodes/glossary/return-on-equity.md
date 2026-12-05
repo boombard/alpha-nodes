@@ -19,7 +19,7 @@ How much profit the business earns on shareholders' money, per annual period. We
 
 ## How we calculate it
 
-Per period $\text{ROE} = \text{net income} / \text{common equity}$, null when equity is not positive (those periods are skipped). `roe_mean` and `roe_min` are over the valid periods, `roe_std` is the sample standard deviation and needs at least 3 periods.
+Per period $\text{ROE} = \text{net income} / \text{common equity}$, null when equity is not positive or below 1% of revenue (those periods are skipped, noted in `field_notes`). `roe_mean` and `roe_min` are over the valid periods, `roe_std` is the sample standard deviation and needs at least 3 periods.
 
 ## Why it matters
 

@@ -19,7 +19,7 @@ The later (`date_now`) and earlier (`date_then`) days at which the multiples wer
 
 ## How we calculate it
 
-`date_now` is the as-of day; `date_then` is 252 bars earlier. Each side uses only the financial periods known on its own day.
+`date_now` is the as-of day; `date_then` is 252 bars earlier. Each side uses only the financial periods known on its own day. The 15-month staleness limit is measured against each side's own price date; only the "now" side records a reason (`field_notes`, keys `pe_now`, `earnings_yield_now`).
 
 ## Why it matters
 

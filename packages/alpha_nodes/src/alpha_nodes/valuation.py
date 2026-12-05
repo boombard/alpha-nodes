@@ -10,22 +10,33 @@ market cap into the reporting currency through `fx`, and apply the kernels. All 
 from datetime import date
 from typing import Any, cast
 
+import numpy as np
 import pandas as pd
 
-from alpha_nodes.kernels import capitalised_value, owner_earnings
+from alpha_nodes.kernels import capitalised_value, guarded_ratio
 from alpha_nodes.metrics import ValuationResult
 from alpha_nodes.money import fx_factor
 from alpha_nodes.scalars import opt, ratio
 from alpha_nodes.series import close_on
-from alpha_nodes.statements import annual_periods, latest_complete, period_window
+from alpha_nodes.statements import (
+    OWNER_EARNINGS_COLUMNS,
+    annual_periods,
+    latest_complete,
+    normalised_owner_earnings,
+    period_window,
+    skipped_periods,
+)
 
-_OE_COLUMNS = ("net_income", "depreciation_amortization", "capex")
+DEFAULT_HURDLE_LOW = 0.06  # yield at the optimistic end of the band (value_high = OE / 6%)
+DEFAULT_HURDLE_HIGH = 0.10  # yield at the pessimistic end (value_low = OE / 10%); fair price is at a 7.5% yield
+MAX_PERIOD_AGE_MONTHS = 15  # earnings-based fields are None when the latest usable period ends this long before the price date
 # result fields built on each latest-point input; a stale input is recorded against all of them
 _DEPENDENTS = {
     "shares": ("market_cap", "earnings_yield", "pe", "owner_earnings_yield", "price_to_value"),
     "net_income": ("earnings_yield", "pe"),
     "owner_earnings": ("owner_earnings_yield", "value_low", "value_high", "price_to_value"),
 }
+_EARNINGS_FIELDS = ("net_income", "owner_earnings")  # the rows the staleness limit applies to
 
 
 def valuation_on(
@@ -33,8 +44,9 @@ def valuation_on(
     fundamentals: pd.DataFrame,
     fx: pd.DataFrame,
     day: date,
-    hurdle_low: float = 0.08,
-    hurdle_high: float = 0.12,
+    hurdle_low: float = DEFAULT_HURDLE_LOW,
+    hurdle_high: float = DEFAULT_HURDLE_HIGH,
+    max_period_age_months: int = MAX_PERIOD_AGE_MONTHS,
 ) -> ValuationResult:
     """Valuation of one company on `day`, from the price and the periods known on that day.
 
@@ -44,19 +56,26 @@ def valuation_on(
     `close × shares × fx` (trading to reporting currency on the price date). A missing fx rate
     gives `fx_rate = None` and None for every field that needs market cap, never 1.0. The band
     is `owner earnings / hurdle_high` to `owner earnings / hurdle_low`, None for non-positive
-    owner earnings; it needs no fx. P/E is None for non-positive net income (the yield is
-    negative then). With no known period the result has `periods=0` and no money fields.
+    owner earnings; it needs no fx. Owner earnings are the median of the last three complete years
+    (`normalised_owner_earnings`); with fewer, the latest year's, noted in `field_notes`. P/E is None for net income that is non-positive or below
+    1% of revenue (`MIN_DENOMINATOR_SHARE`, defined in `alpha_nodes.kernels.fundamentals`) (the yield stays), with the reason in `field_notes`.
+    Earnings-based fields (earnings yield, P/E, owner-earnings yield, band, price-to-value) are
+    None, with the reason in `field_notes`, when the period they rest on ends more than
+    `max_period_age_months` before the price date. Rejected periods are not periods; they are
+    listed in `skipped_periods`. With no known period the result has `periods=0` and no money
+    fields. See documentation/design/finance.md, Valuation.
 
     Args:
         hurdle_low: required yield at the optimistic end (gives `value_high`).
         hurdle_high: required yield at the pessimistic end (gives `value_low`).
+        max_period_age_months: staleness limit between a period's end and the price date.
     """
     annual = annual_periods(fundamentals, day)
     price = close_on(prices, day)
     rows = {
         "shares": latest_complete(annual, "shares_outstanding"),
         "net_income": latest_complete(annual, "net_income"),
-        "owner_earnings": latest_complete(annual, *_OE_COLUMNS),
+        "owner_earnings": latest_complete(annual, *OWNER_EARNINGS_COLUMNS),
     }
     window = period_window(annual)
     price_date, close, trading_currency = price if price is not None else (None, None, None)
@@ -72,17 +91,31 @@ def valuation_on(
                 for name in _DEPENDENTS[key]:
                     stale[name] = min(stale.get(name, date.max), row["period_end"].iloc[0].date())
 
+    notes: dict[str, str] = {}
+    too_old = set()
+    if price is not None:
+        for key in _EARNINGS_FIELDS:
+            row = rows[key]
+            ended = row["period_end"].iloc[0] if len(row) else None
+            if ended is not None and ended + pd.DateOffset(months=max_period_age_months) < pd.Timestamp(price[0]):
+                too_old.add(key)
+                for name in _DEPENDENTS[key]:
+                    notes[name] = (
+                        f"latest usable period {ended.date()} ends more than {max_period_age_months} months "
+                        f"before price date {price[0]}"
+                    )
+
     fx_rate = None
     if price is not None and window.currency is not None:
         fx_rate = fx_factor(fx, price[2], window.currency, price[0])
     shares = float(rows["shares"]["shares_outstanding"].iloc[0]) if len(rows["shares"]) else None
-    net_income = float(rows["net_income"]["net_income"].iloc[0]) if len(rows["net_income"]) else None
-    oe_rows = rows["owner_earnings"]
-    oe = (
-        opt(float(owner_earnings(*(oe_rows[c].to_numpy(float) for c in _OE_COLUMNS))[0]))
-        if len(oe_rows)
-        else None
-    )
+    ni_rows = rows["net_income"]
+    net_income = float(ni_rows["net_income"].iloc[0]) if len(ni_rows) and "net_income" not in too_old else None
+    oe, _, oe_note = normalised_owner_earnings(annual)
+    if "owner_earnings" in too_old:
+        oe = None
+    revenue = float(ni_rows["revenue"].iloc[0]) if len(ni_rows) and "revenue" in ni_rows else float("nan")
+    scale = np.array([0.0 if np.isnan(revenue) else revenue])  # no revenue: only a positive denominator is required
 
     market_cap = None
     if price is not None and shares is not None and fx_rate is not None:
@@ -92,14 +125,24 @@ def valuation_on(
     fields: dict[str, Any] = {
         "market_cap": market_cap,
         "earnings_yield": ratio(net_income, market_cap),
-        "pe": ratio(market_cap, net_income),
+        "pe": None
+        if market_cap is None or net_income is None
+        else opt(float(guarded_ratio(np.array([market_cap]), np.array([net_income]), scale)[0])),
         "owner_earnings_yield": ratio(oe, market_cap),
         "value_low": low,
         "value_high": high,
         "price_to_value": None if low is None or high is None else ratio(market_cap, (low + high) / 2),
     }
+    if oe_note and oe is not None:
+        for name in _DEPENDENTS["owner_earnings"]:
+            if fields[name] is not None:
+                notes[name] = oe_note
+    if net_income is not None and market_cap is not None and fields["pe"] is None:
+        notes["pe"] = f"net_income {net_income:g} is non-positive or below 1% of revenue: P/E is not meaningful"
     return ValuationResult(
-        **window.model_dump(exclude={"field_periods"}),
+        **window.model_dump(exclude={"field_periods", "field_notes", "skipped_periods"}),
+        field_notes=notes,
+        skipped_periods=skipped_periods(fundamentals, day),
         price_date=price_date,
         close=close,
         trading_currency=trading_currency,

@@ -9,9 +9,12 @@ from alpha_nodes.kernels.fundamentals import (
     capitalised_value,
     coefficient_of_variation,
     growth,
+    guarded_ratio,
+    guarded_sum_ratio,
     incremental_return,
     invested_capital,
     mean_std,
+    median_tail,
     owner_earnings,
     safe_ratio,
     sum_ratio,
@@ -81,14 +84,25 @@ def test_cv_nan_when_mean_not_positive():
     assert math.isnan(coefficient_of_variation(np.array([1.0, 2.0])))
 
 
-def test_owner_earnings_caps_maintenance_at_capex():
+def test_owner_earnings_capex_below_da_adds_nothing():
     out = owner_earnings(np.array([10.0]), np.array([5.0]), np.array([3.0]))
-    assert out[0] == 12.0
+    assert out[0] == 10.0  # was 12 when the D&A - capex gap was added back
 
 
-def test_owner_earnings_capex_above_da():
-    out = owner_earnings(np.array([10.0]), np.array([5.0]), np.array([8.0]))
-    assert out[0] == 10.0
+def test_owner_earnings_capex_above_da_is_deducted():
+    out = owner_earnings(np.array([10.0, 10.0]), np.array([5.0, 5.0]), np.array([8.0, 5.0]))
+    assert list(out) == [7.0, 10.0]  # 10 + 5 - 8; capex == D&A
+
+
+def test_median_tail_takes_the_last_n():
+    assert median_tail(np.array([100.0, 1.0, 5.0, 3.0]), 3) == 3.0
+    assert median_tail(np.array([1.0, 2.0, 10.0, 4.0]), 3) == 4.0
+
+
+def test_median_tail_nan_when_too_short_and_rejects_bad_n():
+    assert math.isnan(median_tail(np.array([1.0, 2.0]), 3))
+    with pytest.raises(ValueError):
+        median_tail(np.array([1.0]), 0)
 
 
 def test_sum_ratio_hand_value():
@@ -124,6 +138,7 @@ def test_capitalised_value_rejects_nonpositive_rate():
         lambda a: owner_earnings(a, np.ones_like(a), np.ones_like(a)),
         lambda a: owner_earnings(np.ones_like(a), a, np.ones_like(a)),
         lambda a: owner_earnings(np.ones_like(a), np.ones_like(a), a),
+        lambda a: median_tail(a, 2),
         lambda a: sum_ratio(a, np.ones_like(a)),
         lambda a: sum_ratio(np.ones_like(a), a),
     ],
@@ -174,3 +189,26 @@ def test_kernels_reject_non_finite(bad):
         vals[i] = bad
         with pytest.raises(ValueError):
             incremental_return(*vals)
+
+
+def test_guarded_ratio_none_for_nonpositive_and_near_zero_denominators():
+    num = np.array([10.0, 10.0, 10.0, 10.0, 10.0])
+    den = np.array([50.0, 0.0, -5.0, 0.5, 1.0])  # scale 100, share 1%: 1.0 is the smallest allowed
+    scale = np.full(5, 100.0)
+    out = guarded_ratio(num, den, scale)
+    assert out[0] == pytest.approx(0.2)
+    assert np.isnan(out[1:4]).all()
+    assert out[4] == pytest.approx(10.0)
+
+
+def test_guarded_ratio_zero_scale_only_needs_positive_denominator():
+    out = guarded_ratio(np.array([1.0, 1.0]), np.array([0.001, -1.0]), np.zeros(2))
+    assert out[0] == pytest.approx(1000.0)
+    assert math.isnan(out[1])
+
+
+def test_guarded_sum_ratio_near_zero_total_is_nan():
+    num, scale = np.array([80.0, 80.0]), np.array([1000.0, 1000.0])
+    assert math.isnan(guarded_sum_ratio(num, np.array([1.0, 1.0]), scale))  # 2 < 1% of 2000
+    assert guarded_sum_ratio(num, np.array([40.0, 40.0]), scale) == pytest.approx(2.0)
+    assert math.isnan(guarded_sum_ratio(num, np.array([40.0, -40.0]), scale))

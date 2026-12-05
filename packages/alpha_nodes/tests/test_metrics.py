@@ -59,7 +59,7 @@ def test_suspect_periods_cannot_exceed_periods():
 
 def test_fundamentals_results_allow_none_fields():
     def none_of(model: type) -> object:
-        return model(**NO_PERIODS, **{f: None for f in model.model_fields if f not in {*NO_PERIODS, "field_periods", "field_depth"}})
+        return model(**NO_PERIODS, **{f: None for f in model.model_fields if f not in {*NO_PERIODS, "field_periods", "field_depth", "field_notes", "skipped_periods"}})
 
     for model in (
         ProfitabilityResult,
