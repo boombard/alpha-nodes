@@ -4,7 +4,7 @@ title: M7.7c Broker exchange allow-list for listing_screen (IG UK share dealing)
 status: In Review
 assignee: []
 created_date: '2026-12-02T01:18:54Z'
-updated_date: '2026-12-05T02:43:47Z'
+updated_date: '2026-12-05T02:44:34Z'
 labels:
   - finance
 milestone: m-6
@@ -125,7 +125,9 @@ round 2 (user request) resolved in dd37d74: geography.py reads and validates mic
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Review summary (coordinator), 2 rounds, verdict: approve.
+Review summary (coordinator), 3 rounds, verdict: approve.
+
+Round 2 (user request, fixed in dd37d74): geography.py reads and validates mics.csv once (_mic_frame).
 
 Worker summary: brokers.py (Broker, load_brokers, brokers, broker_allows) and reference/brokers.yaml with ig_uk_share_dealing (8 MICs, validated against the ISO 10383 table). ListingScreen.broker excludes with `exchange not offered by <broker>: <MIC>` before the USD filters and profiles; segment MICs match via the operating MIC. yfinance: .AX/.VI suffixes; US quotes take their MIC from Yahoo's `exchange` code (YAHOO_US_EXCHANGE_MIC); OTC/unknown/missing codes are rejected. LISTINGS_NORMALISER_VERSION 2 -> 3. finance.md gains a Brokers subsection. Commits b901c05, 7affc36; pytest 1538 passed, ruff and pyright clean.
 
@@ -134,7 +136,6 @@ Round 1 (4 findings, all fixed in 7affc36): MIC loader de-duplicated into geogra
 Open points / rulings for the human:
 - Action needed after landing: re-fetch stored US listings (v2 payloads lack `exchange`).
 - The worker made one live yf.screen call (2026-12-05) to confirm the `exchange` field; tests use synthetic US quotes, no recorded fixture.
-- geography.py's _operating_table and _mic_table each read and validate mics.csv (two cached reads of one file). Minor; could share one validated frame.
 - normalise_listings docstring has an awkward short line ("(`no_currency`). Price, market"). Cosmetic.
 - broker_allows raises KeyError for an unknown broker name (ListingScreen validates the name earlier).
 <!-- SECTION:FINAL_SUMMARY:END -->
