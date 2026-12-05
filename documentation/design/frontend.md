@@ -1,6 +1,7 @@
 # Finance frontend (milestone 8)
 
-Status: designed 2026-12-05 (brainstorm with the user). Not built. Supersedes core.md
+Status: designed 2026-12-05 (brainstorm with the user); planned the same day (TASK-93: F19-F23
+and the M8 tasks). Not built. Supersedes core.md
 "Reporting: run view" and the parked sketches TASK-23 (live run view) and TASK-65 (glossary in
 the browser). Today's M8 (as-of runs and lens backtests) becomes M9.
 
@@ -78,10 +79,12 @@ of building a generic layout/renderer registry. That keeps the code simpler.
   with a Python test that the bundle matches the UI sources (as `test_view_app.py` does today).
 - **Contract drift is a test failure**: every view model the app reads has a JSON Schema and
   generated TypeScript types, with the schema-hash check pattern `RunView` uses today.
-- **DuckDB has one writer process.** The campaign loop holds `index.duckdb` only briefly between
-  runs, and `arun` holds it for a run's duration. The server must never block or break a running
-  campaign. Live data comes from an append-only events log; anything read from the index must
-  tolerate the lock (open briefly, read-only, retry).
+- **DuckDB has one writer process, and no other process can read while it writes.** `arun` holds
+  `index.duckdb` for a run's whole duration (the campaign loop releases it only for moments between
+  runs), and `acampaign` holds `sources.duckdb` for the whole campaign. The server must never block
+  or break a running campaign. Live data comes only from append-only events logs and the blob
+  store (F19); the index and source store are opened read-only, briefly, and `StoreLocked` is an
+  expected state the views report, not an error.
 - Old campaigns and runs (recorded before this milestone, with no events log) must still open,
   built from the index and blobs alone.
 - MUI (and MUI X community edition only), React, TypeScript, Vite, pnpm: as `lensgraph-ui` today.
@@ -120,6 +123,11 @@ another domain ever needs it.
 | F16 | `lensgraph-ui` and `lensgraph.view` are removed only after the new app reaches run-view parity | Claude's call (builder check) |
 | F17 | `alpha-nodes run` is in scope (same observer, live run page) | Claude's call (builder check) |
 | F18 | Only campaigns started with `alpha-nodes campaign` get an events log | Claude's call |
+| F19 | Storage stays DuckDB for M8; nothing reads a DuckDB file another process holds; live data comes only from events logs. A transactional database (Postgres) is a later, separate milestone | user (planning, 2026-12-05) |
+| F20 | An events log is a complete record: a run's log answers the run-index reads, a campaign's log the campaign reads (`RunReader` / `CampaignReader`), so each view has one builder over those protocols, fed by the index or by the log | Claude's call (planning) |
+| F21 | No TypeScript reducer: the server streams change notices and the app refetches the affected view | Claude's call (planning) |
+| F22 | Lensgraph also gains read-only index access and read methods (`open_read_only`, run and campaign listings, campaign rows) and the reader protocols: storage API, not frontend | Claude's call (planning) |
+| F23 | Observer callbacks pass records as the index stored them (read back after the write), so log and index readers return equal records; there is no node-started event | Claude's call (planning) |
 
 ## The design
 
@@ -131,14 +139,14 @@ packages/
   alpha_nodes/src/alpha_nodes/
     web/                         # everything frontend in Python
       views/                     # GENERIC: run and campaign view models + builders (no finance imports)
-      events/                    # GENERIC: event models, observer -> JSONL sink, reader/reducer
+      events/                    # GENERIC: event models, observer -> JSONL sink, tolerant reader, log readers
       finance/                   # FINANCE: CompanyView, campaign table columns, statements layout
       server/                    # FastAPI app: generic routes + finance routes, static bundle
       app/                       # committed built bundle (index.html) + BUILD_INFO.json
   alpha-nodes-ui/                # React app (pnpm)
     src/
       generic/                   # GENERIC: theme, cite drill-down, claim/verdict cards, plan graph,
-                                 #   grids, live store + reducer, data client, glossary components
+                                 #   grids, live hook (change notices -> refetch), data client, glossary components
       pages/                     # FINANCE: home, campaign, company (tabs), run, glossary
 ```
 
@@ -146,15 +154,26 @@ The module names are a proposal; the builder may rename. What is fixed: generic 
 import nothing from finance ones, and a test (Python: an import check like lensgraph's; TS: an
 ESLint `no-restricted-imports` rule or equivalent) enforces it.
 
-### Lensgraph: the only addition is an observer hook (F8)
+### Lensgraph: an observer hook (F8) and index reads (F22)
 
 The executor and the campaign loop live in `lensgraph`, so `alpha_nodes` can only see progress if
-lensgraph calls out. Add a no-op-by-default observer protocol, passed into `arun` and `acampaign`:
-run started (with the plan graph), node started and finished (with the `NodeResult`), run finished;
-campaign started (with config and snapshot hash), batch drawn, decision made, batch finished,
-campaign finished. Callbacks receive existing lensgraph models only; there are no event models,
-sinks or files in lensgraph. Observer exceptions must not break a run (log and continue). The
-`lensgraph` CLI accepts no observer; `alpha_nodes` wires one in through its own entry points (below).
+lensgraph calls out. Add a no-op-by-default observer, passed into `arun` and `acampaign`: run
+started (its `RunInfo`, stored config and plan graph), node finished (the `NodeResult`), run
+finished (`RunInfo` and the run's `LLMCall`s); campaign started and finished (the stored
+`CampaignRecord`), draws recorded, run linked (`CampaignRunLink`), decisions recorded. Each
+callback fires right after the matching index write and passes what the index stored, read back
+(F23), so a log of the callbacks answers the same reads as the index. There is no node-started
+event: `RunView` has no "running" node status. Callbacks receive lensgraph models only; there are
+no event models, sinks or files in lensgraph. Observer exceptions must not break a run (log and
+continue). The `lensgraph` CLI accepts no observer; `alpha_nodes` wires one in through its own
+entry points (below).
+
+The index also gains what a viewer needs (F22): `DuckDBRunIndex.open_read_only` (no schema
+statements; a file held by another process raises `StoreLocked`), `list_runs`, `list_campaigns`,
+`campaign_record`, `campaign_draws`, `campaign_decisions` and `campaign_runs`, and two read
+protocols in `lensgraph.store.base`: `RunReader` (`run_info`, `run_config`, `plan_graph`,
+`node_results`, `llm_calls`) and `CampaignReader` (`campaign_record`, `campaign_draws`,
+`campaign_decisions`, `campaign_runs`). The run view builder reads through `RunReader` only.
 
 ### Removal from lensgraph
 
@@ -184,28 +203,38 @@ finishes, and as "running, no live data" while it runs).
 
 - Append-only JSON lines per campaign and per run under the store:
   `<store>/campaigns/<id>/events.jsonl`, `<store>/runs/<run_id>/events.jsonl`. Pydantic event
-  models with generated TS types. Readable from any process while written; survives crashes.
-- **Invariant** (from TASK-23): folding all of a campaign's (run's) events over an empty view gives
-  exactly the view built from the index and blobs after it finishes. Tested in Python; the TS
-  reducer is tested against the same fixtures. For a campaign the invariant covers `CampaignView`
-  (funnel, strata, shortfall, draws, decisions, cost), not `CampaignTable` or `CompanyView`.
-- **Granularity (F14):** campaign events are per draw, decision and batch; run events are per node
-  (so a running run's plan graph colours in). Observer callbacks pass only existing lensgraph
-  models, so finance columns and company pages are not built from events: a company's table row
-  shows its snapshot attrs and decisions as they arrive, and its finance columns and company page
-  fill in from the index once its run has finished (the campaign loop releases the index between
-  runs).
+  models (one per observer callback). Readable from any process while written; survives crashes.
+  A campaign's runs each get their own run log.
+- **Logs are complete records (F20):** `EventLogRunReader` implements `RunReader` from a run's
+  log and `EventLogCampaignReader` implements `CampaignReader` from a campaign's log. Every view
+  is built by one builder over those protocols plus the blob store (always readable), so a view
+  built from a log and one built from the index are the same code path.
+- **Invariant** (from TASK-23, restated): for a finished run or campaign, the log reader and the
+  index reader return equal records, so every view built from either is equal. Tested in Python
+  on a toy run, a toy campaign and the replayed finance campaign. There is no TS reducer (F21).
+- **Granularity (F14, revised by F19/F20):** campaign events are per draw batch, decision batch
+  and linked run; run events are per finished node, plus the run's LLM calls at its end. A
+  running campaign's page, its table (finance columns of companies whose run has finished) and
+  its company pages are built from the logs and blobs while it runs. The only gap is data read
+  from a DuckDB file the campaign holds: the profile (business summary, venue, currencies) shows
+  "unavailable while the campaign runs (source store in use)" until it finishes.
 - **Ordering and restarts:** each event carries a per-log sequence number; the reader ignores a
   truncated final line. Restarting a campaign id discards its index rows (as today), so the
-  `alpha-nodes` entry point also starts a fresh events log for it.
-- **Which source wins (F15):** the index's campaign status is authoritative once it is not
-  `running`; then the view is built from the index and the log is not read. While the index says
-  `running`, the view comes from the log (or from the index alone if there is no log, F18). If the
-  log (or, without a log, the index) shows no activity for a threshold (a named constant, e.g. 10
-  minutes), home shows "stalled (last activity <time>)" instead of "running". A crashed campaign
-  never gets a `finish_campaign` row, so this is how it becomes visible.
-- The server streams new events as server-sent events; the app's store applies them with the
-  reducer.
+  `alpha-nodes` entry point also starts a fresh events log for it (and a run log is restarted on
+  its run's start).
+- **Which source wins (F15):** if the index can be opened read-only and says the campaign (run) is
+  not `running`, the index is authoritative and the log is not read. If it says `running`, or the
+  index is held by another process (`StoreLocked`), the log is read; with no log (F18) the
+  campaign shows "running, no live data" (or "store busy" for a finished one whose index row
+  cannot be read yet). Views of finished campaigns and runs are cached by the server (keyed by id
+  and finish time), so pages already seen stay readable while a later campaign holds the index.
+  If the log (or, without a log, the index) shows no activity for a threshold (a named constant,
+  10 minutes), home shows "stalled (last activity <time>)" instead of "running". A hard-killed
+  campaign never gets a finish row or event, so this is how it becomes visible.
+- **Live updates (F21):** the server watches a running campaign's and run's logs and streams
+  change notices (server-sent events: the log and its new last sequence number); the app refetches
+  the affected view, throttled. Home lists campaigns from the index plus any campaign directory
+  with a log, so running `alpha-nodes` campaigns appear even while the index is locked.
 
 ### Views (contracts)
 
@@ -213,8 +242,11 @@ All pydantic, schema-hashed, TS-generated. Values reach the UI formatted (unit-a
 alongside raw values for sorting.
 
 - **`CampaignListItem`** (home rows) and **`CampaignView`** (generic): config and brief, funnel per
-  stage, per-stratum stats, shortfall, draws and decisions, run ids, cost, status. Built from the
-  `campaigns*` tables and the `CampaignResult` blob; for a running campaign, from events.
+  stage, per-stratum stats, shortfall, draws and decisions, run ids, cost, status. Built from a
+  `CampaignReader` (index or log, F20), the snapshot blob and each linked run's `RunReader` (for
+  cost). Per-stratum targets and pass rates are computed in Python with lensgraph's allocation
+  functions from the snapshot, config and decisions, so running, aborted and finished campaigns
+  share one path; for a finished `ok` campaign they equal the `CampaignResult` blob's (tested).
 - **`CampaignTable`** (finance): one row per drawn company with the finance columns. Columns come
   from that company's run outputs where the stage that produces them ran, else the snapshot attrs
   (name, sector, countries, USD market cap and ADV from the listing screen), else "not fetched".
@@ -243,8 +275,11 @@ alongside raw values for sorting.
     tab and anchor where that value is shown;
   - review: the `DossierReview`;
   - data: suspect rows, FX conversions applied, providers and fetch dates for each dataset used;
+  - while the source store is held by a running campaign, the profile part of the header has
+    status `unavailable` with the reason (F19); the snapshot attrs still show;
   - every section has a status: `ok`, `not_fetched` (with the stage that would have fetched it),
-    or `failed` (with the node error). Derivation: the section's source nodes are looked up in that
+    `failed` (with the node error), or `unavailable` (data exists but its store is held by another
+    process; with the reason). Derivation: the section's source nodes are looked up in that
     run's `node_results` (failure is data, so a failed node's `NodeResult` carries its error); a
     node absent from the run is `not_fetched`, and the stage that would have run it is the first `k`
     whose `CampaignSpec.stage_lenses(k)` includes a lens depending on it (from the plan graph).
@@ -263,7 +298,7 @@ alongside raw values for sorting.
 
 FastAPI + uvicorn (new `alpha_nodes` dependencies). Read-only JSON routes, roughly: campaigns list,
 campaign view, campaign table, company view, run list and run view, glossary (current and by
-hash), SSE event streams for a running campaign or run; plus the static bundle at `/`. Generic and
+hash), SSE change-notice streams for a running campaign or run; plus the static bundle at `/`. Generic and
 finance routes are separate routers. Binds to 127.0.0.1 by default. The builder fixes exact paths.
 
 ### App

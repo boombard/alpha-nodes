@@ -10,7 +10,7 @@ labels:
   - sketch
 milestone: m-7
 dependencies:
-  - TASK-93
+  - TASK-107
 references:
   - documentation/design/finance.md
 type: task

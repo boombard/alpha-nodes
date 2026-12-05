@@ -81,7 +81,7 @@ test in the owning task:
 | M5 Price-behaviour lens end-to-end | {task-43, task-44} → {task-45, task-46, task-47} → task-48 | detailed |
 | M6 Fundamentals lenses | {task-49, task-50, task-25} → {task-51, task-52, task-53, task-55, task-56} → task-54 → task-57 | detailed |
 | M7 Campaigns and universe construction | {task-73, task-75, task-76} → {task-74, task-79, task-84} → {task-77, task-85} → {task-78, task-86} → task-80 | detailed |
-| M8 Finance frontend | task-93 (plan) | sketched (design: documentation/design/frontend.md) |
+| M8 Finance frontend | task-94 → task-95 → {task-96, task-97, task-98} → {task-99, task-102} → {task-100, task-103} → {task-101, task-104} → task-105 → task-106 → task-107 | detailed (design: documentation/design/frontend.md) |
 | M9 As-of runs and lens backtests | task-15 (plan) | sketched |
 
 ```mermaid
@@ -98,7 +98,7 @@ flowchart LR
   t7 --> t9[task-9 aggregation + panel]
   t8 --> t9
   t9 --> t10[task-10 plan M3]
-  t10 --> t11[task-11 plan M4] --> t12[task-12 plan M5] --> t13[task-13 plan M6] --> t14[task-14 plan M7] --> t93[task-93 plan M8] --> t15[task-15 plan M9]
+  t10 --> t11[task-11 plan M4] --> t12[task-12 plan M5] --> t13[task-13 plan M6] --> t14[task-14 plan M7] --> t93[task-93 plan M8] --> t94[task-94..107 M8] --> t15[task-15 plan M9]
 ```
 
 Plan tasks (label `plan`) are done by the coordinator. Each one creates that milestone's

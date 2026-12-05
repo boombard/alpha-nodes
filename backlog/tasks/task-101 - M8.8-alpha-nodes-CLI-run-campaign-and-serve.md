@@ -1,0 +1,86 @@
+---
+id: TASK-101
+title: 'M8.8 alpha-nodes CLI: run, campaign and serve'
+status: To Do
+assignee: []
+created_date: '2026-12-05T14:30:19Z'
+labels:
+  - finance
+milestone: m-8
+dependencies:
+  - TASK-100
+references:
+  - documentation/design/frontend.md
+type: feature
+ordinal: 97000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The `alpha-nodes` command line (click): `run` and `campaign` do what the lensgraph commands do but with the events observer and a glossary snapshot per run and campaign, and `serve` starts the local app. Spec: `documentation/design/frontend.md`, How campaigns get run with events (F17, F18), Glossary (F12), Goals 7; milestone M8.
+
+**Design rules:**
+- One implementation of run and campaign: extract the bodies of `lensgraph run` and `lensgraph campaign` into public functions in `lensgraph.cli` that take an optional `Observer`; the lensgraph click commands call them with none (their output and exit codes do not change; the lensgraph CLI still has no observer option). `alpha-nodes` calls them with its observer.
+- The `alpha-nodes` observer is an `EventSink` subclass that, on `run_started` and `campaign_started`, also writes a glossary snapshot (`write_glossary_snapshot` with the finance glossary export) for that run or campaign. Restarting a campaign id truncates its log (the sink already does) and rewrites its sidecar.
+- `alpha-nodes run` and `campaign` take the same arguments and options as the lensgraph commands except `--no-report`; they write no static report (F5) and end with a line `view: alpha-nodes serve --store <root>`. Until the removal task, the lensgraph commands keep writing reports.
+- `alpha-nodes serve [--store DIR] [--host 127.0.0.1] [--port 8765] [--no-open]`: `uvicorn.run(create_app(root), ...)`, opening the browser at the app URL unless `--no-open`. Store root default as lensgraph (`--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`).
+
+## Files
+- Create:
+  - `packages/alpha_nodes/src/alpha_nodes/cli.py`: `main` (click group), `run`, `campaign`, `serve`, `FinanceObserver`
+  - `packages/alpha_nodes/tests/test_cli.py`
+- Modify:
+  - `packages/lensgraph/src/lensgraph/cli.py`: `execute_run(...)`, `execute_campaign(...)` (public, `observer` keyword), the click commands call them
+  - `packages/alpha_nodes/pyproject.toml`: `[project.scripts] alpha-nodes = "alpha_nodes.cli:main"`, click dependency; `uv.lock`
+  - `documentation/design/frontend.md` (How campaigns get run with events: the command shapes as built), `documentation/design/finance.md` (Universe campaign: run it with `alpha-nodes campaign` to watch it live)
+
+## Interfaces
+Consumes: `Observer` (TASK-94); `EventSink` (TASK-96); `create_app`, `write_glossary_snapshot` (TASK-100); `Glossary`, `FINANCE_GLOSSARY_DIR`; the lensgraph CLI helpers.
+
+Produces:
+```python
+# lensgraph/cli.py
+def execute_run(config: Path, *, store: Path | None, invalidate: Sequence[str] = (), no_cache: bool = False,
+                profile: str | None = None, offline: bool = False, dump_prompts: Path | None = None,
+                paths: Sequence[Path] = (), write_report: bool = True, observer: Observer | None = None) -> int   # exit code; prints as today
+def execute_campaign(config: Path, *, store: Path | None, profile: str | None = None, offline: bool = False,
+                     paths: Sequence[Path] = (), write_report: bool = True, observer: Observer | None = None) -> int
+# alpha_nodes/cli.py
+class FinanceObserver(EventSink):
+    def __init__(self, store_root: Path, glossary: GlossaryExport) -> None
+main: click.Group   # commands: run CONFIG, campaign CONFIG, serve
+```
+
+## Steps
+- [ ] Write the failing tests:
+  - `test_lensgraph_cli_unchanged` (existing `test_cli.py` / `test_campaign_cli.py` pass untouched)
+  - `test_alpha_nodes_run_writes_log_and_glossary_sidecar` (toy run YAML with `--path` to lensgraph's tests: `runs/<id>/events.jsonl` and `glossary.json` exist; log readers equal the index; no `reports/` dir; the `view:` line)
+  - `test_alpha_nodes_campaign_writes_logs` (the M7 replay through `CliRunner`, as `test_m7_e2e` does: campaign log, one log per linked run, campaign sidecar)
+  - `test_campaign_restart_truncates_log` (same id twice: the log starts with `campaign_started` seq 0 once)
+  - `test_serve_builds_app_and_respects_no_open` (monkeypatch `uvicorn.run` and `webbrowser.open`; default host 127.0.0.1)
+  - `test_exit_codes_match_lensgraph` (config error 2; aborted run 3)
+- [ ] Run `uv run pytest packages/alpha_nodes/tests/test_cli.py -q`. Expected: FAIL.
+- [ ] Implement. Update frontend.md and finance.md.
+- [ ] Run `uv run pytest -q`, ruff, pyright. Expected: PASS. Check `uv run alpha-nodes --help`.
+- [ ] Commit: `feat(alpha_nodes): alpha-nodes run, campaign and serve commands (TASK-<n>)`.
+
+Out of scope: removing lensgraph report writing (TASK-106); any start/stop control from the app (non-goal).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 lensgraph run and campaign bodies are public execute_run and execute_campaign with an optional observer; lensgraph CLI behaviour is unchanged
+- [ ] #2 alpha-nodes run and campaign write events logs and glossary sidecars and no static report
+- [ ] #3 Restarting a campaign id restarts its log
+- [ ] #4 alpha-nodes serve starts the app on 127.0.0.1 by default and opens the browser unless --no-open
+- [ ] #5 Exit codes match the lensgraph commands
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->

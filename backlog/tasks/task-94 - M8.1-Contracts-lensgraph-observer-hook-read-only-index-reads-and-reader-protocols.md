@@ -1,0 +1,132 @@
+---
+id: TASK-94
+title: >-
+  M8.1 Contracts: lensgraph observer hook, read-only index reads and reader
+  protocols
+status: To Do
+assignee: []
+created_date: '2026-12-05T14:30:09Z'
+labels:
+  - core
+  - contracts
+milestone: m-8
+dependencies:
+  - TASK-80
+references:
+  - documentation/design/frontend.md
+  - documentation/design/core.md
+type: feature
+ordinal: 90000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The M8 lensgraph contracts: a no-op observer hook wired into `arun`, the executor and `acampaign`, read-only index access with read methods, and the `RunReader` / `CampaignReader` protocols. This is the only lensgraph change in M8 before the removal task. Spec: `documentation/design/frontend.md`, "Lensgraph: an observer hook (F8) and index reads (F22)" and decisions F19-F23; milestone M8.
+
+**Design rules (TASK-93 planning, 2026-12-05):**
+- Each callback fires right after the matching index write and passes what the index stored, **read back** from the index (F23), so a log of the callbacks can answer the same reads as the index (TASK-96 tests that invariant).
+- No node-started event. Callbacks receive lensgraph models only; there are no event models, sinks or files in lensgraph.
+- Observer exceptions never break a run or campaign: `guarded` logs and swallows them.
+- `open_read_only` never runs schema statements. A file held by another process raises `StoreLocked`, which viewers treat as an expected state.
+
+## Files
+- Create:
+  - `packages/lensgraph/src/lensgraph/observe.py`: `Observer`, `guarded`
+- Modify:
+  - `packages/lensgraph/src/lensgraph/store/base.py`: `StoreLocked`, `RunReader`, `CampaignReader`
+  - `packages/lensgraph/src/lensgraph/store/duckdb_index.py`: `open_read_only`, `list_runs`, `list_campaigns`, `campaign_record`, `campaign_draws`, `campaign_decisions`, `campaign_runs`
+  - `packages/lensgraph/src/lensgraph/campaign/models.py`: `CampaignRecord`, `CampaignRunLink`
+  - `packages/lensgraph/src/lensgraph/run.py`, `executor/base.py`, `executor/asyncio_executor.py`, `campaign/loop.py`: the `observer` parameter and callbacks
+  - `packages/lensgraph/src/lensgraph/__init__.py`, `campaign/__init__.py`: exports
+  - `documentation/design/core.md`: Execution (observer), Artifact store and run index (read-only access, reads), Campaigns (observer)
+- Test: `packages/lensgraph/tests/test_observe.py`, `packages/lensgraph/tests/test_index_reads.py`
+
+## Interfaces
+Consumes: `RunInfo`, `LLMCall`, `NodeResult`, `PlanGraph`, `DrawRecord`, `CandidateDecision`, `arun`, `acampaign`, `AsyncioExecutor`.
+
+Produces:
+```python
+# campaign/models.py (frozen, extra="forbid")
+class CampaignRecord(BaseModel):
+    campaign_id: str; config: dict[str, Any]; snapshot_hash: str
+    started_at: datetime; finished_at: datetime | None    # UTC-aware, as RunInfo
+    status: str                                           # "running", "ok", "aborted", "failed"
+    result_hash: str | None
+class CampaignRunLink(BaseModel): run_id: str; batch: int; stage: str
+# store/base.py
+class StoreLocked(Exception): ...          # a DuckDB file (index or source store) is held by another process
+class RunReader(Protocol):
+    def run_info(self, run_id: str) -> RunInfo: ...              # KeyError: unknown run
+    def run_config(self, run_id: str) -> dict[str, Any]: ...
+    def plan_graph(self, run_id: str) -> PlanGraph: ...
+    def node_results(self, run_id: str) -> list[NodeResult]: ...   # record order
+    def llm_calls(self, run_id: str) -> list[LLMCall]: ...
+class CampaignReader(Protocol):
+    def campaign_record(self, campaign_id: str) -> CampaignRecord: ...   # KeyError: unknown
+    def campaign_draws(self, campaign_id: str) -> list[DrawRecord]: ...        # seq order
+    def campaign_decisions(self, campaign_id: str) -> list[CandidateDecision]: ...
+    def campaign_runs(self, campaign_id: str) -> list[CampaignRunLink]: ...
+# store/duckdb_index.py: DuckDBRunIndex implements both
+@classmethod
+def open_read_only(cls, path: Path) -> "DuckDBRunIndex"   # FileNotFoundError if missing; StoreLocked if held
+def list_runs(self) -> list[RunInfo]                       # by (started_at, run_id)
+def list_campaigns(self) -> list[CampaignRecord]           # by (started_at, campaign_id); [] when the table is absent
+# observe.py
+class Observer:                     # no-op base class; subclasses override what they need
+    def run_started(self, info: RunInfo, config: dict[str, Any], plan: PlanGraph) -> None
+    def node_finished(self, run_id: str, result: NodeResult) -> None
+    def run_finished(self, info: RunInfo, llm_calls: list[LLMCall]) -> None
+    def campaign_started(self, record: CampaignRecord) -> None
+    def draws_recorded(self, campaign_id: str, draws: list[DrawRecord]) -> None
+    def run_linked(self, campaign_id: str, link: CampaignRunLink) -> None
+    def decisions_recorded(self, campaign_id: str, decisions: list[CandidateDecision]) -> None
+    def campaign_finished(self, record: CampaignRecord) -> None
+def guarded(observer: Observer | None) -> Observer   # None -> Observer(); each call's exception logged on logger "lensgraph.observe", never raised
+# new keyword parameters (default None = no observer)
+async def arun(..., observer: Observer | None = None) -> RunResult
+async def acampaign(..., observer: Observer | None = None) -> CampaignResult   # passed to every arun
+Executor.execute(..., observer: Observer | None = None)                        # node_finished after index.record_node
+```
+Call points:
+- `arun`: after `start_run` and `record_plan`, `run_started(index.run_info(id), index.run_config(id), index.plan_graph(id))`. After the final `finish_run` (ok, failed, or the executor's aborted) and after the LLM calls are recorded, `run_finished(index.run_info(id), index.llm_calls(id))`.
+- `acampaign`: `campaign_started(index.campaign_record(id))` after `start_campaign`; `draws_recorded` after `record_draws`; `run_linked` after `record_campaign_run`; `decisions_recorded` with the flushed tail after `record_decisions`; `campaign_finished(index.campaign_record(id))` after `finish_campaign`, on every exit path.
+- Read-only reads on an index file written before the campaign tables existed return `[]` / KeyError, never a schema error.
+
+## Steps
+- [ ] Write the failing tests:
+  - `test_open_read_only_reads_closed_index` (write a toy run, close, reopen read-only: run_info/node_results equal)
+  - `test_open_read_only_missing_file_raises`
+  - `test_open_read_only_locked_raises_index_locked` (a subprocess holds a writer connection; wait for its ready line)
+  - `test_read_only_old_index_without_campaign_tables` (only the runs tables: `list_campaigns() == []`)
+  - `test_list_runs_and_campaigns_ordered`
+  - `test_campaign_rows_roundtrip` (draws, decisions, runs read back in seq order; `campaign_record` after finish has status, finished_at, result_hash)
+  - `test_observer_sees_run_in_order` (toy run: run_started first, one node_finished per index node result in order and equal, run_finished last; every record equals the index read)
+  - `test_observer_on_aborted_run` (run_finished with status "aborted")
+  - `test_observer_error_does_not_break_run` (an observer raising in every callback: run ok, errors in caplog)
+  - `test_campaign_observer_matches_index` (toy campaign with ToyPopulation: callbacks' records equal the index reads)
+- [ ] Run `uv run pytest packages/lensgraph/tests/test_observe.py packages/lensgraph/tests/test_index_reads.py -q`. Expected: FAIL.
+- [ ] Implement. Update core.md (Execution, Artifact store and run index, Campaigns).
+- [ ] Run `uv run pytest -q`, ruff, pyright. Expected: PASS (no existing test changes).
+- [ ] Commit: `feat(lensgraph): observer hook and read-only index reads (TASK-<n>)`.
+
+Out of scope: event models, sinks or files (TASK-96); any view code; removing `lensgraph.view` (M8 removal task); replacing `ORDER BY rowid` in the run tables.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Observer (no-op base) and guarded() exist; arun, the executor and acampaign accept observer=None and call it after each matching index write
+- [ ] #2 Callbacks pass read-back index records: a toy run's and a toy campaign's callback records equal the index reads
+- [ ] #3 An observer that raises never breaks a run or campaign; errors are logged
+- [ ] #4 DuckDBRunIndex.open_read_only runs no schema statements and raises StoreLocked when another process holds the file
+- [ ] #5 list_runs, list_campaigns and the campaign row reads return seq-ordered records; an index without campaign tables lists none
+- [ ] #6 core.md Execution, Artifact store and run index, and Campaigns describe the observer and the reads
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->

@@ -1,0 +1,85 @@
+---
+id: TASK-104
+title: 'M8.11 Company page: header, verdict strip and tabs'
+status: To Do
+assignee: []
+created_date: '2026-12-05T14:30:23Z'
+labels:
+  - finance
+milestone: m-8
+dependencies:
+  - TASK-103
+  - TASK-99
+references:
+  - documentation/design/frontend.md
+type: feature
+ordinal: 100000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The Company page: a header (name, ticker, venue, country, sector, currencies, key metrics, data date, business summary) with a verdict strip, and tabs Overview, Financials, Price, Verdicts & claims, Review and Data. Every section shows its status ("not fetched at this stage", "failed", "unavailable") instead of a blank. Claims drill down to the cited number on whichever tab shows it, and back / previous / next walk the campaign table's current order. Spec: `documentation/design/frontend.md`, Goals 3; Anti-goals; Views (`CompanyView`); milestone M8.
+
+**Design rules:**
+- Route `#/campaigns/<id>/company/<candidate>/<tab>` with the campaign table's list state in the query. "Back to campaign" returns to the companies tab with that state; previous / next and "12 of 87" use `orderedCompanyIds` (TASK-103) over the campaign table (fetched once, live).
+- **Section status text** (one helper, `statusText(status, verdict)`): `not_fetched` -> "Not fetched at this stage (rejected at <stopped_at>, <stage's lenses>)" when the company was stopped earlier, else "Not fetched (no stage of this campaign uses it)"; `failed` -> "Failed: <error>"; `unavailable` -> "Unavailable: <reason>". A section with any state but `ok` renders the text and no empty table or chart.
+- **Header:** snapshot attrs and profile facts; business summary as plain text; profile `unavailable` shows its reason next to the attrs. Verdict strip: outcome chip, stopping stage and rule, overall stance, one chip per lens (stance and confidence, or "not run (stage k)"), review flag count.
+- **Financials:** a statement table (line items x fiscal years), currency and scale in the caption, provider and period ends; caveat markers on cells with a tooltip listing the caveats; each line has an anchor id (`financials-<key>`).
+- **Price:** the price and total-return charts (`LineChartView`), facts with anchors; the valuation block or its status; valuation history charts.
+- **Verdicts & claims:** the carried claim / flag cards; a cite chip opens the cited value dialog (carried) and, when `anchors` names another tab, a "show in <tab>" action that switches tab and scrolls to and highlights the anchor.
+- **Review:** the carried review card. **Data:** per dataset provider, rows, latest known date, suspect rows table, FX notes.
+- Live: `useLiveView` on the company view (refetched on the campaign's change notices), so a company whose run finishes fills in.
+
+## Files
+- Create:
+  - `packages/alpha-nodes-ui/src/pages/company/`: `CompanyPage.tsx`, `Header.tsx`, `VerdictStrip.tsx`, `Overview.tsx`, `Financials.tsx`, `Price.tsx`, `Verdicts.tsx`, `Review.tsx`, `Data.tsx`, `status.ts`
+  - `packages/alpha-nodes-ui/tests/unit/pages/company.test.tsx`
+  - `packages/alpha-nodes-ui/fixtures/{company-accepted,company-price-reject}.json`
+- Modify:
+  - `packages/alpha-nodes-ui/src/App.tsx`, `src/router.ts` (company route), `src/pages/campaign/Companies.tsx` (rows link to the company page)
+  - `packages/alpha_nodes/tests/web/make_ui_fixtures.py`, `test_ui_fixtures.py` (company fixtures from the finance store)
+  - `packages/alpha_nodes/src/alpha_nodes/web/app/index.html`, `BUILD_INFO.json` (rebuilt)
+
+## Interfaces
+Consumes: `CompanyView` and section models (TASK-95) built by `build_company_view` (TASK-99); `orderedCompanyIds`, `campaignHref`, `companyHref` (TASK-103); `CitedValue`, `Cites`, `Facts`, `DataTable`, `LineChartView`, `useLiveView` (TASK-102).
+
+Produces:
+```ts
+// src/pages/company/status.ts
+export function statusText(status: SectionStatus, verdict: VerdictStrip): string | null   // null when ok
+// src/router.ts
+export function companyHref(campaignId: string, candidate: string, list?: ListState, tab?: CompanyTab): string   // extends TASK-103's
+```
+
+## Steps
+- [ ] Write the failing tests (vitest, fixtures):
+  - accepted fixture: header shows name, venue, currencies and business summary; financials table has one row per line and one column per period with display strings; price charts render; verdicts show claims; review shown
+  - price-reject fixture: Price tab filled; Financials shows "Not fetched at this stage (rejected at stage[0], …)" and no table; quality_value chip "not run (stage[1])"
+  - a cite chip with an anchor on Financials switches to Financials and highlights `financials-<key>`
+  - previous / next follow `orderedCompanyIds` for a sorted, filtered list state; "k of n" correct; back keeps the list state
+  - profile `unavailable` shows its reason; LLM text never rendered as HTML (safety test covers the new files)
+- [ ] Run `pnpm -C packages/alpha-nodes-ui test`. Expected: FAIL.
+- [ ] Implement; regenerate fixtures; `pnpm bundle`; commit the bundle.
+- [ ] Run `pnpm -C packages/alpha-nodes-ui test`, `typecheck`, `uv run pytest -q`, ruff, pyright. Expected: PASS. Check an accepted and a price-gate-rejected company in a browser.
+- [ ] Commit: `feat(alpha-nodes-ui): company page (TASK-<n>)`.
+
+Out of scope: glossary links and tooltips (TASK-105), cross-campaign company search (non-goal), a benchmark overlay.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The header shows attrs, profile facts, key metrics, data date and business summary, with the verdict strip
+- [ ] #2 Overview, Financials, Price, Verdicts & claims, Review and Data tabs render their sections
+- [ ] #3 Any non-ok section shows its status text and no empty table or chart
+- [ ] #4 A cite with an anchor switches tab and highlights the value
+- [ ] #5 Back, previous and next follow the campaign table's order with k of n
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
