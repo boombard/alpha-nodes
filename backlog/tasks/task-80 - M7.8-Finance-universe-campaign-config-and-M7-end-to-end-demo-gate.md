@@ -4,7 +4,7 @@ title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
 status: To Do
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
-updated_date: '2026-12-05T09:18:59Z'
+updated_date: '2026-12-05T10:40:45Z'
 labels:
   - finance
 milestone: m-6
@@ -97,6 +97,8 @@ Worker: dispatch ctx_50811976f785, worktree task-80
 round 2 sent: user ruling, pilot config (llm cap 0.10 USD, ~10 accepted, scaled params) plus one live pilot run
 
 Parked by the user 2026-12-05: the live pilot failed in the DE screen (77k quotes, count drift, ScreenError). Waits on TASK-88 (venue-scoped listings screen). Work so far is kept on branch boom/task-80 (057ddd6, 713d951) in worktree /Users/guy/orca/workspaces/alpha-nodes/task-80: continue from it; the remaining step is the live pilot run (runs/m7_universe.yaml pilot values) once TASK-88 lands.
+
+Resumed 2026-12-05 after TASK-88 landed: coordinator rebased boom/task-80 onto main (2cbd220, 95f99e5); test_m7_e2e replay broke on venue-scoped listings; sent fix + live pilot as round 3 (dispatch ctx_852c8eae2250)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
