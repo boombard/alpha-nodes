@@ -4,7 +4,7 @@ title: 'M7.7i quality_value calibration C: prompt, stance rule and flag threshol
 status: In Progress
 assignee: []
 created_date: '2026-12-05T13:41:47Z'
-updated_date: '2026-12-05T14:20:42Z'
+updated_date: '2026-12-05T14:23:50Z'
 labels:
   - finance
 milestone: m-6
@@ -75,4 +75,6 @@ Out of scope: valuation maths (TASK-90), the generic guard-rail and data notes (
 Worker: dispatch ctx_8698b8389df2, worktree task-92
 
 round 1 sent: 4 findings (separate computed-number hook, dilution on share_count_cagr, stance rule thresholds, guard tests)
+
+round 2 reviewed: 0 findings
 <!-- SECTION:NOTES:END -->
