@@ -1,9 +1,10 @@
 ---
 id: TASK-108
 title: Calibrate price_vs_fundamentals and restore it to the M7 campaign
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T23:03:23Z'
+updated_date: '2026-12-05T23:37:21Z'
 labels:
   - finance
 dependencies: []
@@ -64,3 +65,9 @@ TASK-90's valuation inputs (3-year median owner earnings, guarded ratios, stale-
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_eee3f7943170, worktree task-108
+<!-- SECTION:NOTES:END -->

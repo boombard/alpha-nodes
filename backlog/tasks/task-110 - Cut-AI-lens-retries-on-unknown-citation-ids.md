@@ -1,9 +1,10 @@
 ---
 id: TASK-110
 title: Cut AI lens retries on unknown citation ids
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T23:03:43Z'
+updated_date: '2026-12-05T23:37:21Z'
 labels:
   - core
 dependencies: []
@@ -55,3 +56,9 @@ In TASK-80 pilot 3 (campaign-45dc4bad6ec1), 13 of 36 quality_value calls retried
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_6528ccbabdd6, worktree task-110
+<!-- SECTION:NOTES:END -->
