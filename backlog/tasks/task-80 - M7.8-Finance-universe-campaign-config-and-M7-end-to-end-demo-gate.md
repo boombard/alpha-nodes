@@ -4,7 +4,7 @@ title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
 status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
-updated_date: '2026-12-05T10:56:27Z'
+updated_date: '2026-12-05T12:03:15Z'
 labels:
   - finance
 milestone: m-6
@@ -101,6 +101,8 @@ Parked by the user 2026-12-05: the live pilot failed in the DE screen (77k quote
 Resumed 2026-12-05 after TASK-88 landed: coordinator rebased boom/task-80 onto main (2cbd220, 95f99e5); test_m7_e2e replay broke on venue-scoped listings; sent fix + live pilot as round 3 (dispatch ctx_852c8eae2250)
 
 round 3 reviewed: 0 findings sent
+
+round 4 sent: 1 finding (user ruling: min_direction 0.5 -> 0.3, project full-run acceptance)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
