@@ -4,9 +4,11 @@ title: 'Glossary in the browser: standalone page and term links from run reports
 status: To Do
 assignee: []
 created_date: '2026-11-26T00:28:29Z'
+updated_date: '2026-12-05T14:02:44Z'
 labels:
   - core
   - sketch
+milestone: m-8
 dependencies:
   - TASK-63
   - TASK-64
@@ -37,3 +39,9 @@ Open questions for planning: embed the whole glossary or only cited entries in r
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-05: absorbed by M8 Finance frontend (documentation/design/frontend.md, Glossary; F12 settles the snapshot question: a GlossaryExport blob per campaign/run, recorded in a sidecar). TASK-93 rewrites or archives this sketch.
+<!-- SECTION:NOTES:END -->

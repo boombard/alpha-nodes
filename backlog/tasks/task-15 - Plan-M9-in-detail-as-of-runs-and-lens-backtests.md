@@ -1,16 +1,16 @@
 ---
 id: TASK-15
-title: 'Plan M8 in detail: as-of runs and lens backtests'
+title: 'Plan M9 in detail: as-of runs and lens backtests'
 status: To Do
 assignee: []
 created_date: '2026-11-23T08:03:33Z'
-updated_date: '2026-11-30T09:05:43Z'
+updated_date: '2026-12-05T14:02:42Z'
 labels:
   - plan
   - sketch
 milestone: m-7
 dependencies:
-  - TASK-80
+  - TASK-93
 references:
   - documentation/design/finance.md
 type: task
@@ -27,9 +27,9 @@ Also detail TASK-16 (aggregation v2: overlap discount, veto caps, subjective log
 **Does the reviewer earn its place? (noted 2026-11-24):** compare forward returns of review-vetoed and referred candidates against accepted ones (their dossiers are kept). If vetoes don't predict anything, drop or narrow the reviewer.
 
 Sketched tasks:
-- M8.1 as-of mode end to end: `RunConfig.as_of`, store queries filtered by known_at, AI nodes disabled by default / `backtest_valid=false`, `pit_reliable` and `level_based` warnings or refusal.
-- M8.2 evaluation module: monthly as-of schedule, forward returns (1m/3m/12m vs benchmark) computed outside the graph, rank IC, stance-bucket returns, hit rate. [after M8.1 contracts]
-- M8.3 backtest HTML report + 5-year demo on a fixed universe.
+- M9.1 as-of mode end to end: `RunConfig.as_of`, store queries filtered by known_at, AI nodes disabled by default / `backtest_valid=false`, `pit_reliable` and `level_based` warnings or refusal.
+- M9.2 evaluation module: monthly as-of schedule, forward returns (1m/3m/12m vs benchmark) computed outside the graph, rank IC, stance-bucket returns, hit rate. [after M8.1 contracts]
+- M9.3 backtest HTML report + 5-year demo on a fixed universe.
 
 Design refs: finance.md (Lens backtests, Prices and point-in-time), overview.md (non-goals: AI backtesting).
 
@@ -56,4 +56,6 @@ Design refs: finance.md (Lens backtests, Prices and point-in-time), overview.md 
 
 <!-- SECTION:NOTES:BEGIN -->
 TASK-14 planning (2026-11-30): plan TASK-39 (delisted detection) here; as-of backtests over old universes meet dead tickers. The user kept it out of M7.
+
+2026-12-05: frontend milestone inserted as M8 (documentation/design/frontend.md); this milestone is now M9. Depends on TASK-93 (Plan M8) until M8's final task exists. Sketched M8.x task names below are M9.x.
 <!-- SECTION:NOTES:END -->

@@ -4,11 +4,11 @@ title: 'Live run view: events, API and live DataSource for the run view app'
 status: To Do
 assignee: []
 created_date: '2026-11-24T01:16:19Z'
-updated_date: '2026-11-30T09:05:43Z'
+updated_date: '2026-12-05T14:02:43Z'
 labels:
   - core
   - sketch
-milestone: m-6
+milestone: m-8
 dependencies:
   - TASK-22
 references:
@@ -46,4 +46,6 @@ Only worth it once execution is distributed across processes or machines. If tha
 
 <!-- SECTION:NOTES:BEGIN -->
 TASK-14 planning (2026-11-30): not in M7 (user). The campaign CLI prints per-batch progress lines instead; stays parked.
+
+2026-12-05: absorbed by M8 Finance frontend (documentation/design/frontend.md, events log and live progress now live in alpha_nodes). TASK-93 rewrites or archives this sketch.
 <!-- SECTION:NOTES:END -->

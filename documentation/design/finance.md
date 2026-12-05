@@ -271,7 +271,7 @@ Source store).
   with a known timezone, `ok` with an empty payload only if the exchange calendar has no
   session in the interval (weekend, holiday), else `error` ("no bars for a range with N
   sessions"). Accepted cost: a delisted ticker topped up past its last bar raises
-  `SourceUnavailable` every run (delisting is M7/M8 work). HTTP 404 is `empty` only for a
+  `SourceUnavailable` every run (delisting is M7/M9 work). HTTP 404 is `empty` only for a
   symbol with no known timezone (first sight), `error` for a known one. An unknown
   exchange suffix is `empty`, never raised. A 404 may cost 2–3 requests (crumb refresh;
   *unverified*).
@@ -506,7 +506,7 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
 - Too little history means the field is None and its component is skipped. The lens's
   coverage does not drop yet; that is TASK-25 (critical inputs and minimum coverage).
 
-### Lens backtests (Claude's call; milestone 8)
+### Lens backtests (Claude's call; milestone 9)
 
 - This is a separate **evaluation module** outside the lens graph. Forward returns
   necessarily use post-`as_of` data, which no run may see.
@@ -923,7 +923,7 @@ Members are `CandidateRef(id=symbol, attrs={sector, listing_country, company_cou
 sorted by id. Every listing left out is an `Exclusion` with one counted reason: `no market cap`,
 `below min_mcap_usd`, `below min_adv_usd`, `no fx rate for <ccy>`, `no profile`, `no sector`,
 `duplicate_of <symbol>`, `excluded sector`, `listing country <CC> not selected`. `company_country` (from the profile) may be null. A provider `GlobalFailure` propagates; delisted-symbol
-detection is out of scope (parked for M8).
+detection is out of scope (parked for M9).
 
 Requirements carried over from alpha-capture's failures:
 - The population is the **full screened set** (paginated), not the top-N by volume.

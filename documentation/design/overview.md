@@ -140,6 +140,7 @@ provider-agnostic, test models). The spike's `custom/core` is a *reference*, not
 | D23 | Pydantic-first: all data structures are pydantic models, no dataclasses; nodes are pydantic models whose fields are their params; frames stay pandas + pandera | user (pydantic-first), node-as-model by Claude |
 | D24 | Market focus UK + Europe (AU dropped; US kept for EDGAR fundamentals backtests); thresholds stay in USD | user (2026-11-25) |
 | D25 | Providers stay swappable: they declare capabilities (batch size, rate-limit policy, settled cut-off, `pit_reliable`); the core schedules and throttles; yfinance quirks stay in its adapter | user (principle), mechanism by Claude after yfinance research |
+| D26 | Frontend: a served, view-only finance app in `alpha_nodes`, campaign first with company pages; `lensgraph-ui` and `lensgraph.view` removed (supersedes D10 once built). See design/frontend.md | user (2026-12-05) |
 
 ## Repository layout (Claude's call)
 
@@ -178,4 +179,5 @@ These are tracked in `backlog/` (see `backlog/docs/doc-1 - Implementation-plan.m
 5. Price-behaviour lens end-to-end (50 tickers → HTML report).
 6. Fundamentals (EDGAR + yfinance) → quality & value lens → price-vs-fundamentals lens.
 7. Campaigns (generic) → universe campaign (finance).
-8. As-of runs + backtest of the price-behaviour lens.
+8. Finance frontend: campaign-first app with company pages, glossary and live progress (design/frontend.md).
+9. As-of runs + backtest of the price-behaviour lens.

@@ -4,6 +4,7 @@ title: 'Aggregation v2: overlap discount, veto caps, subjective logic, calibrati
 status: To Do
 assignee: []
 created_date: '2026-11-23T09:36:17Z'
+updated_date: '2026-12-05T14:02:45Z'
 labels:
   - core
   - sketch
@@ -53,3 +54,9 @@ Depends on the TASK-6 follow-up adding `stance_mean`, `stance_spread` and `Prove
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-05: frontend milestone inserted as M8 (documentation/design/frontend.md); this milestone is now M9.
+<!-- SECTION:NOTES:END -->
