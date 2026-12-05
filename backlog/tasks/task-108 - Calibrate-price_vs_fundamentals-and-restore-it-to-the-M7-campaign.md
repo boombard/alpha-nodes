@@ -1,10 +1,10 @@
 ---
 id: TASK-108
 title: Calibrate price_vs_fundamentals and restore it to the M7 campaign
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T23:03:23Z'
-updated_date: '2026-12-05T23:54:12Z'
+updated_date: '2026-12-05T23:57:24Z'
 labels:
   - finance
 dependencies: []
@@ -53,17 +53,17 @@ TASK-90's valuation inputs (3-year median owner earnings, guarded ratios, stale-
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A written review of price_vs_fundamentals verdicts from the stored M7 pilots, with counts and examples, is recorded in finance.md Live findings
-- [ ] #2 The fixes ruled on by the user are implemented, with offline tests (calcs as numpy kernels; prompt rules checked on the rendered prompt)
-- [ ] #3 runs/m7_universe.yaml puts price_vs_fundamentals back in the second stage only if the user rules so after a pilot
+- [x] #1 A written review of price_vs_fundamentals verdicts from the stored M7 pilots, with counts and examples, is recorded in finance.md Live findings
+- [x] #2 The fixes ruled on by the user are implemented, with offline tests (calcs as numpy kernels; prompt rules checked on the rendered prompt)
+- [x] #3 runs/m7_universe.yaml puts price_vs_fundamentals back in the second stage only if the user rules so after a pilot
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -98,4 +98,6 @@ Verdict: ready for human review.
 Accepted rulings: the metrics.py edit outside the Files list (ValuationChangeResult lives there); the same-period check is a date equality in the node, not a kernel; the -20% and -25% mirror thresholds; momentum.total_return is the 12-1 momentum.
 
 Open points: stances now lean positive (63%) and should be watched in the full M7 run. The branch is 4 commits behind main; converge rebases it.
+
+Landed dc552d2..dc552d2 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
