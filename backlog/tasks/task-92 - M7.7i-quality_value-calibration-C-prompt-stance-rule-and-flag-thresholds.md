@@ -1,10 +1,10 @@
 ---
 id: TASK-92
 title: 'M7.7i quality_value calibration C: prompt, stance rule and flag thresholds'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T13:41:47Z'
-updated_date: '2026-12-05T14:23:50Z'
+updated_date: '2026-12-05T14:25:48Z'
 labels:
   - finance
 milestone: m-6
@@ -55,18 +55,18 @@ Out of scope: valuation maths (TASK-90), the generic guard-rail and data notes (
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The quality_value templates (default and persona) state the stance rule: quality leads and valuation moves the stance by at most one step
-- [ ] #2 Claims may not contain computed ratios or comparisons that are not in the evidence; the prompt says so, and the guard-rail rejects obvious cases
-- [ ] #3 Leverage and discount principles are softened (judged against interest cover and the sector, and the value range is described as a floor) and no line invites a data-limit claim
-- [ ] #4 Each flag code has a stated numeric or explicit trigger in the template; the cite rule and the input list match the rendered context
+- [x] #1 The quality_value templates (default and persona) state the stance rule: quality leads and valuation moves the stance by at most one step
+- [x] #2 Claims may not contain computed ratios or comparisons that are not in the evidence; the prompt says so, and the guard-rail rejects obvious cases
+- [x] #3 Leverage and discount principles are softened (judged against interest cover and the sector, and the value range is described as a floor) and no line invites a data-limit claim
+- [x] #4 Each flag code has a stated numeric or explicit trigger in the template; the cite rule and the input list match the rendered context
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -87,4 +87,6 @@ Worker summary: both quality_value templates (default and persona) state the sta
 Rounds: 2. Verdict: approved. Round 1 fixed: a separate computed-number hook (it had reused the data-limit hook, which told the model to move computed numbers to data_notes), the dilution trigger on a rendered field, a self-contradicting stance rule now tied to price_to_value levels, and guard-rail tests for quoted values. Accepted rulings: the flag thresholds above, the CITE_RULE rewording, renamed principle headings, and the persona no longer defining owner earnings inline.
 
 Open points: the live effect of TASK-89 to TASK-92 is measured by the TASK-80 pilot rerun. Before it, renormalise the stored profiles to v5 (TASK-91).
+
+Landed 9803abf..9803abf on main
 <!-- SECTION:FINAL_SUMMARY:END -->
