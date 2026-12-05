@@ -4,7 +4,7 @@ title: M7.7c Broker exchange allow-list for listing_screen (IG UK share dealing)
 status: In Progress
 assignee: []
 created_date: '2026-12-02T01:18:54Z'
-updated_date: '2026-12-05T02:31:49Z'
+updated_date: '2026-12-05T02:36:40Z'
 labels:
   - finance
 milestone: m-6
@@ -114,4 +114,6 @@ Out of scope: per-stock tradability (deliberately not modelled); any IG API use;
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_bf5de7311de9, worktree task-86
+
+round 1 sent: 4 findings (base b901c05)
 <!-- SECTION:NOTES:END -->
