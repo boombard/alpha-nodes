@@ -4,7 +4,7 @@ title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
 status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
-updated_date: '2026-12-05T22:26:45Z'
+updated_date: '2026-12-05T22:32:02Z'
 labels:
   - finance
 milestone: m-6
@@ -113,6 +113,8 @@ TASK-89..92 landed; profiles renormalised to v5 (58 rows); coordinator rebased b
 round 6 reviewed: 0 findings; pilot 3 campaign-45dc4bad6ec1 10/60 accepted, quotas_met
 
 round 7 sent (user ruling): quality_value lens_gate at stage 2 (stance >= 0, reject abstained), tighter durable-profitability brief, pilot 4
+
+round 7 addition (user ruling): XWBO calendar in markets.py (+ check other broker MICs)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
