@@ -4,7 +4,7 @@ title: M7.8 Finance universe campaign config and M7 end-to-end (demo gate)
 status: In Review
 assignee: []
 created_date: '2026-11-30T09:05:34Z'
-updated_date: '2026-12-05T22:54:12Z'
+updated_date: '2026-12-05T22:56:10Z'
 labels:
   - finance
 milestone: m-6
@@ -119,6 +119,8 @@ round 7 addition (user ruling): XWBO calendar in markets.py (+ check other broke
 round 7 reviewed: 0 findings; pilot 4 campaign-03f825ecb88c 9/60
 
 round 8 sent (user ruling): proportional quotas
+
+round 8 reviewed: 0 findings
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
