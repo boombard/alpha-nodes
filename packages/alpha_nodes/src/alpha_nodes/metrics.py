@@ -214,10 +214,16 @@ class ValuationResult(PeriodWindow):
 
 
 class ValuationChangeResult(PeriodWindow):
-    """How valuation moved between two dates; the window is that of the "now" side."""
+    """How valuation moved between two dates; the window is that of the "now" side.
+
+    `pe_change` is None when both P/Es rest on the same fiscal period (`period_end_now ==
+    period_end_then`): the move would be price alone, not a re-rating against new earnings.
+    """
 
     date_now: date | None
     date_then: date | None
+    period_end_now: date | None  # fiscal period behind pe_now; None when pe_now is None
+    period_end_then: date | None  # fiscal period behind pe_then; None when pe_then is None
     pe_now: Annotated[float | None, MULTIPLE]
     pe_then: Annotated[float | None, MULTIPLE]
     pe_change: Annotated[float | None, FRACTION]

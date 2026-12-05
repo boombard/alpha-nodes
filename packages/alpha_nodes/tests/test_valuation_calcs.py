@@ -80,6 +80,37 @@ def test_valuation_change_uses_periods_known_then(fundamentals_rows: Rows) -> No
     assert out.last_period_end == date(2028, 12, 31)  # the window is the "now" side's
 
 
+def test_valuation_change_reports_the_period_behind_each_pe(fundamentals_rows: Rows) -> None:
+    n = BARS_PER_YEAR + 1
+    out = ValuationChange().run(
+        ctx_on(),
+        prices=prices_frame([10.0] * (n - 1) + [20.0]),
+        fundamentals=fundamentals_rows(period(2027, 10.0, "2028-03-01"), period(2028, 10.0, "2029-03-01")),
+        fx=EMPTY_FX,
+    )
+    assert (out.period_end_then, out.period_end_now) == (date(2027, 12, 31), date(2028, 12, 31))
+    assert out.pe_change == pytest.approx(1.0) and "pe_change" not in out.field_notes
+
+
+def test_valuation_change_is_none_when_both_sides_use_the_same_period(fundamentals_rows: Rows) -> None:
+    """With no filing between the two dates a P/E "re-rating" is price movement alone."""
+    n = BARS_PER_YEAR + 1
+    out = ValuationChange().run(
+        ctx_on(),
+        prices=prices_frame([10.0] * (n - 1) + [20.0]),
+        fundamentals=fundamentals_rows(period(2028, 10.0, "2029-01-02")),  # filed before `then`, so known on both days
+        fx=EMPTY_FX,
+    )
+    assert out.period_end_then == out.period_end_now == date(2028, 12, 31)
+    assert (out.pe_then, out.pe_now) == (pytest.approx(10.0), pytest.approx(20.0))  # both kept
+    assert out.pe_change is None
+    assert out.field_notes["pe_change"] == "same fiscal period: price move only"
+
+
+def test_valuation_change_node_version_bumped() -> None:
+    assert ValuationChange.version == "3"
+
+
 def test_short_price_history_then_none(fundamentals_rows: Rows) -> None:
     out = ValuationChange().run(
         ctx_on(),

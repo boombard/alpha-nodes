@@ -40,7 +40,7 @@ from .yf_replay import YFReplay
 
 ROOT = Path(__file__).parents[3]
 RUN_YAML = ROOT / "runs" / "m7_universe.yaml"
-LENSES = ["price_behaviour", "quality_value"]  # price_vs_fundamentals is parked in the shipped config
+LENSES = ["price_behaviour", "quality_value", "price_vs_fundamentals"]  # every lens in the shipped config
 UK = ["BOOT.L", "BP.L", "HSBA.L", "VOD.L"]
 UNIVERSE = {"GB": UK, "NL": ["ASML.AS"], "DE": ["SAP.DE"]}
 PRICED_MODEL = (

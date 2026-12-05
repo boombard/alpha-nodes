@@ -9,6 +9,7 @@ they are not memoized (`memoize = False`; see `alpha_nodes.nodes.price_calcs`). 
 pinned in documentation/design/finance.md (Fundamentals: pinned conventions).
 """
 
+from datetime import date
 from typing import ClassVar, Self
 
 import pandas as pd
@@ -54,6 +55,14 @@ _VALUATION_DEPS = (
     fx_factor,
 )
 _KERNEL_DEPS = (capitalised_value, guarded_ratio, owner_earnings, safe_ratio, opt, ratio)
+
+
+SAME_PERIOD_NOTE = "same fiscal period: price move only"
+
+
+def _pe_period_end(result: ValuationResult) -> date | None:
+    """The fiscal period end the P/E in `result` rests on: its stale `field_periods` entry, else the latest period."""
+    return result.field_periods.get("pe", result.last_period_end)
 
 
 class Valuation(CalcNode):
@@ -104,13 +113,16 @@ class ValuationChange(CalcNode):
     `now` is the reference day; `then` is the bar `lookback_bars` before the last bar on or
     before it. Each side uses the periods known on its own day. With too little price history
     the `then` fields and `pe_change` are None. The reported window is the "now" side's.
+    When no new filing falls between the two dates both P/Es use the same fiscal period, so
+    `pe_change` would be price movement alone: it is None, with a note in `field_notes`, and the
+    two P/Es and their `period_end_*` stay. See documentation/design/finance.md, Valuation.
 
     Attributes:
         lookback_bars: sessions between the two dates (252 = one year).
     """
 
     name: ClassVar[str] = "valuation_change"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"prices": "prices", "fundamentals": "fundamentals", "fx": "fx"}
     output: ClassVar = ValuationChangeResult
@@ -126,14 +138,22 @@ class ValuationChange(CalcNode):
         then_day = bars_back(prices, today, self.lookback_bars)
         then = None if then_day is None else valuation_on(prices, fundamentals, fx, then_day)
         pe_now, pe_then = now.pe, None if then is None else then.pe
-        change = None if pe_now is None or not pe_then else pe_now / pe_then - 1  # pe_then > 0 when set
+        end_now = _pe_period_end(now) if pe_now is not None else None
+        end_then = _pe_period_end(then) if then is not None and pe_then is not None else None
+        same_period = end_now is not None and end_now == end_then
+        change = None if pe_now is None or not pe_then or same_period else pe_now / pe_then - 1  # pe_then > 0 when set
         renamed = {"pe": "pe_now", "earnings_yield": "earnings_yield_now"}  # the "now" side's notes, under this result's names
+        notes = {renamed[n]: t for n, t in now.field_notes.items() if n in renamed}
+        if same_period:
+            notes["pe_change"] = SAME_PERIOD_NOTE
         return ValuationChangeResult(
             **now.model_dump(include=set(PeriodWindow.model_fields) - {"field_notes", "field_periods"}),
-            field_notes={renamed[n]: t for n, t in now.field_notes.items() if n in renamed},
+            field_notes=notes,
             field_periods={renamed[n]: d for n, d in now.field_periods.items() if n in renamed},
             date_now=now.price_date,
             date_then=then_day,
+            period_end_now=end_now,
+            period_end_then=end_then,
             pe_now=pe_now,
             pe_then=pe_then,
             pe_change=change,

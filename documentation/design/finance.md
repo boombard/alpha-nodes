@@ -259,7 +259,7 @@ of this task):
   at 0.5; 2 of 31 would pass at 0.3).
 
 - **M7 pilot run 2 (live 2026-12-05, TASK-80).** Same snapshot (`e086503e0bbf`), pilot values, `min_direction`
-  0.3, and `price_vs_fundamentals` parked (stages: `price_behaviour` gate, then `quality_value` alone), after
+  0.3, and `price_vs_fundamentals` parked then (stages: `price_behaviour` gate, then `quality_value` alone), after
   the TASK-89 prompt change (data limits lower conviction, never move a stance); campaign
   `campaign-6ef3418984ef`, dev/Haiku. **Outcome: stop reason `budget_evaluated`, 5 accepted of 60 evaluated,
   cost $0.075** (about $0.0013 per evaluated candidate, review call included). Decisions: 17 rejected at the price gate
@@ -337,6 +337,44 @@ of this task):
   equal quotas still bind: Real Estate, Utilities (14 members) and Energy (19) would fall short, and the gate
   removes candidates without removing their lens cost. The gate trims about 1 in 10 accepted, so expect 50 to 60
   at the full run, close to the demo gate of 50; below it the report states an honest shortfall.
+
+- **price_vs_fundamentals review (TASK-108, 2026-12-06).** Written review of the only stored verdicts, pilot 1
+  (`campaign-fdcafd57345e`; the lens was parked in pilots 2 to 4). 29 verdicts with claims out of 31 dossiers.
+  - Stance -2 x7, -1 x15, 0 x7, +1 x1 (73% negative); conviction medium 23, low 7. Claims 110 negative, 31
+    positive (78%). The prompt called a price run without matching fundamentals "a divergence, not a positive"
+    and anchored -2 on "price ran well ahead", with no stance rule.
+  - `pe_change` rested on the same fiscal period at both dates when no filing fell between them, so it was
+    price movement alone. The model noticed in 7 of 29 verdicts (ULVR, TATE, SEPL, HSBA, GKP); elsewhere it
+    scored the move as a re-rating (MICC +189%, DGE +60%) and raised `rerating_despite_deterioration` 10 times.
+  - "EPS growth is null" appeared in 22 of 29 verdicts, usually as a negative claim. 18 of 29 had data-limit
+    claims (four periods, single valuation period) scored as negative; the prompt had no `data_notes` rule.
+  - Currency: valuation fx-converts market cap, so P/E and yields are consistent; 2 verdicts (ULVR, GKP)
+    wrote negative claims about GBP prices against EUR or USD financials, but momentum is a percentage.
+  - Flags 27 in all: `price_up_fundamentals_down` 13, `rerating_despite_deterioration` 10,
+    `derating_despite_improvement` 3, `price_down_fundamentals_up` 1; none had a numeric trigger. Several fired
+    on weak premises (a null P/E, FCF growth off a negative base). FEVR.L was scored on FY2024 fundamentals
+    against December 2026 prices.
+  - Fixes (user ruling): `ValuationChange` v3 (same-period `pe_change` None), a stance rule, `data_notes`,
+    null-growth and currency rules, numeric flag triggers, symmetric wording (see lens 3 above).
+- **M7 pilot run 5 (live 2026-12-06, TASK-108).** Pilot values and `min_direction` 0.3 with
+  `price_vs_fundamentals` back in stage 2 (`[quality_value, price_vs_fundamentals]`, quality gate kept), after
+  the fixes above; `campaign-4646d7e6977d`, snapshot `49c7ede03769`, dev/Haiku, run on a copy of the store.
+  **Stop reason `quotas_met`, 10 accepted of 50 evaluated, cost $0.090.** 41 price_vs_fundamentals verdicts
+  (all `ok`), against 29 in pilot 1.
+  - Stance +2 x7, +1 x19, 0 x4, -1 x9, -2 x2 (63% positive, was 73% negative); conviction medium 37, low 4.
+    Claims 96 positive, 79 negative (55% / 45%, was 22% / 78%). The skew flipped rather than flattened: the
+    lens now leans positive on this sample, since 15 of the 31 that reached stage 2 passed the quality gate,
+    so these are quality names. Worth a look at the full run, not a reason to change the prompt yet.
+  - `data_notes` on 41 of 41; keyword counts for claims that mention EPS null 0 (was 22), a data limit 2 (was
+    18), a currency mismatch 0 (was 2), a same-period re-rating 0 (was 7).
+  - Flags 12: `rerating_despite_deterioration` 6, `price_up_fundamentals_down` 3, `derating_despite_improvement`
+    3; the flag texts state their trigger (momentum above 20% or `pe_change` beyond 25% on different periods,
+    with net income moving the other way), which I read but did not recompute from the inputs; `thin_history` 1.
+    Flags per verdict fell from 0.93 to 0.29.
+  - Decisions: 19 rejected at the price gate, 16 at the quality gate, 5 at evidence_floor, 10 accepted and
+    passed review.
+  - **Ruling (user, 2026-12-06): restore.** `price_vs_fundamentals` is back in stage 2 of
+    `runs/m7_universe.yaml` (`lenses: [quality_value, price_vs_fundamentals]`); the quality gate is unchanged.
 
 ### yfinance fetching and throttling
 
@@ -687,8 +725,22 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
   - fundamental trend calcs: revenue growth, margin change, EPS growth, FCF trend
     over recent periods (shared with lens 2 where they overlap)
   - valuation change (e.g. P/E or EV/EBIT now vs. 1y ago)
+  `valuation_change` reports the fiscal period behind each P/E (`period_end_then`, `period_end_now`); when
+  they are equal no filing came between the dates, so `pe_change` is None ("same fiscal period: price move
+  only") and is not a re-rating.
 - **Output**: stance on whether fundamentals support the price. Flags such as
   `price_up_fundamentals_down` (warn) and `derating_despite_improvement` (info).
+- **Stance rule (TASK-108)**: the fundamental trend (revenue, operating margin, free cash flow, net income)
+  sets the stance; price action and valuation change move it by at most one step, and only when they clearly
+  agree or disagree with it. A price run never lowers the stance by itself, nor a weak price raise it.
+- **Data limits and nulls**: data limits (short history, a single valuation period, stale fields) go in
+  `data_notes`, never in claims. A null growth field (for example EPS growth from a loss) is not evidence.
+  Momentum is a percentage, so the lens makes no currency claims about it; valuation results are already
+  fx-converted.
+- **Flag triggers** (severity is set by the framework): `price_up_fundamentals_down`: `momentum.total_return`
+  above 20% with net income and operating margin both down; `price_down_fundamentals_up`: momentum below
+  -20% with both up; `rerating_despite_deterioration`: `pe_change` above 25% (not null, so different
+  periods) with net income down; `derating_despite_improvement`: `pe_change` below -25% with net income up.
 
 ### Post-panel reviewer (`finance_reviewer`)
 
@@ -859,6 +911,9 @@ with no reporting currency (`no_currency`). `tag_conflict` as above.
   (owner earnings) are None with the reason in `field_notes`; `market_cap` is unaffected. The `fundamentals` fetch node is built with `include_rejected=True` so these rows arrive; `annual_periods` drops them before any period window, so every other calc and the depth requirements ignore them.
 - **Valuation change:** the same at `as_of` and 252 bars earlier, each with the periods known on its own
   day: [`pe-change`](../../packages/alpha_nodes/src/alpha_nodes/glossary/pe-change.md), [`valuation-dates`](../../packages/alpha_nodes/src/alpha_nodes/glossary/valuation-dates.md).
+  The result reports the fiscal period behind each P/E (`period_end_then`, `period_end_now`). When they are
+  equal no filing came between the dates, so the move would be price alone: `pe_change` is None with the note
+  "same fiscal period: price move only" (`pe_then` and `pe_now` stay). `ValuationChange` is node version 3.
 - Every fundamentals result reports its window (`periods`, first and last `period_end`,
   `suspect_periods`, `currency`); a field that can't be computed is None, never 0.
 

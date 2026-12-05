@@ -1,7 +1,8 @@
 # M7 demo gate: a UK + Europe sector-balanced campaign over IG UK share-dealing listings.
 # acceptance.min_direction is 0.3 (user ruling after the pilot: 0 of 31 passed at 0.5); the full run keeps it.
-# price_vs_fundamentals is parked (user ruling): its verdicts add cost and muddy the direction score
-# while the data-limit prompts settle. Put it back in the second stage (`lenses: [quality_value, price_vs_fundamentals]`) to restore it.
+# price_vs_fundamentals is back in the second stage (user ruling, TASK-108): after its calibration (same-period
+# pe_change, stance rule, flag triggers) pilot campaign-4646d7e6977d accepted 10 of 50 evaluated with it running.
+# It was parked before that because it was negative in 22 of 30 pilot-1 candidates.
 # Quality floor (user ruling after pilot 3): the second stage has a lens_gate on quality_value, so a candidate
 # needs a quality_value stance of 0 or better, and one quality_value abstained on (banks, insurers, funds) is
 # rejected rather than accepted on price momentum alone. The price_behaviour gate stays as it was.
@@ -55,7 +56,7 @@ campaign:
   stages:
     - lenses: [price_behaviour]
       gate: {name: lens_gate, params: {lens: price_behaviour, reject_at_or_below: -1}}
-    - lenses: [quality_value]
+    - lenses: [quality_value, price_vs_fundamentals]
       gate: {name: lens_gate, params: {lens: quality_value, reject_at_or_below: -1, reject_abstained: true}}
   acceptance: {name: evidence_floor, params: {min_direction: 0.3, min_evidence_share: 0.5}}
   review: {reviewer: finance_reviewer, reject_on_flags: [brief_conflict]}

@@ -65,7 +65,7 @@ def make_inputs(periods: int = 4, **overrides: Any) -> dict[str, Any]:
         ),
         "valuation_change": ValuationChangeResult(
             date_now=date(2026, 6, 30), date_then=date(2025, 6, 30), pe_now=25.0, pe_then=15.0,
-            pe_change=10.0, earnings_yield_now=0.04, earnings_yield_then=0.067, **window(periods),
+            pe_change=10.0, period_end_now=date(2026, 12, 31), period_end_then=date(2025, 12, 31), earnings_yield_now=0.04, earnings_yield_then=0.067, **window(periods),
         ),
         "annual_fundamentals": falling_fundamentals(periods),
     }
@@ -127,7 +127,7 @@ async def test_prompt_states_divergence_framing(make_model):
     system = parts(model, SystemPromptPart)
     assert "divergence" in system
     assert "+2" in system and "-2" in system
-    assert "not a reason to be bullish" in system
+    assert "not a reason to be bullish" in system  # context for the comparison, never a verdict by itself
     for code in FLAG_SEVERITY:
         assert code in system
 
@@ -153,3 +153,46 @@ def test_system_prompt_has_data_limit_rule_once(variant):
     prompt = bound(PriceVsFundamentals(profile="test", variant=variant))._system_prompt()
     assert prompt.count(DATA_LIMIT_RULE) == 1
     assert "invite" not in prompt and "say so when history is thin" not in prompt
+
+
+# --- TASK-108: stance rule, data notes, flag triggers, neutral wording ---------------------------
+
+
+async def _system(make_model) -> str:
+    model = make_model(GOOD)
+    await run_lens(model)
+    return parts(model, SystemPromptPart)
+
+
+async def test_prompt_states_stance_rule(make_model):
+    system = await _system(make_model)
+    assert "fundamental trend sets the stance" in system
+    assert "at most one step" in system
+    assert "never lowers the stance by itself" in system
+
+
+async def test_prompt_puts_data_limits_in_data_notes_and_nulls_are_not_evidence(make_model):
+    system = await _system(make_model)
+    assert "data_notes" in system
+    assert "A null growth field is not negative evidence" in system
+    assert "same fiscal period" in system  # pe_change None means price only, not a re-rating
+
+
+async def test_prompt_rules_out_currency_claims_about_momentum(make_model):
+    system = await _system(make_model)
+    assert "percentages" in system and "no claim about currency" in system
+
+
+async def test_prompt_states_each_flag_trigger(make_model):
+    system = await _system(make_model)
+    assert "`momentum.total_return` above 20%" in system
+    assert "`pe_change` above 25%" in system
+    for code in FLAG_SEVERITY:
+        assert f"`{code}`:" in system
+
+
+async def test_prompt_wording_is_symmetric(make_model):
+    system = await _system(make_model)
+    assert "is a divergence, not a positive" not in system
+    assert "ran well ahead" not in system
+    assert "strongly support" in system and "strongly contradict" in system
