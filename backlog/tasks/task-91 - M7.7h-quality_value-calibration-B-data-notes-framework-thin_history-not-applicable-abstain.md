@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-05T13:41:29Z'
-updated_date: '2026-12-05T13:55:23Z'
+updated_date: '2026-12-05T13:57:52Z'
 labels:
   - finance
 milestone: m-6
@@ -73,4 +73,6 @@ Out of scope: template wording (TASK-92), valuation inputs (TASK-90).
 Worker: dispatch ctx_e6f224ade9ac, worktree task-91
 
 round 1 sent: 3 findings (narrow data-limit patterns, false-positive tests, renormalise operator note)
+
+round 2 reviewed: 0 findings
 <!-- SECTION:NOTES:END -->
