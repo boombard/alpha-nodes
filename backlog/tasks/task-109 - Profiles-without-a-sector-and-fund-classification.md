@@ -4,7 +4,7 @@ title: Profiles without a sector, and fund classification
 status: In Review
 assignee: []
 created_date: '2026-12-05T23:03:34Z'
-updated_date: '2026-12-06T00:27:28Z'
+updated_date: '2026-12-06T00:34:30Z'
 labels:
   - finance
 dependencies: []
@@ -63,6 +63,8 @@ Provider-neutral contracts: the taxonomy is canonical (`sectors.py`), and Yahoo'
 Worker: dispatch ctx_61e455b5fe14, worktree task-109
 
 round 2 sent (after review-done, user request): sector from primary listing for IOB lines; previous head 5f1f58f
+
+round 3 sent: 3 findings (head cfd1cda)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
