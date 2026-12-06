@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:11Z'
-updated_date: '2026-12-06T08:55:23Z'
+updated_date: '2026-12-06T08:55:31Z'
 labels:
   - finance
   - contracts
@@ -220,7 +220,7 @@ Rounds: 2.
 Verdict: approve.
 
 Open points:
-- Entry point: the full contract (CONTRACT_MODELS, plus the bound contract_schema, schema_hash and main) lives in alpha_nodes.web.finance and runs as `python -m alpha_nodes.web.finance`, through finance/__main__.py, which is outside the Files list. schema.py stays generic and must be given the models list. TASK-102 (lines 33, 48 and AC #3) and this task's AC #4 still name alpha_nodes.web.schema. That backlog edit is pending with the coordinator.
+- Entry point: the full contract (CONTRACT_MODELS, plus the bound contract_schema, schema_hash and main) lives in alpha_nodes.web.finance and runs as `python -m alpha_nodes.web.finance`, through finance/__main__.py, which is outside the Files list. schema.py stays generic and must be given the models list. With the user's approval, TASK-102 (the description, Consumes and AC #3) and this task's AC #4 were repointed to alpha_nodes.web.finance.
 - Events have kind defaults (kind: Literal[...] = value).
 - The toy campaign gate rejects archaeon-1, because the seed-1 draws never include bacterium-1.
 - tests/web/conftest.py has pyright ignore comments on the imports from the lensgraph tests dir (no extraPaths).
