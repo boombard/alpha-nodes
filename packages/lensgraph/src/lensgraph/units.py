@@ -196,3 +196,15 @@ def units_for_cite(cite: str, units: Mapping[str, Unit]) -> dict[str, Unit]:
     if "." in cite and "[" not in cite:
         return {cite: units[cite]} if cite in units else {}
     return {path: unit for path, unit in units.items() if path.startswith(f"{head}.")}
+
+
+def frame_index_of(model: type) -> str | None:
+    """The index column a pandera frame model declares for metric-major rendering, else None.
+
+    Declared as `class Config: metadata = {"index": "<column>"}` on the frame model; the column's
+    values head the table in AI evidence (documentation/design/core.md, Context assembly).
+    """
+    if not issubclass(model, pa.DataFrameModel):
+        return None
+    index = (model.__config__.metadata or {}).get("index") if model.__config__ else None
+    return index if isinstance(index, str) else None

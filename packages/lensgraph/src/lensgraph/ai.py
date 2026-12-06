@@ -476,7 +476,12 @@ class AINode(LensNode):
         """One sampled model run, guard-railed; exhausted retries propagate and fail the node."""
         registry = _registry(ctx.services)
         usable = citables - unavailable_inputs(inputs)
-        user_message = render_context(inputs, self._depth_notes(inputs, ctx.services), units=self._units)
+        user_message = render_context(
+            inputs,
+            self._depth_notes(inputs, ctx.services),
+            units=self._units,
+            frame_index=self._frame_index,
+        )
         dump = prompt_dump_stem(ctx.services, self.name, ctx.candidate)
         assessment = await self._sample(registry, usable, user_message, dump)
         return assessment.model_copy(

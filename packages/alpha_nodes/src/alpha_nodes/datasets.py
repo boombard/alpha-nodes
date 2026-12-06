@@ -134,6 +134,11 @@ class FundamentalsSchema(pa.DataFrameModel):
     shares_diluted: Series[float] = pa.Field(gt=0, nullable=True, metadata=_unit(SHARES))  # weighted average
     shares_outstanding: Series[float] = pa.Field(gt=0, nullable=True, metadata=_unit(SHARES))  # period end
 
+    class Config:
+        """AI evidence shows this frame metric-major, one column per `period_end` (core.md, Context assembly)."""
+
+        metadata = {"index": "period_end"}  # noqa: RUF012
+
     @pa.check("currency", name="is_major_iso")
     @classmethod
     def _currency_is_major(cls, series: Series[str]) -> Series[bool]:

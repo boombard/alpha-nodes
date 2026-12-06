@@ -17,7 +17,7 @@ from .glossary import contract_model, model_fields
 from .hashing import content_hash
 from .node import Node, NodeContext
 from .types import Absent, ContractViolation, Failed
-from .units import Unit, UnitError, is_numeric_field, unit_of, units_for_cite
+from .units import Unit, UnitError, frame_index_of, is_numeric_field, unit_of, units_for_cite
 from .verdict import Claim, Conviction, Flag, LensVerdict, Provenance, Stance
 
 
@@ -89,6 +89,7 @@ class LensNode(Node):
     require_units: ClassVar[bool] = True
 
     _units: dict[str, Unit] = PrivateAttr(default_factory=dict)  # "input.field" -> unit, set by bind_upstream
+    _frame_index: dict[str, str] = PrivateAttr(default_factory=dict)  # frame input -> index column
 
     def _unit_scope(self) -> set[str] | None:
         """Paths (`input.field`) that must carry a unit if numeric; None means every field of every input."""
@@ -102,11 +103,14 @@ class LensNode(Node):
         salt and the verdict's `cite_units`. See core.md, Units.
         """
         bound: dict[str, Unit] = {}
+        indexes: dict[str, str] = {}
         missing: dict[str, str] = {}  # path -> message
         for input_name, output in outputs.items():
             model = contract_model(output)
             if model is None:
                 continue
+            if (index := frame_index_of(model)) is not None:
+                indexes[input_name] = index
             for field in model_fields(model):
                 path = f"{input_name}.{field}"
                 unit = unit_of(model, field)
@@ -118,6 +122,7 @@ class LensNode(Node):
                         "is numeric but declares no unit"
                     )
         self._units = bound
+        self._frame_index = indexes
         if self.require_units:
             scope = self._unit_scope()
             errors = [m for p, m in sorted(missing.items()) if scope is None or p in scope]
@@ -132,6 +137,7 @@ class LensNode(Node):
         return content_hash(
             [
                 {path: unit.model_dump() for path, unit in sorted(self._units.items())},
+                sorted(self._frame_index.items()),
                 _renderer_fingerprint(),
             ]
         )

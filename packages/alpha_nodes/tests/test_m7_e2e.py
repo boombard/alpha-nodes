@@ -52,6 +52,12 @@ SECTORS = 4  # Energy, Financials, Communication Services, Information Technolog
 PREFERRED_CITES = ("profitability.roe_mean", "momentum.total_return")
 
 
+def _revenue_cells(user: str) -> list[str]:
+    """The cells of the `revenue` row of the metric-major fundamentals table in a prompt."""
+    row = next((ln for ln in user.splitlines() if ln.startswith("| revenue |")), "")
+    return [c.strip() for c in row.strip("|").split("|")]
+
+
 class ScriptedModel(FunctionModel):
     """Answers lens calls with a valid verdict and review calls with a clean review.
 
@@ -90,7 +96,7 @@ class ScriptedModel(FunctionModel):
             self.lens_calls += 1
             cite = next((c for c in PREFERRED_CITES if c in ids), next(i for i in ids if "." in i))
             quality = "profitability.roe_mean" in ids
-            marker = next((m for m in self.quality if m in user), None)
+            marker = next((m for m in self.quality if m in _revenue_cells(user)), None)
             stance = self.quality[marker] if quality and marker else 1
             payload = {
                 "status": "ok", "stance": stance, "conviction": "medium", "flags": [],
@@ -303,10 +309,10 @@ async def test_m7_rerun_reuses_cache(campaign_env: Campaign, replay: YFReplay) -
 async def test_m7_quality_gate_rejects_weak_and_abstained(campaign_env: Campaign) -> None:
     """The stage[1] quality_value gate rejects a stance of -1 and an abstention; neither is accepted.
 
-    SAP (revenue marker "EUR 29.5bn") is scripted to -1 and ASML ("EUR 21.2bn") to abstain; HSBA
+    SAP (revenue cell "29.5") is scripted to -1 and ASML ("21.2") to abstain; HSBA
     abstains on its own (the real lens declines banks).
     """
-    campaign_env.model.quality = {"EUR 29.5bn": -1, "EUR 21.2bn": None}
+    campaign_env.model.quality = {"29.5": -1, "21.2": None}
     result = await campaign_env.run()
     gate = {d.candidate: d for d in result.decisions if d.stage == "stage[1]" and d.outcome == "reject"}
     assert set(gate) == {"SAP.DE", "ASML.AS", "HSBA.L"}

@@ -634,7 +634,7 @@ def test_ai_evidence_shows_formatted_units(scripted_model, s1, toy_services, tmp
     user = next(
         p.content for m in model.calls[0] for p in m.parts if isinstance(p, UserPromptPart)
     )
-    assert '"yield_frac": "15.3%"' in user and "0.153" not in user
+    assert '### [culture.yield_frac]\n"15.3%"' in user and "0.153" not in user
 
 
 def _many_claims(n: int) -> dict[str, Any]:

@@ -369,6 +369,21 @@ in config and are selected per run (`llm_profile: dev`) or per lens.
     used to cost a retry.)
 
   The set of citable ids is computed by the framework, not the prompt author.
+
+  **Rendering** (TASK-114). Every citable id appears once with its value:
+  - A model input's node-level block carries only the fields that have no block of their own
+    (nested containers); when there are none it is a one-line header. Fields are not repeated
+    in both a node-level JSON and a per-field block.
+  - A frame renders as row-per-period CSV unless its frame model declares an index column
+    (`class Config: metadata = {"index": "<column>"}`; `frame_index_of`). An indexed frame renders
+    **metric-major**: a markdown table with one row per field and one column per index value,
+    `—` for a missing cell, and columns equal in every row moved into a "Same in every column"
+    note. That hoist happens only when 2 or more rows remain, and never for a column with a
+    declared unit or an all-null column: those stay in the table, formatted like other cells,
+    with `—` for a missing value. A prefix or suffix shared by a row's cells (`USD`, `bn`) moves
+    into that row's `unit` cell. Truncation (`max_rows`) and the column-citation header are unchanged; cites remain
+    whole columns (`annual_fundamentals.revenue`), not per-row ids. A frame whose index values
+    are not unique falls back to CSV. The declaration is part of the lens memo salt.
 - The LLM-facing output schema is a **subset** of `LensVerdict`: stance, conviction,
   claims, flags. The framework fills lens, status, coverage, score, provenance.
 - Output validators, which raise `ModelRetry` with a precise message:
