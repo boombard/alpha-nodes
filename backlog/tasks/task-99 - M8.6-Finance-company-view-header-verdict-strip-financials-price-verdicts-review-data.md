@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-05T14:30:16Z'
-updated_date: '2026-12-05T23:04:08Z'
+updated_date: '2026-12-06T09:35:35Z'
 labels:
   - finance
 milestone: m-8
@@ -26,8 +26,8 @@ ordinal: 95000
 The finance `CompanyView` builder: header, verdict strip and the Financials, Price, Verdicts & claims, Review and Data sections for one (campaign, company), showing only what the campaign gathered and a status everywhere else. Spec: `documentation/design/frontend.md`, Views (contracts): `CompanyView`, and Anti-goals; milestone M8.
 
 **Design rules:**
-- Outputs come from the company's run (`company_run`, F13) through `RunReader` and blobs. Section statuses come from `section_status` (TASK-98). Never fetch; never read a later run.
-- **Header:** snapshot attrs (always). Profile (name, exchange, currencies, industry, business summary) from the source store's `query("profile", candidate, as_of=<snapshot date>)` (F11) on a store built with the new `read_only=True` (opened for the call and closed; a read-write open would take the lock and could block a campaign starting). If the source store file is held by another process (`StoreLocked`): `profile_status = unavailable` ("source store in use by a running campaign"); missing file: `unavailable` ("no source store"). Data date = the latest `known_at` over the run's fetch frames. Key metrics = the `COLUMNS` facts of TASK-98 for this company.
+- Node outputs come from `merged_results(decisions, candidate, runs)` (TASK-98, `web/finance/sections.py`) through `RunReader` and blobs. Node-stage runs are not cumulative: a node-stage reject's last run holds only that stage's nodes, so outputs are merged across the company's decision runs, with the deepest run winning. Use that helper; do not write your own copy (frontend.md, CompanyView "which run"). The dossier, and so stance, lenses and review flags, comes from the last run only (`company_run`, F13). Section statuses come from `section_status` (TASK-98). Never fetch; never read a run after the company's last decision.
+- **Header:** snapshot attrs (always). Profile (name, exchange, currencies, industry, business summary) from the source store's `query("profile", candidate, as_of=<snapshot date>)` (F11) on a store built with the new `read_only=True` (opened for the call and closed; a read-write open would take the lock and could block a campaign starting). If the source store file is held by another process (`StoreLocked`): `profile_status = unavailable` ("source store in use by a running campaign"); missing file: `unavailable` ("no source store"). Data date = the latest `known_at` over the merged results' fetch frames. Key metrics = the `COLUMNS` facts of TASK-98 for this company.
 - **Verdict strip:** decisions for this company; outcome and stopping stage from the last; the run's dossier overall stance; each lens of the campaign's final stage: ok/failed/abstained with stance and confidence from the dossier, or `not_run` with the stage that would have run it; review flag codes.
 - **Financials:** the `annual_fundamentals` output frame pivoted to line items x fiscal period ends (ascending), in the reporting currency, scaled to millions with `scale="millions"`, provider from the fetch frame's `provider` column. Line items in `AnnualFundamentalsSchema` column order (canonical columns only, no fact meta columns); label and term from the glossary (`FundamentalsSchema.<col>`). Caveats per cell: suspect rows' `quality_reasons`; for fields named in a calc result's `field_periods` (older-period fallback) or `field_depth` (thin history), a caveat on the affected periods' cells naming the result field.
 - **Price:** the `price_chart` output (`LineChart`) and the `total_return` frame as a cumulative chart; facts from `momentum`, `trend`, `volatility`, `drawdown`. Valuation (only when the `valuation` node ran): facts from `valuation` and `valuation_change`, and a P/E and earnings-yield history chart with `alpha_nodes.valuation.valuation_on` at each fiscal period end over the run's `prices`, `fundamentals` and `fx` outputs. No benchmark (no benchmark series exists in the outputs).
@@ -50,7 +50,7 @@ The finance `CompanyView` builder: header, verdict strip and the Financials, Pri
 - Test (lensgraph): `packages/lensgraph/tests/test_source_store_read_only.py`
 
 ## Interfaces
-Consumes: `StoreLocked` (TASK-94); `company_run`, `section_status`, `COLUMNS`, `finance_campaign_store` (TASK-98); `candidate_view`, `field_terms` (TASK-97); `CompanyView` and section models (TASK-95); `RunReader`, `CampaignReader` (TASK-94); `valuation_on`, `AnnualFundamentalsSchema`, `FundamentalsSchema`, `build_catalog`/`CATALOG` for the read-only store.
+Consumes: `StoreLocked` (TASK-94); `company_run`, `merged_results`, `scoped_results`, `section_status`, `COLUMNS`, `finance_campaign_store` (TASK-98); `candidate_view`, `field_terms` (TASK-97); `CompanyView` and section models (TASK-95); `RunReader`, `CampaignReader` (TASK-94); `valuation_on`, `AnnualFundamentalsSchema`, `FundamentalsSchema`, `build_catalog`/`CATALOG` for the read-only store.
 
 Produces:
 ```python
