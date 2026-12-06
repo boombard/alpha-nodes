@@ -4,6 +4,7 @@ title: 'M8.11 Company page: header, verdict strip and tabs'
 status: To Do
 assignee: []
 created_date: '2026-12-05T14:30:23Z'
+updated_date: '2026-12-06T13:36:56Z'
 labels:
   - finance
 milestone: m-8
@@ -83,3 +84,9 @@ Out of scope: glossary links and tooltips (TASK-105), cross-campaign company sea
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From TASK-103: orderedCompanyIds(table, state, finalStage) now takes a required third argument. Call it as orderedCompanyIds(table, state, finalStageOf(view)), both imported from pages/campaign/columns.ts, so Previous/Next matches the Companies grid order. See the TASK-103 As built note in documentation/design/frontend.md.
+<!-- SECTION:NOTES:END -->

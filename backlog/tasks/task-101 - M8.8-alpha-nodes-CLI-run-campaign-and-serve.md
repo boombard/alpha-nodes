@@ -4,6 +4,7 @@ title: 'M8.8 alpha-nodes CLI: run, campaign and serve'
 status: To Do
 assignee: []
 created_date: '2026-12-05T14:30:19Z'
+updated_date: '2026-12-06T13:36:57Z'
 labels:
   - finance
 milestone: m-8
@@ -84,3 +85,9 @@ Out of scope: removing lensgraph report writing (TASK-106); any start/stop contr
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From TASK-100: StoreAccess.campaign() and StoreAccess.run() (alpha_nodes/web/server/access.py) are context managers, because index readers are valid only while the index is open. Use them in a with-block. Unknown ids raise UnknownId (a KeyError subclass). See the TASK-100 As built note in documentation/design/frontend.md.
+<!-- SECTION:NOTES:END -->
