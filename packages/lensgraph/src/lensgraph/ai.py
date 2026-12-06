@@ -451,8 +451,13 @@ class AINode(LensNode):
         return prompt
 
     def _depth_notes(self, inputs: Mapping[str, Any], services: Mapping[str, Any]) -> dict[str, str]:
-        """Per input, "<name>: N of M desired items", plus the provider's declared limit if any."""
+        """Per input, "<name>: N of M desired items" plus the provider's declared limit if any.
+
+        When N >= M the desired depth is met, so the note just says "<name>: N items".
+        """
         def note(name: str, req: DepthRequirement) -> str:
+            if len(inputs[name]) >= req.desired:
+                return f"{name}: {len(inputs[name])} items"
             text = f"{name}: {len(inputs[name])} of {req.desired} desired items"
             limit = self._history_limit(services, req)
             return text if limit is None else f"{text}; the data source supplies at most {limit}"

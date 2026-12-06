@@ -1008,3 +1008,10 @@ def test_unknown_column_hint_names_valid_columns_not_no_suffix():
     text = str(exc.value)
     assert "cite 'fund' or one of its columns/fields: fund.cash, fund.net_income" in text
     assert "no suffix" not in text
+
+
+def test_depth_note_is_plain_when_desired_depth_is_met_or_exceeded():
+    services = {"sources": _LimitStore({"notes": 20})}
+    lens = _SourcedSafety(profile="dev")
+    for n in (8, 10):
+        assert lens._depth_notes(_tox_inputs(n), services) == {"tox_notes": f"tox_notes: {n} items"}

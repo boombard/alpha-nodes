@@ -147,7 +147,7 @@
                   "tox_notes": "60290af994e9abf7f8bed9a787b481324432bb09c54d7af5dbdf61804fdbd282"
                 },
                 "input_tokens": 343,
-                "lens_version": "3c6e4e22a5da4d46",
+                "lens_version": "66f27f8ff8659a87",
                 "model": "function:_scripted:",
                 "model_settings": {},
                 "output_tokens": 20,
@@ -187,7 +187,7 @@
             "cite_units": {},
             "glossary_terms": [],
             "input_hashes": {
-              "dossier": "304d4f91e29883c43b8c2fdb96ce446f30888aadb5db7f5f11cd34fe43c3c951"
+              "dossier": "e832a84943edf286c6807a082b29c43db0defbbd444a55a1997eadd0b93b85d9"
             },
             "input_tokens": 297,
             "lens_version": "a15f60ff547197d2",
@@ -316,7 +316,7 @@
                   "tox_notes": "5c28d529a964745c7ba2651b5591b0935543c054e7b00d25ed2139686c4a8ede"
                 },
                 "input_tokens": 0,
-                "lens_version": "3c6e4e22a5da4d46",
+                "lens_version": "66f27f8ff8659a87",
                 "model": null,
                 "model_settings": {},
                 "output_tokens": 0,
@@ -356,7 +356,7 @@
             "cite_units": {},
             "glossary_terms": [],
             "input_hashes": {
-              "dossier": "c7f406b0c37367988a7c26a386ed3d47fdfc10d900057a3d749ebb120a74d928"
+              "dossier": "f6a3ce87c52d1add78720f752dee17bd4b930c67ec760cdae181b8b223197734"
             },
             "input_tokens": 272,
             "lens_version": "a15f60ff547197d2",
@@ -457,7 +457,7 @@
                 "glossary_terms": [],
                 "input_hashes": {},
                 "input_tokens": 0,
-                "lens_version": "3c6e4e22a5da4d46",
+                "lens_version": "66f27f8ff8659a87",
                 "model": null,
                 "model_settings": {},
                 "output_tokens": 0,
@@ -497,7 +497,7 @@
             "cite_units": {},
             "glossary_terms": [],
             "input_hashes": {
-              "dossier": "aeece9a20c858ad4c258f552b704c6a0ed7f1c40528578dbb4145ebcfe593786"
+              "dossier": "1f150205add1d6c0838a29971b1aca3b6695c54b97321c2b9924bb6ee3e72f5b"
             },
             "input_tokens": 271,
             "lens_version": "a15f60ff547197d2",

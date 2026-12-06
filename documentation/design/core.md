@@ -235,7 +235,8 @@ Principles:
   service (`SourceStore.history_limit(dataset)`, the largest limit declared over the dataset's provider
   chain, because `query` may serve from any of them; unknown if one declares none; an unknown
   dataset is a configuration error). Without a
-  declared limit the note is unchanged. Sufficiency and coverage are the same either way.
+  declared limit the note is unchanged. When the input already has at least the desired depth the
+  note is just "annual_fundamentals: 10 items" (no "N of M", no limit). Sufficiency and coverage are the same either way.
   Data limits never move the stance: `AINode._system_prompt` appends one shared, domain-neutral
   rule (`DATA_LIMIT_RULE`) after `CITE_RULE`: short or stale history, missing fields and
   currency or period mismatches are not evidence about the candidate; they lower conviction and
