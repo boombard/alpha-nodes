@@ -3,10 +3,10 @@ id: TASK-99
 title: >-
   M8.6 Finance company view: header, verdict strip, financials, price, verdicts,
   review, data
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:16Z'
-updated_date: '2026-12-06T09:35:35Z'
+updated_date: '2026-12-06T09:49:04Z'
 labels:
   - finance
 milestone: m-8
@@ -115,4 +115,6 @@ Out of scope: routes and caching (TASK-100), the company page UI (TASK-104), a b
 
 <!-- SECTION:NOTES:BEGIN -->
 Follow-up from TASK-91 (landed 2026-12-05): AI lens verdicts now carry `data_notes` (bounded list of non-directional notes about data limits: short history, stale or missing inputs), and quality_value can abstain before any model call as not applicable (verdict `error` gives the reason). The old lensgraph-ui run view does not show data_notes; the Verdicts & claims section of the CompanyView should show them next to each lens's claims, and show a not-applicable abstain as such. Framework-added flags (e.g. thin_history) also appear in verdict flags.
+
+Worker: dispatch ctx_143197f5eadb, worktree task-99
 <!-- SECTION:NOTES:END -->

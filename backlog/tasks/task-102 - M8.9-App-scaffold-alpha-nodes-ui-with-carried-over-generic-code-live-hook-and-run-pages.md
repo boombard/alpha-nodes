@@ -3,10 +3,10 @@ id: TASK-102
 title: >-
   M8.9 App scaffold: alpha-nodes-ui with carried-over generic code, live hook
   and run pages
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:20Z'
-updated_date: '2026-12-06T08:55:23Z'
+updated_date: '2026-12-06T09:49:05Z'
 labels:
   - finance
 milestone: m-8
@@ -95,3 +95,9 @@ Out of scope: home, campaign, company and glossary pages (TASK-103 to TASK-105);
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_8044b76beb9b, worktree task-102
+<!-- SECTION:NOTES:END -->
