@@ -3,10 +3,10 @@ id: TASK-97
 title: >-
   M8.4 Generic view builders: run view moved over, CampaignView, list items,
   glossary terms
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:14Z'
-updated_date: '2026-12-06T09:12:01Z'
+updated_date: '2026-12-06T09:42:22Z'
 labels:
   - finance
 milestone: m-8
@@ -86,19 +86,19 @@ Out of scope: choosing index vs log and caching (TASK-100), finance views (TASK-
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 build_run_view reads only through RunReader and equals the lensgraph builder's output apart from terms and source
-- [ ] #2 Cited model fields and model-table columns carry glossary term ids from field_terms; no match means no term
-- [ ] #3 build_campaign_view computes strata, shortfall, accepted, evaluated, funnel and cost; for a finished toy campaign they equal the CampaignResult
-- [ ] #4 Running and aborted campaigns build from partial readers without a result blob
-- [ ] #5 campaign_list_item and run_list_item are derived from the views
+- [x] #1 build_run_view reads only through RunReader and equals the lensgraph builder's output apart from terms and source
+- [x] #2 Cited model fields and model-table columns carry glossary term ids from field_terms; no match means no term
+- [x] #3 build_campaign_view computes strata, shortfall, accepted, evaluated, funnel and cost; for a finished toy campaign they equal the CampaignResult
+- [x] #4 Running and aborted campaigns build from partial readers without a result blob
+- [x] #5 campaign_list_item and run_list_item are derived from the views
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -138,4 +138,6 @@ Open points (rulings accepted in review):
 - Shortfall reason for a running or aborted campaign: "exhausted" if every member was drawn, else "stopped".
 - A linked run the reader cannot read gets status None and cost None, so the campaign's cost is None.
 - The repo is not ruff-formatted as a whole (122 files differ on main). Only ruff check is enforced.
+
+Landed a32557e..a32557e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
