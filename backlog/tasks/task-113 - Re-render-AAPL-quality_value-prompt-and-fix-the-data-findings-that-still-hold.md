@@ -1,9 +1,10 @@
 ---
 id: TASK-113
 title: Re-render AAPL quality_value prompt and fix the data findings that still hold
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T23:50:49Z'
+updated_date: '2026-12-06T00:07:51Z'
 labels:
   - finance
   - core
@@ -62,3 +63,9 @@ Findings from the old dump:
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_661a1f2a5618, worktree task-113
+<!-- SECTION:NOTES:END -->
