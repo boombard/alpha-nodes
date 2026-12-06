@@ -4,7 +4,7 @@ title: Deterministic quality pre-gate before the AI quality lens
 status: In Review
 assignee: []
 created_date: '2026-12-05T23:04:01Z'
-updated_date: '2026-12-06T07:22:23Z'
+updated_date: '2026-12-06T07:23:29Z'
 labels:
   - finance
 dependencies: []
@@ -81,6 +81,10 @@ Worker summary:
 - core.md (Campaigns, loop steps) and frontend.md (stage attribution) are updated.
 
 Rounds: 2. Round 1 had 8 findings: a cache-reuse test, the B vs C rationale, missing-value and offline notes, core.md loop steps, the frontend.md attribution rule, a numeric-field check at setup, decide_nodes simplification, and the error message wording. All resolved; round 2 found nothing.
+
+Round 3 (user feedback): stale stage wording. Docs only, commits 6703de7 and 69f41f1. The m7 yaml header said "second stage", which is now stage[2]. core.md now reads "A lens stage is a cumulative lens set". The cache-reuse claim is now qualified: capital_returns has memoize = False, so it is recomputed (cheaply) in the AI stage. All resolved.
+
+Backlog follow-up done by the coordinator: TASK-98, TASK-99 and TASK-104 specs, tests and ACs were updated for the new stage numbering. Fundamentals are now attributed to stage[1] (capital_returns), the quality lenses are not_run at stage[2], and new pre-gate-reject cases were added. TASK-98 now depends on TASK-112.
 
 Verdict: ready to land. Worker reports pytest 1797 passed, ruff and pyright clean.
 
