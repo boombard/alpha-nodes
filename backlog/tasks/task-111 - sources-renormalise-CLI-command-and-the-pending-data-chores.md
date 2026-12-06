@@ -1,9 +1,10 @@
 ---
 id: TASK-111
 title: sources renormalise CLI command and the pending data chores
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T23:03:52Z'
+updated_date: '2026-12-06T03:47:40Z'
 labels:
   - core
   - finance
@@ -54,3 +55,9 @@ Normaliser bumps leave stored facts stale, and nothing renormalises them automat
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_dc3f44b9b603, worktree task-111
+<!-- SECTION:NOTES:END -->

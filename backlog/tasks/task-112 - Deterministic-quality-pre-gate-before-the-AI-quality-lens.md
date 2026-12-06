@@ -1,9 +1,10 @@
 ---
 id: TASK-112
 title: Deterministic quality pre-gate before the AI quality lens
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T23:04:01Z'
+updated_date: '2026-12-06T03:47:40Z'
 labels:
   - finance
 dependencies: []
@@ -51,3 +52,9 @@ A cheaper filter would reject on deterministic calc outputs before the AI lens, 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_3bcd17d3ba53, worktree task-112
+<!-- SECTION:NOTES:END -->
