@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:09Z'
-updated_date: '2026-12-06T08:39:22Z'
+updated_date: '2026-12-06T08:41:53Z'
 labels:
   - core
   - contracts
@@ -149,19 +149,22 @@ round 4 sent: 3 findings (legacy NULL seq backfill, legacy read helper + doc wor
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-94 review summary
 
-Worker summary: adds lensgraph/observe.py (the Observer protocol, a guarded wrapper and a no-op default). arun, Executor.execute and acampaign take observer=None. Events are run_started, node_finished, run_finished, campaign events, draws_recorded and decisions_recorded, and their records are read back from the index so they equal index reads. Observer errors are logged on lensgraph.observe and never break a run. The index gains open_read_only (no schema statements, raises StoreLocked when locked), list_runs/list_campaigns, campaign row reads and last_node_result. RunReader and CampaignReader are protocols in store/base.py. core.md is updated (Execution, Artifact store and run index, Campaigns).
+Worker summary: adds lensgraph/observe.py (the Observer protocol, a guarded wrapper and a no-op default). arun, Executor.execute and acampaign take observer=None. Events are run_started, node_finished, run_finished, campaign events, draws_recorded and decisions_recorded, and their records are read back from the index so they equal index reads. Observer errors are logged on lensgraph.observe and never break a run. The index gains open_read_only (no schema statements, raises StoreLocked when locked), list_runs/list_campaigns, campaign row reads and last_node_result. RunReader and CampaignReader are protocols in store/base.py. node_results now has a portable seq column (filled as MAX(seq)+1 per run; the read-write open backfills legacy rows per run, a migration-only use of rowid). A read-only open of an unmigrated file reads legacy rows in unspecified scan order through _legacy_scan_rows. core.md is updated (Execution, Artifact store and run index, Campaigns).
 
-Commits: a6ce3c2, 20df0b7 (2 ahead of main). pytest 1839 passed; ruff and pyright clean.
+Commits: a6ce3c2, 20df0b7, c77406e, plus the round-4 fix commit (4 ahead of main). pytest 1843 passed; ruff and pyright clean.
 
-Rounds: 2.
-- Round 1, 3 findings, all fixed: (1) the O(n^2) read-back was replaced by last_node_result and offset tail reads on the campaign tables; (2) the shared test helpers moved to tests/campaign_helpers.py and the campaigns fixture to conftest.py; (3) the _finished read-back can no longer overwrite an ok status (new test test_failed_finish_readback_keeps_run_ok).
-- Round 2: none open.
+Rounds: 4.
+- Round 1, 3 findings, all fixed: the O(n^2) read-back was replaced by last_node_result and offset tail reads; the shared test helpers moved to tests/campaign_helpers.py and conftest.py; the _finished read-back can no longer overwrite an ok status.
+- Round 2: none open (the rowid note was taken to the human).
+- Round 3 (human request): node_results ordered by a seq column instead of rowid.
+- Round 4, 3 findings, all fixed: legacy NULL-seq rows are backfilled on read-write open (last_node_result was wrong on a migrated file with no new rows); one legacy read-only helper, and core.md wording made accurate; _seq is initialised in __init__/open_read_only.
 
 Verdict: ready for human review.
 
 Open points:
-- last_node_result orders by DuckDB rowid, as node_results already did. This is a non-portable pattern; the campaign tables use an explicit seq column. Low severity, not a regression. Fix it with a seq column on node_results by the Postgres milestone at the latest.
-- The offset argument on campaign_draws, campaign_decisions and campaign_runs exists only on DuckDBRunIndex, not on the RunReader/CampaignReader protocols, which stay as specified. The loop is typed against the concrete index.
+- The backfill numbers all rows of a run but updates only NULL ones. A run with both numbered and NULL rows would get duplicate seq values. That can only happen with an index file written by the unmerged round-3 commit (c77406e), so it was accepted. The backfill test covers one run with two legacy rows; numbering restarting per run is not covered by a test (the reviewer verified it by hand).
+- rowid ordering remains on llm_calls, plan_nodes and plan_edges. The task file puts these out of scope; convert them before the Postgres milestone.
+- The offset argument on campaign_draws, campaign_decisions and campaign_runs exists only on DuckDBRunIndex, not on the RunReader/CampaignReader protocols. The loop is typed against the concrete index.
 - The worker's rulings were accepted: TYPE_CHECKING-only imports in observe.py; empty draw/decision batches emit no event; a campaign also emits per-run events for its inner runs; extra exports (Observer, guarded, StoreLocked, RunReader, CampaignReader, CampaignRecord, CampaignRunLink); campaign_finished does not fire if the campaign fails before start_campaign.
 - Files outside the task's Files list, approved as following from the findings: store/memory.py, tests/conftest.py, tests/campaign_helpers.py, tests/test_campaign_loop.py.
 <!-- SECTION:FINAL_SUMMARY:END -->
