@@ -4,7 +4,7 @@ title: Deterministic quality pre-gate before the AI quality lens
 status: In Progress
 assignee: []
 created_date: '2026-12-05T23:04:01Z'
-updated_date: '2026-12-06T03:47:40Z'
+updated_date: '2026-12-06T03:55:33Z'
 labels:
   - finance
 dependencies: []
@@ -57,4 +57,6 @@ A cheaper filter would reject on deterministic calc outputs before the AI lens, 
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_3bcd17d3ba53, worktree task-112
+
+user ruling: pre-gate rule B (roic_pretax_mean < 0.05, None passes), decision to be documented in finance.md
 <!-- SECTION:NOTES:END -->
