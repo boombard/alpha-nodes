@@ -1,10 +1,10 @@
 ---
 id: TASK-110
 title: Cut AI lens retries on unknown citation ids
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T23:03:43Z'
-updated_date: '2026-12-06T00:02:02Z'
+updated_date: '2026-12-06T00:06:04Z'
 labels:
   - core
 dependencies: []
@@ -44,17 +44,17 @@ In TASK-80 pilot 3 (campaign-45dc4bad6ec1), 13 of 36 quality_value calls retried
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The unknown-citation retries in the stored M7 pilot runs are classified by cause with counts
-- [ ] #2 The chosen fix (citable ids the model expects, or clearer rendering or rule text) is implemented in lensgraph without finance concepts, with tests
-- [ ] #3 A replayed or FunctionModel test shows the most common bad citation pattern no longer triggers a retry, or is rejected with a message that names the valid ids
+- [x] #1 The unknown-citation retries in the stored M7 pilot runs are classified by cause with counts
+- [x] #2 The chosen fix (citable ids the model expects, or clearer rendering or rule text) is implemented in lensgraph without finance concepts, with tests
+- [x] #3 A replayed or FunctionModel test shows the most common bad citation pattern no longer triggers a retry, or is rejected with a message that names the valid ids
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -99,4 +99,6 @@ Accepted rulings:
 - AC #3 is checked at guard-rail level, not by a FunctionModel replay.
 
 Open points: no live-model run confirms the retry drop; the next M7 run will show it. The branch is 9 commits behind main; converge rebases it.
+
+Landed f8f9b4e..f8f9b4e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
