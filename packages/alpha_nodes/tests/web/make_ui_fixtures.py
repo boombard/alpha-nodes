@@ -3,7 +3,9 @@
     uv run python packages/alpha_nodes/tests/web/make_ui_fixtures.py
 
 `run-view.json` is the toy run's `RunView`, `runs.json` the `RunListItem`s of the toy run and of
-the replayed finance campaign's runs, `routes.json` the API path table. Python checks each fixture
+the replayed finance campaign's runs, `campaign-view.json` / `campaign-table.json` that campaign's
+`CampaignView` and `CampaignTable`, `campaigns.json` its `CampaignListItem` (the list page's
+fixture, with a stalled copy added), `routes.json` the API path table. Python checks each fixture
 validates against its model (`test_ui_fixtures.py`), not byte equality: timestamps differ per build.
 """
 
@@ -12,6 +14,7 @@ import json
 import sys
 import tempfile
 import types
+from datetime import UTC, datetime
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parents[1]
@@ -46,6 +49,43 @@ def _run_items(root: Path, campaign_id: str | None):
         index.close()
 
 
+def _campaign_fixtures(root: Path, campaign_id: str):
+    """The finance campaign's `CampaignView`, `CampaignTable` and `CampaignListItem`s (real builders)."""
+    from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
+    from alpha_nodes.registry import build_registry
+    from alpha_nodes.web.finance.table import COLUMNS, build_campaign_table
+    from alpha_nodes.web.views import SourceNote, build_campaign_view, campaign_list_item
+    from lensgraph.glossary import Glossary, contract_model
+    from lensgraph.store.duckdb_index import DuckDBRunIndex
+    from lensgraph.store.files import FileBlobStore
+
+    source = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)
+    glossary, registry = Glossary.load(FINANCE_GLOSSARY_DIR), build_registry()
+    terms: dict[str, str] = {}
+    for column in COLUMNS:
+        node, _, field = column.source.partition(".")
+        if column.source.startswith("attrs.") or (model := contract_model(registry.get(node).output)) is None:
+            continue
+        if term := glossary.term_for(model, field):
+            terms[f"{model.__name__}.{field}"] = term
+    index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
+    blobs = FileBlobStore(root / "blobs")
+    try:
+        view = build_campaign_view(campaign_id, index, index, blobs, source=source)
+        table = build_campaign_table(
+            campaign_id, index, index, blobs, registry, terms, glossary.export(), source=source
+        )
+    finally:
+        index.close()
+    item = campaign_list_item(view)
+    stalled_source = source.model_copy(update={"stalled": True, "last_activity": datetime(2026, 12, 5, 10, tzinfo=UTC)})
+    stalled = item.model_copy(
+        update={"campaign_id": "stalled-campaign", "status": "running", "finished_at": None,
+                "started_at": datetime(2026, 12, 6, 9, tzinfo=UTC), "source": stalled_source}
+    )
+    return view, table, [stalled, item]
+
+
 def main(out: Path = OUT) -> None:
     """Build the toy and finance stores in temp dirs and write the three fixture files."""
     from alpha_nodes.web import routes
@@ -65,6 +105,7 @@ def main(out: Path = OUT) -> None:
             view = build_run_view(toy.run_id, index, FileBlobStore(toy.root / "blobs"), source=source)
         finally:
             index.close()
+        campaign_view, campaign_table, campaigns = _campaign_fixtures(finance.root, finance.campaign_id)
         runs = [*_run_items(toy.root, None), *_run_items(finance.root, finance.campaign_id)]
 
     def write(name: str, text: str) -> None:
@@ -72,6 +113,9 @@ def main(out: Path = OUT) -> None:
 
     write("run-view", view.model_dump_json(indent=1))
     write("runs", json.dumps([r.model_dump(mode="json") for r in runs], indent=1))
+    write("campaign-view", campaign_view.model_dump_json(indent=1))
+    write("campaign-table", campaign_table.model_dump_json(indent=1))
+    write("campaigns", json.dumps([c.model_dump(mode="json") for c in campaigns], indent=1))
     write(
         "routes",
         json.dumps(

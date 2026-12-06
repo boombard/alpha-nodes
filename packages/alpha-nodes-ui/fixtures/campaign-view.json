@@ -1,0 +1,453 @@
+{
+ "schema_version": 1,
+ "campaign_id": "m7",
+ "status": "ok",
+ "started_at": "2026-12-06T10:14:24.357080Z",
+ "finished_at": "2026-12-06T10:14:25.578502Z",
+ "config": {
+  "registry": "alpha_nodes.registry:build_registry",
+  "services": null,
+  "brief": {
+   "purpose": "Screen listed UK and European equities for a long-only private portfolio",
+   "horizon": "3–5 years",
+   "priorities": [
+    "balance-sheet resilience",
+    "durable profitability: no loss years in the window and returns on capital well above the cost of capital",
+    "avoid heavy dilution"
+   ],
+   "out_of_scope": [],
+   "extra": {}
+  },
+  "report": {
+   "enabled": true,
+   "out_dir": null,
+   "max_rows": 200
+  },
+  "sources": {
+   "catalog": "alpha_nodes.catalog:CATALOG",
+   "providers": {
+    "listings": [
+     "yfinance"
+    ],
+    "prices": [
+     "yfinance"
+    ],
+    "profile": [
+     "yfinance"
+    ],
+    "fx": [
+     "yfinance"
+    ],
+    "fundamentals": [
+     "yfinance"
+    ]
+   },
+   "offline": false,
+   "limits": {}
+  },
+  "campaign_registry": "alpha_nodes.campaigns:build_campaign_registry",
+  "nodes": {
+   "review": {
+    "show_stances": false
+   },
+   "prices": {
+    "lookback_days": 700
+   }
+  },
+  "limits": {},
+  "profile_override": null,
+  "campaign": {
+   "population": {
+    "name": "listing_screen",
+    "params": {
+     "countries": [
+      "GB",
+      "NL",
+      "DE"
+     ],
+     "broker": "ig_uk_share_dealing",
+     "min_mcap_usd": "3.0e8",
+     "min_adv_usd": "1.0e6"
+    }
+   },
+   "strata": "sector",
+   "quotas": {
+    "total_min": 4,
+    "mode": "proportional",
+    "per_stratum_min": {},
+    "per_stratum_max": null
+   },
+   "stages": [
+    {
+     "lenses": [
+      "price_behaviour"
+     ],
+     "nodes": [],
+     "gate": {
+      "name": "lens_gate",
+      "params": {
+       "lens": "price_behaviour",
+       "reject_at_or_below": 0
+      }
+     }
+    },
+    {
+     "lenses": [],
+     "nodes": [
+      "capital_returns"
+     ],
+     "gate": {
+      "name": "metric_gate",
+      "params": {
+       "node": "capital_returns",
+       "field": "roic_pretax_mean",
+       "reject_below": 0.05
+      }
+     }
+    },
+    {
+     "lenses": [
+      "quality_value"
+     ],
+     "nodes": [],
+     "gate": {
+      "name": "lens_gate",
+      "params": {
+       "lens": "quality_value",
+       "reject_at_or_below": -1,
+       "reject_abstained": true
+      }
+     }
+    }
+   ],
+   "acceptance": {
+    "name": "evidence_floor",
+    "params": {
+     "min_direction": 0.3,
+     "min_evidence_share": 0.5
+    }
+   },
+   "review": {
+    "reviewer": "finance_reviewer",
+    "reject_on_flags": [
+     "brief_conflict"
+    ]
+   },
+   "budget": {
+    "max_evaluated": 60,
+    "max_llm_cost_usd": 0.1,
+    "max_wall_s": null
+   },
+   "batch_size": 5,
+   "seed": 7,
+   "prior": {
+    "alpha": 1.0,
+    "beta": 1.0
+   }
+  }
+ },
+ "brief": {
+  "purpose": "Screen listed UK and European equities for a long-only private portfolio",
+  "horizon": "3–5 years",
+  "priorities": [
+   "balance-sheet resilience",
+   "durable profitability: no loss years in the window and returns on capital well above the cost of capital",
+   "avoid heavy dilution"
+  ],
+  "out_of_scope": [],
+  "extra": {}
+ },
+ "strata_attr": "sector",
+ "snapshot_hash": "2f4008c4ea3bc5da2e6f710a31f3ebaeb665b3767aa72beef281a316456ec9ca",
+ "members": 5,
+ "excluded": 1,
+ "snapshot_notes": [],
+ "funnel": [
+  {
+   "stage": "stage[0]",
+   "entered": 5,
+   "passed": 3,
+   "rejected": 2
+  },
+  {
+   "stage": "stage[1]",
+   "entered": 3,
+   "passed": 2,
+   "rejected": 1
+  },
+  {
+   "stage": "stage[2]",
+   "entered": 2,
+   "passed": 1,
+   "rejected": 1
+  },
+  {
+   "stage": "acceptance",
+   "entered": 1,
+   "passed": 1,
+   "rejected": 0
+  },
+  {
+   "stage": "review",
+   "entered": 1,
+   "passed": 1,
+   "rejected": 0
+  }
+ ],
+ "strata": [
+  {
+   "stratum": "Communication Services",
+   "target": 1,
+   "available": 1,
+   "drawn": 1,
+   "accepted": 0,
+   "rejected_at": {
+    "stage[1]": 1
+   },
+   "pass_rate": 0.3333333333333333
+  },
+  {
+   "stratum": "Energy",
+   "target": 1,
+   "available": 1,
+   "drawn": 1,
+   "accepted": 1,
+   "rejected_at": {},
+   "pass_rate": 0.6666666666666666
+  },
+  {
+   "stratum": "Financials",
+   "target": 1,
+   "available": 1,
+   "drawn": 1,
+   "accepted": 0,
+   "rejected_at": {
+    "stage[2]": 1
+   },
+   "pass_rate": 0.3333333333333333
+  },
+  {
+   "stratum": "Information Technology",
+   "target": 1,
+   "available": 2,
+   "drawn": 2,
+   "accepted": 0,
+   "rejected_at": {
+    "stage[0]": 2
+   },
+   "pass_rate": 0.25
+  }
+ ],
+ "shortfall": [
+  {
+   "stratum": "Communication Services",
+   "target": 1,
+   "accepted": 0,
+   "reason": "exhausted"
+  },
+  {
+   "stratum": "Financials",
+   "target": 1,
+   "accepted": 0,
+   "reason": "exhausted"
+  },
+  {
+   "stratum": "Information Technology",
+   "target": 1,
+   "accepted": 0,
+   "reason": "exhausted"
+  }
+ ],
+ "stop_reason": "exhausted",
+ "draws": [
+  {
+   "batch": 0,
+   "stratum": "Communication Services",
+   "candidate": "VOD.L"
+  },
+  {
+   "batch": 0,
+   "stratum": "Energy",
+   "candidate": "BP.L"
+  },
+  {
+   "batch": 0,
+   "stratum": "Financials",
+   "candidate": "HSBA.L"
+  },
+  {
+   "batch": 0,
+   "stratum": "Information Technology",
+   "candidate": "ASML.AS"
+  },
+  {
+   "batch": 0,
+   "stratum": "Information Technology",
+   "candidate": "SAP.DE"
+  }
+ ],
+ "decisions": [
+  {
+   "candidate": "VOD.L",
+   "stratum": "Communication Services",
+   "batch": 0,
+   "stage": "stage[0]",
+   "outcome": "pass",
+   "rule": "lens_gate",
+   "reason": "price_behaviour not rejected",
+   "run_id": "20261206T101424-e648c8"
+  },
+  {
+   "candidate": "BP.L",
+   "stratum": "Energy",
+   "batch": 0,
+   "stage": "stage[0]",
+   "outcome": "pass",
+   "rule": "lens_gate",
+   "reason": "price_behaviour not rejected",
+   "run_id": "20261206T101424-e648c8"
+  },
+  {
+   "candidate": "HSBA.L",
+   "stratum": "Financials",
+   "batch": 0,
+   "stage": "stage[0]",
+   "outcome": "pass",
+   "rule": "lens_gate",
+   "reason": "price_behaviour not rejected",
+   "run_id": "20261206T101424-e648c8"
+  },
+  {
+   "candidate": "ASML.AS",
+   "stratum": "Information Technology",
+   "batch": 0,
+   "stage": "stage[0]",
+   "outcome": "reject",
+   "rule": "lens_gate",
+   "reason": "price_behaviour stance 0 <= 0",
+   "run_id": "20261206T101424-e648c8"
+  },
+  {
+   "candidate": "SAP.DE",
+   "stratum": "Information Technology",
+   "batch": 0,
+   "stage": "stage[0]",
+   "outcome": "reject",
+   "rule": "lens_gate",
+   "reason": "price_behaviour stance 0 <= 0",
+   "run_id": "20261206T101424-e648c8"
+  },
+  {
+   "candidate": "VOD.L",
+   "stratum": "Communication Services",
+   "batch": 0,
+   "stage": "stage[1]",
+   "outcome": "reject",
+   "rule": "metric_gate",
+   "reason": "capital_returns.roic_pretax_mean 0.03929 < 0.05",
+   "run_id": "20261206T101424-250202"
+  },
+  {
+   "candidate": "BP.L",
+   "stratum": "Energy",
+   "batch": 0,
+   "stage": "stage[1]",
+   "outcome": "pass",
+   "rule": "metric_gate",
+   "reason": "capital_returns.roic_pretax_mean not rejected",
+   "run_id": "20261206T101424-250202"
+  },
+  {
+   "candidate": "HSBA.L",
+   "stratum": "Financials",
+   "batch": 0,
+   "stage": "stage[1]",
+   "outcome": "pass",
+   "rule": "metric_gate",
+   "reason": "capital_returns.roic_pretax_mean missing; passes",
+   "run_id": "20261206T101424-250202"
+  },
+  {
+   "candidate": "BP.L",
+   "stratum": "Energy",
+   "batch": 0,
+   "stage": "stage[2]",
+   "outcome": "pass",
+   "rule": "lens_gate",
+   "reason": "quality_value not rejected",
+   "run_id": "20261206T101425-06691f"
+  },
+  {
+   "candidate": "HSBA.L",
+   "stratum": "Financials",
+   "batch": 0,
+   "stage": "stage[2]",
+   "outcome": "reject",
+   "rule": "lens_gate",
+   "reason": "quality_value abstained",
+   "run_id": "20261206T101425-06691f"
+  },
+  {
+   "candidate": "BP.L",
+   "stratum": "Energy",
+   "batch": 0,
+   "stage": "acceptance",
+   "outcome": "pass",
+   "rule": "evidence_floor",
+   "reason": "direction and evidence share clear their floors",
+   "run_id": "20261206T101425-06691f"
+  },
+  {
+   "candidate": "BP.L",
+   "stratum": "Energy",
+   "batch": 0,
+   "stage": "review",
+   "outcome": "pass",
+   "rule": "review",
+   "reason": "no rejecting flags",
+   "run_id": "20261206T101425-536f90"
+  }
+ ],
+ "runs": [
+  {
+   "run_id": "20261206T101424-e648c8",
+   "batch": 0,
+   "stage": "stage[0]",
+   "status": "ok",
+   "llm_cost_usd": 0.0
+  },
+  {
+   "run_id": "20261206T101424-250202",
+   "batch": 0,
+   "stage": "stage[1]",
+   "status": "ok",
+   "llm_cost_usd": 0.0
+  },
+  {
+   "run_id": "20261206T101425-06691f",
+   "batch": 0,
+   "stage": "stage[2]",
+   "status": "ok",
+   "llm_cost_usd": 0.0003405
+  },
+  {
+   "run_id": "20261206T101425-536f90",
+   "batch": 0,
+   "stage": "review",
+   "status": "ok",
+   "llm_cost_usd": 0.0000556
+  }
+ ],
+ "evaluated": 5,
+ "accepted": [
+  "BP.L"
+ ],
+ "llm_cost_usd": 0.0003961,
+ "source": {
+  "origin": "index",
+  "live": false,
+  "stalled": false,
+  "last_activity": null,
+  "note": null
+ }
+}

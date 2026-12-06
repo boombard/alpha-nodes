@@ -1,6 +1,6 @@
 /**
- * The app shell: app bar, hash routing, and the run route (one live fetch of the `RunView`,
- * shared by the summary, plan graph and candidate pages). See documentation/design/frontend.md, App.
+ * The app shell: hash routing to home, the campaign page, and the run route (one live fetch of
+ * the `RunView`, shared by the summary, plan graph and candidate pages). See documentation/design/frontend.md, App.
  */
 import ErrorOutlined from "@mui/icons-material/ErrorOutlined";
 import FlagOutlined from "@mui/icons-material/FlagOutlined";
@@ -25,9 +25,10 @@ import type { RunView } from "./generic/types/contracts";
 import { RunCandidatePage } from "./pages/RunCandidate";
 import { RunPlanGraphPage } from "./pages/RunPlanGraph";
 import { RunSummaryPage } from "./pages/RunSummary";
-import { RunsPage } from "./pages/Runs";
+import { CampaignPage } from "./pages/campaign/CampaignPage";
+import { HomePage } from "./pages/Home";
 import { hasFailures, reviewFlagCount } from "./pages/presets";
-import { candidateHref, graphHref, routeList, runsHref, summaryHref, useRoute, type Route } from "./router";
+import { candidateHref, graphHref, homeHref, routeList, summaryHref, useRoute, type Route } from "./router";
 
 const jumpFilter = createFilterOptions<string>({ limit: 100 });
 
@@ -61,7 +62,7 @@ function CandidateJump({ route, run }: { route: Route; run: RunView }) {
 }
 
 /** A run's pages: loads the run (live while it runs) and picks the page for the route. */
-function RunRoute({ runId, route }: { runId: string; route: Exclude<Route, { page: "runs" }> }) {
+function RunRoute({ runId, route }: { runId: string; route: Extract<Route, { runId: string }> }) {
   const { view: run, error, busy } = useLiveView<RunView>(
     routePath(RUN, { run_id: runId }),
     routePath(RUN_EVENTS, { run_id: runId }),
@@ -96,18 +97,21 @@ function RunRoute({ runId, route }: { runId: string; route: Exclude<Route, { pag
 /** Root component; the theme must already be provided. */
 export function App() {
   const route = useRoute();
-  if (route.page !== "runs") return <RunRoute key={route.runId} runId={route.runId} route={route} />;
+  if (route.page === "campaign") {
+    return <CampaignPage key={route.campaignId} campaignId={route.campaignId} tab={route.tab} list={route.list} />;
+  }
+  if (route.page !== "home") return <RunRoute key={route.runId} runId={route.runId} route={route} />;
   return (
     <>
       <AppBar position="static" color="default" enableColorOnDark>
         <Toolbar variant="dense">
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-            <Link href={runsHref()} color="inherit" underline="none">alpha-nodes</Link>
+            <Link href={homeHref()} color="inherit" underline="none">alpha-nodes</Link>
           </Typography>
         </Toolbar>
       </AppBar>
       <Container maxWidth="xl" component="main">
-        <Box sx={{ py: 2 }}><RunsPage /></Box>
+        <Box sx={{ py: 2 }}><HomePage /></Box>
       </Container>
     </>
   );

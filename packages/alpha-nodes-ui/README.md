@@ -27,9 +27,9 @@ the first line of `contracts.ts`).
   `SourceChip`, the data client in `data/`, the live hook in `live/`, generated `types/contracts.ts`).
   Carried over from `packages/lensgraph-ui` (which stays until its removal task). It may never import
   `src/pages`, `App`, `router` or `main` (`eslint.config.js`; `tests/unit/boundaries.test.ts` runs it).
-- `src/pages/`: the finance app's pages. Today the runs list (`Runs`) and the run pages
-  (`RunSummary`, `RunPlanGraph`, `RunCandidate`); home, campaign, company and glossary come in later tasks.
-- Hash routing: `#/` (runs list), `#/runs/<run_id>`, `#/runs/<run_id>/graph`,
+- `src/pages/`: the finance app's pages. Home (`Home`), the campaign page
+  (`campaign/`) and the run pages (`RunSummary`, `RunPlanGraph`, `RunCandidate`); company and glossary come in later tasks.
+- Hash routing: `#/` (home), `#/campaigns/<id>[/overview|companies|runs|cost]`, `#/runs/<run_id>`, `#/runs/<run_id>/graph`,
   `#/runs/<run_id>/candidate/<id>`; the candidate list's state lives in the hash query.
 
 ## Data

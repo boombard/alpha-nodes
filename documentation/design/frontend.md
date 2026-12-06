@@ -385,10 +385,9 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   (theme, format, `CitedValue`, `Cites` (takes `RunView.cited` as a prop), `Facts`, `DataTable`,
   `LineChartView`, `graph/`, `FlowCanvas`, `CandidateGraph`, `listState`, `listOrder`, `SourceChip`,
   `data/{client,routes}.ts`, `live/useLiveView.ts`, generated `types/contracts.ts`) and the finance
-  pages in `src/pages/` (`Runs`, `RunSummary`, `RunPlanGraph`, `RunCandidate`). `orderedIds(rows, columns,
+  pages in `src/pages/` (`Home`, `campaign/`, `RunSummary`, `RunPlanGraph`, `RunCandidate`). `orderedIds(rows, columns,
   state, id)` is generic over the row type; the run's presets are applied by the page before it
-  (`pages/runColumns.ts`), and `ListState.presets` is a plain string list. Hash routes: `#/` (runs list until
-  TASK-103), `#/runs/<run_id>`, `#/runs/<run_id>/graph`, `#/runs/<run_id>/candidate/<id>`. `useLiveView`
+  (`pages/runColumns.ts`), and `ListState.presets` is a plain string list. Hash routes: `#/` (home), `#/campaigns/<id>[/overview|companies|runs|cost]`, `#/runs/<run_id>`, `#/runs/<run_id>/graph`, `#/runs/<run_id>/candidate/<id>`. `useLiveView`
   refetches once per notice burst (one second throttle), closes the stream when the refetched view is not
   live and reconnects with doubling backoff; `useJson` is its no-stream sibling for list pages; a 503 is
   `StoreBusy` ("store busy, retrying"). The generic boundary is an ESLint `no-restricted-imports` rule
@@ -420,3 +419,17 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
 - Chart details (MUI X Charts as today).
 - Task breakdown and ordering beyond F16 (rolling-wave: the milestone plan task details it).
 - The stalled-activity threshold value.
+- **As built** (TASK-103): `Home` lists campaigns newest first (status chip with the `SourceNote`
+  state, accepted / target, evaluated, cost, start) over a collapsed "Runs outside campaigns"
+  section that fetches `/api/runs` only when opened. The campaign page loads the view and the table
+  with `useLiveView` each (two streams on the campaign's events path, each refetched per notice burst);
+  its tabs are in the path and the companies tab's list state (preset chip `accepted` / `rejected`,
+  quick search, column filters, sort) is in the hash query. Accepted means the last decision is a pass
+  at the final stage (`review` if the config has one, else `acceptance`), as in `CampaignView.accepted`.
+  `pages/campaign/columns.ts` has the column specs, `finalStageOf(view)` and
+  `orderedCompanyIds(table, state, finalStage)`, which the company page (TASK-104) uses for Previous/Next
+  with `finalStageOf(view)` (the third argument is required, which changes the task's Interfaces signature:
+  the table alone cannot tell a campaign with a review step but no review decision yet); `companyHref` is defined, the company route is
+  parsed by TASK-104. Quick search matches the shown text (the carried `display`, or the status text such as "not fetched"; plain
+  columns their text) through `ColumnSpec.text`; sort and filters stay on raw values, and the grid and
+  Previous/Next share `orderedRows`. The cost tab shows per-run cost only: `CampaignRunView` carries no token counts.

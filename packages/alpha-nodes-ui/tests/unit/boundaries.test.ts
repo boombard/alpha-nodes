@@ -13,7 +13,7 @@ async function lintAsGeneric(code: string, name = "planted.ts") {
 }
 
 test("a src/generic import from src/pages is reported", async () => {
-  const messages = await lintAsGeneric('import { RunsPage } from "../pages/Runs";\nexport const x = RunsPage;\n');
+  const messages = await lintAsGeneric('import { HomePage } from "../pages/Home";\nexport const x = HomePage;\n');
   expect(messages.map((m) => m.ruleId)).toContain("no-restricted-imports");
 });
 

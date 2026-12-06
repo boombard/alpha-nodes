@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 from alpha_nodes.web import routes
-from alpha_nodes.web.views import RunListItem, RunView
+from alpha_nodes.web.finance.models import CampaignTable
+from alpha_nodes.web.views import CampaignListItem, CampaignView, RunListItem, RunView
 from pydantic import BaseModel, TypeAdapter
 
 FIXTURES = Path(__file__).resolve().parents[3] / "alpha-nodes-ui" / "fixtures"
@@ -13,6 +14,9 @@ FIXTURES = Path(__file__).resolve().parents[3] / "alpha-nodes-ui" / "fixtures"
 MODELS: dict[str, type[BaseModel] | TypeAdapter] = {
     "run-view": RunView,
     "runs": TypeAdapter(list[RunListItem]),
+    "campaign-view": CampaignView,
+    "campaign-table": CampaignTable,
+    "campaigns": TypeAdapter(list[CampaignListItem]),
 }
 
 
@@ -42,3 +46,12 @@ def test_routes_fixture_matches_routes_module() -> None:
 def test_runs_fixture_has_a_campaign_run_and_a_standalone_run() -> None:
     items = TypeAdapter(list[RunListItem]).validate_python(_load("runs"))
     assert {i.campaign_id is None for i in items} == {True, False}
+
+
+def test_campaign_fixtures_describe_one_campaign_and_a_stalled_one() -> None:
+    view = CampaignView.model_validate(_load("campaign-view"))
+    table = CampaignTable.model_validate(_load("campaign-table"))
+    items = TypeAdapter(list[CampaignListItem]).validate_python(_load("campaigns"))
+    assert table.campaign_id == view.campaign_id
+    assert view.campaign_id in {i.campaign_id for i in items}
+    assert any(i.source.stalled for i in items)

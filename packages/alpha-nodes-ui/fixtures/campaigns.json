@@ -1,0 +1,72 @@
+[
+ {
+  "campaign_id": "stalled-campaign",
+  "status": "running",
+  "started_at": "2026-12-06T09:00:00Z",
+  "finished_at": null,
+  "brief": {
+   "purpose": "Screen listed UK and European equities for a long-only private portfolio",
+   "horizon": "3\u20135 years",
+   "priorities": [
+    "balance-sheet resilience",
+    "durable profitability: no loss years in the window and returns on capital well above the cost of capital",
+    "avoid heavy dilution"
+   ],
+   "out_of_scope": [],
+   "extra": {}
+  },
+  "strata_attr": "sector",
+  "strata": [
+   "Communication Services",
+   "Energy",
+   "Financials",
+   "Information Technology"
+  ],
+  "target_total": 4,
+  "accepted": 1,
+  "evaluated": 5,
+  "llm_cost_usd": 0.0003961,
+  "source": {
+   "origin": "index",
+   "live": false,
+   "stalled": true,
+   "last_activity": "2026-12-05T10:00:00Z",
+   "note": null
+  }
+ },
+ {
+  "campaign_id": "m7",
+  "status": "ok",
+  "started_at": "2026-12-06T10:14:24.357080Z",
+  "finished_at": "2026-12-06T10:14:25.578502Z",
+  "brief": {
+   "purpose": "Screen listed UK and European equities for a long-only private portfolio",
+   "horizon": "3\u20135 years",
+   "priorities": [
+    "balance-sheet resilience",
+    "durable profitability: no loss years in the window and returns on capital well above the cost of capital",
+    "avoid heavy dilution"
+   ],
+   "out_of_scope": [],
+   "extra": {}
+  },
+  "strata_attr": "sector",
+  "strata": [
+   "Communication Services",
+   "Energy",
+   "Financials",
+   "Information Technology"
+  ],
+  "target_total": 4,
+  "accepted": 1,
+  "evaluated": 5,
+  "llm_cost_usd": 0.0003961,
+  "source": {
+   "origin": "index",
+   "live": false,
+   "stalled": false,
+   "last_activity": null,
+   "note": null
+  }
+ }
+]

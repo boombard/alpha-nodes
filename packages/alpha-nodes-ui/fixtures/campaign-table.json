@@ -1,0 +1,629 @@
+{
+ "schema_version": 1,
+ "campaign_id": "m7",
+ "columns": [
+  {
+   "key": "name",
+   "label": "Name",
+   "term": null,
+   "numeric": false,
+   "source": "attrs.name"
+  },
+  {
+   "key": "sector",
+   "label": "Sector",
+   "term": null,
+   "numeric": false,
+   "source": "attrs.sector"
+  },
+  {
+   "key": "listing_country",
+   "label": "Listing country",
+   "term": null,
+   "numeric": false,
+   "source": "attrs.listing_country"
+  },
+  {
+   "key": "company_country",
+   "label": "Company country",
+   "term": null,
+   "numeric": false,
+   "source": "attrs.company_country"
+  },
+  {
+   "key": "exchange",
+   "label": "Exchange",
+   "term": null,
+   "numeric": false,
+   "source": "attrs.exchange"
+  },
+  {
+   "key": "mcap_usd",
+   "label": "Market cap (USD)",
+   "term": null,
+   "numeric": true,
+   "source": "attrs.mcap_usd"
+  },
+  {
+   "key": "adv_usd",
+   "label": "ADV (USD)",
+   "term": null,
+   "numeric": true,
+   "source": "attrs.adv_usd"
+  },
+  {
+   "key": "momentum.total_return",
+   "label": "12-1 momentum",
+   "term": "momentum-12-1",
+   "numeric": true,
+   "source": "momentum.total_return"
+  },
+  {
+   "key": "volatility.annualised",
+   "label": "Realised volatility",
+   "term": "volatility",
+   "numeric": true,
+   "source": "volatility.annualised"
+  },
+  {
+   "key": "drawdown.max_drawdown",
+   "label": "Maximum drawdown",
+   "term": "max-drawdown",
+   "numeric": true,
+   "source": "drawdown.max_drawdown"
+  },
+  {
+   "key": "profitability.roe_mean",
+   "label": "Return on equity",
+   "term": "return-on-equity",
+   "numeric": true,
+   "source": "profitability.roe_mean"
+  },
+  {
+   "key": "capital_returns.roic_pretax_mean",
+   "label": "Return on invested capital, pre-tax",
+   "term": "roic-pretax",
+   "numeric": true,
+   "source": "capital_returns.roic_pretax_mean"
+  },
+  {
+   "key": "balance_sheet.debt_to_equity",
+   "label": "Debt to equity",
+   "term": "debt-to-equity",
+   "numeric": true,
+   "source": "balance_sheet.debt_to_equity"
+  },
+  {
+   "key": "cash_generation.fcf_conversion",
+   "label": "FCF conversion",
+   "term": "fcf-conversion",
+   "numeric": true,
+   "source": "cash_generation.fcf_conversion"
+  },
+  {
+   "key": "fundamental_trend.revenue_cagr_3y",
+   "label": "Revenue CAGR, 3 years",
+   "term": "revenue-cagr-3y",
+   "numeric": true,
+   "source": "fundamental_trend.revenue_cagr_3y"
+  },
+  {
+   "key": "valuation.pe",
+   "label": "Price to earnings",
+   "term": "pe",
+   "numeric": true,
+   "source": "valuation.pe"
+  },
+  {
+   "key": "valuation.earnings_yield",
+   "label": "Earnings yield",
+   "term": "earnings-yield",
+   "numeric": true,
+   "source": "valuation.earnings_yield"
+  }
+ ],
+ "rows": [
+  {
+   "candidate": "VOD.L",
+   "name": "Vodafone Group Public Limited Company",
+   "stratum": "Communication Services",
+   "batch": 0,
+   "outcome": "reject",
+   "stage": "stage[1]",
+   "rule": "metric_gate",
+   "reason": "capital_returns.roic_pretax_mean 0.03929 < 0.05",
+   "overall_stance": null,
+   "run_id": "20261206T101424-250202",
+   "cells": {
+    "name": {
+     "raw": "Vodafone Group Public Limited Company",
+     "display": "Vodafone Group Public Limited Company",
+     "status": "ok"
+    },
+    "sector": {
+     "raw": "Communication Services",
+     "display": "Communication Services",
+     "status": "ok"
+    },
+    "listing_country": {
+     "raw": "GB",
+     "display": "GB",
+     "status": "ok"
+    },
+    "company_country": {
+     "raw": "GB",
+     "display": "GB",
+     "status": "ok"
+    },
+    "exchange": {
+     "raw": "XLON",
+     "display": "XLON",
+     "status": "ok"
+    },
+    "mcap_usd": {
+     "raw": 31694628927.59668,
+     "display": "USD 31.7bn",
+     "status": "ok"
+    },
+    "adv_usd": {
+     "raw": 84643434.92058209,
+     "display": "USD 84.6m",
+     "status": "ok"
+    },
+    "momentum.total_return": {
+     "raw": 0.30093786802996325,
+     "display": "30.1%",
+     "status": "ok"
+    },
+    "volatility.annualised": {
+     "raw": 0.28745216638254373,
+     "display": "28.7%/yr",
+     "status": "ok"
+    },
+    "drawdown.max_drawdown": {
+     "raw": -0.20560383873241717,
+     "display": "-20.6%",
+     "status": "ok"
+    },
+    "profitability.roe_mean": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "capital_returns.roic_pretax_mean": {
+     "raw": 0.03928938828708743,
+     "display": "3.93%",
+     "status": "ok"
+    },
+    "balance_sheet.debt_to_equity": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "cash_generation.fcf_conversion": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "fundamental_trend.revenue_cagr_3y": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "valuation.pe": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "valuation.earnings_yield": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    }
+   }
+  },
+  {
+   "candidate": "BP.L",
+   "name": "BP p.l.c.",
+   "stratum": "Energy",
+   "batch": 0,
+   "outcome": "pass",
+   "stage": "review",
+   "rule": "review",
+   "reason": "no rejecting flags",
+   "overall_stance": 0.6900780227590084,
+   "run_id": "20261206T101425-536f90",
+   "cells": {
+    "name": {
+     "raw": "BP p.l.c.",
+     "display": "BP p.l.c.",
+     "status": "ok"
+    },
+    "sector": {
+     "raw": "Energy",
+     "display": "Energy",
+     "status": "ok"
+    },
+    "listing_country": {
+     "raw": "GB",
+     "display": "GB",
+     "status": "ok"
+    },
+    "company_country": {
+     "raw": "GB",
+     "display": "GB",
+     "status": "ok"
+    },
+    "exchange": {
+     "raw": "XLON",
+     "display": "XLON",
+     "status": "ok"
+    },
+    "mcap_usd": {
+     "raw": 112543359842.94434,
+     "display": "USD 113bn",
+     "status": "ok"
+    },
+    "adv_usd": {
+     "raw": 330756637.6882522,
+     "display": "USD 331m",
+     "status": "ok"
+    },
+    "momentum.total_return": {
+     "raw": 0.4554685283932438,
+     "display": "45.5%",
+     "status": "ok"
+    },
+    "volatility.annualised": {
+     "raw": 0.3221465991174274,
+     "display": "32.2%/yr",
+     "status": "ok"
+    },
+    "drawdown.max_drawdown": {
+     "raw": -0.2827043399977818,
+     "display": "-28.3%",
+     "status": "ok"
+    },
+    "profitability.roe_mean": {
+     "raw": 0.04689485931093562,
+     "display": "4.69%",
+     "status": "ok"
+    },
+    "capital_returns.roic_pretax_mean": {
+     "raw": 0.21963259099911037,
+     "display": "22%",
+     "status": "ok"
+    },
+    "balance_sheet.debt_to_equity": {
+     "raw": 1.3671303626630475,
+     "display": "1.37×",
+     "status": "ok"
+    },
+    "cash_generation.fcf_conversion": {
+     "raw": 5.297028952554191,
+     "display": "5.3×",
+     "status": "ok"
+    },
+    "fundamental_trend.revenue_cagr_3y": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "valuation.pe": {
+     "raw": null,
+     "display": null,
+     "status": "ok"
+    },
+    "valuation.earnings_yield": {
+     "raw": 0.0004948904290745276,
+     "display": "0.0495%",
+     "status": "ok"
+    }
+   }
+  },
+  {
+   "candidate": "HSBA.L",
+   "name": "HSBC Holdings plc",
+   "stratum": "Financials",
+   "batch": 0,
+   "outcome": "reject",
+   "stage": "stage[2]",
+   "rule": "lens_gate",
+   "reason": "quality_value abstained",
+   "overall_stance": 0.17972742974766645,
+   "run_id": "20261206T101425-06691f",
+   "cells": {
+    "name": {
+     "raw": "HSBC Holdings plc",
+     "display": "HSBC Holdings plc",
+     "status": "ok"
+    },
+    "sector": {
+     "raw": "Financials",
+     "display": "Financials",
+     "status": "ok"
+    },
+    "listing_country": {
+     "raw": "GB",
+     "display": "GB",
+     "status": "ok"
+    },
+    "company_country": {
+     "raw": "GB",
+     "display": "GB",
+     "status": "ok"
+    },
+    "exchange": {
+     "raw": "XLON",
+     "display": "XLON",
+     "status": "ok"
+    },
+    "mcap_usd": {
+     "raw": 281435180250.87695,
+     "display": "USD 281bn",
+     "status": "ok"
+    },
+    "adv_usd": {
+     "raw": 365013821.31332743,
+     "display": "USD 365m",
+     "status": "ok"
+    },
+    "momentum.total_return": {
+     "raw": 0.3497286648964959,
+     "display": "35%",
+     "status": "ok"
+    },
+    "volatility.annualised": {
+     "raw": 0.2767459630070257,
+     "display": "27.7%/yr",
+     "status": "ok"
+    },
+    "drawdown.max_drawdown": {
+     "raw": -0.2198235148013158,
+     "display": "-22%",
+     "status": "ok"
+    },
+    "profitability.roe_mean": {
+     "raw": 0.10801463411828761,
+     "display": "10.8%",
+     "status": "ok"
+    },
+    "capital_returns.roic_pretax_mean": {
+     "raw": null,
+     "display": null,
+     "status": "ok"
+    },
+    "balance_sheet.debt_to_equity": {
+     "raw": 1.2921629461470552,
+     "display": "1.29×",
+     "status": "ok"
+    },
+    "cash_generation.fcf_conversion": {
+     "raw": 1.6941965667042094,
+     "display": "1.69×",
+     "status": "ok"
+    },
+    "fundamental_trend.revenue_cagr_3y": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "valuation.pe": {
+     "raw": 13.119835791060519,
+     "display": "13.1×",
+     "status": "ok"
+    },
+    "valuation.earnings_yield": {
+     "raw": 0.07622046616478016,
+     "display": "7.62%",
+     "status": "ok"
+    }
+   }
+  },
+  {
+   "candidate": "ASML.AS",
+   "name": "ASML Holding N.V.",
+   "stratum": "Information Technology",
+   "batch": 0,
+   "outcome": "reject",
+   "stage": "stage[0]",
+   "rule": "lens_gate",
+   "reason": "price_behaviour stance 0 <= 0",
+   "overall_stance": 0.1790491333600826,
+   "run_id": "20261206T101424-e648c8",
+   "cells": {
+    "name": {
+     "raw": "ASML Holding N.V.",
+     "display": "ASML Holding N.V.",
+     "status": "ok"
+    },
+    "sector": {
+     "raw": "Information Technology",
+     "display": "Information Technology",
+     "status": "ok"
+    },
+    "listing_country": {
+     "raw": "NL",
+     "display": "NL",
+     "status": "ok"
+    },
+    "company_country": {
+     "raw": "NL",
+     "display": "NL",
+     "status": "ok"
+    },
+    "exchange": {
+     "raw": "XAMS",
+     "display": "XAMS",
+     "status": "ok"
+    },
+    "mcap_usd": {
+     "raw": 505005482058.3633,
+     "display": "USD 505bn",
+     "status": "ok"
+    },
+    "adv_usd": {
+     "raw": 852462203.0981991,
+     "display": "USD 852m",
+     "status": "ok"
+    },
+    "momentum.total_return": {
+     "raw": 0.6036210606239898,
+     "display": "60.4%",
+     "status": "ok"
+    },
+    "volatility.annualised": {
+     "raw": 0.4625408919167485,
+     "display": "46.3%/yr",
+     "status": "ok"
+    },
+    "drawdown.max_drawdown": {
+     "raw": -0.31969715227321327,
+     "display": "-32%",
+     "status": "ok"
+    },
+    "profitability.roe_mean": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "capital_returns.roic_pretax_mean": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "balance_sheet.debt_to_equity": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "cash_generation.fcf_conversion": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "fundamental_trend.revenue_cagr_3y": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "valuation.pe": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "valuation.earnings_yield": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    }
+   }
+  },
+  {
+   "candidate": "SAP.DE",
+   "name": "SAP SE",
+   "stratum": "Information Technology",
+   "batch": 0,
+   "outcome": "reject",
+   "stage": "stage[0]",
+   "rule": "lens_gate",
+   "reason": "price_behaviour stance 0 <= 0",
+   "overall_stance": 0.06379109696062002,
+   "run_id": "20261206T101424-e648c8",
+   "cells": {
+    "name": {
+     "raw": "SAP SE",
+     "display": "SAP SE",
+     "status": "ok"
+    },
+    "sector": {
+     "raw": "Information Technology",
+     "display": "Information Technology",
+     "status": "ok"
+    },
+    "listing_country": {
+     "raw": "DE",
+     "display": "DE",
+     "status": "ok"
+    },
+    "company_country": {
+     "raw": "DE",
+     "display": "DE",
+     "status": "ok"
+    },
+    "exchange": {
+     "raw": "XETR",
+     "display": "XETR",
+     "status": "ok"
+    },
+    "mcap_usd": {
+     "raw": 239314045304.72852,
+     "display": "USD 239bn",
+     "status": "ok"
+    },
+    "adv_usd": {
+     "raw": 462076140.8395425,
+     "display": "USD 462m",
+     "status": "ok"
+    },
+    "momentum.total_return": {
+     "raw": 0.05347133557778472,
+     "display": "5.35%",
+     "status": "ok"
+    },
+    "volatility.annualised": {
+     "raw": 0.4193180004424012,
+     "display": "41.9%/yr",
+     "status": "ok"
+    },
+    "drawdown.max_drawdown": {
+     "raw": -0.5303004128914289,
+     "display": "-53%",
+     "status": "ok"
+    },
+    "profitability.roe_mean": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "capital_returns.roic_pretax_mean": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "balance_sheet.debt_to_equity": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "cash_generation.fcf_conversion": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "fundamental_trend.revenue_cagr_3y": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "valuation.pe": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    },
+    "valuation.earnings_yield": {
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
+    }
+   }
+  }
+ ],
+ "source": {
+  "origin": "index",
+  "live": false,
+  "stalled": false,
+  "last_activity": null,
+  "note": null
+ }
+}

@@ -20,16 +20,6 @@ function stubApi() {
 
 afterEach(() => vi.unstubAllGlobals());
 
-test("the runs list shows every run and links to its summary", async () => {
-  stubApi();
-  renderThemed(<App />);
-  const grid = await screen.findByRole("grid", { name: "Runs" });
-  const link = await within(grid).findByRole("link", { name: RUN_ID });
-  expect(link).toHaveAttribute("href", runHash());
-  expect(loadRunList().length).toBeGreaterThan(1);
-  expect(within(grid).getAllByRole("row").length).toBe(loadRunList().length + 1); // header + rows
-});
-
 test("a run's summary lists its candidates and shows the run header", async () => {
   stubApi();
   window.location.hash = runHash();

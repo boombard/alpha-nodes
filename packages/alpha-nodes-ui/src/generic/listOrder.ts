@@ -10,7 +10,9 @@ import type { ColumnFilter, ListState } from "./listState";
 
 /**
  * One table column as plain data, shared by the grid and by `orderedIds` so both always agree.
- * `value` is null for a missing value (shown as an em dash, sorted last).
+ * `value` is null for a missing value (shown as an em dash, sorted last). `text`, when given, is
+ * the text the grid shows for the row (a carried display string); quick search matches it, while
+ * sort and filters keep using `value`.
  */
 export interface ColumnSpec<R> {
   field: string;
@@ -19,10 +21,12 @@ export interface ColumnSpec<R> {
   /** Decimal places when a number is shown as text (quick search matches the shown text). */
   digits: number;
   value: (row: R) => string | number | null;
+  text?: (row: R) => string;
 }
 
 /** The text a cell shows (and quick search matches against). */
 export function cellText<R>(spec: ColumnSpec<R>, row: R): string {
+  if (spec.text) return spec.text(row);
   const v = spec.value(row);
   if (v == null) return "—";
   return typeof v === "number" ? fmt(v, spec.digits) : v;
