@@ -4,7 +4,7 @@ title: sources renormalise CLI command and the pending data chores
 status: In Progress
 assignee: []
 created_date: '2026-12-05T23:03:52Z'
-updated_date: '2026-12-06T03:47:40Z'
+updated_date: '2026-12-06T03:55:32Z'
 labels:
   - core
   - finance
@@ -60,4 +60,6 @@ Normaliser bumps leave stored facts stale, and nothing renormalises them automat
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_dc3f44b9b603, worktree task-111
+
+round 1 sent: 2 findings (head 3a81d90)
 <!-- SECTION:NOTES:END -->
