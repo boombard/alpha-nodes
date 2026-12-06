@@ -4,7 +4,7 @@ title: 'CLI: expire stored snapshots so they are re-fetched'
 status: In Review
 assignee: []
 created_date: '2026-12-06T03:36:42Z'
-updated_date: '2026-12-06T07:44:06Z'
+updated_date: '2026-12-06T07:46:08Z'
 labels:
   - core
 dependencies:
@@ -90,6 +90,8 @@ Worker: dispatch ctx_3b6b0ec90427, worktree task-117
 round 1 sent: 2 findings
 
 round 3 sent: 1 finding (US listings premise wrong; stale v3 rows are AT)
+
+round 4 sent: 1 finding (restore US no-suffix fact in yfinance MICs paragraph)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
