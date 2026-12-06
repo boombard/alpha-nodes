@@ -3,10 +3,10 @@ id: TASK-99
 title: >-
   M8.6 Finance company view: header, verdict strip, financials, price, verdicts,
   review, data
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:16Z'
-updated_date: '2026-12-06T10:00:50Z'
+updated_date: '2026-12-06T10:03:51Z'
 labels:
   - finance
 milestone: m-8
@@ -120,3 +120,24 @@ Worker: dispatch ctx_143197f5eadb, worktree task-99
 
 round 1 sent: 3 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-99 review summary (head c3ed4c7, 3 commits ahead of main)
+
+Worker summary: Finance company view (header, verdict strip, financials pivot/scale/caveats, price and valuation history, verdicts, review, data), a read-only lensgraph source store (generic, writes and expire refused), and core.md and frontend.md updates. All 6 ACs met. pytest 1937 passed, ruff and pyright clean.
+
+Rounds: 2. Round 1 had 3 findings: the profile read now narrows the sources config to the profile provider, so EDGAR without credentials no longer marks the profile unavailable and no cache dirs are created; the profile as_of is normalised to UTC; the valuation history test asserts a non-None earnings_yield point. Round 2: all resolved, no new findings.
+
+Verdict: approve.
+
+Open points for the human:
+- Dossier from the last run only (per F13): a metric_gate reject shows price_behaviour as not_run at stage[0] even though it ran.
+- The task text names price_vs_fundamentals at stage[2]; the strip follows the shipped config (quality_value) instead.
+- LensStance.confidence = verdict.coverage. Profile as_of = campaign start date (UTC), so a profile fetched after midnight would be missed.
+- company.py imports four private helpers (_output, _display, _raw, _source) from table.py. Follow-up: make them public.
+- Optional: a test for a near-midnight non-UTC started_at (RunInfo is always UTC-aware today, so low value).
+- P/E history is None for BP in the test store (net income under 1% of revenue), so the P/E chart is only checked for equality with valuation_on.
+- frontend.md was edited outside the Files list (As built note).
+<!-- SECTION:FINAL_SUMMARY:END -->
