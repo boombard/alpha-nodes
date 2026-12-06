@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-05T14:30:20Z'
+updated_date: '2026-12-06T08:55:23Z'
 labels:
   - finance
 milestone: m-8
@@ -21,7 +22,7 @@ ordinal: 98000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The new app package `packages/alpha-nodes-ui` (pnpm, React, TypeScript, MUI, Vite): the reusable `lensgraph-ui` code carried over into `src/generic/` with its tests (F9), types generated from `alpha_nodes.web.schema`, a data client over the route table, a live hook (change notices -> refetch, F21), the run pages at parity with today's run view, and the single-file bundle committed into `alpha_nodes/web/app/` with Python freshness tests. Spec: `documentation/design/frontend.md`, Where things live; App; Constraints (Python users never need Node; contract drift is a test failure); milestone M8.
+The new app package `packages/alpha-nodes-ui` (pnpm, React, TypeScript, MUI, Vite): the reusable `lensgraph-ui` code carried over into `src/generic/` with its tests (F9), types generated from `alpha_nodes.web.finance` (the full contract; `alpha_nodes.web.schema` is the generic helper), a data client over the route table, a live hook (change notices -> refetch, F21), the run pages at parity with today's run view, and the single-file bundle committed into `alpha_nodes/web/app/` with Python freshness tests. Spec: `documentation/design/frontend.md`, Where things live; App; Constraints (Python users never need Node; contract drift is a test failure); milestone M8.
 
 **Design rules:**
 - **Copy, don't move:** `packages/lensgraph-ui` stays untouched until the removal task (F16).
@@ -30,7 +31,7 @@ The new app package `packages/alpha-nodes-ui` (pnpm, React, TypeScript, MUI, Vit
 - **Data client:** `getJson<T>(path)` over the route constants (paths mirrored in `src/generic/data/routes.ts`, with a vitest test comparing them to a JSON dump of `web/routes.py` in `fixtures/routes.json`). A 503 is a `StoreBusy` state the page shows ("store busy, retrying") and retries after `Retry-After`.
 - **Live hook:** `useLiveView(viewPath, eventsPath | null)`: fetch once; if the view's `source.live`, open an `EventSource` on `eventsPath` and refetch at most once a second per notice burst; close on unmount or when a refetched view is no longer live; on EventSource error, reconnect with backoff.
 - Pages show `SourceNote`: a chip "live", "stalled (last activity …)", or the note text.
-- **Types:** `pnpm gen:types` runs `uv run python -m alpha_nodes.web.schema` and writes `src/generic/types/contracts.ts` with the schema hash on its first line.
+- **Types:** `pnpm gen:types` runs `uv run python -m alpha_nodes.web.finance` and writes `src/generic/types/contracts.ts` with the schema hash on its first line.
 - **Fixtures** for vitest live in `fixtures/` (JSON), written by `uv run python packages/alpha_nodes/tests/web/make_ui_fixtures.py`, which builds them from the TASK-95 toy stores and the TASK-98 finance store with the real builders. Python checks each fixture validates against its model (not byte equality: timestamps differ per build).
 - LLM text is rendered as text only (the carried `safety` test).
 
@@ -45,7 +46,7 @@ The new app package `packages/alpha-nodes-ui` (pnpm, React, TypeScript, MUI, Vit
 - Modify: root `pyproject.toml` (`[tool.uv.workspace] exclude` adds `packages/alpha-nodes-ui`)
 
 ## Interfaces
-Consumes: `alpha_nodes.web.schema` (`main`, `schema_hash`, `CONTRACT_MODELS`), `alpha_nodes.web.routes` (TASK-95); `build_run_view`, `run_list_item` (TASK-97); toy store builders (TASK-95); `finance_campaign_store` builder (TASK-98: if it has not landed, write only the toy fixtures and leave the finance ones to TASK-103).
+Consumes: `alpha_nodes.web.finance` (`main`, `schema_hash`, `CONTRACT_MODELS`: the full contract, bound over the generic helpers in `alpha_nodes.web.schema`), `alpha_nodes.web.routes` (TASK-95); `build_run_view`, `run_list_item` (TASK-97); toy store builders (TASK-95); `finance_campaign_store` builder (TASK-98: if it has not landed, write only the toy fixtures and leave the finance ones to TASK-103).
 
 Produces:
 ```ts
@@ -81,7 +82,7 @@ Out of scope: home, campaign, company and glossary pages (TASK-103 to TASK-105);
 <!-- AC:BEGIN -->
 - [ ] #1 packages/alpha-nodes-ui builds, typechecks and tests green with the carried lensgraph-ui generic code under src/generic
 - [ ] #2 ESLint fails a src/generic import from src/pages
-- [ ] #3 Types are generated from alpha_nodes.web.schema with the hash checked by a Python test
+- [ ] #3 Types are generated from alpha_nodes.web.finance (python -m alpha_nodes.web.finance) with the hash checked by a Python test
 - [ ] #4 useLiveView refetches once per notice burst and closes when the view is no longer live; a 503 shows store busy and retries
 - [ ] #5 Run pages reach parity: summary list, plan graph, candidate page with cite drill-down and previous/next
 - [ ] #6 The bundle is committed in alpha_nodes/web/app with a Python freshness test; lensgraph-ui is untouched

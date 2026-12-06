@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:11Z'
-updated_date: '2026-12-06T08:53:20Z'
+updated_date: '2026-12-06T08:55:23Z'
 labels:
   - finance
   - contracts
@@ -185,7 +185,7 @@ Out of scope: builders (TASK-97, TASK-98, TASK-99), the sink and readers (TASK-9
 - [ ] #1 alpha_nodes.web.views holds the run view contract copy (plus CitedView.terms and RunView.source), list items and CampaignView
 - [ ] #2 Event models parse through discriminated RunEvent and CampaignEvent adapters; ChangeNotice is the SSE payload
 - [ ] #3 Finance models CampaignTable and CompanyView with SectionStatus (ok, not_fetched, failed, unavailable) exist
-- [ ] #4 web.schema gives one schema and a stable hash over CONTRACT_MODELS; web.routes holds every API path under /api
+- [ ] #4 web.schema gives generic schema and hash helpers over a given model list; alpha_nodes.web.finance binds them to CONTRACT_MODELS (one schema, stable hash, python -m alpha_nodes.web.finance); web.routes holds every API path under /api
 - [ ] #5 A test fails if a generic web module imports web.finance or a non-web alpha_nodes module
 - [ ] #6 build_toy_run_store and build_toy_campaign_store build finished toy stores and take an optional observer
 <!-- AC:END -->
