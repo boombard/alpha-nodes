@@ -1,10 +1,10 @@
 ---
 id: TASK-98
 title: M8.5 Finance campaign table, which-run and section status
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:15Z'
-updated_date: '2026-12-06T09:18:03Z'
+updated_date: '2026-12-06T09:44:59Z'
 labels:
   - finance
 milestone: m-8
@@ -80,19 +80,19 @@ Out of scope: `CompanyView` (TASK-99), the server and caching (TASK-100), column
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 company_run picks the run of the last decision; an undecided company has none
-- [ ] #2 section_status gives ok, failed with the node error, or not_fetched with the first stage (node stage or lens stage) and the stage nodes or lenses that need the node
-- [ ] #3 build_campaign_table lists every drawn company in draw order with declared COLUMNS, formatted cells, terms and per-cell status
-- [ ] #4 A price-gate reject has price cells and not_fetched fundamentals cells naming stage[1] (the capital_returns pre-gate); a pre-gate reject has its capital_returns cells
-- [ ] #5 The replayed M7 campaign store is a shared fixture; test_m7_e2e still passes with its helpers moved
+- [x] #1 company_run picks the run of the last decision; an undecided company has none
+- [x] #2 section_status gives ok, failed with the node error, or not_fetched with the first stage (node stage or lens stage) and the stage nodes or lenses that need the node
+- [x] #3 build_campaign_table lists every drawn company in draw order with declared COLUMNS, formatted cells, terms and per-cell status
+- [x] #4 A price-gate reject has price cells and not_fetched fundamentals cells naming stage[1] (the capital_returns pre-gate); a pre-gate reject has its capital_returns cells
+- [x] #5 The replayed M7 campaign store is a shared fixture; test_m7_e2e still passes with its helpers moved
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -130,4 +130,6 @@ Open points (rulings accepted in review):
 - The test fixture raises stage[0] reject_at_or_below to 0, so ASML.AS and SAP.DE are price-gate rejects. With the recorded prices, the stances are 0 or 1 and the default gate (-1) rejects nobody. This is test-only; no src or default config changes. Outcomes: ASML.AS and SAP.DE stage[0], VOD.L stage[1] metric_gate, HSBA.L stage[2], BP.L accepted.
 - terms is a parameter keyed <ResultModel>.<field>, because field_terms (TASK-97) was not on main. Wire field_terms in once both land.
 - stage_needing resolves classes per stage on the plain registry, not panel_registry. fundamental_trend.revenue_cagr_3y stays not_fetched with stage None in the M7 config.
+
+Landed a7c56c9..a7c56c9 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
