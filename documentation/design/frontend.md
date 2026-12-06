@@ -287,7 +287,20 @@ alongside raw values for sorting.
     node a node stage computes is therefore attributed to that earlier stage, not to the first lens stage.
     Gate decisions read a partial dossier, so an early reject still has a stance from the lenses
     that ran; lenses that did not run are listed as "not run (stage k)".
-- **`RunView`** (generic, moved from lensgraph): unchanged contract, served per run.
+- **`RunView`** (generic, moved from lensgraph): a copy of `lensgraph.view.models` in
+  `alpha_nodes.web.views.models` (lensgraph's stays until removal) with two additions:
+  `CitedView.terms` (cited field or table column -> glossary term id) and `RunView.source`.
+  Served per run, with `RunListItem` for the runs list.
+- **`SourceNote`** (generic, on every view): `origin` (`index`, `log` or `none`), `live`, `stalled`
+  (running with no activity for `STALL_AFTER`, 10 minutes), `last_activity` and a short `note`
+  ("running, no live data", "store busy"), so pages can say what they are showing.
+- **As built** (TASK-95): models are in `web/views/models.py` (generic), `web/events/models.py`
+  (`RunEvent`, `CampaignEvent`, `ChangeNotice`) and `web/finance/models.py` (`CampaignTable`,
+  `CompanyView`, `SectionStatus` and the section models). `web/schema.py` is generic and its
+  functions require the model list (no default, so no partial schema): `GENERIC_MODELS` there, and
+  `alpha_nodes.web.finance.CONTRACT_MODELS` (generic plus finance views) with the bound `contract_schema()`, `schema_hash()` and `main()` (run with
+  `python -m alpha_nodes.web.finance`; the UI's gen-types input). `web/routes.py` holds every API
+  path as a constant.
 - **Glossary**: `GlossaryExport` from `lensgraph.glossary`. At campaign/run start, the
   `alpha-nodes` entry point stores the export as a blob keyed by its `content_hash` and writes the
   hash to a sidecar file next to the events log (`<store>/campaigns/<id>/glossary.json`,
