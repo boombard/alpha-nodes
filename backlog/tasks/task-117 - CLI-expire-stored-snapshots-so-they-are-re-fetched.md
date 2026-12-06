@@ -1,10 +1,10 @@
 ---
 id: TASK-117
 title: 'CLI: expire stored snapshots so they are re-fetched'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-06T03:36:42Z'
-updated_date: '2026-12-06T03:41:24Z'
+updated_date: '2026-12-06T07:32:22Z'
 labels:
   - core
 dependencies:
@@ -81,3 +81,9 @@ This is core: no finance concepts, and nothing in the store API that assumes Duc
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_3b6b0ec90427, worktree task-117
+<!-- SECTION:NOTES:END -->
