@@ -759,3 +759,83 @@ async def test_added_column_check_ignores_a_same_named_table_in_another_schema(
         " WHERE table_name = 'facts_strain_info' AND table_schema = 'main'"
     ).fetchall()
     assert ("lab",) in own
+
+
+class RelabellingProvider(FakeAssayProvider):
+    """Snapshot labels carry `suffix`, so a re-fetch after changing it yields a new fact version."""
+
+    suffix = ""
+
+    def normalise(self, dataset: Dataset, raw: RawResponse, payload: Any) -> pd.DataFrame:
+        frame = super().normalise(dataset, raw, payload)
+        if dataset.name == STRAIN_INFO.name:
+            frame["label"] = frame["label"] + self.suffix
+        return frame
+
+
+async def test_expired_snapshot_is_refetched_and_history_is_kept(
+    make_store: MakeStore, clock: FakeClock
+) -> None:
+    provider = RelabellingProvider()
+    store = make_store(assays=[provider])
+    await store.get("strain_info", "S1")
+    clock.advance(86400)
+    assert store.expire("strain_info", "fake", ["S1"]) == 1
+    provider.suffix = " v2"
+    clock.advance(86400)
+    fresh = await store.get("strain_info", "S1")  # well inside the 90-day TTL
+    assert len(provider.calls) == 2
+    assert fresh.frame["label"].tolist() == ["strain S1 v2"]
+    before = store.query("strain_info", "S1", as_of=(T0 + timedelta(days=1, hours=1)).date())
+    assert before.frame["label"].tolist() == ["strain S1"]
+    assert len(store.raw_responses("strain_info", "fake")) == 2  # nothing was deleted
+
+
+async def test_expire_only_refetches_the_named_entities(make_store: MakeStore, fake: FakeAssayProvider) -> None:
+    store = make_store()
+    await store.get("strain_info", "S1")
+    await store.get("strain_info", "S2")
+    store.expire("strain_info", "fake", ["S1"])
+    await store.get("strain_info", "S1")
+    await store.get("strain_info", "S2")
+    assert [c[0].entity for c in fake.calls] == ["S1", "S2", "S1"]
+
+
+async def test_expire_counts_and_skips_unknown_entities(make_store: MakeStore) -> None:
+    store = make_store()
+    await store.get("strain_info", "S1")
+    assert store.expire("strain_info", "fake", ["S1", "NOPE"]) == 1
+    assert store.expire("strain_info", "fake", ["NOPE"]) == 0
+
+
+def test_expire_rejects_date_axis_and_unknown_names(make_store: MakeStore) -> None:
+    store = make_store()
+    with pytest.raises(ValueError, match="snapshot"):
+        store.expire("assays", "fake", ["S1"])
+    with pytest.raises(ValueError, match="dataset"):
+        store.expire("nope", "fake", ["S1"])
+    with pytest.raises(ValueError, match="provider"):
+        store.expire("strain_info", "nope", ["S1"])
+
+
+async def test_expired_cached_empty_is_refetched(make_store: MakeStore, fake: FakeAssayProvider) -> None:
+    store = make_store()
+    fake.unknown = {"S1"}
+    assert (await store.get("strain_info", "S1")).frame.empty
+    await store.get("strain_info", "S1")
+    assert len(fake.calls) == 1  # the empty answer is cached
+    fake.unknown = set()
+    assert store.expire("strain_info", "fake", ["S1"]) == 1
+    assert (await store.get("strain_info", "S1")).frame["label"].tolist() == ["strain S1"]
+    assert len(fake.calls) == 2
+
+
+async def test_expire_is_logged(make_store: MakeStore, clock: FakeClock) -> None:
+    store = make_store()
+    await store.get("strain_info", "S1")
+    store.expire("strain_info", "fake", ["S1", "NOPE"])
+    [record] = store.expirations()
+    assert (record.dataset, record.provider, record.expired, record.unknown) == (
+        "strain_info", "fake", 1, ("NOPE",),
+    )
+    assert record.at == clock.now()

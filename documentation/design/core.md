@@ -700,6 +700,11 @@ Recorded 2026-11-23 after a research pass; see TASK-16 for the related aggregati
   - `lensgraph sources renormalise DATASET PROVIDER --config RUN.yaml [--store PATH]` calls the source store's
     `renormalise` (Source store) offline and prints the normaliser version, raw responses read and rows written.
     The store keeps no catalog config, so `--config` is required. Exit 2 for an unknown dataset or provider.
+  - `lensgraph sources expire DATASET PROVIDER [ENTITY ...] [--entities-file F] --config RUN.yaml [--store PATH]`
+    calls the source store's `expire` (Source store, TTL semantics) and prints the count expired and the unknown
+    entities. `--entities-file` takes one entity per line and adds to the arguments; with none at all it exits 2,
+    so nothing expires by accident. Exit 2 too for a date-axis dataset, an unknown dataset or provider, or a
+    DuckDB file another process holds (DuckDB's lock message is shown): close the viewer first.
   - `lensgraph report RUN_ID [--store PATH] [--out DIR]` rebuilds the report from the index and blobs alone.
   - `lensgraph campaign CONFIG.yaml` and `lensgraph campaign-report CAMPAIGN_ID`: see Campaigns, Output and CLI.
   - Store root: `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`.
@@ -792,6 +797,16 @@ identity, never by code. The core provides the mechanics. Domains define dataset
     (requested days after the last settled day) and **snapshots** (axis "none").
   - `Dataset.empty_ttl` governs `empty` outcomes. `error`, `rate_limited` and `unreachable`
     change nothing and are never cached.
+  - **`expire(dataset, provider, entities)`** is the operator's way to force a re-fetch of stored
+    snapshots (axis "none") before their TTL runs out. It clears `snapshot_at` and `empty_at` in the
+    entity's coverage (every `params` variant), so the next `get`/`ensure` sees the snapshot as due and
+    fetches it. Nothing else changes: raw responses and fact versions are kept, the re-fetch appends
+    versions as usual, and `as_of` reads before it still see the old ones. A cached `empty` outcome is
+    cleared too, so an expired entity is never answered from the empty cache. Entities with no stored
+    coverage are skipped and counted as unknown; it returns the number expired. Date-axis datasets raise
+    `ValueError`: their settled coverage never expires by design. Each call is logged (an `expirations`
+    row: dataset, provider, time, count, unknown entities), as `renormalise` runs are. Only the
+    `provider` named is expired; a fallback provider's own coverage is untouched.
   - Freshness is checked *per requested interval*, not as a global "fetched recently" gate.
 - **As-of queries**: `query(dataset, entity, range, as_of)` returns the latest version of
   each key with `known_at` before the end of the `as_of` day (UTC); `as_of=None` is latest. Datasets whose provider can't supply real publication

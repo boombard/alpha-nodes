@@ -442,3 +442,74 @@ def test_cli_sources_status_shows_versions_and_flags_stale(tmp_path):
         assert _renormalise(tmp_path, dataset, "fake").exit_code == 0
     fresh = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path), *cfg])
     assert "STALE" not in fresh.stdout and "stale 0" in fresh.stdout
+
+
+def _seeded_snapshots(root: Path, *entities: str) -> None:
+    """Store `strain_info` snapshots for `entities` (90-day TTL, so all fresh at the fake clock)."""
+    import asyncio
+    from datetime import UTC, datetime
+
+    from lensgraph.sources import DuckDBSourceStore, FakeClock
+    from lensgraph.store.files import FileBlobStore
+    from toy.sources_catalog import STRAIN_INFO, FakeAssayProvider
+
+    store = DuckDBSourceStore(
+        root / "sources.duckdb", FileBlobStore(root / "blobs"), {"strain_info": STRAIN_INFO},
+        {"strain_info": [FakeAssayProvider()]}, clock=FakeClock(datetime(2026, 3, 10, 12, tzinfo=UTC)),
+    )
+    try:
+        for entity in entities:
+            asyncio.run(store.get("strain_info", entity))
+    finally:
+        store.close()
+
+
+def _expire(root: Path, *args: str):
+    return CliRunner().invoke(main, ["sources", "expire", *args, "--store", str(root), "--config", str(SOURCES_YAML)])
+
+
+def test_cli_sources_expire_prints_counts_and_unknown_entities(tmp_path):
+    _seeded_snapshots(tmp_path, "S1", "S2")
+    result = _expire(tmp_path, "strain_info", "fake", "S1", "NOPE")
+    assert result.exit_code == 0, result.output
+    assert "expired: 1" in result.stdout and "unknown: NOPE" in result.stdout
+
+
+def test_cli_sources_expire_reads_an_entities_file(tmp_path):
+    _seeded_snapshots(tmp_path, "S1", "S2")
+    listing = tmp_path / "entities.txt"
+    listing.write_text("S1\n\nS2\n")
+    result = _expire(tmp_path, "strain_info", "fake", "--entities-file", str(listing))
+    assert result.exit_code == 0, result.output
+    assert "expired: 2" in result.stdout and "unknown: none" in result.stdout
+
+
+def test_cli_sources_expire_without_entities_is_refused(tmp_path):
+    _seeded_snapshots(tmp_path, "S1")
+    result = _expire(tmp_path, "strain_info", "fake")
+    assert result.exit_code == 2 and "entity" in result.stderr.lower()
+
+
+def test_cli_sources_expire_date_axis_dataset_exit_2(tmp_path):
+    _seeded_snapshots(tmp_path, "S1")
+    result = _expire(tmp_path, "assays", "fake", "S1")
+    assert result.exit_code == 2 and "snapshot" in result.stderr
+
+
+def test_cli_sources_expire_reports_a_held_lock(tmp_path):
+    import subprocess
+    import sys
+
+    _seeded_snapshots(tmp_path, "S1")
+    holder = subprocess.Popen(
+        [sys.executable, "-c", "import duckdb,sys,time; c=duckdb.connect(sys.argv[1]); print('ready',flush=True); time.sleep(30)",
+         str(tmp_path / "sources.duckdb")],
+        stdout=subprocess.PIPE, text=True,
+    )
+    try:
+        assert holder.stdout is not None and holder.stdout.readline().strip() == "ready"
+        result = _expire(tmp_path, "strain_info", "fake", "S1")
+    finally:
+        holder.kill()
+        holder.wait()
+    assert result.exit_code == 2 and "lock" in result.stderr.lower()

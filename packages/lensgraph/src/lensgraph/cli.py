@@ -441,6 +441,50 @@ def sources_renormalise_command(dataset: str, provider: str, store: Path | None,
     click.echo(f"rows written: {written}")
 
 
+@sources_group.command("expire")
+@click.argument("dataset")
+@click.argument("provider")
+@click.argument("entities", nargs=-1)
+@click.option(
+    "--entities-file", type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    help="File with one entity per line (blank lines ignored); added to the ENTITY arguments.",
+)
+@_STORE
+@_SOURCES_CONFIG
+def sources_expire_command(
+    dataset: str, provider: str, entities: tuple[str, ...], entities_file: Path | None,
+    store: Path | None, config: Path | None,
+) -> None:
+    """Expire stored snapshots of DATASET from PROVIDER so the next run fetches them again.
+
+    Only snapshot datasets (no date axis) can expire. Raw responses and fact versions are kept;
+    see core.md, Source store. At least one entity is required, so nothing expires by accident.
+    Needs `--config` (a run YAML with a `sources:` section) to know the datasets. Fails if
+    another process holds the DuckDB file.
+    """
+    names = list(entities)
+    if entities_file is not None:
+        names += [line.strip() for line in entities_file.read_text().splitlines() if line.strip()]
+    if not names:
+        raise CliError("sources expire needs at least one ENTITY (arguments or --entities-file)")
+    root = _store_root(store)
+    if not (root / "sources.duckdb").exists():
+        raise CliError(f"no source store in {root}")
+    if config is None:
+        raise CliError("sources expire needs --config RUN.yaml (its `sources:` section names the datasets)")
+    source_store, _ = _open_source_store(root, config)
+    try:
+        expired = source_store.expire(dataset, provider, names)
+        unknown = source_store.expirations()[-1].unknown
+    except ValueError as exc:
+        raise CliError(str(exc)) from exc
+    finally:
+        source_store.close()
+    click.echo(f"expired {dataset} {provider}")
+    click.echo(f"expired: {expired}")
+    click.echo(f"unknown: {', '.join(unknown) or 'none'}")
+
+
 def _plain(value: Any) -> str:
     """A cell for display: timestamps as their date when at midnight."""
     text = str(value)

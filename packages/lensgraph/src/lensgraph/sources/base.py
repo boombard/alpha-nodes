@@ -115,6 +115,17 @@ class SourceStore(Protocol):
         """Rebuild facts from stored raw responses; returns rows written."""
         ...
 
+    def expire(self, dataset: str, provider: str, entities: Sequence[str]) -> int:
+        """Make the next `get`/`ensure` fetch these entities of a snapshot dataset again.
+
+        Stored raw responses and fact versions are kept (history is never rewritten); only the
+        "fresh until" bookkeeping is dropped, including a cached `empty` answer. Returns how many
+        entities were expired; entities with no stored coverage are skipped. Raises `ValueError`
+        for an unknown dataset or provider, or a date-axis dataset (settled coverage never
+        expires; see documentation/design/core.md, Source store, TTL).
+        """
+        ...
+
     def attempts(self, dataset: str | None = None, entity: str | None = None) -> list[FetchAttempt]:
         """The fetch-attempt log, optionally filtered."""
         ...

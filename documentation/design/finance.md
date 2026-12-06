@@ -133,20 +133,22 @@ the listings adapter takes the MIC from the screen quote's `exchange` code (live
 `ASE` -> XASE. An OTC (`PNK`, `OID`...), unknown or missing code makes the row `rejected`
 (`unknown_exchange:<code>`), so an OTC line (e.g. Nestlé's NSRGY ADR) never reads as tradable.
 Stored v2 listings have no `exchange` field (the payload dropped it), so renormalising them under v3
-rejects every US row (`unknown_exchange:missing`): US listings stored before v3 must be fetched
-again; renormalising is not enough. See Operator chores below.
+rejects every no-suffix (US) row (`unknown_exchange:missing`), so such rows stored before v3 must be
+fetched again; renormalising is not enough. Suffix symbols (e.g. `.VI`) go through `SUFFIX_MIC` and are
+not affected. See Operator chores below.
 
 **Operator chores (stale stored data).** Nothing renormalises automatically: the store stamps
 `normaliser_version` on write and never compares it on read. `lensgraph sources status --config RUN.yaml`
 shows rows per version against each provider's current one and flags the stale (`STALE n rows`).
 `RUN.yaml` is any run config whose `sources:` section wires the finance catalog. The two pending chores:
 
-1. **Listings to v4** (about 7,995 rows still v3): `lensgraph sources renormalise listings yfinance --config RUN.yaml`
-   (offline, from the stored raw responses). Run `status` before and after.
-2. **US listings re-fetch.** Stored US listings are v2 payloads without `exchange`, so the step above
-   rejects them (`unknown_exchange:missing`). Re-fetch them live (delete their `coverage` rows,
-   `dataset = 'listings'`, provider `yfinance`, then run the fetch), then repeat step 1. The re-fetch is a live
-   call, so it is the operator's step; no command does it yet.
+1. **Listings to v4** (about 7,995 rows still v3, the country-level `AT` snapshot):
+   `lensgraph sources renormalise listings yfinance --config RUN.yaml` (offline, from the stored raw
+   responses). Run `status` before and after.
+2. **Only if step 1 rejects the v3 rows** (for example `unknown_exchange:missing`, because the old payloads
+   lack `exchange`): expire the stored snapshot so the next fetch is live:
+   `lensgraph sources expire listings yfinance AT --config RUN.yaml`. It keeps the old raw responses and
+   versions. Then run the fetch, and repeat step 1. The re-fetch is a live call, so it is the operator's step.
 
 ## Providers
 
@@ -290,14 +292,31 @@ of this task):
   `0XXX.L` lines (the recorded Microsoft search has `MSFT` and its foreign lines, not `0QYP.L`).
   **A genuine no-match is stored**: the profile is `ok` with `primary` null and is cached for the
   90-day profile TTL like any other, so a listing stored at v7 with no match is not retried before the
-  TTL expires (or its `coverage` row is deleted). Recorded live once (2026-12-06): `0QYP.L` resolves to `MSFT`
+  TTL expires (or the entity is expired, below). Recorded live once (2026-12-06): `0QYP.L` resolves to `MSFT`
   (Technology, Software - Infrastructure), `LIN.DE` to `LIN` (Basic Materials, Specialty Chemicals).
   **Operator step:** the lookup is a fetch step, so `renormalise` does not reach it: stored payloads have
-  no `primary`, and `renormalise` leaves the 41 lines and `LIN.DE` sector-less. They must be re-fetched:
-  profiles are refetched on their own after the 90-day TTL, and to do it sooner the operator deletes
-  those entities' `coverage` rows (`dataset = 'profile'`, provider `yfinance`) and runs the fetch again;
-  only `renormalise` has a CLI command (`lensgraph sources renormalise`, Operator chores). Run
-  `renormalise` too, for the v6 fund classification.
+  no `primary`, and `renormalise` leaves the 41 lines and `LIN.DE` sector-less. They must be re-fetched.
+  Profiles are refetched on their own after the 90-day TTL; to do it sooner, list the sector-less
+  entities and expire them (`profile` is a snapshot dataset), then run the fetch again:
+
+  ```python
+  from pathlib import Path
+  from lensgraph.config import RunConfig
+  from lensgraph.sources.catalog import build_source_store
+  from lensgraph.store.files import FileBlobStore
+
+  root = Path(".lensgraph")  # the store root
+  cfg = RunConfig.from_yaml(Path("RUN.yaml"))
+  store = build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), offline=True)
+  ids = [e for e in entities  # e.g. the symbols of the candidate listings
+         if (f := store.query("profile", e).frame).empty or f["sector"].isna().all()]
+  Path("expire.txt").write_text("\n".join(ids))
+  store.close()  # the CLI below needs the DuckDB lock
+  ```
+
+  `lensgraph sources expire profile yfinance --entities-file expire.txt --config RUN.yaml` (after
+  `store.close()`). Entities never stored are reported as unknown. Run
+  `lensgraph sources renormalise` too, for the v6 fund classification.
   Cost: up to 1 search plus 4 `.info` calls per eligible listing (about 46 of 760 stored profiles, 4 of
   them funds with no fund word that find no match). New dry-run counts could not be taken offline: they
   depend on live search results, and only the two recorded cases (Microsoft, Linde) were run.

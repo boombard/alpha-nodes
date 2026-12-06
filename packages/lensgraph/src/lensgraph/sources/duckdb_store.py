@@ -84,6 +84,9 @@ _SCHEMA = [
         dataset VARCHAR, provider VARCHAR, normaliser_version VARCHAR, started_at TIMESTAMP,
         finished_at TIMESTAMP, raw_responses_read BIGINT, rows_written BIGINT,
         seq BIGINT DEFAULT nextval('log_seq'))""",
+    """CREATE TABLE IF NOT EXISTS expirations (
+        dataset VARCHAR, provider VARCHAR, expired_at TIMESTAMP, expired BIGINT, unknown VARCHAR,
+        seq BIGINT DEFAULT nextval('log_seq'))""",
 ]
 
 
@@ -99,6 +102,18 @@ class RenormalisationRecord(BaseModel):
     finished_at: datetime
     raw_responses_read: int
     rows_written: int  # new versions appended (rows whose values and labels were unchanged add none)
+
+
+class ExpirationRecord(BaseModel):
+    """One logged `expire` call (store-internal; not part of the `SourceStore` protocol)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    dataset: str
+    provider: str
+    at: datetime
+    expired: int
+    unknown: tuple[str, ...]  # requested entities with no stored coverage (skipped)
 
 
 class _NormaliseError(Exception):
@@ -387,6 +402,18 @@ class DuckDBSourceStore(SourceStore):
                 rows_written=w,
             )
             for d, p, nv, sa, fa, n, w in rows
+        ]
+
+    def expirations(self) -> list[ExpirationRecord]:
+        """The `expire` call log, oldest first."""
+        rows = self._con.execute(
+            "SELECT dataset, provider, expired_at, expired, unknown FROM expirations ORDER BY seq"
+        ).fetchall()
+        return [
+            ExpirationRecord(
+                dataset=d, provider=p, at=_aware(at), expired=n, unknown=tuple(json.loads(u))
+            )
+            for d, p, at, n, u in rows
         ]
 
     # -- reading -----------------------------------------------------------------------------
@@ -817,6 +844,50 @@ class DuckDBSourceStore(SourceStore):
         return self.query(
             dataset, entity, interval, as_of=as_of, params=params, include_rejected=include_rejected
         )
+
+    # -- expire --------------------------------------------------------------------------------
+
+    def expire(self, dataset: str, provider: str, entities: Sequence[str]) -> int:
+        """Make the next `get`/`ensure` fetch these snapshot entities of `provider` again.
+
+        Clears `snapshot_at` and `empty_at` on the entity's coverage (every params variant), so
+        `plan_gaps` finds the snapshot due and no cached `empty` answer short-circuits it. Raw
+        responses and fact versions stay: the re-fetch appends versions as usual and `as_of`
+        reads before it still see the old ones. Entities with no coverage row are skipped and
+        listed in the `expirations` log row written by this call. Returns the number expired.
+        Raises `ValueError` for an unknown dataset or provider or a date-axis dataset.
+        """
+        ds = self._dataset(dataset)
+        if provider not in self._providers:
+            raise ValueError(f"unknown provider {provider!r}")
+        if ds.axis != "none":
+            raise ValueError(
+                f"dataset {dataset!r} is not a snapshot dataset: settled date-axis coverage never expires"
+            )
+        unique = list(dict.fromkeys(entities))
+        unknown: list[str] = []
+        with self._txn():
+            for entity in unique:
+                rows = self._con.execute(
+                    "SELECT params, state FROM coverage WHERE dataset=? AND entity=? AND provider=?",
+                    [dataset, entity, provider],
+                ).fetchall()
+                if not rows:
+                    unknown.append(entity)
+                for params_key, state in rows:
+                    cleared = CoverageState.model_validate_json(state).model_copy(
+                        update={"snapshot_at": None, "empty_at": None}
+                    )
+                    self._con.execute(
+                        "UPDATE coverage SET state=? WHERE dataset=? AND entity=? AND provider=? AND params=?",
+                        [cleared.model_dump_json(), dataset, entity, provider, params_key],
+                    )
+            expired = len(unique) - len(unknown)
+            self._con.execute(
+                "INSERT INTO expirations (dataset, provider, expired_at, expired, unknown) VALUES (?, ?, ?, ?, ?)",
+                [dataset, provider, _naive_utc(self._clock.now()), expired, json.dumps(unknown)],
+            )
+        return expired
 
     # -- renormalise -------------------------------------------------------------------------
 
