@@ -3,10 +3,10 @@ id: TASK-97
 title: >-
   M8.4 Generic view builders: run view moved over, CampaignView, list items,
   glossary terms
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:14Z'
-updated_date: '2026-12-06T09:11:44Z'
+updated_date: '2026-12-06T09:12:01Z'
 labels:
   - finance
 milestone: m-8
@@ -110,3 +110,32 @@ round 1 sent: 3 findings (models.py docstring-only edit authorised outside Files
 
 round 2 sent: 1 findings (blank line above sum_costs)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-97 (M8.4 Generic view builders) review summary
+
+Worker summary: adds the web/views builders in alpha_nodes.
+- run.py: build_run_view, candidate_view and run_list_item, which read only through RunReader and match the lensgraph builder.
+- campaign.py: build_campaign_view and campaign_list_item, with funnel, strata, shortfall and cost, built from partial readers for running or aborted campaigns.
+- cited.py: cited views, terms from field_terms, and the shared sum_costs.
+- glossary.py: field_terms.
+15 tests in tests/web/test_views_run.py and test_views_campaign.py. pytest 1875 passed, ruff clean and pyright 0 errors (at round 1).
+
+Rounds: 3.
+- Round 1: 3 findings. (a) The cost-summing rule was duplicated in three places; it is now one sum_costs in cited.py. (b) The RunListItem.candidates docstring was misleading; it was reworded in views/models.py. That was a docstring-only edit outside the Files list, authorised by the coordinator. (c) Extra blank lines in cited.py.
+- Round 2: 1 finding. Only one blank line remained above sum_costs; fixed.
+- Round 3: verified the one-line delta; no findings.
+
+Verdict: ready for human review.
+
+Open points (rulings accepted in review):
+- The lensgraph run-view builder is kept on purpose; it is removed in TASK-106.
+- Toy llm_calls have cost_usd None, so the view's cost is None while the CampaignResult blob says 0.0, because the campaign loop counts unknown costs as 0. The views never guess a cost.
+- RunListItem.candidates counts candidates whose aggregator node has an output, without opening blobs. That is not "dossiers opened", but for a finished run it equals len(view.candidates).
+- field_terms looks up the literal Model.field only. A glossary entry that names just the model gives its fields no term; a fallback can be added later.
+- Shortfall reason for a running or aborted campaign: "exhausted" if every member was drawn, else "stopped".
+- A linked run the reader cannot read gets status None and cost None, so the campaign's cost is None.
+- The repo is not ruff-formatted as a whole (122 files differ on main). Only ruff check is enforced.
+<!-- SECTION:FINAL_SUMMARY:END -->
