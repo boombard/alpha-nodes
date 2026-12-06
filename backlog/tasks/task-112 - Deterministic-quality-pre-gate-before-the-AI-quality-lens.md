@@ -1,10 +1,10 @@
 ---
 id: TASK-112
 title: Deterministic quality pre-gate before the AI quality lens
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T23:04:01Z'
-updated_date: '2026-12-06T04:07:27Z'
+updated_date: '2026-12-06T04:10:06Z'
 labels:
   - finance
 dependencies: []
@@ -62,3 +62,30 @@ user ruling: pre-gate rule B (roic_pretax_mean < 0.05, None passes), decision to
 
 round 1 sent: 8 findings, head 408b9bd
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary:
+- Offline measurement over the stored pilot 3 and pilot 4 runs. Per the user's ruling, it adds a deterministic pre-gate with rule B: roic_pretax_mean < 0.05 rejects, and a missing value passes.
+- Generic core: a campaign Stage takes either `nodes` or `lenses`. A node stage runs only those nodes, with no panel, gated by a NodePolicy. The new MetricGate takes node, field, reject_below and reject_at_or_above; a missing value passes; the node and field are checked at setup, and the field must be numeric. The last stage must be a lens stage. A failed node rejects with run_failed. The calc nodes are memo cache hits in later lens stages, and a test proves it.
+- runs/m7_universe.yaml: a new stage before quality_value, with a header comment marking the user ruling. Stage labels shift, so the quality gate is now stage[2].
+- finance.md "Deterministic quality pre-gate":
+  - both pilots' tables and the rule comparison (A-D);
+  - why B and not D (a false drop in pilot 3), and that B vs C is not separated by the data;
+  - missing-value handling and its outcome;
+  - that the measurement was offline;
+  - the cost saving and the trade-off (no AI commentary or reviewer for pre-gated names).
+- core.md (Campaigns, loop steps) and frontend.md (stage attribution) are updated.
+
+Rounds: 2. Round 1 had 8 findings: a cache-reuse test, the B vs C rationale, missing-value and offline notes, core.md loop steps, the frontend.md attribution rule, a numeric-field check at setup, decide_nodes simplification, and the error message wording. All resolved; round 2 found nothing.
+
+Verdict: ready to land. Worker reports pytest 1797 passed, ruff and pyright clean.
+
+Rulings / open points:
+- Files beyond the list (accepted): lensgraph campaign __init__/loop/models/registry, test_campaign_loop.py, test_campaign_policies.py and frontend.md. This is a core API addition (node stages, NodePolicy).
+- The B-over-C reason in finance.md is the coordinator's recommendation, which the user accepted, not a reason the user stated. Nit: the doc says "Claude's recommendation"; "the coordinator's" may read better.
+- The frontend.md stage-attribution rule (not_fetched sections) has no implementation yet. Apply node stages when the viewer builds it.
+- The pre-gate has not been exercised in a live campaign yet; the next M7 run will be the first.
+- Overlaps with TASK-111 (landed) in core.md and finance.md, and with TASK-115 in finance.md. It is 11 commits behind main; expect doc-only rebase conflicts at most.
+<!-- SECTION:FINAL_SUMMARY:END -->
