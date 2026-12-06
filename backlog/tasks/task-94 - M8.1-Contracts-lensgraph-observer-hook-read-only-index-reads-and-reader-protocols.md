@@ -3,10 +3,10 @@ id: TASK-94
 title: >-
   M8.1 Contracts: lensgraph observer hook, read-only index reads and reader
   protocols
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:09Z'
-updated_date: '2026-12-06T08:41:53Z'
+updated_date: '2026-12-06T08:44:19Z'
 labels:
   - core
   - contracts
@@ -116,20 +116,20 @@ Out of scope: event models, sinks or files (TASK-96); any view code; removing `l
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Observer (no-op base) and guarded() exist; arun, the executor and acampaign accept observer=None and call it after each matching index write
-- [ ] #2 Callbacks pass read-back index records: a toy run's and a toy campaign's callback records equal the index reads
-- [ ] #3 An observer that raises never breaks a run or campaign; errors are logged
-- [ ] #4 DuckDBRunIndex.open_read_only runs no schema statements and raises StoreLocked when another process holds the file
-- [ ] #5 list_runs, list_campaigns and the campaign row reads return seq-ordered records; an index without campaign tables lists none
-- [ ] #6 core.md Execution, Artifact store and run index, and Campaigns describe the observer and the reads
+- [x] #1 Observer (no-op base) and guarded() exist; arun, the executor and acampaign accept observer=None and call it after each matching index write
+- [x] #2 Callbacks pass read-back index records: a toy run's and a toy campaign's callback records equal the index reads
+- [x] #3 An observer that raises never breaks a run or campaign; errors are logged
+- [x] #4 DuckDBRunIndex.open_read_only runs no schema statements and raises StoreLocked when another process holds the file
+- [x] #5 list_runs, list_campaigns and the campaign row reads return seq-ordered records; an index without campaign tables lists none
+- [x] #6 core.md Execution, Artifact store and run index, and Campaigns describe the observer and the reads
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -167,4 +167,6 @@ Open points:
 - The offset argument on campaign_draws, campaign_decisions and campaign_runs exists only on DuckDBRunIndex, not on the RunReader/CampaignReader protocols. The loop is typed against the concrete index.
 - The worker's rulings were accepted: TYPE_CHECKING-only imports in observe.py; empty draw/decision batches emit no event; a campaign also emits per-run events for its inner runs; extra exports (Observer, guarded, StoreLocked, RunReader, CampaignReader, CampaignRecord, CampaignRunLink); campaign_finished does not fire if the campaign fails before start_campaign.
 - Files outside the task's Files list, approved as following from the findings: store/memory.py, tests/conftest.py, tests/campaign_helpers.py, tests/test_campaign_loop.py.
+
+Landed d1d1dd4..d1d1dd4 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
