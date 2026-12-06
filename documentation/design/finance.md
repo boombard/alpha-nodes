@@ -469,6 +469,28 @@ of this task):
     passed review.
   - **Ruling (user, 2026-12-06): restore.** `price_vs_fundamentals` is back in stage 2 of
     `runs/m7_universe.yaml` (`lenses: [quality_value, price_vs_fundamentals]`); the quality gate is unchanged.
+    Superseded after pilot 7 (below).
+- **M7 pilot run 6 (live 2026-12-06).** Committed config (pilot values, ROIC pre-gate from TASK-112,
+  `price_vs_fundamentals` in stage 2), AI memo entries deleted first so every verdict was a fresh call;
+  `campaign-eb823bcd822e`, dev/Haiku. Stop reason `budget_cost`, 9 accepted of 50 evaluated, $0.11. The snapshot
+  was still `49c7ede03769`: the stored profiles were at normaliser v1/v4/v5 against the code's v8, so TASK-109
+  (fund classification, primary-listing lookup) and TASK-115 (secondary lines) had no effect, and Financials
+  drew 19 of 50 (banks, insurers, investment trusts) chasing a quota of 2. The pre-gate rejected 3 (ATG.L,
+  EVK.DE, TUN.L); review rejected MOON.L (loss year 2025). Uncached AI cost: about 0.002 USD per candidate.
+- **Profile refresh (2026-12-06).** `lensgraph sources renormalise profile yfinance` (offline, v8): 760 raw
+  responses read, 71 rows written (the funds now `Investment Funds`). The 42 sector-less operating-company
+  lines (the `0XXX.L` International Order Book lines and `LIN.DE`) were expired with `lensgraph sources expire
+  profile yfinance --entities-file ...` and re-fetched by the next run: all 42 now have a sector and a
+  `primary_listing`. The 4 sector-less funds without a fund word (`AAS.L`, `JEMI.L`, `JMGI.L`, `UKW.L`) were left.
+- **M7 pilot run 7 (live 2026-12-06).** After the profile refresh, AI memo deleted again, stage 2
+  `quality_value` alone; `campaign-d78ff0933b03`, snapshot `3f04a66ecafa`, dev/Haiku. **Stop reason
+  `quotas_met`, 10 accepted of 45 evaluated, $0.05**, no node failures. Rejections: 20 price gate, 3 pre-gate,
+  8 quality gate (2 abstained, VLK.AS and NBS.L; 6 at stance -1 or -2), 4 evidence floor (three at evidence
+  share 0.48), 0 review. Financials drew 13. Accepted: AUTO.L, HWDN.L, RKT.L, EMG.L, CMCX.L, SNW.DE, STEM.L,
+  LUCE.L, SGE.L, BHP.L. Investment trusts that Yahoo gives a sector (FEML.L, GCP.L) are still scored by
+  quality_value (stance -1) rather than abstained on. Per-sector availability is unchanged (607 members).
+  - **Ruling (user, 2026-12-06): remove.** `price_vs_fundamentals` is out of `runs/m7_universe.yaml`; stage 2 is
+    `lenses: [quality_value]` with the quality gate. The lens itself stays in the registry.
 
 ### yfinance fetching and throttling
 
@@ -1116,7 +1138,7 @@ campaign:
       gate: {name: lens_gate, params: {lens: price_behaviour, reject_at_or_below: -1}}
     - nodes: [capital_returns]                  # deterministic pre-gate (see Deterministic quality pre-gate)
       gate: {name: metric_gate, params: {node: capital_returns, field: roic_pretax_mean, reject_below: 0.05}}
-    - lenses: [quality_value, price_vs_fundamentals]
+    - lenses: [quality_value]                   # price_vs_fundamentals out (user ruling after pilot 7)
   acceptance: {name: evidence_floor, params: {min_direction: 0.5, min_evidence_share: 0.5, reject_on_veto: true}}
   budget: {max_evaluated: 400, max_llm_cost_usd: 20}
   batch_size: 20
