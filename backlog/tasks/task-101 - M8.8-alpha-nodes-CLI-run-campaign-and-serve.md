@@ -4,7 +4,7 @@ title: 'M8.8 alpha-nodes CLI: run, campaign and serve'
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:19Z'
-updated_date: '2026-12-06T13:42:03Z'
+updated_date: '2026-12-06T13:47:02Z'
 labels:
   - finance
 milestone: m-8
@@ -92,4 +92,6 @@ Out of scope: removing lensgraph report writing (TASK-106); any start/stop contr
 From TASK-100: StoreAccess.campaign() and StoreAccess.run() (alpha_nodes/web/server/access.py) are context managers, because index readers are valid only while the index is open. Use them in a with-block. Unknown ids raise UnknownId (a KeyError subclass). See the TASK-100 As built note in documentation/design/frontend.md.
 
 Worker: dispatch ctx_f8290a3c18c7, worktree task-101
+
+round 1 sent: 3 findings (head df6c513)
 <!-- SECTION:NOTES:END -->
