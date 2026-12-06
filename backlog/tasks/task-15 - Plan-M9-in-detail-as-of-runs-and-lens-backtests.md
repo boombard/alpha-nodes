@@ -4,11 +4,11 @@ title: 'Plan M9 in detail: as-of runs and lens backtests'
 status: To Do
 assignee: []
 created_date: '2026-11-23T08:03:33Z'
-updated_date: '2026-12-05T14:02:42Z'
+updated_date: '2026-12-06T08:19:23Z'
 labels:
   - plan
   - sketch
-milestone: m-7
+milestone: m-9
 dependencies:
   - TASK-107
 references:

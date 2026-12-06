@@ -4,11 +4,11 @@ title: 'AI lens repeated sampling: stance mode, mean and spread'
 status: To Do
 assignee: []
 created_date: '2026-11-23T09:50:03Z'
-updated_date: '2026-12-05T14:02:46Z'
+updated_date: '2026-12-06T08:19:23Z'
 labels:
   - core
   - sketch
-milestone: m-7
+milestone: m-9
 dependencies:
   - TASK-8
 references:
