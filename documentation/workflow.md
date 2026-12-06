@@ -3,6 +3,17 @@
 Solo developer. An Opus coordinator runs on `main` and Sonnet workers run in Orca child
 worktrees. The backlog lives in the repo (Backlog.md). There is no Linear.
 
+## Worktree setup
+
+A new Orca worktree starts with none of the gitignored files. `orca.yaml` runs
+`scripts/orca-setup.sh` when the worktree is created. The script runs `uv sync --frozen`
+to build a per-worktree `.venv`, runs `pnpm install` for `packages/lensgraph-ui`, and
+symlinks `.env` to the main checkout's copy. Together these give VS Code the interpreter
+and workspace TypeScript its settings point at. Agents launched with the worktree wait for
+setup to finish (`setupAgentStartupPolicy: wait-for-setup`). Orca reads `orca.yaml` from
+the base branch, so a change to it takes effect only after it lands on `main`. To repair a
+worktree, re-run the script by hand: it is safe to run more than once.
+
 ## Backlog
 
 - Tasks, milestones and the plan doc live in `backlog/`, which is plain Markdown + YAML

@@ -1,0 +1,9 @@
+# Orca repo hooks. Orca reads this file from the base branch when it creates a worktree,
+# so changes take effect once they are on main.
+scripts:
+  # venv (uv), UI node_modules (pnpm), .env link, VS Code prerequisites.
+  setup: bash scripts/orca-setup.sh
+
+# Agents launched with a new worktree wait for setup, so they don't run `uv run` or
+# `pnpm` against a half-built venv or node_modules.
+setupAgentStartupPolicy: wait-for-setup
