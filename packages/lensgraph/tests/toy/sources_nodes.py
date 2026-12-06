@@ -33,6 +33,13 @@ CATALOG = SourceCatalog(
 )
 
 
+def _unconfigured(ctx: ProviderContext) -> Provider:
+    raise ValueError("the fake provider needs FAKE_CREDENTIAL")
+
+
+FAILING_CATALOG = SourceCatalog(datasets={ASSAYS.name: ASSAYS}, providers={"fake": _unconfigured})
+
+
 class StrainAssays(DatasetFetch):
     """Per-strain assay readings of the last five days."""
 

@@ -140,15 +140,18 @@ not affected. See Operator chores below.
 **Operator chores (stale stored data).** Nothing renormalises automatically: the store stamps
 `normaliser_version` on write and never compares it on read. `lensgraph sources status --config RUN.yaml`
 shows rows per version against each provider's current one and flags the stale (`STALE n rows`).
-`RUN.yaml` is any run config whose `sources:` section wires the finance catalog. The two pending chores:
+`RUN.yaml` is any run config whose `sources:` section wires the finance catalog; for listings use
+`runs/sources_listings.yaml` (no credentials needed). The chores:
 
-1. **Listings to v4** (about 7,995 rows still v3, the country-level `AT` snapshot):
-   `lensgraph sources renormalise listings yfinance --config RUN.yaml` (offline, from the stored raw
-   responses). Run `status` before and after.
-2. **Only if step 1 rejects the v3 rows** (for example `unknown_exchange:missing`, because the old payloads
-   lack `exchange`): expire the stored snapshot so the next fetch is live:
-   `lensgraph sources expire listings yfinance AT --config RUN.yaml`. It keeps the old raw responses and
-   versions. Then run the fetch, and repeat step 1. The re-fetch is a live call, so it is the operator's step.
+1. **Listings to v4** (done 2026-12-06): `lensgraph sources renormalise listings yfinance --config runs/sources_listings.yaml`
+   (offline, from the stored raw responses). It read 5 raw responses and wrote 0 rows, because v4 normalises
+   the `AT` snapshot to the same values. The AT rows keep their v3 label, and `status` reports stale 0. AT was
+   not rejected, so step 2 was not needed.
+2. **If a renormalise rejects the stored rows** (for example `unknown_exchange:missing`, because the old
+   payloads lack `exchange`): expire the stored snapshot so the next fetch is live:
+   `lensgraph sources expire listings yfinance AT --config runs/sources_listings.yaml`. It keeps the old raw
+   responses and versions. Then run the fetch, and repeat step 1. The re-fetch is a live call, so it is the
+   operator's step.
 
 ## Providers
 

@@ -67,7 +67,8 @@ def build_source_store(
     """Build the DuckDB source store at `<store_root>/sources.duckdb` from `cfg`.
 
     `offline`, when not None, overrides `cfg.offline`. Raises `ParamsError` naming any dataset
-    or provider that the catalog doesn't have, or a dataset configured with no providers.
+    or provider that the catalog doesn't have, a dataset configured with no providers, or a
+    provider whose factory raises `ValueError` (e.g. a missing credential).
     """
     from ..config import load_object  # config imports run; avoid a cycle at import time
 
@@ -94,7 +95,10 @@ def build_source_store(
     built: dict[str, Provider] = {}
     for name in dict.fromkeys(used):
         ctx = ProviderContext(cache_dir=Path(store_root) / "provider_cache" / name, clock=clock)
-        built[name] = catalog.providers[name](ctx)
+        try:
+            built[name] = catalog.providers[name](ctx)
+        except ValueError as exc:  # e.g. a missing credential: a config problem, not a crash
+            raise ParamsError(f"cannot build provider {name!r}: {exc}") from exc
     return DuckDBSourceStore(
         Path(store_root) / "sources.duckdb",
         blobs,

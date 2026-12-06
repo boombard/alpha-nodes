@@ -1,0 +1,13 @@
+# Operator config for the offline `sources` commands on listings (no fetches, no credentials, no run).
+# Its `sources:` section only wires the finance catalog and the yfinance listings provider:
+#   uv run lensgraph sources status --dataset listings --config runs/sources_listings.yaml
+#   uv run lensgraph sources renormalise listings yfinance --config runs/sources_listings.yaml
+#   uv run lensgraph sources expire listings yfinance AT --config runs/sources_listings.yaml
+# (`lensgraph run` on it is not intended; use runs/m6_fundamentals.yaml etc. for real runs.)
+registry: alpha_nodes.registry:build_registry
+candidates:
+  - id: AAPL
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    listings: [yfinance]

@@ -513,3 +513,22 @@ def test_cli_sources_expire_reports_a_held_lock(tmp_path):
         holder.kill()
         holder.wait()
     assert result.exit_code == 2 and "lock" in result.stderr.lower()
+
+
+@pytest.mark.parametrize("command", [["sources", "status"], ["run"]])
+def test_cli_provider_build_failure_is_a_clean_error(tmp_path, command):
+    """A provider factory's ValueError (e.g. missing credentials) is `Error: ...`, exit 2, no traceback."""
+    config = yaml.safe_load(SOURCES_YAML.read_text())
+    config["sources"] = {"catalog": "toy.sources_nodes:FAILING_CATALOG", "providers": {"assays": ["fake"]}}
+    path = tmp_path / "failing.yaml"
+    path.write_text(yaml.safe_dump(config))
+    args = [*command, "--store", str(tmp_path / "store")]
+    args += ["--config", str(path)] if command[0] == "sources" else [str(path), "--path", str(TESTS_DIR)]
+    (tmp_path / "store").mkdir()
+    if command[0] == "sources":
+        _seeded_sources(tmp_path / "store")
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 2
+    assert "Error: " in result.stderr and "needs FAKE_CREDENTIAL" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert isinstance(result.exception, SystemExit)  # click's clean exit, not a leaked ValueError
