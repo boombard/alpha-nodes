@@ -4,7 +4,7 @@ title: Exclude secondary lines from the listing screen
 status: In Progress
 assignee: []
 created_date: '2026-12-06T03:34:16Z'
-updated_date: '2026-12-06T03:55:33Z'
+updated_date: '2026-12-06T03:58:48Z'
 labels:
   - finance
 dependencies:
@@ -65,4 +65,6 @@ TASK-109 resolves the main listing at fetch time (yfinance adapter, `YFProfilePa
 Worker: dispatch ctx_309f9fc431f5, worktree task-115
 
 round 1 sent: 1 finding (head 0b2167d)
+
+round 2 sent: user ruling, additive column migration in duckdb_store.py (Files extended), head 5f4c3c7
 <!-- SECTION:NOTES:END -->
