@@ -1,10 +1,10 @@
 ---
 id: TASK-103
 title: M8.10 Home and Campaign pages
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:21Z'
-updated_date: '2026-12-06T13:20:55Z'
+updated_date: '2026-12-06T13:40:55Z'
 labels:
   - finance
 milestone: m-8
@@ -72,19 +72,19 @@ Out of scope: the company page (TASK-104), glossary links (TASK-105), starting o
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Home lists campaigns newest first with status, accepted/target, evaluated, cost and start, and collapsed campaign-less runs
-- [ ] #2 Campaign overview shows brief, config, funnel, shortfall, snapshot counts and the sector x country grid
-- [ ] #3 The companies tab is a DataGrid of CampaignTable with accepted/rejected/all filters and list state in the URL
-- [ ] #4 Batches & runs and cost tabs link runs and show LLM cost
-- [ ] #5 A change notice refetches the campaign view and table; not-fetched cells show their state
+- [x] #1 Home lists campaigns newest first with status, accepted/target, evaluated, cost and start, and collapsed campaign-less runs
+- [x] #2 Campaign overview shows brief, config, funnel, shortfall, snapshot counts and the sector x country grid
+- [x] #3 The companies tab is a DataGrid of CampaignTable with accepted/rejected/all filters and list state in the URL
+- [x] #4 Batches & runs and cost tabs link runs and show LLM cost
+- [x] #5 A change notice refetches the campaign view and table; not-fetched cells show their state
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -115,4 +115,6 @@ Open points for the human:
 - The Cost tab shows per-run cost only. CampaignRunView carries no tokens, so showing tokens would need a contract field.
 - campaigns.json includes a synthetic stalled running campaign, built in make_ui_fixtures.py. runs.json and run-view.json weren't regenerated, to avoid timestamp churn.
 - The worker also changed files outside the Files list for the runs→home rename and doc sync: frontend.md, README.md, generic/listOrder.ts, boundaries.test.ts, helpers/fixture.ts, runPages.test.tsx and router.test.ts.
+
+Landed 179f65e..179f65e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
