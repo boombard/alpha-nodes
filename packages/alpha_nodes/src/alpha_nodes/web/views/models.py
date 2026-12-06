@@ -188,7 +188,8 @@ class RunListItem(_ViewModel):
 
     Args:
         campaign_id: the campaign that started the run, None for a stand-alone run.
-        candidates: number of candidates in the run.
+        candidates: number of candidates whose aggregator node has an output (a dossier), counted
+            without opening blobs.
         llm_cost_usd: None if any call's cost is unknown (never guessed).
     """
 
