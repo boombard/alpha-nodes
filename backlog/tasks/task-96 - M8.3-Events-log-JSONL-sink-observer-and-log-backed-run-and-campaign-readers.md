@@ -1,10 +1,10 @@
 ---
 id: TASK-96
 title: 'M8.3 Events log: JSONL sink observer and log-backed run and campaign readers'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:12Z'
-updated_date: '2026-12-06T09:05:42Z'
+updated_date: '2026-12-06T09:11:25Z'
 labels:
   - finance
 milestone: m-8
@@ -99,3 +99,23 @@ Worker: dispatch ctx_f344c72723a6, worktree task-96
 
 round 1 sent: 1 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-96 (M8.3 Events log) review summary
+
+Worker summary: adds web/events/sink.py, an EventSink observer. It writes one JSONL line per callback with a per-log seq number, and run_started/campaign_started truncate the log. Adds web/events/reader.py, with readers backed by the log for runs and campaigns, equal to the index readers for finished runs and partial for running ones, plus last_activity. 13 tests in tests/web/test_events.py. pytest 1873 passed, ruff clean, pyright 0 errors.
+
+Rounds: 2.
+- Round 1: 1 finding. The reader used read_text, so a final line cut inside a multibyte UTF-8 character raised UnicodeDecodeError instead of being skipped. Fixed: a shared _read_lines helper decodes the bytes with errors="replace", and a regression test covers both read_run_events and last_activity.
+- Round 2: the fix was verified in the diff since b88964d; no findings.
+
+Verdict: ready for human review.
+
+Open points (rulings accepted in review):
+- EventSink keeps its seq counters in memory, per log path. A second process appending to an existing log would restart at seq 0. The limitation is documented in the docstring.
+- A log that is empty or does not start with run_started/campaign_started reads as KeyError, the same as a missing log.
+- test_events.py loads tests/web/conftest.py by path through importlib, because its module name clashes with lensgraph's conftest.
+- No design doc change was needed; the code matches documentation/design/frontend.md, "Events log".
+<!-- SECTION:FINAL_SUMMARY:END -->
