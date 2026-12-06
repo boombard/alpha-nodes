@@ -4,7 +4,7 @@ title: 'CLI: expire stored snapshots so they are re-fetched'
 status: In Review
 assignee: []
 created_date: '2026-12-06T03:36:42Z'
-updated_date: '2026-12-06T07:46:08Z'
+updated_date: '2026-12-06T07:47:53Z'
 labels:
   - core
 dependencies:
@@ -97,13 +97,17 @@ round 4 sent: 1 finding (restore US no-suffix fact in yfinance MICs paragraph)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: the new `lensgraph sources expire` command (needs --config and takes entities or an entities file) clears snapshot_at and empty_at in every params variant's coverage. The next run then re-fetches, and history is kept. It refuses date-axis datasets and unknown names, and exits 2 on bad names or a held lock. Unknown entities (no coverage row for dataset, entity and provider) are skipped and counted. Each call is logged in a new `expirations` table (ExpirationRecord, store.expirations()), the same way renormalise logs. core.md and finance.md (TASK-109 sector-less steps, TASK-111 US listings re-fetch) now use expire.
+Worker summary: the new `lensgraph sources expire` command (needs --config and takes entities or an entities file) clears snapshot_at and empty_at in every params variant's coverage. The next run then re-fetches, and history is kept. It refuses date-axis datasets and unknown names, and exits 2 on bad names or a held lock. Unknown entities (no coverage row for dataset, entity and provider) are skipped and counted. Each call is logged in a new `expirations` table (ExpirationRecord, store.expirations()), the same way renormalise logs. core.md and finance.md now use expire.
 
-Rounds: 2. Round 1 had 2 findings: the command was defined below the __main__ guard, and finance.md pointed to the private _open_source_store. Both are fixed. Round 2 had no findings.
+Rounds: 4.
+- Round 1 had 2 findings: the command was defined below the __main__ guard, and finance.md pointed to the private _open_source_store. Both are fixed.
+- Round 2 had no findings.
+- Round 3 came from user feedback. A read-only check of the real store found no US listings; the 7,995 v3 rows are the country-level AT snapshot. The finance.md Operator chores now say to renormalise listings to v4, and only if AT's v3 rows are rejected, to expire AT, re-fetch live and renormalise again.
+- Round 4 restored, in the yfinance MICs paragraph, the true fact that pre-v3 no-suffix (US) rows are rejected on renormalise and must be re-fetched, while suffix symbols go through SUFFIX_MIC.
 
 Verdict: ready for human review. Pytest has 1824 passed, ruff is clean and pyright reports 0 errors.
 
 Open points:
-- The worker didn't check that the US listings entity is stored under plain `US` in the real store. finance.md says "US plus any US:<MIC> venue entities from sources status".
-- An entity that only ever errored has no coverage row, so it counts as unknown rather than expired.
+- It is not yet known whether renormalise rejects AT's v3 rows. That is the operator's step 1, and step 2 applies only if it does.
+- An entity that only ever errored, such as DE in the real store, has no coverage row, so it counts as unknown rather than expired.
 <!-- SECTION:FINAL_SUMMARY:END -->
