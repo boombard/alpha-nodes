@@ -3,10 +3,10 @@ id: TASK-94
 title: >-
   M8.1 Contracts: lensgraph observer hook, read-only index reads and reader
   protocols
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:09Z'
-updated_date: '2026-12-06T08:27:51Z'
+updated_date: '2026-12-06T08:32:22Z'
 labels:
   - core
   - contracts
@@ -139,3 +139,25 @@ Worker: dispatch ctx_eec3b791da06, worktree task-94
 
 round 1 sent: 3 findings (head a6ce3c2)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-94 review summary
+
+Worker summary: adds lensgraph/observe.py (the Observer protocol, a guarded wrapper and a no-op default). arun, Executor.execute and acampaign take observer=None. Events are run_started, node_finished, run_finished, campaign events, draws_recorded and decisions_recorded, and their records are read back from the index so they equal index reads. Observer errors are logged on lensgraph.observe and never break a run. The index gains open_read_only (no schema statements, raises StoreLocked when locked), list_runs/list_campaigns, campaign row reads and last_node_result. RunReader and CampaignReader are protocols in store/base.py. core.md is updated (Execution, Artifact store and run index, Campaigns).
+
+Commits: a6ce3c2, 20df0b7 (2 ahead of main). pytest 1839 passed; ruff and pyright clean.
+
+Rounds: 2.
+- Round 1, 3 findings, all fixed: (1) the O(n^2) read-back was replaced by last_node_result and offset tail reads on the campaign tables; (2) the shared test helpers moved to tests/campaign_helpers.py and the campaigns fixture to conftest.py; (3) the _finished read-back can no longer overwrite an ok status (new test test_failed_finish_readback_keeps_run_ok).
+- Round 2: none open.
+
+Verdict: ready for human review.
+
+Open points:
+- last_node_result orders by DuckDB rowid, as node_results already did. This is a non-portable pattern; the campaign tables use an explicit seq column. Low severity, not a regression. Fix it with a seq column on node_results by the Postgres milestone at the latest.
+- The offset argument on campaign_draws, campaign_decisions and campaign_runs exists only on DuckDBRunIndex, not on the RunReader/CampaignReader protocols, which stay as specified. The loop is typed against the concrete index.
+- The worker's rulings were accepted: TYPE_CHECKING-only imports in observe.py; empty draw/decision batches emit no event; a campaign also emits per-run events for its inner runs; extra exports (Observer, guarded, StoreLocked, RunReader, CampaignReader, CampaignRecord, CampaignRunLink); campaign_finished does not fire if the campaign fails before start_campaign.
+- Files outside the task's Files list, approved as following from the findings: store/memory.py, tests/conftest.py, tests/campaign_helpers.py, tests/test_campaign_loop.py.
+<!-- SECTION:FINAL_SUMMARY:END -->
