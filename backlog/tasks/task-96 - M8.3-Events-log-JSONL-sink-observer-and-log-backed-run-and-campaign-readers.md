@@ -1,10 +1,10 @@
 ---
 id: TASK-96
 title: 'M8.3 Events log: JSONL sink observer and log-backed run and campaign readers'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:12Z'
-updated_date: '2026-12-06T09:11:25Z'
+updated_date: '2026-12-06T09:40:49Z'
 labels:
   - finance
 milestone: m-8
@@ -77,19 +77,19 @@ Out of scope: choosing between index and log (TASK-100), SSE (TASK-100), the CLI
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 EventSink writes one JSON line per callback with a per-log seq and truncates a log on run or campaign restart
-- [ ] #2 The reader skips a truncated final line and raises EventLogError on a bad line elsewhere
-- [ ] #3 EventLogRunReader and EventLogCampaignReader return records equal to the index for a finished toy run and campaign
-- [ ] #4 A partial run log reads as running with the node results so far
-- [ ] #5 last_activity gives the last event time, None without a log
+- [x] #1 EventSink writes one JSON line per callback with a per-log seq and truncates a log on run or campaign restart
+- [x] #2 The reader skips a truncated final line and raises EventLogError on a bad line elsewhere
+- [x] #3 EventLogRunReader and EventLogCampaignReader return records equal to the index for a finished toy run and campaign
+- [x] #4 A partial run log reads as running with the node results so far
+- [x] #5 last_activity gives the last event time, None without a log
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -118,4 +118,6 @@ Open points (rulings accepted in review):
 - A log that is empty or does not start with run_started/campaign_started reads as KeyError, the same as a missing log.
 - test_events.py loads tests/web/conftest.py by path through importlib, because its module name clashes with lensgraph's conftest.
 - No design doc change was needed; the code matches documentation/design/frontend.md, "Events log".
+
+Landed e4633fd..e4633fd on main
 <!-- SECTION:FINAL_SUMMARY:END -->
