@@ -4,7 +4,7 @@ title: Metric-major frame rendering and no duplicated fields in AI lens prompts
 status: In Progress
 assignee: []
 created_date: '2026-12-05T23:51:09Z'
-updated_date: '2026-12-06T00:30:20Z'
+updated_date: '2026-12-06T00:34:59Z'
 labels:
   - core
 dependencies:
@@ -71,4 +71,6 @@ Separately, every model input renders twice: a node-level JSON block holding all
 Worker: dispatch ctx_958c0b71e753, worktree task-114
 
 round 1 sent: 2 findings (head bac5350). AC4 before/after (offline char estimate, AAPL quality_value dump): frame block 1945 chars CSV -> 1788 table; whole prompt ~8116 -> ~7269 (~10% fewer, ~18% vs current main excluding the new cite note); no live render, no tokenizer
+
+round 2 sent: 1 finding (core.md rendering rule; head df38751)
 <!-- SECTION:NOTES:END -->
