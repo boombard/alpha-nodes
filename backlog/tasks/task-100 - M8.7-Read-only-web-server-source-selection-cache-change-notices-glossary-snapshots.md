@@ -3,10 +3,10 @@ id: TASK-100
 title: >-
   M8.7 Read-only web server: source selection, cache, change notices, glossary
   snapshots
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:18Z'
-updated_date: '2026-12-06T13:24:37Z'
+updated_date: '2026-12-06T13:39:19Z'
 labels:
   - finance
 milestone: m-8
@@ -98,20 +98,20 @@ Out of scope: the CLI and writing sidecars at run/campaign start (TASK-101), the
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Routes serve campaign and run lists, CampaignView, CampaignTable, CompanyView, RunView and glossaries with generic and finance routers
-- [ ] #2 A readable, finished index is authoritative; a running or locked index falls back to the log; locked with no log is 503 with Retry-After
-- [ ] #3 Views built from logs equal views built from the index apart from source
-- [ ] #4 Finished views are cached by id and finish time; stalled is set after STALL_AFTER without activity
-- [ ] #5 SSE routes send a ChangeNotice when a log grows and end after the finish event
-- [ ] #6 Glossary snapshots are blob plus sidecar; a campaign without one gets the current glossary marked as such
+- [x] #1 Routes serve campaign and run lists, CampaignView, CampaignTable, CompanyView, RunView and glossaries with generic and finance routers
+- [x] #2 A readable, finished index is authoritative; a running or locked index falls back to the log; locked with no log is 503 with Retry-After
+- [x] #3 Views built from logs equal views built from the index apart from source
+- [x] #4 Finished views are cached by id and finish time; stalled is set after STALL_AFTER without activity
+- [x] #5 SSE routes send a ChangeNotice when a log grows and end after the finish event
+- [x] #6 Glossary snapshots are blob plus sidecar; a campaign without one gets the current glossary marked as such
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -146,4 +146,6 @@ Open points for the human:
 - Adds dependencies: fastapi and uvicorn to alpha_nodes, and httpx to the root dev group. The root uv.lock changed (uv workspace).
 - The CLI 'serve' command and writing sidecars at campaign start are left to TASK-101.
 - No browser check against the TASK-103 UI yet. Do one after both land.
+
+Landed 8d441dd..8d441dd on main
 <!-- SECTION:FINAL_SUMMARY:END -->
