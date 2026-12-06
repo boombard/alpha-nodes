@@ -3,10 +3,10 @@ id: TASK-95
 title: >-
   M8.2 Contracts: alpha_nodes.web view, event and finance models, schema, routes
   and toy stores
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:11Z'
-updated_date: '2026-12-06T08:55:31Z'
+updated_date: '2026-12-06T08:57:43Z'
 labels:
   - finance
   - contracts
@@ -182,20 +182,20 @@ Out of scope: builders (TASK-97, TASK-98, TASK-99), the sink and readers (TASK-9
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 alpha_nodes.web.views holds the run view contract copy (plus CitedView.terms and RunView.source), list items and CampaignView
-- [ ] #2 Event models parse through discriminated RunEvent and CampaignEvent adapters; ChangeNotice is the SSE payload
-- [ ] #3 Finance models CampaignTable and CompanyView with SectionStatus (ok, not_fetched, failed, unavailable) exist
-- [ ] #4 web.schema gives generic schema and hash helpers over a given model list; alpha_nodes.web.finance binds them to CONTRACT_MODELS (one schema, stable hash, python -m alpha_nodes.web.finance); web.routes holds every API path under /api
-- [ ] #5 A test fails if a generic web module imports web.finance or a non-web alpha_nodes module
-- [ ] #6 build_toy_run_store and build_toy_campaign_store build finished toy stores and take an optional observer
+- [x] #1 alpha_nodes.web.views holds the run view contract copy (plus CitedView.terms and RunView.source), list items and CampaignView
+- [x] #2 Event models parse through discriminated RunEvent and CampaignEvent adapters; ChangeNotice is the SSE payload
+- [x] #3 Finance models CampaignTable and CompanyView with SectionStatus (ok, not_fetched, failed, unavailable) exist
+- [x] #4 web.schema gives generic schema and hash helpers over a given model list; alpha_nodes.web.finance binds them to CONTRACT_MODELS (one schema, stable hash, python -m alpha_nodes.web.finance); web.routes holds every API path under /api
+- [x] #5 A test fails if a generic web module imports web.finance or a non-web alpha_nodes module
+- [x] #6 build_toy_run_store and build_toy_campaign_store build finished toy stores and take an optional observer
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -224,4 +224,6 @@ Open points:
 - Events have kind defaults (kind: Literal[...] = value).
 - The toy campaign gate rejects archaeon-1, because the seed-1 draws never include bacterium-1.
 - tests/web/conftest.py has pyright ignore comments on the imports from the lensgraph tests dir (no extraPaths).
+
+Landed b618618..b618618 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
