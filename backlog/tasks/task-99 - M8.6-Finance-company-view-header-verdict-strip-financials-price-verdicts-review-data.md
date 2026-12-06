@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:16Z'
-updated_date: '2026-12-06T10:03:51Z'
+updated_date: '2026-12-06T10:05:59Z'
 labels:
   - finance
 milestone: m-8
@@ -119,6 +119,8 @@ Follow-up from TASK-91 (landed 2026-12-05): AI lens verdicts now carry `data_not
 Worker: dispatch ctx_143197f5eadb, worktree task-99
 
 round 1 sent: 3 findings
+
+round 3 sent: 1 finding (user: make table.py helpers public)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
