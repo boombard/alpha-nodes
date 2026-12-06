@@ -1,10 +1,10 @@
 ---
 id: TASK-115
 title: Exclude secondary lines from the listing screen
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-06T03:34:16Z'
-updated_date: '2026-12-06T04:06:49Z'
+updated_date: '2026-12-06T04:08:36Z'
 labels:
   - finance
 dependencies:
@@ -70,3 +70,27 @@ round 2 sent: user ruling, additive column migration in duckdb_store.py (Files e
 
 round 3 sent: 1 finding (scope information_schema lookup), head 6c5719b
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary:
+- ProfileSchema gains primary_listing (nullable). It is filled by normalise_profile from the yfinance payload's primary, and is null when that is absent or equals the listing's own symbol. PROFILE_NORMALISER_VERSION goes from 7 to 8.
+- listing_screen excludes a secondary line with "secondary_of <SYMBOL>" before the sector checks, whether or not the main line is in the screen. Listings with no primary are still handled by dedupe_listings.
+- finance.md: new Universe campaign step 4 (Secondary lines), with dedupe renumbered to 5 as the fallback.
+- Store upgrade (user ruling): DuckDBSourceStore now adds any schema column an existing facts table lacks. It uses a portable ALTER TABLE ADD COLUMN, additive only, with the information_schema lookup scoped to current_schema and current_catalog. The upgrade path for an existing store is now: reopen, then renormalise. core.md, Source store, documents the additive columns.
+
+Rounds: 3.
+- Round 1: the stated upgrade path ("renormalise") did not work, because an old facts_profile never gained the column. Fixed per the user's ruling, with an additive-column migration in lensgraph (Files extended to duckdb_store.py, test_source_store.py and core.md).
+- Round 2: the column lookup was not scoped to the store's own schema. Scoped and tested (the new test fails without the fix).
+- Round 3: no findings.
+
+Verdict: ready to land. Worker reports pytest 1786 passed, ruff and pyright clean.
+
+Rulings / open points:
+- The conftest.py profile_frame fixture gained the new column, outside the original Files list (one line).
+- Payloads fetched before v7 have no primary field and need a re-fetch; renormalise cannot recover it.
+- Real store: after landing, reopen, then run `lensgraph sources renormalise profile yfinance --config RUN.yaml` (TASK-111's command).
+- Column types still come from _duckdb_type (for example DOUBLE), which predates this task. They will need mapping at the Postgres milestone.
+- Overlaps with TASK-111 (landed) in duckdb_store.py and core.md. Expect an easy rebase.
+<!-- SECTION:FINAL_SUMMARY:END -->
