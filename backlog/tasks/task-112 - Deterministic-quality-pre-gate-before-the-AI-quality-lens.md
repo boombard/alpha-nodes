@@ -1,10 +1,10 @@
 ---
 id: TASK-112
 title: Deterministic quality pre-gate before the AI quality lens
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T23:04:01Z'
-updated_date: '2026-12-06T07:23:29Z'
+updated_date: '2026-12-06T07:30:02Z'
 labels:
   - finance
 dependencies: []
@@ -40,17 +40,17 @@ A cheaper filter would reject on deterministic calc outputs before the AI lens, 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The user rules, from offline pilot data, whether a deterministic pre-gate is worth adding and on which metrics
-- [ ] #2 If ruled in: a campaign stage gate on deterministic quality metrics runs before quality_value and rejects without an LLM call, with tests and the M7 config updated
-- [ ] #3 finance.md records the decision and the measured effect
+- [x] #1 The user rules, from offline pilot data, whether a deterministic pre-gate is worth adding and on which metrics
+- [x] #2 If ruled in: a campaign stage gate on deterministic quality metrics runs before quality_value and rejects without an LLM call, with tests and the M7 config updated
+- [x] #3 finance.md records the decision and the measured effect
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -94,4 +94,6 @@ Rulings / open points:
 - The frontend.md stage-attribution rule (not_fetched sections) has no implementation yet. Apply node stages when the viewer builds it.
 - The pre-gate has not been exercised in a live campaign yet; the next M7 run will be the first.
 - Overlaps with TASK-111 (landed) in core.md and finance.md, and with TASK-115 in finance.md. It is 11 commits behind main; expect doc-only rebase conflicts at most.
+
+Landed b984e0e..b984e0e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
