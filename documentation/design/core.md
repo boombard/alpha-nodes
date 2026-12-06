@@ -690,10 +690,16 @@ Recorded 2026-11-23 after a research pass; see TASK-16 for the related aggregati
   - `lensgraph run CONFIG.yaml [--store PATH] [--invalidate NODE]... [--no-cache] [--profile NAME] [--no-report] [--offline] [--dump-prompts DIR] [--path DIR]...`
   - `--offline` overrides `sources.offline` for the run (an error when the config has no `sources`).
   - `--dump-prompts DIR` writes each AI call's prompt, schema and answer (AI nodes, Prompt dump).
-  - `lensgraph sources status [--store PATH] [--dataset NAME] [--suspect]` reads `<store>/sources.duckdb` only (no
-    catalog) and prints, per dataset and provider: entities, covered ranges per entity, attempts by kind, and
-    suspect and rejected row counts (over all stored versions); `--suspect` also lists each suspect row (entity,
-    key columns, reasons). Exit 0; exit 2 if there is no source store.
+  - `lensgraph sources status [--store PATH] [--dataset NAME] [--suspect] [--config RUN.yaml]` reads
+    `<store>/sources.duckdb` and prints, per dataset and provider: entities, covered ranges per entity, attempts by
+    kind, suspect and rejected row counts and rows per `normaliser_version` (all over every stored version);
+    `--suspect` also lists each suspect row (entity, key columns, reasons). With `--config` (a run YAML whose
+    `sources:` section builds the providers, offline) it also shows the provider's current version and flags the
+    stale rows (`STALE n rows`); a row a `renormalise` left unchanged keeps its old stamp, so staleness is
+    cleared once a run at the current version is logged. Exit 0; exit 2 if there is no source store.
+  - `lensgraph sources renormalise DATASET PROVIDER --config RUN.yaml [--store PATH]` calls the source store's
+    `renormalise` (Source store) offline and prints the normaliser version, raw responses read and rows written.
+    The store keeps no catalog config, so `--config` is required. Exit 2 for an unknown dataset or provider.
   - `lensgraph report RUN_ID [--store PATH] [--out DIR]` rebuilds the report from the index and blobs alone.
   - `lensgraph campaign CONFIG.yaml` and `lensgraph campaign-report CAMPAIGN_ID`: see Campaigns, Output and CLI.
   - Store root: `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`.

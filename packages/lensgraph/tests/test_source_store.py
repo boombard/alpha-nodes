@@ -410,6 +410,17 @@ async def test_renormalise_rebuilds_without_fetch(
     assert record.started_at <= record.finished_at
 
 
+def test_current_normaliser_version_follows_the_provider(make_store: MakeStore, fake: FakeAssayProvider) -> None:
+    store = make_store()
+    assert store.current_normaliser_version("assays", "fake") == "1"
+    fake.normaliser_version_value = "2"
+    assert store.current_normaliser_version("assays", "fake") == "2"
+    with pytest.raises(ValueError, match="provider"):
+        store.current_normaliser_version("assays", "nope")
+    with pytest.raises(ValueError, match="dataset"):
+        store.current_normaliser_version("nope", "fake")
+
+
 async def test_policy_override_replaces_declared_policy(
     make_store: MakeStore, fake: FakeAssayProvider
 ) -> None:

@@ -31,11 +31,13 @@ from .campaign.report import progress_line, render_campaign_text, write_campaign
 from .config import RunConfig, RunWiring, Settings, load_object
 from .executor.base import RunAborted
 from .glossary import Glossary, GlossaryError
-from .graph import GraphError
+from .graph import GraphError, ParamsError
 from .plan import RunResult
 from .registry import NodeRegistry
 from .run import arun
+from .sources.catalog import SourcesConfig, build_source_store
 from .sources.coverage import CoverageState
+from .sources.duckdb_store import DuckDBSourceStore
 from .store.duckdb_index import DuckDBRunIndex
 from .store.files import FileBlobStore
 from .view import build_run_view, install_app, write_run_view
@@ -56,6 +58,12 @@ _STORE = click.option(
     "--store",
     type=click.Path(path_type=Path),
     help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph).",
+)
+
+
+_SOURCES_CONFIG = click.option(
+    "--config", type=click.Path(path_type=Path),
+    help="Run YAML whose `sources:` section names the catalog and providers (their current normaliser versions).",
 )
 
 
@@ -257,16 +265,19 @@ def sources_group() -> None:
 @_STORE
 @click.option("--dataset", help="Only this dataset.")
 @click.option("--suspect", is_flag=True, help="List suspect rows (entity, key, reasons).")
-def sources_status_command(store: Path | None, dataset: str | None, suspect: bool) -> None:
+@_SOURCES_CONFIG
+def sources_status_command(store: Path | None, dataset: str | None, suspect: bool, config: Path | None) -> None:
     """Per dataset and provider: entities, covered ranges, attempts by kind, suspect/rejected rows.
 
-    Reads `<store>/sources.duckdb` only; no catalog is needed. Row counts cover every stored
-    version of every fact, not just the latest.
+    Reads `<store>/sources.duckdb`; row counts cover every stored version of every fact, not
+    just the latest, and the rows are also counted per `normaliser_version`. With `--config`
+    the providers' current versions are loaded from its catalog and stale counts are flagged.
     """
     root = _store_root(store)
     path = root / "sources.duckdb"
     if not path.exists():
         raise CliError(f"no source store in {root}")
+    current = _current_versions(root, config) if config is not None else None
     con = duckdb.connect(str(path), read_only=True)
     try:
         if dataset is not None:
@@ -276,14 +287,22 @@ def sources_status_command(store: Path | None, dataset: str | None, suspect: boo
             )
             if dataset not in available:
                 raise CliError(f"unknown dataset {dataset!r}; available: {', '.join(available) or 'none'}")
-        for line in _status_lines(con, dataset, suspect):
+        for line in _status_lines(con, dataset, suspect, current):
             click.echo(line)
     finally:
         con.close()
 
 
-def _status_lines(con: duckdb.DuckDBPyConnection, only: str | None, suspect: bool) -> list[str]:
-    """The `sources status` report as lines (see `sources_status_command`)."""
+def _status_lines(
+    con: duckdb.DuckDBPyConnection,
+    only: str | None,
+    suspect: bool,
+    current: dict[tuple[str, str], str] | None = None,
+) -> list[str]:
+    """The `sources status` report as lines (see `sources_status_command`).
+
+    `current` maps (dataset, provider) to the provider's current normaliser version.
+    """
     tables = {r[0] for r in con.execute("SELECT table_name FROM information_schema.tables").fetchall()}
     datasets = sorted(t.removeprefix("facts_") for t in tables if t.startswith("facts_"))
     lines: list[str] = []
@@ -323,9 +342,32 @@ def _status_lines(con: duckdb.DuckDBPyConnection, only: str | None, suspect: boo
                 lines.append(f"    covered {entity}: {covered}")
             lines.append("    attempts: " + (" ".join(f"{k}={n}" for k, n in kinds) or "none"))
             lines.append(f"    rows: suspect={counts.get('suspect', 0)} rejected={counts.get('rejected', 0)}")
+            versions = con.execute(
+                f"SELECT normaliser_version, count(*) FROM {facts} WHERE provider=? GROUP BY 1 ORDER BY 1",
+                [provider],
+            ).fetchall()
+            now = (current or {}).get((ds, provider))
+            done = now is not None and con.execute(
+                "SELECT count(*) FROM renormalisations WHERE dataset=? AND provider=? AND normaliser_version=?",
+                [ds, provider, now],
+            ).fetchone() != (0,)
+            lines.append(_versions_line(versions, now, renormalised=done))
             if suspect:
                 lines.extend(_suspect_lines(con, facts, provider))
     return lines
+
+
+def _versions_line(versions: Sequence[tuple[str, int]], current: str | None, renormalised: bool) -> str:
+    """`versions: v=count ...` for one provider, with its current version and stale count when known.
+
+    Rows whose key was unchanged by a `renormalise` keep their old stamp, so once a run at the
+    current version is logged (`renormalised`) nothing counts as stale.
+    """
+    text = "    versions: " + (" ".join(f"{v}={n}" for v, n in versions) or "none")
+    if current is None:
+        return text
+    stale = 0 if renormalised else sum(n for v, n in versions if v != current)
+    return f"{text} (current {current}" + (f", STALE {stale} rows: run `sources renormalise`)" if stale else ", stale 0)")
 
 
 def _suspect_lines(con: duckdb.DuckDBPyConnection, facts: str, provider: str) -> list[str]:
@@ -339,6 +381,64 @@ def _suspect_lines(con: duckdb.DuckDBPyConnection, facts: str, provider: str) ->
         key = " ".join(f"{c}={_plain(rec[c])}" for c in canonical)
         out.append(f"    suspect {rec['entity']} {key} reasons={','.join(rec['quality_reasons'])}")
     return out
+
+
+def _open_source_store(root: Path, config: Path) -> tuple[DuckDBSourceStore, SourcesConfig]:
+    """Parse `config` once and build the source store offline from its `sources:` section.
+
+    Returns the store and that section; `CliError` on any problem.
+    """
+    cfg = _read_yaml_config(RunConfig.from_yaml, config)
+    if cfg.sources is None:
+        raise CliError(f"{config} has no `sources:` section")
+    try:
+        store = build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), offline=True)
+    except (ParamsError, duckdb.Error) as exc:
+        raise CliError(str(exc)) from exc
+    return store, cfg.sources
+
+
+def _current_versions(root: Path, config: Path) -> dict[tuple[str, str], str]:
+    """(dataset, provider) -> current normaliser version, for the providers `config` wires."""
+    store, sources = _open_source_store(root, config)
+    try:
+        return {
+            (ds, p): store.current_normaliser_version(ds, p)
+            for ds, chain in sources.providers.items()
+            for p in chain
+        }
+    finally:
+        store.close()
+
+
+@sources_group.command("renormalise")
+@click.argument("dataset")
+@click.argument("provider")
+@_STORE
+@_SOURCES_CONFIG
+def sources_renormalise_command(dataset: str, provider: str, store: Path | None, config: Path | None) -> None:
+    """Rebuild DATASET facts from PROVIDER's stored raw responses, offline.
+
+    Stamps the provider's current normaliser version on the rewritten rows; see core.md, Source
+    store. Needs `--config` (a run YAML with a `sources:` section) to build the providers.
+    """
+    root = _store_root(store)
+    if not (root / "sources.duckdb").exists():
+        raise CliError(f"no source store in {root}")
+    if config is None:
+        raise CliError("sources renormalise needs --config RUN.yaml (its `sources:` section builds the providers)")
+    source_store, _ = _open_source_store(root, config)
+    try:
+        written = source_store.renormalise(dataset, provider)
+        record = source_store.renormalisations()[-1]
+    except ValueError as exc:
+        raise CliError(str(exc)) from exc
+    finally:
+        source_store.close()
+    click.echo(f"renormalised {dataset} {provider}")
+    click.echo(f"normaliser version: {record.normaliser_version}")
+    click.echo(f"raw responses read: {record.raw_responses_read}")
+    click.echo(f"rows written: {written}")
 
 
 def _plain(value: Any) -> str:

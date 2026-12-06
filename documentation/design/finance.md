@@ -134,7 +134,19 @@ the listings adapter takes the MIC from the screen quote's `exchange` code (live
 (`unknown_exchange:<code>`), so an OTC line (e.g. Nestlé's NSRGY ADR) never reads as tradable.
 Stored v2 listings have no `exchange` field (the payload dropped it), so renormalising them under v3
 rejects every US row (`unknown_exchange:missing`): US listings stored before v3 must be fetched
-again; renormalising is not enough.
+again; renormalising is not enough. See Operator chores below.
+
+**Operator chores (stale stored data).** Nothing renormalises automatically: the store stamps
+`normaliser_version` on write and never compares it on read. `lensgraph sources status --config RUN.yaml`
+shows rows per version against each provider's current one and flags the stale (`STALE n rows`).
+`RUN.yaml` is any run config whose `sources:` section wires the finance catalog. The two pending chores:
+
+1. **Listings to v4** (about 7,995 rows still v3): `lensgraph sources renormalise listings yfinance --config RUN.yaml`
+   (offline, from the stored raw responses). Run `status` before and after.
+2. **US listings re-fetch.** Stored US listings are v2 payloads without `exchange`, so the step above
+   rejects them (`unknown_exchange:missing`). Re-fetch them live (delete their `coverage` rows,
+   `dataset = 'listings'`, provider `yfinance`, then run the fetch), then repeat step 1. The re-fetch is a live
+   call, so it is the operator's step; no command does it yet.
 
 ## Providers
 
@@ -284,7 +296,8 @@ of this task):
   no `primary`, and `renormalise` leaves the 41 lines and `LIN.DE` sector-less. They must be re-fetched:
   profiles are refetched on their own after the 90-day TTL, and to do it sooner the operator deletes
   those entities' `coverage` rows (`dataset = 'profile'`, provider `yfinance`) and runs the fetch again;
-  no CLI command exists for either (untested). Run `renormalise` too, for the v6 fund classification.
+  only `renormalise` has a CLI command (`lensgraph sources renormalise`, Operator chores). Run
+  `renormalise` too, for the v6 fund classification.
   Cost: up to 1 search plus 4 `.info` calls per eligible listing (about 46 of 760 stored profiles, 4 of
   them funds with no fund word that find no match). New dry-run counts could not be taken offline: they
   depend on live search results, and only the two recorded cases (Microsoft, Linde) were run.
@@ -736,8 +749,8 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
   profiles need `renormalise`: nothing does it automatically, since the store stamps `normaliser_version`
   on write but never compares it on read and profiles have a 90-day TTL, so without the step
   `quality_value` silently never abstains on stored profiles. The operator step is
-  `store.renormalise("profile", "yfinance")` on the source store; no CLI command exists); other industries keep Yahoo's label. Without a profile, or with no
-  industry, it does not abstain.
+  `lensgraph sources renormalise profile yfinance --config RUN.yaml`); other industries keep Yahoo's
+  label. Without a profile, or with no industry, it does not abstain.
 - **Default prompt**: a rubric of seven principles stated neutrally and operationally, with
   no investor, company, letter, year or book names, so the model isn't primed to recall
   Buffett's holdings or views (several demo names are famous Berkshire holdings) and the

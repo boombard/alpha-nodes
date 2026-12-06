@@ -325,20 +325,24 @@ def test_cli_aborted_run_reports_nodes(tmp_path, monkeypatch):
     assert any(ln.startswith("nodes: ") for ln in result.stdout.splitlines())
 
 
-def _seeded_sources(root: Path) -> None:
-    """A source store with one ok, one suspect-row and one failed entity, written straight to `root`."""
+def _seeded_sources(root: Path, version: str = "1") -> None:
+    """A source store with one ok, one suspect-row and one failed entity, written straight to `root`.
+
+    `version` is the normaliser version the rows are stamped with.
+    """
     import asyncio
     from datetime import UTC, date, datetime
 
     from lensgraph.sources import DateInterval, DuckDBSourceStore, FakeClock, SourceUnavailable
-    from lensgraph.store.memory import InMemoryBlobStore
+    from lensgraph.store.files import FileBlobStore
     from toy.sources_catalog import ASSAYS, FakeAssayProvider
 
     provider = FakeAssayProvider()
     provider.spike_days = {date(2026, 3, 3)}
     provider.script = {"BAD": ["error", "error", "error"]}
+    provider.normaliser_version_value = version
     store = DuckDBSourceStore(
-        root / "sources.duckdb", InMemoryBlobStore(), {"assays": ASSAYS}, {"assays": [provider]},
+        root / "sources.duckdb", FileBlobStore(root / "blobs"), {"assays": ASSAYS}, {"assays": [provider]},
         clock=FakeClock(datetime(2026, 3, 10, 12, tzinfo=UTC)),
     )
     window = DateInterval(start=date(2026, 3, 1), end=date(2026, 3, 5))
@@ -395,3 +399,46 @@ def test_glossary_command_fails_on_invalid(tmp_path):
     result = CliRunner().invoke(main, ["glossary", str(tmp_path)])
     assert result.exit_code == 1
     assert "bad.md" in result.stderr
+
+
+def _renormalise(root: Path, *args: str):
+    return CliRunner().invoke(main, ["sources", "renormalise", *args, "--store", str(root), "--config", str(SOURCES_YAML)])
+
+
+def test_cli_sources_renormalise_rewrites_stale_rows(tmp_path, monkeypatch):
+    from toy import sources_catalog
+
+    _seeded_sources(tmp_path, version="0")  # S1's day-3 spike is stored suspect
+    monkeypatch.setattr(sources_catalog, "_SPIKE_RATIO", 1000.0)  # the "fixed" normaliser accepts it
+    result = _renormalise(tmp_path, "assays", "fake")
+    assert result.exit_code == 0, result.output
+    assert "rows written: 1" in result.stdout and "raw responses read: 1" in result.stdout
+    assert "normaliser version: 1" in result.stdout
+    again = _renormalise(tmp_path, "assays", "fake")  # nothing changed: no new rows
+    assert again.exit_code == 0 and "rows written: 0" in again.stdout
+
+
+def test_cli_sources_renormalise_unknown_names_exit_2(tmp_path):
+    _seeded_sources(tmp_path)
+    for args, word in (("nope fake", "dataset"), ("assays nope", "provider")):
+        result = _renormalise(tmp_path, *args.split())
+        assert result.exit_code == 2
+        assert word in result.stderr and len(result.stderr.strip().splitlines()) == 1
+
+
+def test_cli_sources_renormalise_without_store_is_config_error(tmp_path):
+    assert _renormalise(tmp_path, "assays", "fake").exit_code == 2
+
+
+def test_cli_sources_status_shows_versions_and_flags_stale(tmp_path):
+    _seeded_sources(tmp_path, version="0")
+    plain = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path)])
+    assert "versions: 0=" in plain.stdout and "STALE" not in plain.stdout  # no config: no current version
+    cfg = ["--config", str(SOURCES_YAML)]
+    stale = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path), *cfg])
+    assert stale.exit_code == 0
+    assert "current 1" in stale.stdout and "0=" in stale.stdout and "STALE" in stale.stdout
+    for dataset in ("assays", "strain_info"):
+        assert _renormalise(tmp_path, dataset, "fake").exit_code == 0
+    fresh = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path), *cfg])
+    assert "STALE" not in fresh.stdout and "stale 0" in fresh.stdout

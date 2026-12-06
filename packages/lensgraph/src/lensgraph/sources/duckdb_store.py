@@ -800,6 +800,18 @@ class DuckDBSourceStore(SourceStore):
 
     # -- renormalise -------------------------------------------------------------------------
 
+    def current_normaliser_version(self, dataset: str, provider: str) -> str:
+        """The `normaliser_version` that `provider` would stamp on `dataset` rows now.
+
+        Stored rows with another version are stale (see `renormalise`). Raises `ValueError`
+        for an unknown dataset or provider.
+        """
+        self._dataset(dataset)
+        try:
+            return self._providers[provider].normaliser_version(dataset)
+        except KeyError:
+            raise ValueError(f"unknown provider {provider!r}") from None
+
     def renormalise(self, dataset: str, provider: str) -> int:
         """Rebuild facts for (dataset, provider) from stored raw responses; never calls `fetch`.
 
