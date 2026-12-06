@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:11Z'
-updated_date: '2026-12-06T08:45:20Z'
+updated_date: '2026-12-06T08:51:18Z'
 labels:
   - finance
   - contracts
@@ -202,4 +202,6 @@ Out of scope: builders (TASK-97, TASK-98, TASK-99), the sink and readers (TASK-9
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_5d5be43c8168, worktree task-95
+
+round 1 sent: 1 findings (head 6a13c2d)
 <!-- SECTION:NOTES:END -->
