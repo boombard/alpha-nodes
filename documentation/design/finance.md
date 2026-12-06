@@ -38,8 +38,9 @@ LLM for AI lenses: the `dev` model profile by default (Claude Haiku 5.5, low eff
 
 Industry (TASK-91): only the financial industries are canonical (`alpha_nodes.sectors.FINANCIAL_INDUSTRIES`:
 Banks, Insurance, Investment Funds); the provider adapter maps its labels onto them (yfinance: `Banks - *`,
-`Insurance - *`, `Closed-End Fund - *`, via `canonical_industry`). `ProfileSchema.industry` otherwise holds
-the provider's label.
+`Insurance - *`, `Closed-End Fund - *`, via `canonical_industry`; and funds Yahoo does not label, via
+`classify_industry`, TASK-109: see Live findings, "Sector-less profiles"). `ProfileSchema.industry` otherwise
+holds the provider's label. A fund's sector stays null: no canonical sector fits it.
 
 Sector taxonomy (user, 2026-11-30): finance owns one canonical, provider-neutral list,
 `alpha_nodes.sectors.SECTORS`: the 11 GICS-style names (Communication Services, Consumer
@@ -237,6 +238,64 @@ of this task):
   exclusions would vanish from the counts), and the adapter does not know `min_mcap_usd`, so no
   fixed bound can promise never to drop a listing the exact USD filter would keep. Revisit only
   with a `WorkItem` param.
+
+- **Sector-less profiles (offline, stored raw responses, 2026-12-06, TASK-109).** Of 760 stored profiles
+  (one latest raw response per listing), 117 have no sector, and every one is
+  `quoteType` EQUITY with no `sector` and no `industry` in the *raw* payload. None is stale: all 117 are
+  v4 or later and re-normalising changes nothing for them. Causes:
+  - **75 UK investment trusts and companies** (all `.L`, 83 to 103 fields, no `sector`, `industry`,
+    `country`, `longBusinessSummary` or address): Yahoo has no typed field for them (`category`,
+    `fundFamily` and `legalType` are absent too). 71 are classified `Investment Funds` by
+    `classify_industry` (sector stays null); 4 stay unclassified because their name has no fund word
+    (`AAS.L` Aberdeen Asia Focus PLC, `JEMI.L`, `JMGI.L`, `UKW.L` Greencoat UK Wind).
+  - **41 London lines of US and European operating companies** (`0QYP.L` Microsoft, `0R1W.L` Walmart,
+    `0QZO.L` Disney, `0R2V.L` Apple, `0BOE.L` Boeing, and Nokia, Sanofi, ASML: 38 US, 3 other). The
+    payload is full (140 to 154 fields, with country and business summary) but Yahoo gives no sector or
+    industry on these `0XXX.L` International Order Book lines, so `renormalise` alone cannot fix them.
+    Fixed at fetch time by the primary-listing lookup below (normaliser v7).
+  - **1 operating company with a profile-less payload** (`LIN.DE`, Linde plc): no sector, no fund word.
+    Same lookup (Linde's primary line is `LIN`).
+  The stored v1 profiles carry Yahoo's own sector names and need `renormalise`
+  (`store.renormalise("profile", "yfinance")`), as does everything after the v6 bump to pick up the
+  fund classification: the 71 funds above only become `Investment Funds` after it.
+- **Primary-listing lookup (TASK-109 round 2, normaliser v7).** A listing that has no sector and no
+  industry, is not a fund and has a `longName` takes both from the company's primary listing. At fetch
+  time (`YFinanceProvider._primary_listing`) the adapter runs one Yahoo `Search` by `longName`, keeps
+  EQUITY quotes whose `longname` equals ours (case and punctuation ignored, the listing itself excluded),
+  skips symbols with an exchange suffix `symbol_mic` does not know, probes `.info` of up to four, and
+  `choose_primary` keeps those with a sector and, where both have a website, the same host. They must
+  agree on sector and industry; a disagreement (a different company with the same name) or no match gives
+  no primary and the sector stays null. The result is stored in the raw payload (`YFProfilePayload.primary`:
+  symbol, Yahoo sector, Yahoo industry), mapped like the listing's own labels (`YAHOO_SECTORS`,
+  `canonical_industry`, so a bank's line becomes industry `Banks`), and recorded in `repairs` as
+  `sector_from_primary:<symbol>` so the dossier shows where it came from. A listing's own sector or
+  industry is never overwritten, and funds are never looked up. **Failures vs. no match:** a failed
+  search, an empty search result (a real name finds at least its primary line, so an empty list is a Yahoo
+  glitch), and a rate-limit, auth or connection failure while probing a candidate are classified,
+  retryable fetch errors and nothing is stored. A candidate whose own `.info` has a per-symbol verdict
+  against it (404, unknown symbol, empty info, no currency) is skipped and the listing still fetches. A
+  search result that omits the listing's own symbol is not an error: Yahoo's search never returns the
+  `0XXX.L` lines (the recorded Microsoft search has `MSFT` and its foreign lines, not `0QYP.L`).
+  **A genuine no-match is stored**: the profile is `ok` with `primary` null and is cached for the
+  90-day profile TTL like any other, so a listing stored at v7 with no match is not retried before the
+  TTL expires (or its `coverage` row is deleted). Recorded live once (2026-12-06): `0QYP.L` resolves to `MSFT`
+  (Technology, Software - Infrastructure), `LIN.DE` to `LIN` (Basic Materials, Specialty Chemicals).
+  **Operator step:** the lookup is a fetch step, so `renormalise` does not reach it: stored payloads have
+  no `primary`, and `renormalise` leaves the 41 lines and `LIN.DE` sector-less. They must be re-fetched:
+  profiles are refetched on their own after the 90-day TTL, and to do it sooner the operator deletes
+  those entities' `coverage` rows (`dataset = 'profile'`, provider `yfinance`) and runs the fetch again;
+  no CLI command exists for either (untested). Run `renormalise` too, for the v6 fund classification.
+  Cost: up to 1 search plus 4 `.info` calls per eligible listing (about 46 of 760 stored profiles, 4 of
+  them funds with no fund word that find no match). New dry-run counts could not be taken offline: they
+  depend on live search results, and only the two recorded cases (Microsoft, Linde) were run.
+- **Fund classification (TASK-109, normaliser v6).** In order: Yahoo's own industry label always wins
+  (`Closed-End Fund - *` maps to `Investment Funds`); then `quoteType` ETF or MUTUALFUND (typed); then,
+  as a last resort, an EQUITY payload with none of `sector`, `industry`, `longBusinessSummary`,
+  `country` whose name has a fund word (`Ord`, `Trust`, `Invmt`, `Investment(s)`, `Inv.`, `Fund`). The
+  name alone is never enough, so an operating company whose payload has a profile block is never
+  reclassified. The rule is a heuristic: it also catches investment companies such as 3i Group Ord and
+  Molten Ventures Ord, which `quality_value` excluding them is consistent with. The remaining gaps are
+  the 4 funds above, and operating companies whose primary listing the lookup cannot confirm.
 
 - **M7 pilot run (live 2026-12-05, TASK-80).** `runs/m7_universe.yaml` with the pilot values (10 accepted,
   $0.10 LLM cap, 60 evaluated, batches of 5), dev/Haiku, campaign `campaign-fdcafd57345e`, snapshot
@@ -673,7 +732,7 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
   `not_applicable_industries` param (default `QUALITY_VALUE_EXCLUDED_INDUSTRIES`, built from
   `FINANCIAL_INDUSTRIES`: `Banks`, `Insurance`, `Investment Funds`). Their accounts have no meaningful
   ROIC, interest cover or owner earnings. The industry names come from the yfinance adapter
-  (`canonical_industry`; normaliser v5, stored
+  (`classify_industry`; normaliser v7, stored
   profiles need `renormalise`: nothing does it automatically, since the store stamps `normaliser_version`
   on write but never compares it on read and profiles have a 90-day TTL, so without the step
   `quality_value` silently never abstains on stored profiles. The operator step is

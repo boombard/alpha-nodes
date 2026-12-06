@@ -52,9 +52,13 @@ from alpha_nodes.providers.yfinance.news import (
 )
 from alpha_nodes.providers.yfinance.profile import (
     PROFILE_NORMALISER_VERSION,
+    YFPrimaryListing,
     YFProfilePayload,
+    choose_primary,
+    needs_primary_listing,
     normalise_profile,
     payload_from_ticker,
+    primary_candidates,
 )
 from alpha_nodes.providers.yfinance.screen import (
     LISTINGS_NORMALISER_VERSION,
@@ -113,6 +117,8 @@ _TRUNCATION_SESSIONS = 5
 _SPLIT_RESTATEMENT_WINDOW = timedelta(days=730)
 NEWS_COUNT = 20
 """Items requested per `Ticker.get_news` call."""
+_PRIMARY_PROBES = 4
+"""At most this many same-name listings are probed for a primary listing's sector."""
 _TIMEOUT_S = 15
 _RETRIES = 2
 _UNREACHABLE = (CurlConnectionError, CurlTimeout, ConnectionError, TimeoutError)
@@ -127,6 +133,32 @@ def symbol_mic(symbol: str) -> str:
         return SUFFIX_MIC[f".{suffix}"]
     except KeyError:
         raise ValueError(f"unknown Yahoo exchange suffix .{suffix} in {symbol!r}") from None
+
+
+def _known_suffix(symbol: str) -> bool:
+    """True when `symbol_mic` can place the symbol's exchange."""
+    try:
+        symbol_mic(symbol)
+    except ValueError:
+        return False
+    return True
+
+
+def _probe_info(candidate: str) -> dict[str, Any] | None:
+    """`.info` of a primary-listing candidate; None when Yahoo has a per-symbol verdict against it.
+
+    A 404 (whatever the timezone cache says), `YFTzMissingError`, empty info or info without a
+    currency means this candidate is unusable, not that the listing being fetched failed. Any other
+    failure (rate limit, auth, unreachable, unclassified) is re-raised for the shared classifier.
+    """
+    try:
+        info = dict(yf.Ticker(candidate).info)
+    except Exception as exc:
+        item = WorkItem(dataset=PROFILE.name, entity=candidate, interval=None)
+        if _classify(item, exc, known_tz=False).kind == "empty":
+            return None
+        raise
+    return info if info.get("currency") is not None else None
 
 
 def fx_symbol(currency: str) -> str:
@@ -248,9 +280,36 @@ class YFinanceProvider:
             to_major(str(currency))  # ValueError for an unrecognised code, classified below
             isin = ticker.isin
             payload = payload_from_ticker(symbol, dict(info), isin)
+            if needs_primary_listing(payload.info):
+                payload.primary = self._primary_listing(symbol, payload.info)
         except Exception as exc:  # noqa: BLE001 - classified below
             return _classify(item, exc, known_tz=_known_timezone(symbol) is not None)
         return FetchOutcome(item=item, kind="ok", payload=payload)
+
+    def _primary_listing(self, symbol: str, info: dict[str, Any]) -> YFPrimaryListing | None:
+        """The primary listing's sector and industry for a sector-less secondary line, else None.
+
+        One Yahoo search by `longName`, then `.info` of up to `_PRIMARY_PROBES` equities with the
+        same long name on a known exchange (`choose_primary` confirms by website and requires
+        agreement). An empty search is a Yahoo glitch (a real name finds at least its primary
+        line), so it raises and the fetch is a retryable error. A candidate whose own `.info`
+        fails with a per-symbol verdict (unknown symbol, 404, no currency) is skipped; a rate
+        limit, auth or connection failure propagates, so a failed lookup is never stored as "no
+        primary" (finance.md, "Sector-less profiles"). Note that the search does not return the
+        listing's own `0XXX.L` symbol, so its absence is not a signal.
+        """
+        quotes = yf.Search(
+            str(info["longName"]), max_results=10, news_count=0, enable_fuzzy_query=False
+        ).quotes
+        if not quotes:
+            raise RuntimeError(f"empty Yahoo search for {info['longName']!r}")
+        probed: list[tuple[str, dict[str, Any]]] = []
+        for candidate in primary_candidates(info, quotes, symbol):
+            if _known_suffix(candidate) and (candidate_info := _probe_info(candidate)) is not None:
+                probed.append((candidate, candidate_info))
+            if len(probed) == _PRIMARY_PROBES:
+                break
+        return choose_primary(info, probed)
 
     def _fetch_fundamentals(self, item: WorkItem) -> FetchOutcome:
         """Yearly income statement, balance sheet and cash flow plus `.info` for one symbol.

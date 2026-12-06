@@ -16,7 +16,7 @@ from alpha_nodes.geography import countries
 from alpha_nodes.sectors import INDUSTRY_BANKS, INDUSTRY_INSURANCE, INDUSTRY_INVESTMENT_FUNDS
 from alpha_nodes.units import to_major
 
-PROFILE_NORMALISER_VERSION = "5"
+PROFILE_NORMALISER_VERSION = "7"
 """Bump when `normalise_profile` changes behaviour.
 
 Nothing renormalises stored profiles automatically: the store stamps `normaliser_version` on write
@@ -32,6 +32,12 @@ profiles need `renormalise`.
 profiles need `renormalise`.
 5: `industry` is a canonical `FINANCIAL_INDUSTRIES` name for banks, insurers and closed-end funds
 (`canonical_industry`); stored v4 profiles need `renormalise`.
+6: funds Yahoo does not label are classified `Investment Funds` (`classify_industry`: quoteType ETF or
+MUTUALFUND, else a profile-less payload with a fund-like name); stored v5 profiles need `renormalise`.
+7: a secondary listing with no sector or industry takes them from `YFProfilePayload.primary` (the
+primary listing found at fetch time, recorded in `repairs` as `sector_from_primary:<symbol>`). The
+lookup is a fetch step, so `renormalise` only applies it to payloads fetched after v7; older ones
+carry no `primary` and need a re-fetch.
 """
 
 YAHOO_SECTORS: dict[str, str] = {
@@ -65,6 +71,124 @@ def canonical_industry(raw: str | None) -> str | None:
     return next((v for k, v in _YAHOO_INDUSTRY_PREFIXES.items() if raw.startswith(k)), raw)
 
 
+_FUND_QUOTE_TYPES = frozenset({"ETF", "MUTUALFUND"})
+"""Yahoo `quoteType` values that are funds: the typed signal, used before any name pattern."""
+
+_FUND_NAME = re.compile(r"\b(ord|trust|invmt|investments?|fund)\b|(?<!\w)inv\.", re.IGNORECASE)
+"""Fund words in a UK trust's name ("Monks Ord", "HgCapital Trust Ord", "... Inv. Company")."""
+
+_PROFILE_BLOCK_KEYS = ("sector", "industry", "longBusinessSummary", "country")
+"""Fields Yahoo fills for operating companies. UK investment trusts come back as `quoteType` EQUITY
+with none of them."""
+
+
+def looks_like_fund_name(name: str | None) -> bool:
+    """True when a name has a fund word (Ord, Trust, Invmt, Investment, Inv., Fund): the last resort."""
+    return name is not None and _FUND_NAME.search(name) is not None
+
+
+def classify_industry(info: dict[str, Any], name: str | None) -> str | None:
+    """The canonical industry for a profile: Yahoo's label mapped, else a fund classification.
+
+    Yahoo labels UK investment trusts with no sector and no industry, so for those there is no
+    typed field. In order: Yahoo's own industry label (`canonical_industry`, which maps
+    `Closed-End Fund - *`) always wins; then `quoteType` ETF or MUTUALFUND; then, as a documented
+    last resort, an EQUITY payload with none of `_PROFILE_BLOCK_KEYS` whose `name` has a fund word.
+    The name alone is never enough: a payload with a profile block is an operating company. The
+    sector stays null for funds (no canonical sector fits; finance.md, Sector taxonomy).
+    """
+    if (raw := _text(info, "industry")) is not None:
+        return canonical_industry(raw)
+    if info.get("quoteType") in _FUND_QUOTE_TYPES:
+        return INDUSTRY_INVESTMENT_FUNDS
+    if not any(_text(info, k) for k in _PROFILE_BLOCK_KEYS) and looks_like_fund_name(name):
+        return INDUSTRY_INVESTMENT_FUNDS
+    return None
+
+
+class YFPrimaryListing(BaseModel):
+    """The primary listing's Yahoo sector and industry, captured at fetch time (finance.md,
+    "Sector-less profiles").
+
+    Yahoo gives secondary lines (London international order book lines such as `0QYP.L`, foreign
+    lines such as `LIN.DE`) no sector or industry; the company's primary listing has them. The
+    values are Yahoo's labels, mapped like the listing's own in `normalise_profile`.
+    """
+
+    symbol: str  # the primary listing's Yahoo symbol: the provenance of the borrowed fields
+    sector: str | None
+    industry: str | None
+
+
+def needs_primary_listing(info: dict[str, Any]) -> bool:
+    """True for an equity with a name but no sector, no industry and no fund classification.
+
+    Only these are worth a primary-listing lookup at fetch time (finance.md, "Sector-less profiles").
+    """
+    name = _text(info, "longName")
+    return (
+        name is not None
+        and info.get("quoteType", "EQUITY") == "EQUITY"
+        and _text(info, "sector") is None
+        and classify_industry(info, name) is None
+    )
+
+
+def _company_key(name: str | None) -> str:
+    """A name reduced to lower-case letters and digits, so "Linde plc" equals "Linde PLC"."""
+    return re.sub(r"[^a-z0-9]", "", (name or "").casefold())
+
+
+def _host(url: str | None) -> str | None:
+    """A website's host without `www.`, for comparing two listings' sites."""
+    if not url:
+        return None
+    host = re.sub(r"^[a-z]+://", "", url.strip().casefold()).split("/")[0]
+    return host.removeprefix("www.") or None
+
+
+def primary_candidates(
+    info: dict[str, Any], quotes: list[dict[str, Any]], own_symbol: str
+) -> list[str]:
+    """Symbols from a Yahoo search whose equity has exactly this company's long name, in rank order.
+
+    The listing's own symbol is excluded. The name match is the first of two confirmations;
+    `choose_primary` then compares websites.
+    """
+    key = _company_key(_text(info, "longName"))
+    return [
+        q["symbol"]
+        for q in quotes
+        if key
+        and q.get("quoteType") == "EQUITY"
+        and q.get("symbol") not in (None, own_symbol)
+        and _company_key(q.get("longname")) == key
+    ]
+
+
+def choose_primary(
+    info: dict[str, Any], probed: list[tuple[str, dict[str, Any]]]
+) -> YFPrimaryListing | None:
+    """The primary listing among probed candidates' `.info`, or None when none is safe.
+
+    A candidate counts when it has a sector and, if both sites are known, the same website host.
+    All counting candidates must agree on sector and industry: a disagreement (two different
+    companies sharing a name) is ambiguous and yields None. The first counting candidate in
+    search rank order names the primary symbol.
+    """
+    host = _host(_text(info, "website"))
+    counted = [
+        (symbol, c)
+        for symbol, c in probed
+        if _text(c, "sector") is not None
+        and (host is None or (cand := _host(_text(c, "website"))) is None or cand == host)
+    ]
+    if not counted or len({(_text(c, "sector"), _text(c, "industry")) for _, c in counted}) != 1:
+        return None
+    symbol, c = counted[0]
+    return YFPrimaryListing(symbol=symbol, sector=_text(c, "sector"), industry=_text(c, "industry"))
+
+
 _YAHOO_COUNTRY_ALIASES: dict[str, str] = {
     "United Kingdom": "GB", "United States": "US", "Czech Republic": "CZ",
     "Hong Kong": "HK", "Macau": "MO", "South Korea": "KR", "North Korea": "KP",
@@ -96,6 +220,7 @@ class YFProfilePayload(BaseModel):
     symbol: str
     info: dict[str, Any]  # Ticker.info
     isin: str | None  # Ticker.isin; None when Yahoo returns "-" or nothing
+    primary: YFPrimaryListing | None = None  # set at fetch time for a sector-less secondary line
 
 
 def payload_from_ticker(symbol: str, info: dict[str, Any], isin: object) -> YFProfilePayload:
@@ -154,8 +279,9 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
     currency raises ValueError: there is no honest placeholder. Yahoo's sector is mapped to the
     canonical `SECTORS`; a name not in `YAHOO_SECTORS` becomes null and the row `suspect`
     (`unmapped_sector:<raw>`); country is mapped to ISO alpha-2 through `YAHOO_COUNTRIES` the same
-    way (`unmapped_country:<raw>`). `known_at` is NaT, so the
-    store stamps first sight.
+    way (`unmapped_country:<raw>`). The industry comes from `classify_industry` (funds included). A listing with
+    neither sector nor industry takes both from `payload.primary` when set (`YFPrimaryListing`),
+    recording `sector_from_primary:<symbol>` in `repairs`. `known_at` is NaT, so the store stamps first sight.
     """
     info = payload.info
     currency = info.get("currency")
@@ -165,7 +291,16 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
     reporting: str | None = None
     reasons: list[str] = []
     sector: str | None = None
-    if (raw_sector := _text(info, "sector")) is not None:
+    repairs: list[str] = ["minor_unit"] if divisor != 1 else []
+    industry = classify_industry(info, _text(info, "longName") or _text(info, "shortName"))
+    raw_sector = _text(info, "sector")
+    if (primary := payload.primary) is not None and industry is None and raw_sector is None:
+        # a secondary line with neither: borrow the primary listing's (never overwrite its own)
+        raw_sector = primary.sector
+        industry = canonical_industry(primary.industry)
+        if raw_sector is not None or industry is not None:
+            repairs.append(f"sector_from_primary:{primary.symbol}")
+    if raw_sector is not None:
         sector = YAHOO_SECTORS.get(raw_sector)
         if sector is None:
             reasons.append(f"unmapped_sector:{raw_sector}")
@@ -199,11 +334,11 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
             "trading_currency": [trading],
             "reporting_currency": [reporting],
             "sector": [sector],
-            "industry": [canonical_industry(_text(info, "industry"))],
+            "industry": [industry],
             "shares_outstanding": pd.array([shares], dtype="float64"),
             "listing_date": pd.to_datetime([_listing_date(info)]).astype("datetime64[ns]"),
             "business_summary": [_text(info, "longBusinessSummary")],
-            "repairs": [["minor_unit"] if divisor != 1 else []],
+            "repairs": [repairs],
             "quality": [quality],
             "quality_reasons": [(["no_name"] if rejected else []) + reasons],
             "known_at": pd.to_datetime([None], utc=True).astype("datetime64[ns, UTC]"),

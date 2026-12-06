@@ -192,3 +192,19 @@ fixtures for the ETF VUSD.L or ALCLS.PA (not part of this task).
 
 Exit 0, all 11 symbols ok. New invariants (fundamentals, for the nine symbols with fixtures): capex >= 0 after
 mapping, >= 3 annual periods, `financialCurrency` present, no rejected rows. News must fetch and normalise.
+
+## Sector-less profile fixtures (TASK-109)
+
+`profile_{MNKS.L,HGT.L,AAS.L,0QYP.L,LIN.DE}.json` are not from the recording script: they are real
+`YFProfilePayload`s copied unedited from the stored raw responses (fetched 2026-12-05, yfinance 1.8.0).
+Two UK investment trusts (no profile block), one trust with no fund word in its name (a documented gap),
+a London line of a US company (profile block, no sector) and a profile-less operating company.
+
+## Primary-listing lookup fixtures (TASK-109, round 2)
+
+Recorded live once on **2026-12-06** (yfinance 1.8.0) by running `YFinanceProvider._primary_listing` for
+`0QYP.L` and `LIN.DE` with recording wrappers around `yf.Search` and `yf.Ticker` (not the script above):
+`search_Microsoft_Corporation.json` and `search_Linde_plc.json` hold the `Search(...).quotes` list, and
+`profile_{MSFT,MSF.DE,LIN}.json` the `.info` of the same-name candidates the adapter probed (MSFT.TO,
+MSFT.NE and the other candidates have exchange suffixes `symbol_mic` does not know, so are skipped).
+Tests derive variants (a changed sector or website) from copies in memory.
