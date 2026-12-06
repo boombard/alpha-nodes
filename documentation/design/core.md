@@ -774,6 +774,9 @@ identity, never by code. The core provides the mechanics. Domains define dataset
   and relabels are both kept. Facts live in one DuckDB table per dataset, built from
   `Dataset.frame_schema` with typed columns (never JSON rows); bookkeeping columns (`fetch_id`, `first_seen_at`,
   `normaliser_version`, `version_seq`) don't count as a change. The latest version of a key is the one with the greatest `version_seq`, drawn from a store-wide sequence. Each `renormalise` run is logged; it keeps, per key, the row from the newest raw response, so restated keys add nothing when the normaliser is unchanged. `query` serves the first provider in the chain that holds any fact for the request, then applies `as_of` and quality filters (never falling through to a fallback because of them).
+- **Facts tables gain columns, never lose them.** Opening a store adds any schema column a dataset's
+  existing facts table lacks (`ALTER TABLE ... ADD COLUMN`, plain SQL; NULL on old rows until
+  `renormalise` rewrites them). Columns are never dropped or retyped.
 - **Coverage = interval sets** per (entity, dataset, provider, params). It records the
   *requested* ranges that were successfully fetched, not the returned dates, so
   weekends/holidays are not "gaps". Gap-fill fetches only the missing intervals, including

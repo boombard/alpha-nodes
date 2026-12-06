@@ -27,7 +27,8 @@ from alpha_nodes.providers.yfinance.provider import YFinanceProvider, symbol_mic
 from alpha_nodes.sectors import INDUSTRY_INVESTMENT_FUNDS, SECTORS
 from curl_cffi.requests.exceptions import ConnectionError as CurlConnectionError
 from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError
-from lensgraph.sources import FakeClock, NormalisedMeta, RawResponse, WorkItem
+from lensgraph.sources import DuckDBSourceStore, FakeClock, NormalisedMeta, RawResponse, WorkItem
+from lensgraph.store.memory import InMemoryBlobStore
 from yfinance.exceptions import YFRateLimitError, YFTzMissingError
 
 from .conftest import YF_FIXTURES
@@ -557,6 +558,53 @@ def test_iob_line_gets_primary_listing_sector_with_provenance(
     assert "sector_from_primary:MSFT" in row["repairs"]
     assert row["quality"] == "ok"
     ProfileSchema.validate(norm(payload))
+
+
+def test_secondary_lines_record_their_primary_listing(
+    provider: YFinanceProvider, info_stub: InfoStub, search_stub: SearchStub
+) -> None:
+    _serve_microsoft(search_stub, info_stub)
+    row = norm(_fetched(provider, "0QYP.L")).iloc[0]
+    assert row["primary_listing"] == "MSFT"
+    search_stub.quotes = recorded_quotes("Linde_plc")
+    info_stub.answers["LIN.DE"] = load("LIN.DE")
+    info_stub.answers["LIN"] = load("LIN")
+    assert norm(_fetched(provider, "LIN.DE")).iloc[0]["primary_listing"] == "LIN"
+
+
+def test_listing_without_a_primary_has_null_primary_listing() -> None:
+    assert norm(load("0QYP.L")).iloc[0]["primary_listing"] is None
+
+
+def test_primary_listing_equal_to_own_symbol_is_null() -> None:
+    payload = load("0QYP.L")
+    payload.primary = YFPrimaryListing(symbol="0QYP.L", sector="Technology", industry="Software - Infrastructure")
+    assert norm(payload).iloc[0]["primary_listing"] is None
+
+
+async def test_store_from_before_primary_listing_upgrades_on_reopen_and_renormalise(
+    provider: YFinanceProvider, info_stub: InfoStub, search_stub: SearchStub, tmp_path: Path
+) -> None:
+    """An old facts_profile (no `primary_listing`) gains the column on reopen; renormalise fills it."""
+    _serve_microsoft(search_stub, info_stub)
+    path, blobs = tmp_path / "store.duckdb", InMemoryBlobStore()
+
+    def open_store() -> DuckDBSourceStore:
+        return DuckDBSourceStore(
+            path, blobs, {"profile": PROFILE}, {"profile": [provider]}, clock=FakeClock(NOW)
+        )
+
+    store = open_store()
+    await store.ensure("profile", ["0QYP.L"])
+    store._con.execute("ALTER TABLE facts_profile DROP COLUMN primary_listing")  # a pre-v8 table
+    store.close()
+    store = open_store()
+    try:
+        assert store._con.execute("SELECT primary_listing FROM facts_profile").fetchall() == [(None,)]
+        assert store.renormalise("profile", "yfinance") == 1
+        assert store.query("profile", "0QYP.L").frame.iloc[-1]["primary_listing"] == "MSFT"
+    finally:
+        store.close()
 
 
 def test_renormalise_from_stored_payload_keeps_the_primary(provider: YFinanceProvider) -> None:

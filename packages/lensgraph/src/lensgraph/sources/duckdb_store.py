@@ -268,6 +268,26 @@ class DuckDBSourceStore(SourceStore):
                 repairs VARCHAR[], quality VARCHAR, quality_reasons VARCHAR[],
                 version_seq BIGINT DEFAULT nextval('fact_version_seq'))"""
         )
+        self._add_missing_columns(dataset)
+
+    def _add_missing_columns(self, dataset: str) -> None:
+        """Add schema columns an older facts table lacks (additive only; documentation/design/core.md).
+
+        Existing rows read NULL in an added column until `renormalise` rewrites them. Columns are
+        never dropped or retyped. Plain SQL (`information_schema`, `ALTER TABLE ... ADD COLUMN`).
+        """
+        table = f"facts_{dataset}"
+        present = {
+            r[0]
+            for r in self._con.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = ?"
+                " AND table_schema = current_schema AND table_catalog = current_catalog",  # no parens: runs on Postgres too
+                [table],
+            ).fetchall()
+        }
+        for column, type_ in self._columns[dataset].items():
+            if column not in present:
+                self._con.execute(f"ALTER TABLE {self._facts(dataset)} ADD COLUMN {_q(column)} {type_}")
 
     def _dataset(self, name: str) -> Dataset:
         try:

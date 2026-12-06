@@ -118,7 +118,7 @@ def test_dedupe_leaves_unnamed_listings_alone() -> None:
 _PROFILE_BASE: dict[str, Any] = {
     "isin": None, "exchange": "XLON", "country": "GB", "trading_currency": "GBP",
     "reporting_currency": "GBP", "sector": "Energy", "industry": None, "shares_outstanding": 1e6,
-    "listing_date": pd.NaT, "business_summary": None,
+    "listing_date": pd.NaT, "business_summary": None, "primary_listing": None,
 }  # fmt: skip
 
 
@@ -281,6 +281,34 @@ async def test_duplicates_become_exclusions(feed_store) -> None:
     snap = await _run(store, countries=["GB", "DE"])
     assert [m.id for m in snap.members] == ["ABC.L"]
     assert [(e.id, e.reason) for e in snap.excluded] == [("ABC.DE", "duplicate_of ABC.L")]
+
+
+@pytest.mark.parametrize("main_in_screen", [False, True])
+async def test_secondary_line_is_excluded_with_its_main_listing(feed_store, main_in_screen) -> None:
+    store, feed = feed_store
+    feed.listings["GB"] = [_quote("0QYP.L", name="Microsoft Corp")]
+    feed.profiles["0QYP.L"] = {"primary_listing": "MSFT"}
+    if main_in_screen:
+        feed.listings["GB"].append(_quote("MSFT", name="Microsoft Corporation"))
+        feed.profiles["MSFT"] = {}
+    snap = await _run(store)
+    assert [m.id for m in snap.members] == (["MSFT"] if main_in_screen else [])
+    assert [(e.id, e.reason) for e in snap.excluded] == [("0QYP.L", "secondary_of MSFT")]
+
+
+async def test_secondary_check_comes_before_the_sector_checks(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["GB"] = [_quote("LIN.L")]
+    feed.profiles["LIN.L"] = {"primary_listing": "LIN", "sector": None}
+    snap = await _run(store, exclude_sectors=["Energy"])
+    assert [(e.id, e.reason) for e in snap.excluded] == [("LIN.L", "secondary_of LIN")]
+
+
+async def test_own_symbol_as_primary_listing_is_not_secondary(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["GB"] = [_quote("BP.L", name="BP plc")]
+    feed.profiles["BP.L"] = {"primary_listing": "BP.L"}
+    assert [m.id for m in (await _run(store)).members] == ["BP.L"]
 
 
 async def test_profiles_only_fetched_after_usd_filters(feed_store) -> None:

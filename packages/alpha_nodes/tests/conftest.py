@@ -55,6 +55,7 @@ def profile_frame() -> pd.DataFrame:
             "reporting_currency": [None],
             "sector": [None],
             "industry": [None],
+            "primary_listing": [None],
             "shares_outstanding": pd.array([None], dtype="float64"),
             "listing_date": pd.to_datetime([None]),
             "business_summary": [None],

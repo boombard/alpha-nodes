@@ -16,7 +16,7 @@ from alpha_nodes.geography import countries
 from alpha_nodes.sectors import INDUSTRY_BANKS, INDUSTRY_INSURANCE, INDUSTRY_INVESTMENT_FUNDS
 from alpha_nodes.units import to_major
 
-PROFILE_NORMALISER_VERSION = "7"
+PROFILE_NORMALISER_VERSION = "8"
 """Bump when `normalise_profile` changes behaviour.
 
 Nothing renormalises stored profiles automatically: the store stamps `normaliser_version` on write
@@ -38,6 +38,9 @@ MUTUALFUND, else a profile-less payload with a fund-like name); stored v5 profil
 primary listing found at fetch time, recorded in `repairs` as `sector_from_primary:<symbol>`). The
 lookup is a fetch step, so `renormalise` only applies it to payloads fetched after v7; older ones
 carry no `primary` and need a re-fetch.
+8: `primary_listing` is the symbol of `YFProfilePayload.primary` when set and different from the
+payload's own symbol, else null. Reopening a store file created before v8 adds the missing
+`primary_listing` column to `facts_profile` (NULL on old rows); then `renormalise` fills it.
 """
 
 YAHOO_SECTORS: dict[str, str] = {
@@ -281,7 +284,8 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
     (`unmapped_sector:<raw>`); country is mapped to ISO alpha-2 through `YAHOO_COUNTRIES` the same
     way (`unmapped_country:<raw>`). The industry comes from `classify_industry` (funds included). A listing with
     neither sector nor industry takes both from `payload.primary` when set (`YFPrimaryListing`),
-    recording `sector_from_primary:<symbol>` in `repairs`. `known_at` is NaT, so the store stamps first sight.
+    recording `sector_from_primary:<symbol>` in `repairs`. `primary_listing` is that primary's symbol
+    (null when there is none or it is the listing itself). `known_at` is NaT, so the store stamps first sight.
     """
     info = payload.info
     currency = info.get("currency")
@@ -335,6 +339,11 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
             "reporting_currency": [reporting],
             "sector": [sector],
             "industry": [industry],
+            "primary_listing": [
+                payload.primary.symbol
+                if payload.primary is not None and payload.primary.symbol != payload.symbol
+                else None
+            ],
             "shares_outstanding": pd.array([shares], dtype="float64"),
             "listing_date": pd.to_datetime([_listing_date(info)]).astype("datetime64[ns]"),
             "business_summary": [_text(info, "longBusinessSummary")],

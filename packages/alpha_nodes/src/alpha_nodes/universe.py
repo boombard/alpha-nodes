@@ -185,7 +185,7 @@ class ListingScreen(Population):
         return [f"{country}:{mic}" for mic in mics] or [country]
 
     async def snapshot(self, services: Mapping[str, Any]) -> PopulationSnapshot:
-        """Screen, filter in USD, attach profile sector and countries, de-duplicate; sorted by symbol.
+        """Screen, filter in USD, drop secondary lines, attach profile sector and countries, de-duplicate; sorted by symbol.
 
         A selected country (or broker venue, `CC:MIC`) whose listings the provider cannot serve (an
         empty result) adds the note `listings not covered: <entity>`; a screen whose count drifted
@@ -232,6 +232,8 @@ class ListingScreen(Population):
             reason = None
             if profile is None:
                 reason = "no profile"
+            elif isinstance(profile["primary_listing"], str) and profile["primary_listing"] != item["symbol"]:
+                reason = f"secondary_of {profile['primary_listing']}"
             elif not isinstance(profile["sector"], str):
                 reason = "no sector"
             elif profile["sector"] in self.exclude_sectors:
@@ -358,7 +360,7 @@ async def _fx_rates(store: Any, currencies: set[str], today: Any) -> dict[str, f
 
 
 async def _load_profiles(store: Any, symbols: list[str]) -> dict[str, dict[str, Any]]:
-    """Profile row (name, isin, country, sector) per symbol; symbols without a usable profile are absent."""
+    """Profile row (name, isin, country, sector, primary_listing) per symbol; symbols without a usable profile are absent."""
     if not symbols:
         return {}
     try:
@@ -372,6 +374,6 @@ async def _load_profiles(store: Any, symbols: list[str]) -> dict[str, dict[str, 
             row = frame.iloc[-1]
             profiles[symbol] = {
                 k: (None if pd.isna(row[k]) else row[k])
-                for k in ("name", "isin", "country", "sector")
+                for k in ("name", "isin", "country", "sector", "primary_listing")
             }
     return profiles

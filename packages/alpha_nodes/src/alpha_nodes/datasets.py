@@ -62,6 +62,10 @@ class ProfileSchema(pa.DataFrameModel):
     reporting_currency: Series[str] = pa.Field(nullable=True)
     sector: Series[str] = pa.Field(isin=list(SECTORS), nullable=True)  # canonical, see sectors.py
     industry: Series[str] = pa.Field(nullable=True)
+    # Symbol of the company's main listing when that is a different listing (this row is a secondary
+    # line, e.g. a London line of a US company), else null. `listing_screen` leaves such lines out
+    # (documentation/design/finance.md, Universe campaign). Providers fill it from their own lookup.
+    primary_listing: Series[str] = pa.Field(nullable=True)
     shares_outstanding: Series[float] = pa.Field(gt=0, nullable=True, metadata=_unit(SHARES))
     listing_date: Series[DateTime] = pa.Field(nullable=True)
     business_summary: Series[str] = pa.Field(nullable=True)

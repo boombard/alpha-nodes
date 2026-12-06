@@ -26,7 +26,7 @@ Every downstream node relies on that schema and never on provider-specific colum
 | Dataset | Coverage axis | Notes |
 |---|---|---|
 | `prices` | trading date | daily OHLCV + dividends + split ratio, major units, **no adjusted close** (see Prices and point-in-time). ≥10y history needed for 12-1 momentum + 200-day trend + risk |
-| `profile` | none (snapshot) | name, country, exchange, currency, sector, industry, shares outstanding (**no market cap**: computed as price × shares), listing date, business summary |
+| `profile` | none (snapshot) | name, country, exchange, currency, sector, industry, primary listing (the main listing's symbol when this row is a secondary line, else null), shares outstanding (**no market cap**: computed as price × shares), listing date, business summary |
 | `fundamentals` | none (snapshot, keyed by period and filing) | annual income/balance/cash-flow line items with `period_end`, `filed_at` where available (M6: annual only; see Fundamentals below) |
 | `news` | none (snapshot, keyed by item id) | id, published_at, headline, source, url, summary. Providers may only serve recent items; stored items accumulate across fetches |
 | `filings_text` | filing date | e.g. 10-K "Business" + "Risk factors" sections (US). **Deferred** (M6 plan): US-only and fragile HTML section extraction; the profile business summary covers every country |
@@ -1155,7 +1155,19 @@ Snapshot steps:
    Sector is the canonical `SECTORS` name from the profile, known before any draw (alpha-capture's
    sector filter was a no-op because enrichment happened later). `exclude_sectors` is validated
    against `SECTORS`.
-4. **De-duplication (home-listing rule).** Listings group by a valid ISIN from `profile` where
+4. **Secondary lines.** A profile whose `primary_listing` names a different symbol is a secondary line
+   of a company whose main listing is elsewhere (`0QYP.L`, main listing `MSFT`; `LIN.DE`, main
+   listing `LIN`). It is excluded as `secondary_of <SYMBOL>`, checked before the sector checks, whether
+   or not the main listing is in the screen: if it is, it represents the company; if not, the company
+   is out of scope. There is no switch. The yfinance adapter fills `primary_listing` from the
+   primary-listing lookup (Sector-less profiles, normaliser v8). A later task may keep a secondary line
+   when its main listing cannot be bought (parked follow-up).
+   **Upgrading a store:** reopening a store file created before normaliser v8 adds the missing
+   `primary_listing` column to `facts_profile` (NULL on old rows, see core.md, Source store); then
+   `renormalise("profile", "yfinance")` fills it from the stored payloads (payloads fetched before
+   v7 carry no primary and need a re-fetch).
+5. **De-duplication (home-listing rule).** Runs on the survivors, for dual listings with no resolved
+   primary (Shell, Unilever). Listings group by a valid ISIN from `profile` where
    present, else by normalised name (casefold, punctuation removed, trailing legal suffixes plc, ag,
    sa, se, nv, ab, asa, spa, oyj, as removed). In a group of 2+, the listing whose exchange country
    (`mic_country`, MIC -> ISO alpha-2) equals the company country (`profile.country`) is kept; with none or several
@@ -1164,7 +1176,7 @@ Snapshot steps:
 
 Members are `CandidateRef(id=symbol, attrs={sector, listing_country, company_country, un_region, un_subregion, exchange, mcap_usd, adv_usd, name})`,
 sorted by id. Every listing left out is an `Exclusion` with one counted reason: `no market cap`,
-`below min_mcap_usd`, `below min_adv_usd`, `no fx rate for <ccy>`, `no profile`, `no sector`,
+`below min_mcap_usd`, `below min_adv_usd`, `no fx rate for <ccy>`, `no profile`, `secondary_of <symbol>`, `no sector`,
 `duplicate_of <symbol>`, `excluded sector`, `listing country <CC> not selected`. `company_country` (from the profile) may be null. A provider `GlobalFailure` propagates; delisted-symbol
 detection is out of scope (parked for M9).
 

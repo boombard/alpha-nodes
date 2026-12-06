@@ -706,3 +706,56 @@ def test_history_limit_unknown_when_any_chain_member_undeclared(make_store: Make
 def test_history_limit_unknown_dataset_is_a_clear_error(make_store: MakeStore) -> None:
     with pytest.raises(ValueError, match="nope"):
         make_store().history_limit("nope")
+
+
+async def test_reopen_adds_a_schema_column_the_old_table_lacks(
+    make_store: MakeStore, tmp_path: Path
+) -> None:
+    path = tmp_path / "s.duckdb"
+    first = make_store(path=path)
+    await first.get("strain_info", "S1")
+    first._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")  # the table as an older schema made it
+    first.close()
+    reopened = make_store(path=path)
+    columns = [r[0] for r in reopened._con.execute("DESCRIBE facts_strain_info").fetchall()]
+    assert "lab" in columns
+    assert reopened._con.execute("SELECT lab FROM facts_strain_info").fetchall() == [(None,)]
+
+
+async def test_renormalise_fills_a_column_added_on_reopen(
+    make_store: MakeStore, tmp_path: Path, clock: FakeClock
+) -> None:
+    path = tmp_path / "s.duckdb"
+    first = make_store(path=path)
+    await first.get("strain_info", "S1")
+    row = first._con.execute("SELECT lab FROM facts_strain_info").fetchone()
+    assert row is not None
+    expected = row[0]
+    first._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")
+    first.close()
+    clock.advance(86400)
+    reopened = make_store(path=path)
+    assert reopened._con.execute("SELECT lab FROM facts_strain_info").fetchone() == (None,)
+    assert reopened.renormalise("strain_info", "fake") == 1
+    latest = reopened._con.execute(
+        "SELECT lab FROM facts_strain_info ORDER BY version_seq DESC LIMIT 1"
+    ).fetchone()
+    assert latest == (expected,)
+
+
+async def test_added_column_check_ignores_a_same_named_table_in_another_schema(
+    make_store: MakeStore, tmp_path: Path
+) -> None:
+    path = tmp_path / "s.duckdb"
+    first = make_store(path=path)
+    await first.get("strain_info", "S1")
+    first._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")  # pyright: ignore[reportPrivateUsage]
+    first._con.execute("CREATE SCHEMA other")  # pyright: ignore[reportPrivateUsage]
+    first._con.execute("CREATE TABLE other.facts_strain_info (lab VARCHAR)")  # pyright: ignore[reportPrivateUsage]
+    first.close()
+    reopened = make_store(path=path)
+    own = reopened._con.execute(  # pyright: ignore[reportPrivateUsage]
+        "SELECT column_name FROM information_schema.columns"
+        " WHERE table_name = 'facts_strain_info' AND table_schema = 'main'"
+    ).fetchall()
+    assert ("lab",) in own
