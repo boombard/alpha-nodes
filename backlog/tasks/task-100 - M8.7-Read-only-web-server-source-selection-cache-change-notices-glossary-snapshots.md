@@ -3,10 +3,10 @@ id: TASK-100
 title: >-
   M8.7 Read-only web server: source selection, cache, change notices, glossary
   snapshots
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:18Z'
-updated_date: '2026-12-06T13:22:16Z'
+updated_date: '2026-12-06T13:24:37Z'
 labels:
   - finance
 milestone: m-8
@@ -123,3 +123,27 @@ round 1 sent: 4 findings (head d05a78a)
 
 round 2 sent: 2 findings (head 3c59417)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-100 review summary (M8.7 Read-only web server)
+
+Worker: built the FastAPI read-only server under alpha_nodes/web/server (access, generic routes, SSE change notices, glossary snapshots, app) plus the finance routes. It reads from the DuckDB index, or from the event logs when the index is locked. Finished views are cached, stalled campaigns are flagged, and the response is 503 when nothing can be served. All 6 ACs are covered by tests. Commits: d05a78a (implementation), 3c59417 (round 1 fixes) and f433bed (round 2 test fixes). Head f433bed.
+
+Rounds: 3.
+- Round 1, 4 findings, all fixed: Literal typing on event_stream and _note. Path traversal on the events routes: an id of ".." reached <store>/events.jsonl. Now a shared public check_id guards both events routes and the glossary sidecar paths. The conftest finance builder ignored its observer argument; fixed in conftest and tests/m7_replay.py (allowed outside Files), and the copied setup was removed.
+- Round 2, 2 findings, both fixed: the traversal test hung instead of failing when the guard was removed, and now fails in under 1s. Unit tests were added for check_id and the glossary snapshot paths.
+- Round 3: no findings. The reviewer verified that the test fails fast with the guard removed, and that the worktree is clean.
+
+Verdict: approved by review. Worker checks: pytest all passed (1964+), ruff and pyright clean.
+
+Open points for the human:
+- StoreAccess.campaign and StoreAccess.run are context managers, because index readers are only valid while the index is open. TASK-101 callers must use 'with'.
+- SSE sends a notice when a client connects. seq = total events across the watched logs, minus one. A campaign or run with no log gets 404 on its events route.
+- Glossary terms come from the campaign or run snapshot, else from the current glossary, which is loaded once at server start (so glossary edits need a restart).
+- When the store is busy, a cached view is served if one was seen before; otherwise 503.
+- Adds dependencies: fastapi and uvicorn to alpha_nodes, and httpx to the root dev group. The root uv.lock changed (uv workspace).
+- The CLI 'serve' command and writing sidecars at campaign start are left to TASK-101.
+- No browser check against the TASK-103 UI yet. Do one after both land.
+<!-- SECTION:FINAL_SUMMARY:END -->
