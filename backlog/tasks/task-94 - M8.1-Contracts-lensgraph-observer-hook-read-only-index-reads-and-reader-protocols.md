@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:09Z'
-updated_date: '2026-12-06T08:21:23Z'
+updated_date: '2026-12-06T08:27:51Z'
 labels:
   - core
   - contracts
@@ -136,4 +136,6 @@ Out of scope: event models, sinks or files (TASK-96); any view code; removing `l
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_eec3b791da06, worktree task-94
+
+round 1 sent: 3 findings (head a6ce3c2)
 <!-- SECTION:NOTES:END -->
