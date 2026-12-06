@@ -4,7 +4,7 @@ title: 'M8.3 Events log: JSONL sink observer and log-backed run and campaign rea
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:12Z'
-updated_date: '2026-12-06T09:01:22Z'
+updated_date: '2026-12-06T09:05:42Z'
 labels:
   - finance
 milestone: m-8
@@ -96,4 +96,6 @@ Out of scope: choosing between index and log (TASK-100), SSE (TASK-100), the CLI
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_f344c72723a6, worktree task-96
+
+round 1 sent: 1 findings
 <!-- SECTION:NOTES:END -->
