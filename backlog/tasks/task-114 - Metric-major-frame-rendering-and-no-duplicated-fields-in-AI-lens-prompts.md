@@ -1,10 +1,10 @@
 ---
 id: TASK-114
 title: Metric-major frame rendering and no duplicated fields in AI lens prompts
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T23:51:09Z'
-updated_date: '2026-12-06T00:34:59Z'
+updated_date: '2026-12-06T00:36:35Z'
 labels:
   - core
 dependencies:
@@ -74,3 +74,12 @@ round 1 sent: 2 findings (head bac5350). AC4 before/after (offline char estimate
 
 round 2 sent: 1 finding (core.md rendering rule; head df38751)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker: indexed frames (frame model declares an index via Config.metadata, e.g. FundamentalsSchema index=period_end) render metric-major: one row per field, one column per index value, — for gaps, shared unit in a unit cell, constant non-unit columns hoisted into a note (only with 2+ rows). Non-indexed or duplicate-index frames stay CSV. Model node blocks no longer repeat fields that have their own citable block. Cites stay whole columns. core.md Rendering paragraph added. pytest 1739 passed, ruff and pyright clean. Head 497ccd8.
+Rounds: 3. Round 1: hoist dropped unit formatting and the missing marker, and a single-row frame emptied the table; fragile e2e marker. Round 2: core.md out of date with the new hoist rule. Round 3: clean.
+Verdict: accepted.
+Open points: AC4 before/after is an offline character estimate on the stored AAPL quality_value prompt (8116 -> about 7269 chars, about 10% fewer), not a live token count; it is recorded in the task notes. Files touched outside the list, all forced: datasets.py, units.py, lens.py, ai.py, test_m7_e2e.py, toy-run.json (regenerated, prompt hash changed). Per-row citable ids not done (follow-up if wanted).
+<!-- SECTION:FINAL_SUMMARY:END -->
