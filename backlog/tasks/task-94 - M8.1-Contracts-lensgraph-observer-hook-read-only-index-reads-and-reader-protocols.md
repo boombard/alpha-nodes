@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:09Z'
-updated_date: '2026-12-06T08:32:22Z'
+updated_date: '2026-12-06T08:35:19Z'
 labels:
   - core
   - contracts
@@ -138,6 +138,8 @@ Out of scope: event models, sinks or files (TASK-96); any view code; removing `l
 Worker: dispatch ctx_eec3b791da06, worktree task-94
 
 round 1 sent: 3 findings (head a6ce3c2)
+
+round 3 sent (human request): 1 finding, seq column replaces rowid ordering (head 20df0b7)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
