@@ -1,10 +1,10 @@
 ---
 id: TASK-110
 title: Cut AI lens retries on unknown citation ids
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T23:03:43Z'
-updated_date: '2026-12-05T23:58:15Z'
+updated_date: '2026-12-06T00:02:02Z'
 labels:
   - core
 dependencies: []
@@ -64,3 +64,39 @@ Worker: dispatch ctx_6528ccbabdd6, worktree task-110
 
 round 1 sent: 2 findings (head adcec1d)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-110 review summary
+
+Worker: classified the unknown-citation rejections stored in the M7 pilot blobs. Counts are per blob, so duplicates inflate them:
+- annual_fundamentals column suffixes: 62
+- fundamental_trend.field_periods (a dict field): 22
+- profile.business_summary: 12
+- valuation_change.field_periods: 4
+- bracket or invented ids: 0
+
+Fix in lensgraph, which stays generic:
+- Frame columns are citable as <frame>.<column>, and the frame block header lists them.
+- Mapping-typed model fields are citable.
+- In lineage, a column cite resolves to kind "frame" with the single-column frame, so the UI is unchanged.
+- The CITE_RULE text is extended.
+- core.md Citations is updated, and toy-run.json is regenerated (token count only).
+
+Commits: adcec1d fix(lensgraph): fewer unknown-citation retries; a93e142 round 1 fixes.
+Checks: pytest 1718 passed, ruff clean, pyright 0 errors.
+
+Rounds: 2. Round 1 had 2 findings, both fixed:
+1. The retry hint for a wrong column said "no suffix". It now names the valid columns and fields.
+2. Lineage maps str(label) back to the original column label for non-string column labels. This change is defensive: the blob store already turns labels into strings, so its test also passes without it.
+
+Verdict: ready for human review.
+
+Accepted rulings:
+- lineage.py and test_lineage.py were edited with coordinator approval.
+- The CITE_RULE change changes the AI prompt hashes, so cached verdicts miss once.
+- AC #3 is checked at guard-rail level, not by a FunctionModel replay.
+
+Open points: no live-model run confirms the retry drop; the next M7 run will show it. The branch is 9 commits behind main; converge rebases it.
+<!-- SECTION:FINAL_SUMMARY:END -->
