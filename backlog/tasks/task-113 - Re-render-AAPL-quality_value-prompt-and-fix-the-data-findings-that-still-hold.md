@@ -1,10 +1,10 @@
 ---
 id: TASK-113
 title: Re-render AAPL quality_value prompt and fix the data findings that still hold
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T23:50:49Z'
-updated_date: '2026-12-06T00:07:51Z'
+updated_date: '2026-12-06T00:14:31Z'
 labels:
   - finance
   - core
@@ -69,3 +69,23 @@ Findings from the old dump:
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_661a1f2a5618, worktree task-113
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-113 review summary
+
+Worker: re-rendered the AAPL quality_value prompt (fresh dump, 2026-12-06, dev profile, about $0.02) and triaged the four data findings.
+1. Share count: already fixed by TASK-82. share_count_cagr is -3.88%/yr. shares_diluted goes from 21bn (FY17) to 14.7bn (FY26) on one split basis. AC2 is met by the existing tests in test_statements.py and test_fundamental_calcs.py.
+2. ROIC/ROE window: resolved. total_assets, total_debt and equity are present for all 10 periods, so roic_pretax_mean of 67.9% covers 10 periods. roe_mean of 118% reflects real equity shrunk by buybacks. The field_depth tests for partial windows cover AC3.
+3. Depth note: still held, and fixed. "annual_fundamentals: 10 of 8 desired items" now reads "annual_fundamentals: 10 items" when N >= desired. The shortfall wording and the limit suffix are unchanged. The test is test_depth_note_is_plain_when_desired_depth_is_met_or_exceeded, and core.md is updated. AC4 is met.
+4. filed_at: cosmetic. FY2017 shows 2019-10-31 because filed_at is the latest filing merged into the period. Point-in-time is intact, because statements.py merges only filings with filed_at <= day. AC5 is not triggered, and nothing changed.
+
+Commits: f52d3cd, 835d599. Checks: pytest 1727 passed, ruff and pyright clean.
+Rounds: 1, with no findings. The reviewer confirmed the claims on AC2, AC3 and AC5 against the code and tests.
+Verdict: ready for human review.
+
+Accepted rulings: toy-run.json was regenerated, outside the Files list, because test_ui_fixture_up_to_date embeds the note wording. The note reads "N items" when N >= desired.
+
+Open points: should filed_at be relabelled (for example "last amended") so it no longer looks odd? The user decides; this task changes nothing there.
+<!-- SECTION:FINAL_SUMMARY:END -->
