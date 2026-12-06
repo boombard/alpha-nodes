@@ -4,7 +4,7 @@ title: M8.10 Home and Campaign pages
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:21Z'
-updated_date: '2026-12-06T10:13:24Z'
+updated_date: '2026-12-06T10:21:32Z'
 labels:
   - finance
 milestone: m-8
@@ -91,4 +91,6 @@ Out of scope: the company page (TASK-104), glossary links (TASK-105), starting o
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_965438981daf, worktree task-103
+
+round 1 sent: 2 findings (head 0b61df7)
 <!-- SECTION:NOTES:END -->
