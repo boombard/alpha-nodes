@@ -1,10 +1,10 @@
 ---
 id: TASK-103
 title: M8.10 Home and Campaign pages
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:21Z'
-updated_date: '2026-12-06T10:21:32Z'
+updated_date: '2026-12-06T13:20:55Z'
 labels:
   - finance
 milestone: m-8
@@ -94,3 +94,25 @@ Worker: dispatch ctx_965438981daf, worktree task-103
 
 round 1 sent: 2 findings (head 0b61df7)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-103 review summary (M8.10 Home and Campaign pages)
+
+Worker: the Home page and the Campaign page (Overview, Companies, Runs and Cost tabs) are built on fixtures, with live refetch on change notices. All 5 ACs are covered by vitest tests. Commits: 57cef05 (failing tests and fixtures), 0b61df7 (implementation, docs, bundle) and f39a408 (round 1 fixes). Head f39a408.
+
+Rounds: 2.
+- Round 1, 2 findings, both fixed in f39a408. (1) Quick search now matches the shown display text: ColumnSpec gained an optional text function, and the grid and orderedIds share one predicate. Sort and filters stay on raw values. (2) finalStageOf(view) is exported from columns.ts, finalStage is a required argument of orderedCompanies and orderedCompanyIds, and inferFinalStage is removed. The Interfaces signature change is recorded in the frontend.md As built note.
+- Round 2: no findings.
+
+Verdict: approved by review. Worker checks: vitest 114, typecheck and lint clean, pytest 1948, ruff and pyright clean, bundle rebuilt.
+
+Open points for the human:
+- No browser check yet. Only jsdom tests ran, because the serve command (TASK-100) isn't on this branch. Do a browser check once 100 and 103 have both landed.
+- Company route not parsed (owned by TASK-104). A row click lands on home until TASK-104. Route page 'runs' renamed 'home', runsHref renamed homeHref.
+- TASK-104 must call orderedCompanyIds(table, state, finalStageOf(view)), because the third argument is now required.
+- The Cost tab shows per-run cost only. CampaignRunView carries no tokens, so showing tokens would need a contract field.
+- campaigns.json includes a synthetic stalled running campaign, built in make_ui_fixtures.py. runs.json and run-view.json weren't regenerated, to avoid timestamp churn.
+- The worker also changed files outside the Files list for the runs→home rename and doc sync: frontend.md, README.md, generic/listOrder.ts, boundaries.test.ts, helpers/fixture.ts, runPages.test.tsx and router.test.ts.
+<!-- SECTION:FINAL_SUMMARY:END -->
