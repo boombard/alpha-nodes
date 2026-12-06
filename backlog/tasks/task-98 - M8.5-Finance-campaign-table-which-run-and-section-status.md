@@ -1,10 +1,10 @@
 ---
 id: TASK-98
 title: M8.5 Finance campaign table, which-run and section status
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:15Z'
-updated_date: '2026-12-06T09:16:16Z'
+updated_date: '2026-12-06T09:18:03Z'
 labels:
   - finance
 milestone: m-8
@@ -104,3 +104,30 @@ round 1 sent: 5 findings
 
 round 2 sent: 3 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-98 (M8.5 Finance campaign table, which-run and section status) review summary
+
+Worker summary: adds web/finance/sections.py, with company_run, section_status, stage_needing, scoped_results and merged_results. Adds web/finance/table.py, with the declared COLUMNS and build_campaign_table: a row per draw in order, cells formatted with terms, section-status states for unfetched or failed nodes, and overall_stance from the dossier. Moves the M7 replay helpers into tests/m7_replay.py and adds a session-scoped finance_campaign_store fixture in tests/web/conftest.py; test_m7_e2e still passes. Edits documentation/design/frontend.md, outside the Files list; CLAUDE.md requires doc updates. pytest 1887 passed, ruff clean, pyright 0 errors.
+
+Rounds: 3.
+- Round 1: 5 findings, all fixed.
+  - The merge across runs was moved into the public merged_results helper, for TASK-99 to reuse.
+  - The stale "stages are cumulative" claim was removed from the company_run docstring.
+  - frontend.md: the line was wrapped, and the doc now says CompanyView must use merged_results.
+  - A missing blob or missing output hash now raises instead of giving an ok None cell.
+  - A wrong result model or missing field now fails loudly.
+- Round 2: 3 findings, all fixed. Two long doc lines were re-wrapped. The doc now notes the dossier exception. A wrong-typed dossier blob now raises TypeError.
+- Round 3: the delta since 6f07d0e was verified; no findings.
+
+Verdict: ready for human review.
+
+Open points (rulings accepted in review):
+- The design doc was corrected because node-stage runs are not cumulative: a stage[1] run holds only that stage's nodes. Table cells therefore merge across all of the company's decision runs, with the deepest run winning (merged_results). TASK-99's CompanyView must use the same helper; frontend.md says so.
+- overall_stance comes from the last run's dossier only, so a node-stage reject (VOD.L) has no stance. A failed dossier node also gives None; that is a recorded failure, not a swallowed one.
+- The test fixture raises stage[0] reject_at_or_below to 0, so ASML.AS and SAP.DE are price-gate rejects. With the recorded prices, the stances are 0 or 1 and the default gate (-1) rejects nobody. This is test-only; no src or default config changes. Outcomes: ASML.AS and SAP.DE stage[0], VOD.L stage[1] metric_gate, HSBA.L stage[2], BP.L accepted.
+- terms is a parameter keyed <ResultModel>.<field>, because field_terms (TASK-97) was not on main. Wire field_terms in once both land.
+- stage_needing resolves classes per stage on the plain registry, not panel_registry. fundamental_trend.revenue_cagr_3y stays not_fetched with stage None in the M7 config.
+<!-- SECTION:FINAL_SUMMARY:END -->
