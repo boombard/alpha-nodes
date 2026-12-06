@@ -1,10 +1,10 @@
 ---
 id: TASK-111
 title: sources renormalise CLI command and the pending data chores
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T23:03:52Z'
-updated_date: '2026-12-06T03:55:32Z'
+updated_date: '2026-12-06T03:58:49Z'
 labels:
   - core
   - finance
@@ -63,3 +63,19 @@ Worker: dispatch ctx_dc3f44b9b603, worktree task-111
 
 round 1 sent: 2 findings (head 3a81d90)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: adds `lensgraph sources renormalise DATASET PROVIDER --config RUN.yaml [--store]`, which runs offline and prints the version, the raw rows read and the rows written. `sources status` now prints rows per normaliser_version and, with --config, the current version plus STALE n rows. Adds the public DuckDBSourceStore.current_normaliser_version(dataset, provider). finance.md gains an "Operator chores" section (listings to v4; US listings re-fetch then renormalise), and the core.md CLI section is updated. Tests: 4 CLI tests and 1 store test.
+
+Rounds: 2. Round 1 had 2 findings: a duplicate YAML parse with a dead branch in cli.py, and over-long lines in finance.md. Both were fixed in round 2, and the round-2 review found nothing.
+
+Verdict: ready to land. Worker reports pytest 1780 passed, ruff and pyright clean.
+
+Rulings / open points:
+- --config is required for renormalise and optional for status, because the store keeps no catalog config. Without it, status cannot flag stale versions.
+- renormalise does not rewrite unchanged rows. Status treats a (dataset, provider) as current once a renormalisations log row exists at the current version.
+- The real-store chores are not run; they are a human step. The US listings re-fetch is live and has no command.
+- duckdb_store.py is also touched by TASK-115 (column migration), so expect an easy merge on land.
+<!-- SECTION:FINAL_SUMMARY:END -->
