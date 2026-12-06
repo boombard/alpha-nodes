@@ -4,7 +4,7 @@ title: 'CLI: expire stored snapshots so they are re-fetched'
 status: In Progress
 assignee: []
 created_date: '2026-12-06T03:36:42Z'
-updated_date: '2026-12-06T07:32:22Z'
+updated_date: '2026-12-06T07:36:49Z'
 labels:
   - core
 dependencies:
@@ -86,4 +86,6 @@ This is core: no finance concepts, and nothing in the store API that assumes Duc
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_3b6b0ec90427, worktree task-117
+
+round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
