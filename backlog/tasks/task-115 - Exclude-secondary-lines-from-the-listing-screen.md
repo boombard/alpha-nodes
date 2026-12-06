@@ -1,10 +1,10 @@
 ---
 id: TASK-115
 title: Exclude secondary lines from the listing screen
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-06T03:34:16Z'
-updated_date: '2026-12-06T04:08:36Z'
+updated_date: '2026-12-06T07:31:24Z'
 labels:
   - finance
 dependencies:
@@ -45,18 +45,18 @@ TASK-109 resolves the main listing at fetch time (yfinance adapter, `YFProfilePa
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 ProfileSchema has a nullable primary_listing field, filled by the yfinance adapter from the resolved main listing, with the normaliser version bumped
-- [ ] #2 listing_screen excludes every listing whose profile names a different primary_listing, with reason secondary_of <SYMBOL>, whether or not the main listing is in the screen
-- [ ] #3 Listings without a primary_listing are unaffected and still de-duplicated by the home-listing rule
-- [ ] #4 finance.md Universe campaign describes the step and the new exclusion reason
+- [x] #1 ProfileSchema has a nullable primary_listing field, filled by the yfinance adapter from the resolved main listing, with the normaliser version bumped
+- [x] #2 listing_screen excludes every listing whose profile names a different primary_listing, with reason secondary_of <SYMBOL>, whether or not the main listing is in the screen
+- [x] #3 Listings without a primary_listing are unaffected and still de-duplicated by the home-listing rule
+- [x] #4 finance.md Universe campaign describes the step and the new exclusion reason
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -93,4 +93,6 @@ Rulings / open points:
 - Real store: after landing, reopen, then run `lensgraph sources renormalise profile yfinance --config RUN.yaml` (TASK-111's command).
 - Column types still come from _duckdb_type (for example DOUBLE), which predates this task. They will need mapping at the Postgres milestone.
 - Overlaps with TASK-111 (landed) in duckdb_store.py and core.md. Expect an easy rebase.
+
+Landed c905b4c..c905b4c on main
 <!-- SECTION:FINAL_SUMMARY:END -->
