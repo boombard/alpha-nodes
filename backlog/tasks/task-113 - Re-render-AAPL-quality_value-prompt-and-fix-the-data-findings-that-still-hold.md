@@ -1,10 +1,10 @@
 ---
 id: TASK-113
 title: Re-render AAPL quality_value prompt and fix the data findings that still hold
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T23:50:49Z'
-updated_date: '2026-12-06T00:14:31Z'
+updated_date: '2026-12-06T00:16:40Z'
 labels:
   - finance
   - core
@@ -49,19 +49,19 @@ Findings from the old dump:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A fresh AAPL quality_value prompt dump from current main is examined, and the task notes record for each of findings 1-4 whether it still holds
-- [ ] #2 share_count_cagr for AAPL is negative and diluted share counts are on one split basis across all periods
-- [ ] #3 capital_returns/profitability fields computed over fewer periods than the window say so (field_depth/field_notes) and their means use only periods with data
-- [ ] #4 The input-depth note does not say 'N of M desired' when N >= M
-- [ ] #5 The user has ruled on filed_at point-in-time handling if finding 4 holds
+- [x] #1 A fresh AAPL quality_value prompt dump from current main is examined, and the task notes record for each of findings 1-4 whether it still holds
+- [x] #2 share_count_cagr for AAPL is negative and diluted share counts are on one split basis across all periods
+- [x] #3 capital_returns/profitability fields computed over fewer periods than the window say so (field_depth/field_notes) and their means use only periods with data
+- [x] #4 The input-depth note does not say 'N of M desired' when N >= M
+- [x] #5 The user has ruled on filed_at point-in-time handling if finding 4 holds
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -88,4 +88,6 @@ Verdict: ready for human review.
 Accepted rulings: toy-run.json was regenerated, outside the Files list, because test_ui_fixture_up_to_date embeds the note wording. The note reads "N items" when N >= desired.
 
 Open points: should filed_at be relabelled (for example "last amended") so it no longer looks odd? The user decides; this task changes nothing there.
+
+Landed 40e5f7e..40e5f7e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
