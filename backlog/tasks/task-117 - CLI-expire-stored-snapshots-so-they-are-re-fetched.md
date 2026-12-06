@@ -1,10 +1,10 @@
 ---
 id: TASK-117
 title: 'CLI: expire stored snapshots so they are re-fetched'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-06T03:36:42Z'
-updated_date: '2026-12-06T07:36:49Z'
+updated_date: '2026-12-06T07:38:45Z'
 labels:
   - core
 dependencies:
@@ -89,3 +89,17 @@ Worker: dispatch ctx_3b6b0ec90427, worktree task-117
 
 round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: the new `lensgraph sources expire` command (needs --config and takes entities or an entities file) clears snapshot_at and empty_at in every params variant's coverage. The next run then re-fetches, and history is kept. It refuses date-axis datasets and unknown names, and exits 2 on bad names or a held lock. Unknown entities (no coverage row for dataset, entity and provider) are skipped and counted. Each call is logged in a new `expirations` table (ExpirationRecord, store.expirations()), the same way renormalise logs. core.md and finance.md (TASK-109 sector-less steps, TASK-111 US listings re-fetch) now use expire.
+
+Rounds: 2. Round 1 had 2 findings: the command was defined below the __main__ guard, and finance.md pointed to the private _open_source_store. Both are fixed. Round 2 had no findings.
+
+Verdict: ready for human review. Pytest has 1824 passed, ruff is clean and pyright reports 0 errors.
+
+Open points:
+- The worker didn't check that the US listings entity is stored under plain `US` in the real store. finance.md says "US plus any US:<MIC> venue entities from sources status".
+- An entity that only ever errored has no coverage row, so it counts as unknown rather than expired.
+<!-- SECTION:FINAL_SUMMARY:END -->
