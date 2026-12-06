@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:09Z'
-updated_date: '2026-12-06T08:35:19Z'
+updated_date: '2026-12-06T08:39:22Z'
 labels:
   - core
   - contracts
@@ -140,6 +140,8 @@ Worker: dispatch ctx_eec3b791da06, worktree task-94
 round 1 sent: 3 findings (head a6ce3c2)
 
 round 3 sent (human request): 1 finding, seq column replaces rowid ordering (head 20df0b7)
+
+round 4 sent: 3 findings (legacy NULL seq backfill, legacy read helper + doc wording, _seq init) (head c77406e)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
