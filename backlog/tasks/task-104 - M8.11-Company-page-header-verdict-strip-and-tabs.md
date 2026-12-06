@@ -4,7 +4,7 @@ title: 'M8.11 Company page: header, verdict strip and tabs'
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:23Z'
-updated_date: '2026-12-06T13:54:03Z'
+updated_date: '2026-12-06T14:02:06Z'
 labels:
   - finance
 milestone: m-8
@@ -95,6 +95,8 @@ Worker: dispatch ctx_442f90f90a5b, worktree task-104
 round 1 sent: 4 findings (head b5f00e1); coordinator authorised edits to RunCandidate.tsx and new company/shared.tsx to dedupe cards
 
 round 2 sent: 1 finding (head e1c240b; duplicated doc comment)
+
+round 3 sent (user feedback): real metric-gate reject fixture (head 407ee9f); coordinator browser check to follow
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
