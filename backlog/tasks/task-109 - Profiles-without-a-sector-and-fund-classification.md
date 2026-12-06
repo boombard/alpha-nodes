@@ -1,10 +1,10 @@
 ---
 id: TASK-109
 title: Profiles without a sector, and fund classification
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T23:03:34Z'
-updated_date: '2026-12-06T00:17:53Z'
+updated_date: '2026-12-06T00:22:47Z'
 labels:
   - finance
 dependencies: []
@@ -62,3 +62,11 @@ Provider-neutral contracts: the taxonomy is canonical (`sectors.py`), and Yahoo'
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_61e455b5fe14, worktree task-109
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker: funds classified as Investment Funds (ETF/MUTUALFUND quoteType; trusts via absent profile block + fund word in name). 117 of 760 latest profiles lacked a sector: 75 UK trusts/investment companies, 41 London IOB lines of US/EU operating companies, 1 LIN.DE. Raw payloads lack sector (not stale), so renormalise won't fix the operating companies. PROFILE_NORMALISER_VERSION 6; dry-run: 71 Investment Funds, 46 still sector-less. pytest 1743 passed, ruff and pyright clean.
+Rounds: 1. Verdict: NO FINDINGS.
+Open points: operator runs store.renormalise('profile','yfinance') after landing; 4 trusts (AAS.L, JEMI.L, JMGI.L, UKW.L) stay unclassified; 3i Group and Molten Ventures classified as funds; 41 IOB lines need a follow-up task to take sector from the primary listing.
+<!-- SECTION:FINAL_SUMMARY:END -->
