@@ -4,7 +4,7 @@ title: 'M8.11 Company page: header, verdict strip and tabs'
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:23Z'
-updated_date: '2026-12-06T13:49:43Z'
+updated_date: '2026-12-06T13:53:28Z'
 labels:
   - finance
 milestone: m-8
@@ -93,4 +93,6 @@ From TASK-103: orderedCompanyIds(table, state, finalStage) now takes a required 
 Worker: dispatch ctx_442f90f90a5b, worktree task-104
 
 round 1 sent: 4 findings (head b5f00e1); coordinator authorised edits to RunCandidate.tsx and new company/shared.tsx to dedupe cards
+
+round 2 sent: 1 finding (head e1c240b; duplicated doc comment)
 <!-- SECTION:NOTES:END -->
