@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:18Z'
-updated_date: '2026-12-06T10:13:24Z'
+updated_date: '2026-12-06T10:22:10Z'
 labels:
   - finance
 milestone: m-8
@@ -118,4 +118,6 @@ Out of scope: the CLI and writing sidecars at run/campaign start (TASK-101), the
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_684b82cf764a, worktree task-100
+
+round 1 sent: 4 findings (head d05a78a)
 <!-- SECTION:NOTES:END -->
