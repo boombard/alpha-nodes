@@ -3,10 +3,10 @@ id: TASK-102
 title: >-
   M8.9 App scaffold: alpha-nodes-ui with carried-over generic code, live hook
   and run pages
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:20Z'
-updated_date: '2026-12-06T10:03:59Z'
+updated_date: '2026-12-06T10:12:00Z'
 labels:
   - finance
 milestone: m-8
@@ -80,20 +80,20 @@ Out of scope: home, campaign, company and glossary pages (TASK-103 to TASK-105);
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 packages/alpha-nodes-ui builds, typechecks and tests green with the carried lensgraph-ui generic code under src/generic
-- [ ] #2 ESLint fails a src/generic import from src/pages
-- [ ] #3 Types are generated from alpha_nodes.web.finance (python -m alpha_nodes.web.finance) with the hash checked by a Python test
-- [ ] #4 useLiveView refetches once per notice burst and closes when the view is no longer live; a 503 shows store busy and retries
-- [ ] #5 Run pages reach parity: summary list, plan graph, candidate page with cite drill-down and previous/next
-- [ ] #6 The bundle is committed in alpha_nodes/web/app with a Python freshness test; lensgraph-ui is untouched
+- [x] #1 packages/alpha-nodes-ui builds, typechecks and tests green with the carried lensgraph-ui generic code under src/generic
+- [x] #2 ESLint fails a src/generic import from src/pages
+- [x] #3 Types are generated from alpha_nodes.web.finance (python -m alpha_nodes.web.finance) with the hash checked by a Python test
+- [x] #4 useLiveView refetches once per notice burst and closes when the view is no longer live; a 503 shows store busy and retries
+- [x] #5 Run pages reach parity: summary list, plan graph, candidate page with cite drill-down and previous/next
+- [x] #6 The bundle is committed in alpha_nodes/web/app with a Python freshness test; lensgraph-ui is untouched
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -122,4 +122,6 @@ Open points for the human:
 - make_ui_fixtures.py loads the web/conftest builders through a synthetic package, because conftest uses relative imports.
 - .gitignore (dist) and documentation/design/frontend.md (As built note) were edited outside the Files list.
 - Worth a browser look at the run pages before landing.
+
+Landed f71d141..f71d141 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
