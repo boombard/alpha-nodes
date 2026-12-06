@@ -70,15 +70,23 @@ ATTR_UNITS: Mapping[str, Unit] = {"mcap_usd": MONEY, "adv_usd": MONEY}
 """Snapshot attrs that are USD amounts, shown with `MONEY` and a "USD" prefix."""
 
 
-def _raw(value: Any) -> str | float | int | None:
-    """`value` as a cell's sortable `raw`: numbers and strings as they are, anything else as text."""
+def cell_raw(value: Any) -> str | float | int | None:
+    """`value` as a sortable `raw`: numbers and strings as they are, anything else as text.
+
+    Used for `Cell.raw` in the campaign table and for `Fact.raw` of the company view's key metrics,
+    so both show a metric with the same raw value.
+    """
     if value is None or isinstance(value, str | float | int):
         return value
     return str(value)
 
 
-def _display(value: Any, unit: Unit | None, row: Mapping[str, Any] | None) -> str | None:
-    """`value` formatted by its unit (via `format_value`, the only formatter); text as it is."""
+def display_value(value: Any, unit: Unit | None, row: Mapping[str, Any] | None) -> str | None:
+    """`value` formatted by its unit (via `format_value`, the only formatter); text as it is.
+
+    Used for `Cell.display` in the campaign table and `Fact.display` of the company view's key
+    metrics. `row` supplies the sibling field a unit prefixes from (e.g. `currency`).
+    """
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, float | int):
@@ -96,13 +104,15 @@ def _attr_cell(attrs: Mapping[str, Any], key: str) -> Cell:
     if value is None:
         return _empty("not_fetched")
     unit = ATTR_UNITS.get(key)
-    return Cell(raw=_raw(value), display=_display(value, unit, {"currency": "USD"}), status="ok")
+    return Cell(raw=cell_raw(value), display=display_value(value, unit, {"currency": "USD"}), status="ok")
 
 
-def _output(result: NodeResult, blobs: BlobStore) -> Any:
+def stored_output(result: NodeResult, blobs: BlobStore) -> Any:
     """The stored output of an ok or recovered `result`; raises if it has none or its blob is gone.
 
     A store that lost an output it recorded is a problem to surface, not a gap to paper over.
+    The campaign table reads each cell's node output and the dossier through it; the company view
+    loads every node output it shows through it.
     """
     if result.output_hash is None:
         raise LookupError(f"{result.key} is {result.status} but recorded no output")
@@ -112,7 +122,7 @@ def _output(result: NodeResult, blobs: BlobStore) -> Any:
         raise LookupError(f"output blob of {result.key} is missing ({result.output_hash})") from exc
 
 
-class _Source(BaseModel):
+class ColumnSource(BaseModel):
     """Where a node column's values live: the node, its result model field and the field's unit."""
 
     model_config = {"frozen": True, "arbitrary_types_allowed": True}
@@ -123,15 +133,20 @@ class _Source(BaseModel):
     unit: Unit | None
 
 
-def _source(column: Column, registry: NodeRegistry) -> _Source:
-    """Resolve a node column's source against the registry: its output model and field unit."""
+def column_source(column: Column, registry: NodeRegistry) -> ColumnSource:
+    """Resolve a node column's source against the registry: its output model and field unit.
+
+    The campaign table uses it to read each node column's cells; the company view uses it for the
+    header's key metrics, which are the same `COLUMNS`. Raises `ValueError` for a node with no
+    result model or a field the model lacks.
+    """
     node, _, field = column.source.partition(".")
     model = contract_model(registry.get(node).output)
     if model is None:
         raise ValueError(f"column {column.key!r}: node {node!r} has no result model")
     if field not in model_fields(model):
         raise ValueError(f"column {column.key!r}: {model.__name__} has no field {field!r}")
-    return _Source(node=node, field=field, model=model, unit=unit_of(model, field))
+    return ColumnSource(node=node, field=field, model=model, unit=unit_of(model, field))
 
 
 def _aggregator(config: Mapping[str, Any]) -> str | None:
@@ -173,7 +188,7 @@ def build_campaign_table(
     last: dict[str, CandidateDecision] = {d.candidate: d for d in decisions}
     names = {e.id: e.name for e in glossary.entries} if glossary else {}
 
-    sources = {c.key: _source(c, registry) for c in COLUMNS if not c.source.startswith(ATTRS)}
+    sources = {c.key: column_source(c, registry) for c in COLUMNS if not c.source.startswith(ATTRS)}
     columns: list[Column] = []
     for column in COLUMNS:
         found = sources.get(column.key)
@@ -193,7 +208,7 @@ def build_campaign_table(
             aggregator = _aggregator(runs.run_config(run_id))
             found_dossier = scoped_results(runs.node_results(run_id), candidate).get(aggregator or "")
             if found_dossier is not None and found_dossier.status in ("ok", "recovered"):
-                dossier = _output(found_dossier, blobs)
+                dossier = stored_output(found_dossier, blobs)
                 if not isinstance(dossier, Dossier):
                     raise TypeError(
                         f"{found_dossier.key} output is {type(dossier).__name__}, not Dossier"
@@ -208,14 +223,14 @@ def build_campaign_table(
             if status.state != "ok":
                 cells[column.key] = _empty(status.state)
                 continue
-            model = _output(output[found.node], blobs)
+            model = stored_output(output[found.node], blobs)
             if not isinstance(model, found.model):
                 raise TypeError(
                     f"{found.node} output for {candidate} is {type(model).__name__}, "
                     f"not {found.model.__name__}"
                 )
             value, row = getattr(model, found.field), model.model_dump()
-            cells[column.key] = Cell(raw=_raw(value), display=_display(value, found.unit, row), status="ok")
+            cells[column.key] = Cell(raw=cell_raw(value), display=display_value(value, found.unit, row), status="ok")
         rows.append(
             CampaignRow(
                 candidate=candidate,

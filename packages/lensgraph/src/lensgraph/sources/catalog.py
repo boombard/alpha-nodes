@@ -63,12 +63,16 @@ def build_source_store(
     *,
     clock: Clock | None = None,
     offline: bool | None = None,
+    read_only: bool = False,
 ) -> DuckDBSourceStore:
     """Build the DuckDB source store at `<store_root>/sources.duckdb` from `cfg`.
 
     `offline`, when not None, overrides `cfg.offline`. Raises `ParamsError` naming any dataset
     or provider that the catalog doesn't have, a dataset configured with no providers, or a
     provider whose factory raises `ValueError` (e.g. a missing credential).
+
+    With `read_only` the store opens the existing file without write lock or schema statements
+    (`FileNotFoundError` if missing, `StoreLocked` if held); see `DuckDBSourceStore`.
     """
     from ..config import load_object  # config imports run; avoid a cycle at import time
 
@@ -107,4 +111,5 @@ def build_source_store(
         clock=clock,
         offline=cfg.offline if offline is None else offline,
         policy_overrides=cfg.limits,
+        read_only=read_only,
     )

@@ -42,7 +42,7 @@ import pandas as pd
 import pyarrow as pa
 from pydantic import BaseModel, ConfigDict
 
-from ..store.base import BlobStore
+from ..store.base import BlobStore, StoreLocked
 from .base import Clock, Provider, SourceStore, SourceUnavailable
 from .clock import SystemClock
 from .coverage import CoverageState, apply_outcome, plan_gaps
@@ -198,6 +198,10 @@ class DuckDBSourceStore(SourceStore):
         clock: time source for TTLs, backoff and `first_seen_at`; default `SystemClock`.
         offline: never call a provider; a gap (or due snapshot) raises `SourceUnavailable`.
         policy_overrides: provider name -> `RateLimitPolicy` replacing the declared one.
+        read_only: open the file for `query` and the log reads only, for viewers that must not take
+            the write lock (documentation/design/core.md, Source store). Runs no schema statement;
+            `FileNotFoundError` if the file is missing, `StoreLocked` if another process holds it,
+            and `ensure`, `get`, `expire` and `renormalise` raise `RuntimeError("read-only source store")`.
     """
 
     def __init__(
@@ -210,7 +214,9 @@ class DuckDBSourceStore(SourceStore):
         clock: Clock | None = None,
         offline: bool = False,
         policy_overrides: Mapping[str, RateLimitPolicy] = {},
+        read_only: bool = False,
     ) -> None:
+        self._read_only = read_only
         self._blobs = blobs
         self._datasets = dict(datasets)
         self._clock: Clock = clock or SystemClock()
@@ -227,11 +233,31 @@ class DuckDBSourceStore(SourceStore):
             for n, p in self._providers.items()
         }
         self._columns = {n: self._canonical_types(ds) for n, ds in self._datasets.items()}
+        if read_only:
+            self._con = self._connect_read_only(Path(path))
+            return
         self._con = duckdb.connect(str(path))
         for stmt in _SCHEMA:
             self._con.execute(stmt)
         for name in self._datasets:
             self._create_facts_table(name)
+
+    @staticmethod
+    def _connect_read_only(path: Path) -> duckdb.DuckDBPyConnection:
+        """A read-only connection to `path`; `FileNotFoundError` if missing, `StoreLocked` if held."""
+        if not path.exists():
+            raise FileNotFoundError(path)
+        try:
+            return duckdb.connect(str(path), read_only=True)
+        except duckdb.IOException as exc:
+            if "lock" in str(exc).lower():
+                raise StoreLocked(str(path)) from exc
+            raise
+
+    def _require_writable(self) -> None:
+        """Raise `RuntimeError("read-only source store")` on a store opened with `read_only`."""
+        if self._read_only:
+            raise RuntimeError("read-only source store")
 
     @property
     def clock(self) -> Clock:
@@ -313,6 +339,7 @@ class DuckDBSourceStore(SourceStore):
     @contextmanager
     def _txn(self) -> Iterator[None]:
         """One DuckDB transaction: commit on success, roll back and re-raise on any error."""
+        self._require_writable()
         self._con.execute("BEGIN TRANSACTION")
         try:
             yield
@@ -758,7 +785,9 @@ class DuckDBSourceStore(SourceStore):
                 failure (nothing cached; the other entities are persisted).
             GlobalFailure: from the provider's limiter (incl. the error/empty circuit breakers) or
                 `fetch`; finished items stay persisted. A tripped empty streak is logged, not cached.
+            RuntimeError: the store was opened `read_only`.
         """
+        self._require_writable()
         ds = self._dataset(dataset)
         for _ in range(_MAX_PASSES):
             if not await self._pass(ds, list(dict.fromkeys(entities)), interval, params):
@@ -857,6 +886,7 @@ class DuckDBSourceStore(SourceStore):
         listed in the `expirations` log row written by this call. Returns the number expired.
         Raises `ValueError` for an unknown dataset or provider or a date-axis dataset.
         """
+        self._require_writable()
         ds = self._dataset(dataset)
         if provider not in self._providers:
             raise ValueError(f"unknown provider {provider!r}")
@@ -912,6 +942,7 @@ class DuckDBSourceStore(SourceStore):
         latest version, stamped with the provider's current `normaliser_version`. All appends
         and the `renormalisations` log row are one transaction. Returns the rows written.
         """
+        self._require_writable()
         ds = self._dataset(dataset)
         try:
             prov = self._providers[provider]

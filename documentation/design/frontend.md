@@ -315,6 +315,33 @@ alongside raw values for sorting.
   section-status state; a recorded output whose blob is missing, or that is not the declared result
   model, raises instead of becoming an empty cell; a column whose node no stage runs (e.g.
   `fundamental_trend` in the M7 config) stays `not_fetched` with no stage.
+- **As built** (TASK-99): `web/finance/company.py` holds `build_company_view` (and `cite_anchors`),
+  `statements.py` `financials_section`, `price.py` `price_section` and `profile.py` `read_profile`.
+  - Outputs come from `merged_results`; the dossier, review, verdict strip and `run_id` from the last
+    run only, so a node-stage reject shows its final-stage lenses as `not_run` at the stage that
+    runs them (including a lens that ran in an earlier run) and its verdicts as `not_fetched` at the
+    next lens stage. The strip lists `CampaignSpec.stage_lenses` of the last stage; a lens's
+    `confidence` is its verdict's `coverage` (framework-computed; the verdict's `conviction` is a
+    label, not a number). `stopped_at` is the last decision's stage, also for an accepted company
+    ("review").
+  - The profile is read by `read_profile` over `build_source_store(read_only=True, offline=True)` as
+    of the campaign's start date; `unavailable` says "source store in use by a running campaign"
+    (`StoreLocked`) or "no source store" (no file or no `sources` config), `not_fetched` means the
+    store holds no profile row.
+  - Statements: lines are the `AnnualFundamentalsSchema` columns that carry a unit, values in
+    millions and `display` the unscaled amount through `format_value` ("USD 189bn"). A cell's caveats
+    are the `quality_reasons` of its period's suspect fetch rows, `<node>.<field> uses this older
+    period` for a `field_periods` entry, and `<node>.<field> rests on n of N periods` on every period
+    of the result's window for a `field_depth` entry (a result field has no line to attach to).
+  - Price: the `price_chart` chart plus the cumulative total return (daily); facts are the scalar
+    fields of `momentum`, `trend`, `volatility`, `drawdown` (and `valuation`, `valuation_change`
+    when they ran), keyed `<node>.<field>`. The valuation history is two charts (P/E, earnings
+    yield) of `valuation_on` at each non-rejected fiscal period end over the run's `prices`,
+    `fundamentals` and `fx`. The valuation status needs those three fetch nodes as well.
+  - `anchors` prefer `financials#<line>` (a `annual_fundamentals.<line>` cite), then `price#<fact
+    key>`, then `overview#<key metric key>`, else `verdicts#<cited id>`.
+  - Data lists the fetch nodes that ran (a failed one with its status); `fx_notes` say the rate
+    applied, or that none was found.
 - **Glossary**: `GlossaryExport` from `lensgraph.glossary`. At campaign/run start, the
   `alpha-nodes` entry point stores the export as a blob keyed by its `content_hash` and writes the
   hash to a sidecar file next to the events log (`<store>/campaigns/<id>/glossary.json`,

@@ -3,7 +3,7 @@
 `CONTRACT_MODELS` is every model the app reads: `alpha_nodes.web.schema.GENERIC_MODELS` plus the
 finance views. The schema functions here are `alpha_nodes.web.schema`'s bound to that list; the UI's
 gen-types script runs `python -m alpha_nodes.web.finance`. It also exports the builders
-shared by the finance views: `build_campaign_table` and the which-run and section-status rules
+shared by the finance views: `build_campaign_table`, `build_company_view` and the which-run and section-status rules
 (`company_run`, `merged_results`, `scoped_results`, `section_status`, `stage_needing`).
 """
 
@@ -12,7 +12,9 @@ from typing import Any
 from pydantic import BaseModel
 
 from .. import schema
+from .company import build_company_view
 from .models import CampaignTable, CompanyView
+from .profile import read_profile
 from .sections import company_run, merged_results, scoped_results, section_status, stage_needing
 from .table import COLUMNS, build_campaign_table
 
@@ -20,10 +22,12 @@ __all__ = [
     "COLUMNS",
     "CONTRACT_MODELS",
     "build_campaign_table",
+    "build_company_view",
     "company_run",
     "contract_schema",
     "main",
     "merged_results",
+    "read_profile",
     "schema_hash",
     "scoped_results",
     "section_status",

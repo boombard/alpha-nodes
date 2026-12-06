@@ -824,6 +824,13 @@ identity, never by code. The core provides the mechanics. Domains define dataset
   each key with `known_at` before the end of the `as_of` day (UTC); `as_of=None` is latest. Datasets whose provider can't supply real publication
   times are marked `pit_reliable = false`. As-of runs warn, or refuse via config, when a
   deterministic lens depends on them.
+- **Read-only open** (`DuckDBSourceStore(..., read_only=True)`, `build_source_store(..., read_only=True)`):
+  for viewers such as the web app's company page, which read the profile with `query` and must never
+  take the write lock (a read-write open could block a campaign starting). It opens the file with a
+  DuckDB read-only connection and runs no schema statement. `FileNotFoundError` if the file is
+  missing, `StoreLocked` if another process holds it (an expected state while a campaign runs), and
+  `ensure`, `get`, `expire` and `renormalise` raise `RuntimeError("read-only source store")`. `query`
+  and the log reads work as usual. The caller opens it for one call and closes it.
 - **Offline mode**: no fetching at all. Serve from the store or fail. Used in tests and
   for reproducible reruns.
 - **Raw layer, then canonical layer.** Every provider response is kept verbatim and
