@@ -1,10 +1,10 @@
 ---
 id: TASK-117
 title: 'CLI: expire stored snapshots so they are re-fetched'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-06T03:36:42Z'
-updated_date: '2026-12-06T07:47:53Z'
+updated_date: '2026-12-06T07:49:59Z'
 labels:
   - core
 dependencies:
@@ -68,18 +68,18 @@ This is core: no finance concepts, and nothing in the store API that assumes Duc
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 SourceStore.expire marks the coverage of named entities of a snapshot dataset as expired so the next get or ensure re-fetches them, without deleting raw responses or fact versions
-- [ ] #2 expire raises for date-axis datasets and reports unknown entities
-- [ ] #3 lensgraph sources expire exists, prints counts, and refuses a call with no entities
-- [ ] #4 core.md documents expire; finance.md's TASK-109 and TASK-111 re-fetch steps use it
+- [x] #1 SourceStore.expire marks the coverage of named entities of a snapshot dataset as expired so the next get or ensure re-fetches them, without deleting raw responses or fact versions
+- [x] #2 expire raises for date-axis datasets and reports unknown entities
+- [x] #3 lensgraph sources expire exists, prints counts, and refuses a call with no entities
+- [x] #4 core.md documents expire; finance.md's TASK-109 and TASK-111 re-fetch steps use it
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -110,4 +110,6 @@ Verdict: ready for human review. Pytest has 1824 passed, ruff is clean and pyrig
 Open points:
 - It is not yet known whether renormalise rejects AT's v3 rows. That is the operator's step 1, and step 2 applies only if it does.
 - An entity that only ever errored, such as DE in the real store, has no coverage row, so it counts as unknown rather than expired.
+
+Landed 8331cb1..8331cb1 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
