@@ -1,10 +1,10 @@
 ---
 id: TASK-114
 title: Metric-major frame rendering and no duplicated fields in AI lens prompts
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T23:51:09Z'
-updated_date: '2026-12-06T00:36:35Z'
+updated_date: '2026-12-06T03:41:04Z'
 labels:
   - core
 dependencies:
@@ -50,19 +50,19 @@ Separately, every model input renders twice: a node-level JSON block holding all
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A frame input with a declared index renders transposed (one row per field, one column per index value) with an explicit missing-value marker and constant columns/units moved into a header note
-- [ ] #2 Frames without a declared index render unchanged
-- [ ] #3 Model inputs no longer repeat each field's value in both the node-level block and the field block; every citable id still appears exactly once
-- [ ] #4 annual_fundamentals renders metric-major in the AAPL quality_value prompt, with the before/after token count recorded in the notes
-- [ ] #5 core.md, Context assembly describes the new rendering; lensgraph contains no finance concepts
+- [x] #1 A frame input with a declared index renders transposed (one row per field, one column per index value) with an explicit missing-value marker and constant columns/units moved into a header note
+- [x] #2 Frames without a declared index render unchanged
+- [x] #3 Model inputs no longer repeat each field's value in both the node-level block and the field block; every citable id still appears exactly once
+- [x] #4 annual_fundamentals renders metric-major in the AAPL quality_value prompt, with the before/after token count recorded in the notes
+- [x] #5 core.md, Context assembly describes the new rendering; lensgraph contains no finance concepts
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -82,4 +82,6 @@ Worker: indexed frames (frame model declares an index via Config.metadata, e.g. 
 Rounds: 3. Round 1: hoist dropped unit formatting and the missing marker, and a single-row frame emptied the table; fragile e2e marker. Round 2: core.md out of date with the new hoist rule. Round 3: clean.
 Verdict: accepted.
 Open points: AC4 before/after is an offline character estimate on the stored AAPL quality_value prompt (8116 -> about 7269 chars, about 10% fewer), not a live token count; it is recorded in the task notes. Files touched outside the list, all forced: datasets.py, units.py, lens.py, ai.py, test_m7_e2e.py, toy-run.json (regenerated, prompt hash changed). Per-row citable ids not done (follow-up if wanted).
+
+Landed c3a539e..c3a539e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
