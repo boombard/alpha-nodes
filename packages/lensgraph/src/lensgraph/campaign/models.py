@@ -4,6 +4,7 @@ See documentation/design/core.md, Campaigns. These are pure data; allocation mat
 live elsewhere (M7.2, M7.5).
 """
 
+from datetime import datetime
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
@@ -253,3 +254,32 @@ class CampaignResult(_Model):
     run_ids: list[str]
     evaluated: int
     llm_cost_usd: float
+
+
+class CampaignRecord(_Model):
+    """A campaign's own row in the run index, as read back; see core.md, Artifact store and run index.
+
+    Args:
+        config: the campaign config as stored (its JSON dump).
+        snapshot_hash: blob hash of the population snapshot the campaign drew from.
+        started_at: UTC-aware, as `RunInfo`.
+        finished_at: None while running.
+        status: "running", then "ok", "aborted" or "failed".
+        result_hash: blob hash of the `CampaignResult`; None until an "ok" finish.
+    """
+
+    campaign_id: str
+    config: dict[str, Any]
+    snapshot_hash: str
+    started_at: datetime
+    finished_at: datetime | None
+    status: str
+    result_hash: str | None
+
+
+class CampaignRunLink(_Model):
+    """One per-candidate-set run a campaign used, with the batch and stage ("stage[k]" or "review") it served."""
+
+    run_id: str
+    batch: int
+    stage: str

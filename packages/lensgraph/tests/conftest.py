@@ -6,11 +6,14 @@ from typing import Any
 
 import pydantic_ai.models
 import pytest
+from campaign_helpers import ExplodingPopulation, RejectIds
+from lensgraph.campaign import CampaignRegistry, default_campaign_registry
 from lensgraph.llm import LLMProfile, ProfileRegistry
 from lensgraph.registry import NodeRegistry
 from lensgraph.types import CandidateRef
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from toy.population import ToyPopulation
 from toy.registry import build_registry
 from toy.safety_lens import SafetyLens
 from toy.sources import FakeAssaySource
@@ -130,3 +133,13 @@ def toy_panel_runner(
         return run(spec, registry, store_root=tmp_path, services=services, **kwargs)
 
     return go
+
+
+@pytest.fixture
+def campaigns() -> CampaignRegistry:
+    """Campaign registry with the toy population, the exploding one and the `reject_ids` policy."""
+    reg = default_campaign_registry()
+    reg.register_population(ToyPopulation)
+    reg.register_population(ExplodingPopulation)
+    reg.register_policy(RejectIds)
+    return reg

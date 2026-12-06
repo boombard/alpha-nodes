@@ -15,10 +15,10 @@ from ..plan import ExecutionPlan, NodeKey, NodeResult
 from ..plangraph import PlanEdge, PlanGraph, PlanNode
 from ..records import LLMCall, RunInfo
 from ..types import Failed
-from .base import CampaignIndex, RunIndex
+from .base import CampaignIndex, RunIndex, StoreLocked
 
 if TYPE_CHECKING:  # campaign.config imports run, which imports this module
-    from ..campaign.models import CandidateDecision, DrawRecord
+    from ..campaign.models import CampaignRecord, CampaignRunLink, CandidateDecision, DrawRecord
 
 _SCHEMA = [
     """CREATE TABLE IF NOT EXISTS runs (
@@ -28,6 +28,9 @@ _SCHEMA = [
         run_id VARCHAR, node VARCHAR, candidate VARCHAR, status VARCHAR,
         output_hash VARCHAR, memo_key VARCHAR, cache_hit BOOLEAN, error VARCHAR,
         failure_json VARCHAR, duration_s DOUBLE, meta_json VARCHAR)""",
+    # `seq` orders a run's node rows (portable: no DuckDB rowid). Files from before it lack the column
+    # (added below) and a read-write open numbers their rows (`_backfill_node_seq`).
+    "ALTER TABLE node_results ADD COLUMN IF NOT EXISTS seq INTEGER",
     """CREATE TABLE IF NOT EXISTS llm_calls (
         run_id VARCHAR, candidate VARCHAR, node VARCHAR, model VARCHAR, attempts INTEGER,
         input_tokens BIGINT, output_tokens BIGINT, cost_usd DOUBLE,
@@ -59,7 +62,7 @@ _CAMPAIGN_CHILDREN = ("campaign_runs", "campaign_draws", "campaign_decisions")
 
 
 class DuckDBRunIndex(RunIndex, CampaignIndex):
-    """RunIndex backed by a DuckDB file.
+    """RunIndex backed by a DuckDB file; also a `RunReader` and `CampaignReader`.
 
     Holds one connection, so call it from the event-loop thread only. Call `close()` to
     release the file lock before another instance opens the same path.
@@ -69,6 +72,53 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
         self._con = duckdb.connect(str(path))
         for stmt in _SCHEMA:
             self._con.execute(stmt)
+        self._backfill_node_seq()
+        self._seq: bool | None = True  # the column exists, and no row has a NULL seq
+
+    def _backfill_node_seq(self) -> None:
+        """Number legacy `node_results` rows (seq NULL) per run, in their stored order.
+
+        Migration only: files from before `seq` are DuckDB files, so the one-off `rowid` ordering
+        here is DuckDB-specific on purpose. Afterwards a read-write index never holds NULL seq.
+        """
+        row = self._con.execute("SELECT count(*) FROM node_results WHERE seq IS NULL").fetchone()
+        if not (row and row[0]):
+            return
+        self._con.execute(
+            "UPDATE node_results SET seq = t.n FROM ("
+            " SELECT rowid AS rid, ROW_NUMBER() OVER (PARTITION BY run_id ORDER BY rowid) - 1 AS n"
+            " FROM node_results) t WHERE node_results.rowid = t.rid AND node_results.seq IS NULL"
+        )
+
+    @classmethod
+    def open_read_only(cls, path: Path) -> "DuckDBRunIndex":
+        """Open an existing index file for reading only, running no schema statements.
+
+        Writing methods fail on such an instance. Reads of tables an older file lacks (the
+        campaign tables) return empty / KeyError rather than a schema error.
+
+        Raises `FileNotFoundError` if `path` does not exist and `StoreLocked` if another
+        process holds the file (an expected state for viewers; see core.md, Artifact store and run index).
+        """
+        path = Path(path)
+        if not path.exists():
+            raise FileNotFoundError(path)
+        self = cls.__new__(cls)
+        self._seq = None  # unknown until first read: an old file may lack the column
+        try:
+            self._con = duckdb.connect(str(path), read_only=True)
+        except duckdb.IOException as exc:
+            if "lock" in str(exc).lower():
+                raise StoreLocked(str(path)) from exc
+            raise
+        return self
+
+    def _has_table(self, name: str) -> bool:
+        """Whether the file has table `name` (read-only opens of old files may lack some)."""
+        row = self._con.execute(
+            "SELECT count(*) FROM information_schema.tables WHERE table_name = ?", [name]
+        ).fetchone()
+        return bool(row and row[0])
 
     def close(self) -> None:
         """Close the connection (flushes to disk)."""
@@ -91,9 +141,12 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
         )
 
     def record_node(self, run_id: str, result: NodeResult) -> None:
-        """Append one node instance's outcome to the run's audit trail."""
+        """Append one node instance's outcome to the run's audit trail, numbered after the run's last row."""
         self._con.execute(
-            "INSERT INTO node_results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO node_results (run_id, node, candidate, status, output_hash, memo_key, cache_hit,"
+            " error, failure_json, duration_s, meta_json, seq)"
+            " SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(MAX(seq) + 1, 0)"
+            " FROM node_results WHERE run_id = ?",
             [
                 run_id,
                 result.key.name,
@@ -106,6 +159,7 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
                 result.failure.model_dump_json() if result.failure else None,
                 result.duration_s,
                 json.dumps(result.meta),
+                run_id,
             ],
         )
 
@@ -124,10 +178,43 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
 
     def node_results(self, run_id: str) -> list[NodeResult]:
         """The run's node results in the order they were recorded."""
+        if not self._has_seq():
+            return self._legacy_scan_rows(run_id)
+        return self._node_rows(run_id, "ORDER BY seq")
+
+    def last_node_result(self, run_id: str) -> NodeResult | None:
+        """The most recently recorded node result of the run (one row read), or None."""
+        if not self._has_seq():
+            rows = self._legacy_scan_rows(run_id)
+            return rows[-1] if rows else None
+        rows = self._node_rows(run_id, "ORDER BY seq DESC LIMIT 1")
+        return rows[0] if rows else None
+
+    def _legacy_scan_rows(self, run_id: str) -> list[NodeResult]:
+        """The run's node rows in DuckDB scan order, for legacy files opened read-only only.
+
+        Such a file has no `seq` column and a read-only open cannot add one, so there is nothing
+        to sort by: the order is the scan order (usually insertion order, but not guaranteed by
+        SQL). It goes away once the file is opened read-write, which numbers the rows.
+        """
+        return self._node_rows(run_id, "")
+
+    def _has_seq(self) -> bool:
+        """Whether `node_results` has its `seq` column (a read-only open of an old file may not)."""
+        if self._seq is None:
+            row = self._con.execute(
+                "SELECT count(*) FROM information_schema.columns"
+                " WHERE table_name = 'node_results' AND column_name = 'seq'"
+            ).fetchone()
+            self._seq = bool(row and row[0])
+        return self._seq
+
+    def _node_rows(self, run_id: str, tail: str) -> list[NodeResult]:
+        """The run's `node_results` rows (with the given ORDER/LIMIT `tail`) as `NodeResult`s."""
         rows = self._con.execute(
             "SELECT node, candidate, status, output_hash, memo_key, cache_hit, error,"
             " failure_json, duration_s, meta_json FROM node_results"
-            " WHERE run_id = ? ORDER BY rowid",
+            f" WHERE run_id = ? {tail}",
             [run_id],
         ).fetchall()
         return [
@@ -180,17 +267,18 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
     def run_info(self, run_id: str) -> RunInfo:
         """The run's status and UTC start/finish times; KeyError for an unknown run."""
         row = self._con.execute(
-            "SELECT status, started_at, finished_at FROM runs WHERE run_id = ?", [run_id]
+            "SELECT run_id, status, started_at, finished_at FROM runs WHERE run_id = ?", [run_id]
         ).fetchone()
         if row is None:
             raise KeyError(run_id)
-        status, started, finished = row
-        return RunInfo(
-            run_id=run_id,
-            status=status,
-            started_at=started.replace(tzinfo=UTC) if started else None,
-            finished_at=finished.replace(tzinfo=UTC) if finished else None,
-        )
+        return _run_info(row)
+
+    def list_runs(self) -> list[RunInfo]:
+        """Every run in the index, ordered by (started_at, run_id)."""
+        rows = self._con.execute(
+            "SELECT run_id, status, started_at, finished_at FROM runs ORDER BY started_at, run_id"
+        ).fetchall()
+        return [_run_info(r) for r in rows]
 
     def node_result(self, run_id: str, node: str, candidate: str | None) -> NodeResult | None:
         """The first recorded result for a node instance in the run, or None."""
@@ -296,3 +384,93 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
             "SELECT result_hash FROM campaigns WHERE campaign_id = ?", [campaign_id]
         ).fetchone()
         return row[0] if row else None
+
+    def list_campaigns(self) -> list["CampaignRecord"]:
+        """Every campaign, ordered by (started_at, campaign_id); empty when the table is absent."""
+        if not self._has_table("campaigns"):
+            return []
+        rows = self._con.execute(
+            f"{_CAMPAIGN_SELECT} ORDER BY started_at, campaign_id"
+        ).fetchall()
+        return [_campaign_record(r) for r in rows]
+
+    def campaign_record(self, campaign_id: str) -> "CampaignRecord":
+        """The campaign's row with UTC times; KeyError for an unknown campaign (or an index without campaigns)."""
+        if not self._has_table("campaigns"):
+            raise KeyError(campaign_id)
+        row = self._con.execute(f"{_CAMPAIGN_SELECT} WHERE campaign_id = ?", [campaign_id]).fetchone()
+        if row is None:
+            raise KeyError(campaign_id)
+        return _campaign_record(row)
+
+    def campaign_draws(self, campaign_id: str, offset: int = 0) -> list["DrawRecord"]:
+        """The campaign's draws in draw (seq) order, from the `offset`-th on (a tail read)."""
+        from ..campaign.models import DrawRecord
+
+        if not self._has_table("campaign_draws"):
+            return []
+        rows = self._con.execute(
+            "SELECT batch, stratum, candidate FROM campaign_draws"
+            " WHERE campaign_id = ? AND seq >= ? ORDER BY seq",
+            [campaign_id, offset],
+        ).fetchall()
+        return [DrawRecord(batch=b, stratum=s, candidate=c) for b, s, c in rows]
+
+    def campaign_decisions(self, campaign_id: str, offset: int = 0) -> list["CandidateDecision"]:
+        """The campaign's gate, acceptance and review decisions in decision (seq) order, from the `offset`-th on."""
+        from ..campaign.models import CandidateDecision
+
+        if not self._has_table("campaign_decisions"):
+            return []
+        rows = self._con.execute(
+            "SELECT candidate, stratum, batch, stage, outcome, rule, reason, run_id"
+            " FROM campaign_decisions WHERE campaign_id = ? AND seq >= ? ORDER BY seq",
+            [campaign_id, offset],
+        ).fetchall()
+        return [
+            CandidateDecision(candidate=c, stratum=s, batch=b, stage=st, outcome=o, rule=r,
+                              reason=re, run_id=rid)
+            for c, s, b, st, o, r, re, rid in rows
+        ]
+
+    def campaign_runs(self, campaign_id: str, offset: int = 0) -> list["CampaignRunLink"]:
+        """The runs the campaign used, in link (seq) order, from the `offset`-th on."""
+        from ..campaign.models import CampaignRunLink
+
+        if not self._has_table("campaign_runs"):
+            return []
+        rows = self._con.execute(
+            "SELECT run_id, batch, stage FROM campaign_runs WHERE campaign_id = ? AND seq >= ? ORDER BY seq",
+            [campaign_id, offset],
+        ).fetchall()
+        return [CampaignRunLink(run_id=r, batch=b, stage=s) for r, b, s in rows]
+
+
+_CAMPAIGN_SELECT = (
+    "SELECT campaign_id, config_json, snapshot_hash, started_at, finished_at, status, result_hash"
+    " FROM campaigns"
+)
+
+
+def _run_info(row: tuple[Any, ...]) -> RunInfo:
+    """A `RunInfo` from a (run_id, status, started_at, finished_at) row; naive UTC times become aware."""
+    run_id, status, started, finished = row
+    return RunInfo(
+        run_id=run_id,
+        status=status,
+        started_at=started.replace(tzinfo=UTC) if started else None,
+        finished_at=finished.replace(tzinfo=UTC) if finished else None,
+    )
+
+
+def _campaign_record(row: tuple[Any, ...]) -> "CampaignRecord":
+    """A `CampaignRecord` from a `_CAMPAIGN_SELECT` row; naive UTC times become aware."""
+    from ..campaign.models import CampaignRecord
+
+    cid, config_json, snapshot_hash, started, finished, status, result_hash = row
+    return CampaignRecord(
+        campaign_id=cid, config=json.loads(config_json), snapshot_hash=snapshot_hash,
+        started_at=started.replace(tzinfo=UTC),
+        finished_at=finished.replace(tzinfo=UTC) if finished else None,
+        status=status, result_hash=result_hash,
+    )

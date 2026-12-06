@@ -4,8 +4,10 @@ from .aggregate import Aggregator, ShrunkMeanAggregator, VetoAggregator
 from .campaign import (
     BatchProgress,
     CampaignConfig,
+    CampaignRecord,
     CampaignRegistry,
     CampaignResult,
+    CampaignRunLink,
     CampaignSpec,
     DossierPolicy,
     EvidenceFloor,
@@ -21,6 +23,7 @@ from .config import ReportOptions, RunConfig, Settings, load_object
 from .graph import build_plan
 from .lens import DepthRequirement, LensAssessment, LensNode, input_sufficiency
 from .node import CalcNode, FetchNode, Node, TransformNode
+from .observe import Observer, guarded
 from .panel import Panel, dossiers, panel_registry
 from .records import DossierRecord, LLMCall
 from .registry import NodeRegistry
@@ -44,6 +47,7 @@ from .sources import (
     SystemClock,
     build_source_store,
 )
+from .store.base import CampaignReader, RunReader, StoreLocked
 from .types import Absent, CandidateRef, GlobalFailure
 from .units import (
     BARS,
@@ -86,8 +90,11 @@ __all__ = [
     "BatchProgress",
     "CalcNode",
     "CampaignConfig",
+    "CampaignReader",
+    "CampaignRecord",
     "CampaignRegistry",
     "CampaignResult",
+    "CampaignRunLink",
     "CampaignSpec",
     "CandidateRef",
     "Claim",
@@ -116,6 +123,7 @@ __all__ = [
     "LineChart",
     "Node",
     "NodeRegistry",
+    "Observer",
     "Panel",
     "Population",
     "PopulationSnapshot",
@@ -126,6 +134,7 @@ __all__ = [
     "ReviewOut",
     "ReviewPoint",
     "RunConfig",
+    "RunReader",
     "RunSpec",
     "RunView",
     "Settings",
@@ -135,6 +144,7 @@ __all__ = [
     "SourceStore",
     "SourceUnavailable",
     "SourcesConfig",
+    "StoreLocked",
     "SystemClock",
     "TransformNode",
     "Unit",
@@ -149,6 +159,7 @@ __all__ = [
     "default_campaign_registry",
     "dossiers",
     "format_value",
+    "guarded",
     "input_sufficiency",
     "load_object",
     "panel_registry",

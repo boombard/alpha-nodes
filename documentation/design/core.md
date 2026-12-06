@@ -108,6 +108,18 @@ Rules:
 - Node code must not assume a local process: no module globals as caches, no hard-coded
   local paths. Everything goes through the stores passed in context. This keeps a future
   distributed executor possible.
+- **Observer hook** (`lensgraph.observe`, see `frontend.md`, F8): `arun`, `Executor.execute` and
+  `acampaign` take `observer: Observer | None = None`. `Observer` is a no-op base class with
+  `run_started`, `node_finished`, `run_finished` and the campaign callbacks (Campaigns, below).
+  Each callback fires right after the matching index write and passes what the index stored,
+  **read back** from it, so a log of the callbacks can answer the same reads as the index.
+  `arun` calls `run_started(info, config, plan)` after `start_run` and `record_plan`; the executor
+  calls `node_finished(run_id, result)` after each `record_node` (there is no node-started event);
+  `arun` calls `run_finished(info, llm_calls)` after the final `finish_run` ("ok", "failed" or
+  "aborted") and the LLM calls are recorded. Callbacks receive lensgraph models only (no event
+  models, sinks or files here). `guarded(observer)` wraps an observer so an exception in any
+  callback is logged on the `lensgraph.observe` logger and swallowed: an observer never breaks a
+  run or campaign.
 
 ## Failure semantics
 
@@ -840,7 +852,9 @@ Everything a report or a future frontend needs:
 - **Run index** (DuckDB):
   - `runs` (id, config, started/finished, status, totals)
   - `node_results` (run_id, candidate, node, memo_key, output_hash, status, error,
-    duration, cache_hit)
+    duration, cache_hit, `seq`: the row's position within its run, assigned on insert, never a DuckDB
+    rowid; older files get the column added on open, a read-write open numbers their existing rows per run in
+    stored order, while a legacy file opened read-only reads node rows in unspecified scan order)
   - `verdicts` (flattened LensVerdict per run/candidate/lens)
   - `dossiers`
   - `llm_calls` (tokens, cost, attempts, `rejections_json`: the JSON list of retry reasons; older
@@ -855,6 +869,15 @@ Everything a report or a future frontend needs:
     reason, run id). The `CampaignResult` is a blob; `campaigns.result_hash` points to it. The
     methods are the `CampaignIndex` protocol (`DuckDBRunIndex` implements it); restarting a
     campaign id discards that campaign's rows.
+  - **Read-only access and reads.** `DuckDBRunIndex.open_read_only(path)` opens an existing file
+    without running any schema statement (`FileNotFoundError` if missing; `StoreLocked` if another
+    process holds it, an expected state for viewers). It adds `list_runs()` (by started_at, run_id)
+    and `list_campaigns()` (by started_at, campaign_id; `[]` when the table is absent), and
+    implements the `RunReader` protocol (`run_info`, `run_config`, `plan_graph`, `node_results`,
+    `llm_calls`) and the `CampaignReader` protocol (`campaign_record`, `campaign_draws`,
+    `campaign_decisions`, `campaign_runs`, all in seq order; `CampaignRecord` and `CampaignRunLink`
+    are the models). On an index file written before the campaign tables existed these return
+    `[]`, or `KeyError` for `campaign_record`, never a schema error.
 - Any citable id resolves to a stored output: `(run_id, candidate, node[, field/item])` → blob.
   That is the drill-down path for "show me the prices behind this claim". Implemented in
   `lineage.resolve_citation`: it needs no table, because a verdict's provenance `input_hashes`
@@ -1103,6 +1126,12 @@ Loop (`acampaign`):
 5. Abort and resume. `arun` opens and closes `index.duckdb` per run (one writer), so the loop
    opens it only briefly between runs. A `RunAborted` marks the campaign `aborted` and
    re-raises; rerunning resumes from the memo cache, and the same seed gives the same draws.
+6. Observer. `acampaign(..., observer=)` passes it to every `arun` and itself calls
+   `campaign_started(record)` after `start_campaign`, `draws_recorded(id, draws)` after each
+   `record_draws` (that batch's draws), `run_linked(id, link)` after `record_campaign_run`,
+   `decisions_recorded(id, decisions)` with the flushed tail after `record_decisions`, and
+   `campaign_finished(record)` after `finish_campaign` on every exit path (ok, aborted, failed).
+   All records are read back from the index (see Execution, observer hook).
 
 **Output and CLI** (`lensgraph.campaign.report`, `lensgraph.cli`):
 `lensgraph campaign CONFIG [--store DIR] [--profile NAME] [--offline] [--no-report] [--path DIR]...`

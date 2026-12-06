@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from typing import Any, Protocol
 
+from ..observe import Observer
 from ..plan import ExecutionPlan, NodeKey, RunResult
 from ..store.base import BlobStore, RunIndex
 
@@ -19,8 +20,12 @@ class Executor(Protocol):
         *,
         services: Mapping[str, Any] | None = None,
         bypass_memo: AbstractSet[NodeKey] = frozenset(),
+        observer: Observer | None = None,
     ) -> RunResult:
-        """Execute `plan`; `bypass_memo` keys are re-run even on a memo hit (forced rerun)."""
+        """Execute `plan`; `bypass_memo` keys are re-run even on a memo hit (forced rerun).
+
+        `observer.node_finished` fires after each `index.record_node`.
+        """
         ...
 
 

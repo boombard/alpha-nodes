@@ -10,6 +10,7 @@ from typing import Any
 
 from ..hashing import content_hash, memo_key
 from ..node import NodeContext
+from ..observe import Observer, guarded
 from ..plan import ExecutionPlan, NodeKey, NodeResult, NodeStatus, PlannedNode, RunResult
 from ..store.base import BlobStore, RunIndex
 from ..types import Absent, Failed, GlobalFailure, UpstreamFailed
@@ -29,7 +30,9 @@ class _RunState:
         bypass_memo: AbstractSet[NodeKey],
         limiter: ResourceLimiter,
         max_concurrency: int,
+        observer: Observer,
     ) -> None:
+        self.observer = observer
         self.plan = plan
         self.blobs = blobs
         self.index = index
@@ -79,8 +82,11 @@ class AsyncioExecutor:
         *,
         services: Mapping[str, Any] | None = None,
         bypass_memo: AbstractSet[NodeKey] = frozenset(),
+        observer: Observer | None = None,
     ) -> RunResult:
         """Execute `plan`; the caller owns `index.start_run` and the final `finish_run`.
+
+        `observer.node_finished` gets each result read back from the index, right after it is written.
 
         Raises `RunAborted` (after `finish_run(..., "aborted")`) if any node raises
         `GlobalFailure`; the exception carries the results of nodes that finished.
@@ -93,6 +99,7 @@ class AsyncioExecutor:
             bypass_memo,
             ResourceLimiter(self._limits),  # per execute: asyncio primitives are loop-bound
             self._max_concurrency,
+            guarded(observer),
         )
         tasks = [asyncio.create_task(self._node_task(state, p)) for p in plan.nodes.values()]
         try:
@@ -201,6 +208,10 @@ class AsyncioExecutor:
             state.values[key], state.hashes[key] = value, out_hash
         state.results[key] = result
         state.index.record_node(state.plan.run_id, result)
+        # No await since the write, so the last row is this node's: read back what the index stored.
+        stored = state.index.last_node_result(state.plan.run_id)
+        assert stored is not None
+        state.observer.node_finished(state.plan.run_id, stored)
 
     async def _invoke(
         self, state: _RunState, planned: PlannedNode, ctx: NodeContext, inputs: dict[str, Any]

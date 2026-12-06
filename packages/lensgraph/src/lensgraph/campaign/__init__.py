@@ -9,7 +9,9 @@ from .loop import BatchProgress, acampaign
 from .models import (
     BetaPrior,
     Budget,
+    CampaignRecord,
     CampaignResult,
+    CampaignRunLink,
     CampaignSpec,
     CandidateDecision,
     DrawRecord,
@@ -29,7 +31,8 @@ from .population import Population
 from .registry import CampaignRegistry, default_campaign_registry
 
 __all__ = [
-    "BatchProgress", "BetaPrior", "Budget", "CampaignConfig", "CampaignRegistry", "CampaignResult", "CampaignSpec",
+    "BatchProgress", "BetaPrior", "Budget", "CampaignConfig", "CampaignRecord", "CampaignRegistry", "CampaignResult",
+    "CampaignRunLink", "CampaignSpec",
     "CandidateDecision", "Decision", "DossierPolicy", "DrawRecord", "EvidenceFloor", "Exclusion",
     "LensGate", "MetricGate", "NodePolicy", "Outcome", "Population", "PopulationSnapshot", "Quotas", "RegisteredRef",
     "ReviewRule", "Shortfall", "Stage", "StopReason", "StratumState", "StratumStats", "acampaign", "allocate",

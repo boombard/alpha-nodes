@@ -10,7 +10,14 @@ from ..plangraph import PlanGraph
 from ..records import LLMCall, RunInfo
 
 if TYPE_CHECKING:  # campaign.config imports run, which imports the stores
-    from ..campaign.models import CandidateDecision, DrawRecord
+    from ..campaign.models import CampaignRecord, CampaignRunLink, CandidateDecision, DrawRecord
+
+
+class StoreLocked(Exception):
+    """A DuckDB file (run index or source store) is held by another process.
+
+    Raised by `DuckDBRunIndex.open_read_only`; viewers treat it as an expected state, not a failure.
+    """
 
 
 class BlobStore(Protocol):
@@ -30,6 +37,7 @@ class RunIndex(Protocol):
     def lookup_memo(self, memo_key: str) -> str | None: ...
     def save_memo(self, memo_key: str, output_hash: str) -> None: ...
     def node_results(self, run_id: str) -> list[NodeResult]: ...
+    def last_node_result(self, run_id: str) -> NodeResult | None: ...
     def record_llm_call(self, call: LLMCall) -> None: ...
     def llm_calls(self, run_id: str) -> list[LLMCall]: ...
     def run_config(self, run_id: str) -> dict[str, Any]: ...
@@ -52,3 +60,29 @@ class CampaignIndex(Protocol):
     def record_decisions(self, campaign_id: str, decisions: Sequence["CandidateDecision"]) -> None: ...
     def finish_campaign(self, campaign_id: str, status: str, result_hash: str | None) -> None: ...
     def campaign_result_hash(self, campaign_id: str) -> str | None: ...
+
+
+class RunReader(Protocol):
+    """Read-only access to one run's records; satisfied by `DuckDBRunIndex` (and any `RunIndex`).
+
+    What a viewer needs, and what an `Observer`'s callbacks can reproduce; see
+    documentation/design/core.md, Artifact store and run index (reads).
+    """
+
+    def run_info(self, run_id: str) -> RunInfo: ...  # KeyError: unknown run
+    def run_config(self, run_id: str) -> dict[str, Any]: ...
+    def plan_graph(self, run_id: str) -> PlanGraph: ...
+    def node_results(self, run_id: str) -> list[NodeResult]: ...  # record order
+    def llm_calls(self, run_id: str) -> list[LLMCall]: ...
+
+
+class CampaignReader(Protocol):
+    """Read-only access to one campaign's records; satisfied by `DuckDBRunIndex`.
+
+    See documentation/design/core.md, Artifact store and run index (reads).
+    """
+
+    def campaign_record(self, campaign_id: str) -> "CampaignRecord": ...  # KeyError: unknown
+    def campaign_draws(self, campaign_id: str) -> list["DrawRecord"]: ...  # seq order
+    def campaign_decisions(self, campaign_id: str) -> list["CandidateDecision"]: ...
+    def campaign_runs(self, campaign_id: str) -> list["CampaignRunLink"]: ...

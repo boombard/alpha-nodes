@@ -59,6 +59,11 @@ class InMemoryRunIndex(RunIndex):
     def node_results(self, run_id: str) -> list[NodeResult]:
         return list(self._results.get(run_id, []))
 
+    def last_node_result(self, run_id: str) -> NodeResult | None:
+        """The most recently recorded node result of the run, or None."""
+        results = self.node_results(run_id)
+        return results[-1] if results else None
+
     def record_llm_call(self, call: LLMCall) -> None:
         self._llm_calls.setdefault(call.run_id, []).append(call)
 

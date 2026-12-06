@@ -18,6 +18,7 @@ from ..config import RunConfig
 from ..executor.base import RunAborted
 from ..graph import ParamsError, UnknownNodeError, resolve_classes
 from ..hashing import content_hash
+from ..observe import Observer, guarded
 from ..panel import Panel, dossiers, panel_registry
 from ..plan import NodeKey
 from ..registry import NodeRegistry
@@ -176,7 +177,7 @@ class _Loop:
     def __init__(self, config: CampaignConfig, registry: NodeRegistry, setup: _Setup, *,
                  store_root: Path, services: Mapping[str, Any], blobs: FileBlobStore,
                  clock: Callable[[], float], started: float,
-                 on_batch: Callable[[BatchProgress], None] | None) -> None:
+                 on_batch: Callable[[BatchProgress], None] | None, observer: Observer) -> None:
         self.config = config
         self.spec: CampaignSpec = config.campaign
         self.registry = registry
@@ -186,6 +187,7 @@ class _Loop:
         self.blobs = blobs
         self.clock = clock
         self.on_batch = on_batch
+        self.observer = observer
         self.started = started  # taken when `acampaign` began, so the snapshot counts
         self.campaign_id = ""
         self.strata: dict[str, _Stratum] = {}
@@ -263,6 +265,9 @@ class _Loop:
         self.evaluated += len(drawn)
         with _open_index(self.store_root) as index:
             index.record_draws(self.campaign_id, drawn)
+            stored = index.campaign_draws(self.campaign_id, offset=len(self.draws) - len(drawn)) if drawn else []
+        if stored:
+            self.observer.draws_recorded(self.campaign_id, stored)
         survivors = [self.members[d.candidate] for d in drawn]
         last = len(self.spec.stages) - 1
         for k in range(last + 1):
@@ -379,6 +384,9 @@ class _Loop:
         """Write decisions not yet in the index (the tail of `self.decisions`)."""
         with _open_index(self.store_root) as index:
             index.record_decisions(self.campaign_id, self.decisions[self._flushed:])
+            stored = index.campaign_decisions(self.campaign_id, offset=self._flushed)
+        if stored:
+            self.observer.decisions_recorded(self.campaign_id, stored)
         self._flushed = len(self.decisions)
 
     async def _arun(self, batch: int, stage: str, lenses: list[str], cands: list[CandidateRef],
@@ -397,7 +405,8 @@ class _Loop:
             nodes={n: p for n, p in cfg.nodes.items() if n in in_graph}, limits=cfg.limits, profile_override=cfg.profile_override,
         )
         try:
-            result = await arun(spec, self.registry, store_root=self.store_root, services=self.services)
+            result = await arun(spec, self.registry, store_root=self.store_root, services=self.services,
+                               observer=self.observer)
         except RunAborted as exc:
             self._account(batch, stage, exc.result.run_id)
             raise
@@ -410,6 +419,8 @@ class _Loop:
         with _open_index(self.store_root) as index:
             index.record_campaign_run(self.campaign_id, run_id, batch, stage)
             calls = index.llm_calls(run_id)
+            link = index.campaign_runs(self.campaign_id, offset=len(self.run_ids) - 1)[0]
+        self.observer.run_linked(self.campaign_id, link)
         self.cost += sum(c.cost_usd or 0.0 for c in calls)
         if self.spec.budget.max_llm_cost_usd is not None and any(c.cost_usd is None for c in calls):
             self.cost_unknown = True
@@ -449,6 +460,7 @@ async def acampaign(
     campaign_id: str | None = None,
     clock: Callable[[], float] = time.monotonic,
     on_batch: Callable[[BatchProgress], None] | None = None,
+    observer: Observer | None = None,
 ) -> CampaignResult:
     """Run a campaign to a stop condition and return its `CampaignResult` (see core.md, Campaigns).
 
@@ -466,10 +478,14 @@ async def acampaign(
             campaign's records, and the memo cache lets it resume.
         clock: monotonic seconds, for `budget.max_wall_s` (tests pass a fake).
         on_batch: called after each batch.
+        observer: told of the campaign after each matching index write (`campaign_started`, `draws_recorded`,
+            `run_linked`, `decisions_recorded`, `campaign_finished` on every exit path) and passed to every
+            `arun`; its exceptions are logged, never raised. See core.md, Campaigns (observer).
 
     A `RunAborted` marks the campaign "aborted" and propagates; any other error marks it "failed".
     """
     started = clock()
+    watch = guarded(observer)
     setup = _validate(config, registry, campaigns)
     store_root = Path(store_root)
     store_root.mkdir(parents=True, exist_ok=True)
@@ -483,31 +499,35 @@ async def acampaign(
         snapshot = _usable(await setup.population.snapshot(wired), config.campaign.strata)
         snapshot_hash = blobs.put(snapshot)
         loop = _Loop(config, registry, setup, store_root=store_root, services=wired, blobs=blobs,
-                     clock=clock, started=started, on_batch=on_batch)
+                     clock=clock, started=started, on_batch=on_batch, observer=watch)
         dump = config.model_dump(mode="json")
         loop.campaign_id = campaign_id or f"campaign-{content_hash([dump, snapshot_hash])[:12]}"
         loop.prepare(snapshot)
         with _open_index(store_root) as index:
             index.start_campaign(loop.campaign_id, dump, snapshot_hash)
+            record = index.campaign_record(loop.campaign_id)
+        watch.campaign_started(record)
         try:
             stop = await loop.run()
             result = loop.result(snapshot_hash, stop)
             result_hash = blobs.put(result)
         except RunAborted:
-            _finish(store_root, loop.campaign_id, "aborted", None)
+            _finish(store_root, watch, loop.campaign_id, "aborted", None)
             raise
         except BaseException:
-            _finish(store_root, loop.campaign_id, "failed", None)
+            _finish(store_root, watch, loop.campaign_id, "failed", None)
             raise
-        _finish(store_root, loop.campaign_id, "ok", result_hash)
+        _finish(store_root, watch, loop.campaign_id, "ok", result_hash)
         return result
     finally:
         if source_store is not None:
             source_store.close()
 
 
-def _finish(store_root: Path, campaign_id: str, status: str, result_hash: str | None) -> None:
-    """Stamp the campaign's final status in the index."""
+def _finish(store_root: Path, watch: Observer, campaign_id: str, status: str, result_hash: str | None) -> None:
+    """Stamp the campaign's final status in the index, then tell the observer what was stored."""
     with _open_index(store_root) as index:
         index.finish_campaign(campaign_id, status, result_hash)
+        record = index.campaign_record(campaign_id)
+    watch.campaign_finished(record)
 

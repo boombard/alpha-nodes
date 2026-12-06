@@ -17,6 +17,7 @@ from .executor.asyncio_executor import AsyncioExecutor
 from .executor.base import Executor, RunAborted
 from .executor.limits import ResourceLimit
 from .graph import ParamsError, build_plan, resolve_classes
+from .observe import Observer, guarded, logger
 from .panel import Panel, panel_registry
 from .plan import RunResult
 from .registry import NodeRegistry
@@ -63,6 +64,7 @@ async def arun(
     services: Mapping[str, Any] | None = None,
     executor: Executor | None = None,
     run_id: str | None = None,
+    observer: Observer | None = None,
 ) -> RunResult:
     """Plan and execute `spec`, recording the run in `store_root/index.duckdb`.
 
@@ -78,7 +80,12 @@ async def arun(
     conflicts with an explicit `nodes.review.brief`; any other failure after the run starts marks
     it "failed" in the index. `RunAborted` (a `GlobalFailure` in a node) propagates; the aborted
     run is still recorded, and cached results let the next run resume.
+
+    `observer` (default none) is told of the run after the matching index writes: `run_started`,
+    one `node_finished` per node and `run_finished` (ok, failed or aborted); its exceptions are
+    logged, never raised. See documentation/design/core.md, Execution (observer).
     """
+    watch = guarded(observer)
     store_root = Path(store_root)
     store_root.mkdir(parents=True, exist_ok=True)
     if not spec.targets and spec.panel is None:
@@ -107,16 +114,22 @@ async def arun(
     try:
         index.start_run(plan.run_id, {**spec.model_dump(mode="json"), "nodes": node_params})
         index.record_plan(plan.run_id, plan)
+        watch.run_started(index.run_info(plan.run_id), index.run_config(plan.run_id), index.plan_graph(plan.run_id))
         runner = executor or AsyncioExecutor(limits=spec.limits)
-        result = await runner.execute(plan, blobs, index, services=services, bypass_memo=bypass)
+        result = await runner.execute(
+            plan, blobs, index, services=services, bypass_memo=bypass, observer=watch
+        )
         _record_llm_calls(index, result)
         index.finish_run(plan.run_id, "ok")
+        _finished(watch, index, plan.run_id)
         return result
     except RunAborted as exc:
         _record_llm_calls(index, exc.result)  # the executor already recorded "aborted"
+        _finished(watch, index, plan.run_id)
         raise
     except BaseException:  # includes cancellation / KeyboardInterrupt: never leave "running"
         index.finish_run(plan.run_id, "failed")
+        _finished(watch, index, plan.run_id)
         raise
     finally:
         index.close()
@@ -167,6 +180,18 @@ def _record_llm_calls(index: DuckDBRunIndex, result: RunResult) -> None:
     """Write the run's model calls (cache hits excluded) to the index's `llm_calls` ledger."""
     for call in llm_calls_from_result(result.run_id, result):
         index.record_llm_call(call)
+
+
+def _finished(watch: Observer, index: DuckDBRunIndex, run_id: str) -> None:
+    """Tell the observer the run ended, passing its final `RunInfo` and LLM calls as the index holds them.
+
+    Never raises (a failed read-back is logged on "lensgraph.observe"), so it cannot change the
+    run's final status: it runs after `finish_run` inside `arun`'s try block.
+    """
+    try:
+        watch.run_finished(index.run_info(run_id), index.llm_calls(run_id))
+    except Exception:  # noqa: BLE001  # a read-back failure must not change the run status
+        logger.exception("observer callback run_finished failed")
 
 
 def run(spec: RunSpec, registry: NodeRegistry, **kwargs: Any) -> RunResult:
