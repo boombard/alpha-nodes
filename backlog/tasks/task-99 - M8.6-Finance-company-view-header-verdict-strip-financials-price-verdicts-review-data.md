@@ -76,7 +76,8 @@ def build_company_view(campaign_id: str, candidate: str, reader: CampaignReader,
 - [ ] Write the failing tests:
   - lensgraph: `test_read_only_store_queries_and_refuses_writes`, `test_read_only_store_locked_raises_store_locked` (subprocess holds the file), `test_read_only_store_missing_file`
   - `test_accepted_company_all_sections_ok` (finance store: header with business summary, financials lines and periods, price charts, verdicts with resolved cites, review present)
-  - `test_price_gate_reject_financials_not_fetched` (financials and valuation `not_fetched`, stage "stage[1]", lenses ["quality_value"]; price `ok`; quality_value `not_run`)
+  - `test_price_gate_reject_financials_not_fetched` (financials `not_fetched` at "stage[1]" with ["capital_returns"], the pre-gate node stage; valuation `not_fetched` at the first stage needing its source nodes per `stage_needing` (stage[1] if they hang off annual_fundamentals, else stage[2]); price `ok`; quality_value `not_run` with stage "stage[2]")
+  - `test_pre_gate_reject_has_financials_and_no_ai_verdicts` (rejected at stage[1], rule `metric_gate` with its reason; financials `ok`; quality_value and price_vs_fundamentals `not_run` at stage[2]; no review flags)
   - `test_drawn_undecided_company_header_only` (reader double: no run; header from attrs; every section `not_fetched` with its stage)
   - `test_failed_node_section_failed` (a run whose `fundamentals` failed: financials `failed` with the error)
   - `test_profile_unavailable_when_store_locked` (a subprocess holds `sources.duckdb`: `profile_status.state == "unavailable"`, attrs still present)
@@ -95,7 +96,7 @@ Out of scope: routes and caching (TASK-100), the company page UI (TASK-104), a b
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 An accepted company's view has header with business summary, financials, price, verdicts with cites and review, all ok
-- [ ] #2 A price-gate reject has price ok, financials and valuation not_fetched at stage[1], quality_value not_run
+- [ ] #2 A price-gate reject has price ok, financials not_fetched at stage[1] (capital_returns pre-gate), quality_value not_run at stage[2]; a metric_gate reject has financials ok and both AI lenses not_run at stage[2]
 - [ ] #3 Financials pivot annual_fundamentals to lines x fiscal years in millions with display strings and caveats from suspect rows, field_periods and field_depth
 - [ ] #4 Valuation history comes from valuation_on at each fiscal period end; no fetch happens anywhere
 - [ ] #5 The source store opens read-only; a store held by another process gives profile_status unavailable with the reason

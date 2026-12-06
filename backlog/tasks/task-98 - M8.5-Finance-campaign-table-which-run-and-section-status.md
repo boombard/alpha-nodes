@@ -9,6 +9,7 @@ labels:
 milestone: m-8
 dependencies:
   - TASK-95
+  - TASK-112
 references:
   - documentation/design/frontend.md
   - documentation/design/finance.md
@@ -23,7 +24,7 @@ The finance campaign table and the two rules every finance view shares: which ru
 
 **Design rules:**
 - **Which run (F13):** a company's run is the `run_id` of its last `CandidateDecision` (its deepest stage). Drawn but undecided: no run.
-- **Section status:** a section names its source nodes. Look each up in that run's `node_results`: `ok`/`recovered` -> ok; `failed`/`skipped` -> `failed` with the result's error; absent from the run -> `not_fetched` with the first stage `k` whose `CampaignSpec.stage_lenses(k)` includes a lens that depends on that node (from `resolve_classes` over the stage's panel with the finance registry), and those lenses; no stage needs it -> `not_fetched` with `stage=None`.
+- **Section status:** a section names its source nodes. Look each up in that run's `node_results`: `ok`/`recovered` -> ok; `failed`/`skipped` -> `failed` with the result's error; absent from the run -> `not_fetched` with the first stage `k` that runs it, and the names that need it: a node stage (`Stage.nodes`, TASK-112) that lists the node or depends on it (those stage nodes), or a lens stage whose `CampaignSpec.stage_lenses(k)` includes a lens that depends on it (those lenses; from `resolve_classes` over the stage's panel with the finance registry); no stage needs it -> `not_fetched` with `stage=None`. In the M7 config the pre-gate node stage `stage[1]` (`capital_returns`) needs `annual_fundamentals`, so fundamentals are attributed to `stage[1]`, not to the AI quality stage `stage[2]`. See `documentation/design/frontend.md`, section status derivation.
 - **Columns** are one declared list (`COLUMNS`), each `attrs.<key>` (snapshot attrs) or `<node>.<field>` (a result model field). A node column's cell takes the value from that run's node output blob; its `display` comes from `lensgraph.units.format_value` with the field's unit (`unit_of`), its `term` from the glossary (`<Model>.<field>` via `field_terms`). Missing node -> the cell's status is the section-status rule's state, `raw=None`, `display=None`. Starting list: name, sector, listing country, company country, exchange, market cap USD, ADV USD (attrs); `momentum.total_return`, `volatility.annualised`, `drawdown.max_drawdown`, `profitability.roe_mean`, `capital_returns.roic_pretax_mean`, `balance_sheet.debt_to_equity`, `cash_generation.fcf_conversion`, `fundamental_trend.revenue_cagr_3y`, `valuation.pe`, `valuation.earnings_yield`. The label is the glossary entry's name when there is one, else the field name humanised.
 - Builders read only through `RunReader` / `CampaignReader` and blobs, like the generic builders.
 
@@ -35,7 +36,7 @@ The finance campaign table and the two rules every finance view shares: which ru
   - `packages/alpha_nodes/tests/web/test_finance_table.py`, `packages/alpha_nodes/tests/web/test_finance_sections.py`
 - Modify:
   - `packages/alpha_nodes/tests/test_m7_e2e.py` (import the moved helpers; no behaviour change)
-  - `packages/alpha_nodes/tests/web/conftest.py`: session-scoped `finance_campaign_store` fixture (`ToyStore` shape: root and campaign id) built with `m7_replay`; at least one company rejected at the price gate and one accepted
+  - `packages/alpha_nodes/tests/web/conftest.py`: session-scoped `finance_campaign_store` fixture (`ToyStore` shape: root and campaign id) built with `m7_replay`; at least one company rejected at the price gate, one rejected at the metric_gate pre-gate (`stage[1]`), and one accepted
   - `packages/alpha_nodes/src/alpha_nodes/web/finance/__init__.py` (exports)
 
 ## Interfaces
@@ -45,7 +46,7 @@ Produces:
 ```python
 # web/finance/sections.py
 def company_run(decisions: Sequence[CandidateDecision], candidate: str) -> str | None
-def stage_needing(node: str, spec: CampaignSpec, registry: NodeRegistry) -> tuple[str, list[str]] | None   # ("stage[k]", lenses) or None
+def stage_needing(node: str, spec: CampaignSpec, registry: NodeRegistry) -> tuple[str, list[str]] | None   # ("stage[k]", lenses or stage nodes that need it) or None
 def section_status(nodes: Sequence[str], results: Sequence[NodeResult], candidate: str,
                    spec: CampaignSpec, registry: NodeRegistry) -> SectionStatus
     # first failed source node wins; else the first not_fetched; else ok. Candidate-scoped results only, plus shared (candidate None) ones.
@@ -60,10 +61,12 @@ Rows: every drawn candidate in draw order, name and stratum from the snapshot me
 ## Steps
 - [ ] Write the failing tests:
   - `test_company_run_is_last_decision`, `test_company_run_none_when_undecided`
-  - `test_stage_needing_fundamentals_is_quality_stage` (M7 config: `fundamentals` -> ("stage[1]", ["quality_value"]); `prices` -> ("stage[0]", ["price_behaviour"]))
+  - `test_stage_needing_fundamentals_is_pre_gate_stage` (M7 config: `annual_fundamentals` -> ("stage[1]", ["capital_returns"]); `prices` -> ("stage[0]", ["price_behaviour"]); a node only an AI quality lens needs, e.g. `valuation` -> ("stage[2]", its lenses))
+  - `test_stage_needing_lens_stage_only` (a spec with no node stage: fundamentals -> the first lens stage, as before)
   - `test_section_status_ok_failed_not_fetched` (parametrised over results lists)
   - `test_table_rows_every_draw_in_order` (finance store)
-  - `test_price_gate_reject_has_price_cells_and_not_fetched_fundamentals` (status `not_fetched`, stage "stage[1]")
+  - `test_price_gate_reject_has_price_cells_and_not_fetched_fundamentals` (status `not_fetched`, stage "stage[1]", names ["capital_returns"])
+  - `test_pre_gate_reject_has_fundamental_cells` (a company rejected at `stage[1]`, rule `metric_gate`: `capital_returns.roic_pretax_mean` cell ok; columns from nodes only stage[2] runs are `not_fetched` at stage[2])
   - `test_accepted_row_has_formatted_cells_and_terms` (display strings from units; `profitability.roe_mean` column has its glossary term)
   - `test_columns_declared_once` (every `COLUMNS` node source names a registered node and a field of its output model)
 - [ ] Run `uv run pytest packages/alpha_nodes/tests/web/test_finance_table.py packages/alpha_nodes/tests/web/test_finance_sections.py packages/alpha_nodes/tests/test_m7_e2e.py -q`. Expected: FAIL (the e2e passes once its helpers move).
@@ -77,9 +80,9 @@ Out of scope: `CompanyView` (TASK-99), the server and caching (TASK-100), column
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 company_run picks the run of the last decision; an undecided company has none
-- [ ] #2 section_status gives ok, failed with the node error, or not_fetched with the first stage and lenses that need the node
+- [ ] #2 section_status gives ok, failed with the node error, or not_fetched with the first stage (node stage or lens stage) and the stage nodes or lenses that need the node
 - [ ] #3 build_campaign_table lists every drawn company in draw order with declared COLUMNS, formatted cells, terms and per-cell status
-- [ ] #4 A price-gate reject has price cells and not_fetched fundamentals cells naming stage[1]
+- [ ] #4 A price-gate reject has price cells and not_fetched fundamentals cells naming stage[1] (the capital_returns pre-gate); a pre-gate reject has its capital_returns cells
 - [ ] #5 The replayed M7 campaign store is a shared fixture; test_m7_e2e still passes with its helpers moved
 <!-- AC:END -->
 

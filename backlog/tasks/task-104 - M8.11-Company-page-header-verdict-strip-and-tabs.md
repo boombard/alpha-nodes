@@ -23,7 +23,7 @@ The Company page: a header (name, ticker, venue, country, sector, currencies, ke
 
 **Design rules:**
 - Route `#/campaigns/<id>/company/<candidate>/<tab>` with the campaign table's list state in the query. "Back to campaign" returns to the companies tab with that state; previous / next and "12 of 87" use `orderedCompanyIds` (TASK-103) over the campaign table (fetched once, live).
-- **Section status text** (one helper, `statusText(status, verdict)`): `not_fetched` -> "Not fetched at this stage (rejected at <stopped_at>, <stage's lenses>)" when the company was stopped earlier, else "Not fetched (no stage of this campaign uses it)"; `failed` -> "Failed: <error>"; `unavailable` -> "Unavailable: <reason>". A section with any state but `ok` renders the text and no empty table or chart.
+- **Section status text** (one helper, `statusText(status, verdict)`): `not_fetched` -> "Not fetched at this stage (rejected at <stopped_at>, <stage's lenses or nodes>)" when the company was stopped earlier, else "Not fetched (no stage of this campaign uses it)"; `failed` -> "Failed: <error>"; `unavailable` -> "Unavailable: <reason>". A section with any state but `ok` renders the text and no empty table or chart.
 - **Header:** snapshot attrs and profile facts; business summary as plain text; profile `unavailable` shows its reason next to the attrs. Verdict strip: outcome chip, stopping stage and rule, overall stance, one chip per lens (stance and confidence, or "not run (stage k)"), review flag count.
 - **Financials:** a statement table (line items x fiscal years), currency and scale in the caption, provider and period ends; caveat markers on cells with a tooltip listing the caveats; each line has an anchor id (`financials-<key>`).
 - **Price:** the price and total-return charts (`LineChartView`), facts with anchors; the valuation block or its status; valuation history charts.
@@ -55,7 +55,7 @@ export function companyHref(campaignId: string, candidate: string, list?: ListSt
 ## Steps
 - [ ] Write the failing tests (vitest, fixtures):
   - accepted fixture: header shows name, venue, currencies and business summary; financials table has one row per line and one column per period with display strings; price charts render; verdicts show claims; review shown
-  - price-reject fixture: Price tab filled; Financials shows "Not fetched at this stage (rejected at stage[0], …)" and no table; quality_value chip "not run (stage[1])"
+  - price-reject fixture: Price tab filled; Financials shows "Not fetched at this stage (rejected at stage[0], …)" and no table; quality_value chip "not run (stage[2])"; pre-gate (metric_gate) reject fixture: Financials filled, verdict strip shows the stopping stage stage[1] and rule metric_gate, both AI lens chips "not run (stage[2])"
   - a cite chip with an anchor on Financials switches to Financials and highlights `financials-<key>`
   - previous / next follow `orderedCompanyIds` for a sorted, filtered list state; "k of n" correct; back keeps the list state
   - profile `unavailable` shows its reason; LLM text never rendered as HTML (safety test covers the new files)
