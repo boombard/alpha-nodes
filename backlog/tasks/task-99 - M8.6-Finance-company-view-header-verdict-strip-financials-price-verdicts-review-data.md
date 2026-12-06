@@ -3,10 +3,10 @@ id: TASK-99
 title: >-
   M8.6 Finance company view: header, verdict strip, financials, price, verdicts,
   review, data
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:16Z'
-updated_date: '2026-12-06T10:08:13Z'
+updated_date: '2026-12-06T10:10:25Z'
 labels:
   - finance
 milestone: m-8
@@ -95,20 +95,20 @@ Out of scope: routes and caching (TASK-100), the company page UI (TASK-104), a b
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An accepted company's view has header with business summary, financials, price, verdicts with cites and review, all ok
-- [ ] #2 A price-gate reject has price ok, financials not_fetched at stage[1] (capital_returns pre-gate), quality_value not_run at stage[2]; a metric_gate reject has financials ok and both AI lenses not_run at stage[2]
-- [ ] #3 Financials pivot annual_fundamentals to lines x fiscal years in millions with display strings and caveats from suspect rows, field_periods and field_depth
-- [ ] #4 Valuation history comes from valuation_on at each fiscal period end; no fetch happens anywhere
-- [ ] #5 The source store opens read-only; a store held by another process gives profile_status unavailable with the reason
-- [ ] #6 Cite anchors name the tab and anchor where each cited value is shown
+- [x] #1 An accepted company's view has header with business summary, financials, price, verdicts with cites and review, all ok
+- [x] #2 A price-gate reject has price ok, financials not_fetched at stage[1] (capital_returns pre-gate), quality_value not_run at stage[2]; a metric_gate reject has financials ok and both AI lenses not_run at stage[2]
+- [x] #3 Financials pivot annual_fundamentals to lines x fiscal years in millions with display strings and caveats from suspect rows, field_periods and field_depth
+- [x] #4 Valuation history comes from valuation_on at each fiscal period end; no fetch happens anywhere
+- [x] #5 The source store opens read-only; a store held by another process gives profile_status unavailable with the reason
+- [x] #6 Cite anchors name the tab and anchor where each cited value is shown
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -141,4 +141,6 @@ Open points for the human:
 - Optional: a test for a near-midnight non-UTC started_at (RunInfo is always UTC-aware today, so low value).
 - P/E history is None for BP in the test store (net income under 1% of revenue), so the P/E chart is only checked for equality with valuation_on.
 - frontend.md was edited outside the Files list (As built note).
+
+Landed 12332b4..12332b4 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
