@@ -1,9 +1,10 @@
 ---
 id: TASK-93
 title: 'Plan M8 in detail: finance frontend'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-05T14:02:24Z'
+updated_date: '2026-12-06T08:09:27Z'
 labels:
   - plan
   - sketch
@@ -49,8 +50,14 @@ Questions for the user at planning time: which existing campaign is the "pre-mil
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Planned M8 in commit 975ce58: created TASK-94 to TASK-107 (M8.1-M8.14), re-pointed TASK-15 at TASK-107, archived TASK-23 and TASK-65 (absorbed), recorded planning decisions F19-F23 in documentation/design/frontend.md. New tasks approved by the user.
+<!-- SECTION:FINAL_SUMMARY:END -->
