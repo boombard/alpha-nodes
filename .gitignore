@@ -5,3 +5,4 @@ spikes/**/.spike_state/
 node_modules/
 packages/lensgraph-ui/dist/
 .env
+packages/alpha-nodes-ui/dist/

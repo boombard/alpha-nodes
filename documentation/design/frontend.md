@@ -1,7 +1,7 @@
 # Finance frontend (milestone 8)
 
 Status: designed 2026-12-05 (brainstorm with the user); planned the same day (TASK-93: F19-F23
-and the M8 tasks). Not built. Supersedes core.md
+and the M8 tasks). Partly built (see the "As built" notes). Supersedes core.md
 "Reporting: run view" and the parked sketches TASK-23 (live run view) and TASK-65 (glossary in
 the browser). Today's M8 (as-of runs and lens backtests) becomes M9.
 
@@ -366,6 +366,23 @@ Run (carried-over run view: summary, plan graph, candidate), Glossary. Carried o
 `DataTable`, `LineChartView`, the plan graph (`graph/`, `FlowCanvas`, `CandidateGraph`), list state
 in the URL and `orderedCandidateIds` (generalised to the campaign table), format helpers. Tests
 come across with the code (vitest unit tests; one Playwright e2e against a served fixture store).
+
+- **As built** (TASK-102): `packages/alpha-nodes-ui` holds the carried generic code in `src/generic/`
+  (theme, format, `CitedValue`, `Cites` (takes `RunView.cited` as a prop), `Facts`, `DataTable`,
+  `LineChartView`, `graph/`, `FlowCanvas`, `CandidateGraph`, `listState`, `listOrder`, `SourceChip`,
+  `data/{client,routes}.ts`, `live/useLiveView.ts`, generated `types/contracts.ts`) and the finance
+  pages in `src/pages/` (`Runs`, `RunSummary`, `RunPlanGraph`, `RunCandidate`). `orderedIds(rows, columns,
+  state, id)` is generic over the row type; the run's presets are applied by the page before it
+  (`pages/runColumns.ts`), and `ListState.presets` is a plain string list. Hash routes: `#/` (runs list until
+  TASK-103), `#/runs/<run_id>`, `#/runs/<run_id>/graph`, `#/runs/<run_id>/candidate/<id>`. `useLiveView`
+  refetches once per notice burst (one second throttle), closes the stream when the refetched view is not
+  live and reconnects with doubling backoff; `useJson` is its no-stream sibling for list pages; a 503 is
+  `StoreBusy` ("store busy, retrying"). The generic boundary is an ESLint `no-restricted-imports` rule
+  (`pnpm lint`, and a vitest test that runs ESLint on `src/generic`). `pnpm gen:types` writes `contracts.ts`
+  from `python -m alpha_nodes.web.finance` with the schema hash on line 1. Vitest fixtures are
+  `fixtures/{routes,runs,run-view}.json`, written by `tests/web/make_ui_fixtures.py`. The committed bundle is
+  `alpha_nodes/web/app/index.html` + `BUILD_INFO.json`, checked by `tests/web/test_web_app.py`. TypeScript is
+  pinned to 6.0 until typescript-eslint supports 7.
 
 ### Demo gate
 

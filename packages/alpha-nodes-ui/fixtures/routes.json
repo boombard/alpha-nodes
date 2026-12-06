@@ -1,0 +1,14 @@
+{
+ "API": "/api",
+ "CAMPAIGNS": "/api/campaigns",
+ "CAMPAIGN": "/api/campaigns/{campaign_id}",
+ "CAMPAIGN_TABLE": "/api/campaigns/{campaign_id}/table",
+ "COMPANY": "/api/campaigns/{campaign_id}/companies/{candidate}",
+ "CAMPAIGN_EVENTS": "/api/campaigns/{campaign_id}/events",
+ "RUNS": "/api/runs",
+ "RUN": "/api/runs/{run_id}",
+ "RUN_EVENTS": "/api/runs/{run_id}/events",
+ "GLOSSARY": "/api/glossary",
+ "GLOSSARY_SNAPSHOT": "/api/glossary/{content_hash}",
+ "CAMPAIGN_GLOSSARY": "/api/campaigns/{campaign_id}/glossary"
+}

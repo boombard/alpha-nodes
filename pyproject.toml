@@ -6,7 +6,7 @@ dependencies = []
 
 [tool.uv.workspace]
 members = ["packages/*"]
-exclude = ["packages/lensgraph-ui"]  # the Node UI package, not a Python member
+exclude = ["packages/lensgraph-ui", "packages/alpha-nodes-ui"]  # the Node UI packages, not Python members
 
 [tool.uv.sources]
 lensgraph = { workspace = true }

@@ -1,0 +1,1211 @@
+{
+ "schema_version": 1,
+ "summary": {
+  "run_id": "20261206T095030-aaaec5",
+  "status": "ok",
+  "started_at": "2026-12-06T09:50:30.241865Z",
+  "finished_at": "2026-12-06T09:50:31.229526Z",
+  "config": {
+   "targets": [],
+   "panel": {
+    "lenses": [
+     "growth_lens",
+     "safety_lens"
+    ],
+    "aggregator": "dossier",
+    "reviewer": "toy_reviewer"
+   },
+   "candidates": [
+    {
+     "id": "S1",
+     "attrs": {}
+    },
+    {
+     "id": "S2",
+     "attrs": {}
+    },
+    {
+     "id": "S3",
+     "attrs": {}
+    }
+   ],
+   "nodes": {
+    "safety_lens": {
+     "profile": "test"
+    },
+    "review": {
+     "profile": "test",
+     "brief": {
+      "purpose": "Pick strains for a fast, safe fermentation pilot.",
+      "horizon": "6 months",
+      "priorities": [
+       "speed",
+       "safety"
+      ],
+      "out_of_scope": [
+       "cost"
+      ],
+      "extra": {}
+     }
+    }
+   },
+   "limits": {},
+   "invalidate": [],
+   "no_cache": false,
+   "profile_override": null,
+   "registry": "toy.registry:build_registry",
+   "services": "toy.registry:build_services",
+   "brief": {
+    "purpose": "Pick strains for a fast, safe fermentation pilot.",
+    "horizon": "6 months",
+    "priorities": [
+     "speed",
+     "safety"
+    ],
+    "out_of_scope": [
+     "cost"
+    ],
+    "extra": {}
+   },
+   "report": {
+    "enabled": true,
+    "out_dir": null,
+    "max_rows": 200
+   },
+   "sources": null
+  },
+  "node_counts": {
+   "ok": 21,
+   "failed": 1,
+   "skipped": 1,
+   "recovered": 2
+  },
+  "cache_hits": 0,
+  "llm_input_tokens": 1219,
+  "llm_output_tokens": 98,
+  "llm_cost_usd": null
+ },
+ "plan": {
+  "nodes": [
+   {
+    "key": {
+     "name": "assay_raw",
+     "candidate": "S1"
+    },
+    "scope": "candidate",
+    "kind": "fetch"
+   },
+   {
+    "key": {
+     "name": "assay_raw",
+     "candidate": "S2"
+    },
+    "scope": "candidate",
+    "kind": "fetch"
+   },
+   {
+    "key": {
+     "name": "assay_raw",
+     "candidate": "S3"
+    },
+    "scope": "candidate",
+    "kind": "fetch"
+   },
+   {
+    "key": {
+     "name": "assay_clean",
+     "candidate": "S1"
+    },
+    "scope": "candidate",
+    "kind": "transform"
+   },
+   {
+    "key": {
+     "name": "assay_clean",
+     "candidate": "S2"
+    },
+    "scope": "candidate",
+    "kind": "transform"
+   },
+   {
+    "key": {
+     "name": "assay_clean",
+     "candidate": "S3"
+    },
+    "scope": "candidate",
+    "kind": "transform"
+   },
+   {
+    "key": {
+     "name": "reference_panel",
+     "candidate": null
+    },
+    "scope": "shared",
+    "kind": "fetch"
+   },
+   {
+    "key": {
+     "name": "growth_rate",
+     "candidate": "S1"
+    },
+    "scope": "candidate",
+    "kind": "calc"
+   },
+   {
+    "key": {
+     "name": "growth_rate",
+     "candidate": "S2"
+    },
+    "scope": "candidate",
+    "kind": "calc"
+   },
+   {
+    "key": {
+     "name": "growth_rate",
+     "candidate": "S3"
+    },
+    "scope": "candidate",
+    "kind": "calc"
+   },
+   {
+    "key": {
+     "name": "growth_lens",
+     "candidate": "S1"
+    },
+    "scope": "candidate",
+    "kind": "lens"
+   },
+   {
+    "key": {
+     "name": "growth_lens",
+     "candidate": "S2"
+    },
+    "scope": "candidate",
+    "kind": "lens"
+   },
+   {
+    "key": {
+     "name": "growth_lens",
+     "candidate": "S3"
+    },
+    "scope": "candidate",
+    "kind": "lens"
+   },
+   {
+    "key": {
+     "name": "tox_notes",
+     "candidate": "S1"
+    },
+    "scope": "candidate",
+    "kind": "fetch"
+   },
+   {
+    "key": {
+     "name": "tox_notes",
+     "candidate": "S2"
+    },
+    "scope": "candidate",
+    "kind": "fetch"
+   },
+   {
+    "key": {
+     "name": "tox_notes",
+     "candidate": "S3"
+    },
+    "scope": "candidate",
+    "kind": "fetch"
+   },
+   {
+    "key": {
+     "name": "safety_lens",
+     "candidate": "S1"
+    },
+    "scope": "candidate",
+    "kind": "lens"
+   },
+   {
+    "key": {
+     "name": "safety_lens",
+     "candidate": "S2"
+    },
+    "scope": "candidate",
+    "kind": "lens"
+   },
+   {
+    "key": {
+     "name": "safety_lens",
+     "candidate": "S3"
+    },
+    "scope": "candidate",
+    "kind": "lens"
+   },
+   {
+    "key": {
+     "name": "dossier",
+     "candidate": "S1"
+    },
+    "scope": "candidate",
+    "kind": "aggregator"
+   },
+   {
+    "key": {
+     "name": "dossier",
+     "candidate": "S2"
+    },
+    "scope": "candidate",
+    "kind": "aggregator"
+   },
+   {
+    "key": {
+     "name": "dossier",
+     "candidate": "S3"
+    },
+    "scope": "candidate",
+    "kind": "aggregator"
+   },
+   {
+    "key": {
+     "name": "review",
+     "candidate": "S1"
+    },
+    "scope": "candidate",
+    "kind": "reviewer"
+   },
+   {
+    "key": {
+     "name": "review",
+     "candidate": "S2"
+    },
+    "scope": "candidate",
+    "kind": "reviewer"
+   },
+   {
+    "key": {
+     "name": "review",
+     "candidate": "S3"
+    },
+    "scope": "candidate",
+    "kind": "reviewer"
+   }
+  ],
+  "edges": [
+   {
+    "source": {
+     "name": "assay_raw",
+     "candidate": "S1"
+    },
+    "target": {
+     "name": "assay_clean",
+     "candidate": "S1"
+    },
+    "kwarg": "raw",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "assay_raw",
+     "candidate": "S2"
+    },
+    "target": {
+     "name": "assay_clean",
+     "candidate": "S2"
+    },
+    "kwarg": "raw",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "assay_raw",
+     "candidate": "S3"
+    },
+    "target": {
+     "name": "assay_clean",
+     "candidate": "S3"
+    },
+    "kwarg": "raw",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "assay_clean",
+     "candidate": "S1"
+    },
+    "target": {
+     "name": "growth_rate",
+     "candidate": "S1"
+    },
+    "kwarg": "assay",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "reference_panel",
+     "candidate": null
+    },
+    "target": {
+     "name": "growth_rate",
+     "candidate": "S1"
+    },
+    "kwarg": "reference",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "assay_clean",
+     "candidate": "S2"
+    },
+    "target": {
+     "name": "growth_rate",
+     "candidate": "S2"
+    },
+    "kwarg": "assay",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "reference_panel",
+     "candidate": null
+    },
+    "target": {
+     "name": "growth_rate",
+     "candidate": "S2"
+    },
+    "kwarg": "reference",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "assay_clean",
+     "candidate": "S3"
+    },
+    "target": {
+     "name": "growth_rate",
+     "candidate": "S3"
+    },
+    "kwarg": "assay",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "reference_panel",
+     "candidate": null
+    },
+    "target": {
+     "name": "growth_rate",
+     "candidate": "S3"
+    },
+    "kwarg": "reference",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "growth_rate",
+     "candidate": "S1"
+    },
+    "target": {
+     "name": "growth_lens",
+     "candidate": "S1"
+    },
+    "kwarg": "growth_rate",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "growth_rate",
+     "candidate": "S2"
+    },
+    "target": {
+     "name": "growth_lens",
+     "candidate": "S2"
+    },
+    "kwarg": "growth_rate",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "growth_rate",
+     "candidate": "S3"
+    },
+    "target": {
+     "name": "growth_lens",
+     "candidate": "S3"
+    },
+    "kwarg": "growth_rate",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "growth_rate",
+     "candidate": "S1"
+    },
+    "target": {
+     "name": "safety_lens",
+     "candidate": "S1"
+    },
+    "kwarg": "growth_rate",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "tox_notes",
+     "candidate": "S1"
+    },
+    "target": {
+     "name": "safety_lens",
+     "candidate": "S1"
+    },
+    "kwarg": "tox_notes",
+    "optional": true
+   },
+   {
+    "source": {
+     "name": "growth_rate",
+     "candidate": "S2"
+    },
+    "target": {
+     "name": "safety_lens",
+     "candidate": "S2"
+    },
+    "kwarg": "growth_rate",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "tox_notes",
+     "candidate": "S2"
+    },
+    "target": {
+     "name": "safety_lens",
+     "candidate": "S2"
+    },
+    "kwarg": "tox_notes",
+    "optional": true
+   },
+   {
+    "source": {
+     "name": "growth_rate",
+     "candidate": "S3"
+    },
+    "target": {
+     "name": "safety_lens",
+     "candidate": "S3"
+    },
+    "kwarg": "growth_rate",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "tox_notes",
+     "candidate": "S3"
+    },
+    "target": {
+     "name": "safety_lens",
+     "candidate": "S3"
+    },
+    "kwarg": "tox_notes",
+    "optional": true
+   },
+   {
+    "source": {
+     "name": "growth_lens",
+     "candidate": "S1"
+    },
+    "target": {
+     "name": "dossier",
+     "candidate": "S1"
+    },
+    "kwarg": "growth_lens",
+    "optional": true
+   },
+   {
+    "source": {
+     "name": "safety_lens",
+     "candidate": "S1"
+    },
+    "target": {
+     "name": "dossier",
+     "candidate": "S1"
+    },
+    "kwarg": "safety_lens",
+    "optional": true
+   },
+   {
+    "source": {
+     "name": "growth_lens",
+     "candidate": "S2"
+    },
+    "target": {
+     "name": "dossier",
+     "candidate": "S2"
+    },
+    "kwarg": "growth_lens",
+    "optional": true
+   },
+   {
+    "source": {
+     "name": "safety_lens",
+     "candidate": "S2"
+    },
+    "target": {
+     "name": "dossier",
+     "candidate": "S2"
+    },
+    "kwarg": "safety_lens",
+    "optional": true
+   },
+   {
+    "source": {
+     "name": "growth_lens",
+     "candidate": "S3"
+    },
+    "target": {
+     "name": "dossier",
+     "candidate": "S3"
+    },
+    "kwarg": "growth_lens",
+    "optional": true
+   },
+   {
+    "source": {
+     "name": "safety_lens",
+     "candidate": "S3"
+    },
+    "target": {
+     "name": "dossier",
+     "candidate": "S3"
+    },
+    "kwarg": "safety_lens",
+    "optional": true
+   },
+   {
+    "source": {
+     "name": "dossier",
+     "candidate": "S1"
+    },
+    "target": {
+     "name": "review",
+     "candidate": "S1"
+    },
+    "kwarg": "dossier",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "dossier",
+     "candidate": "S2"
+    },
+    "target": {
+     "name": "review",
+     "candidate": "S2"
+    },
+    "kwarg": "dossier",
+    "optional": false
+   },
+   {
+    "source": {
+     "name": "dossier",
+     "candidate": "S3"
+    },
+    "target": {
+     "name": "review",
+     "candidate": "S3"
+    },
+    "kwarg": "dossier",
+    "optional": false
+   }
+  ]
+ },
+ "candidates": [
+  {
+   "id": "S1",
+   "record": {
+    "run_id": "20261206T095030-aaaec5",
+    "created_at": "2026-12-06T09:50:31.229526Z",
+    "dossier": {
+     "candidate": {
+      "id": "S1",
+      "attrs": {}
+     },
+     "verdicts": [
+      {
+       "lens": "growth",
+       "status": "ok",
+       "stance": 0,
+       "conviction": "low",
+       "stance_mean": 0.30590483030521864,
+       "stance_spread": null,
+       "coverage": 1.0,
+       "input_sufficiency": {
+        "growth_rate": 1.0
+       },
+       "score": 0.12236193212208746,
+       "components": {
+        "growth": 0.12236193212208746
+       },
+       "claims": [
+        {
+         "text": "growth: 0.124",
+         "direction": 1,
+         "cites": [
+          "growth_rate"
+         ]
+        }
+       ],
+       "flags": [],
+       "data_notes": [],
+       "error": null,
+       "provenance": {
+        "lens_version": "35d9b12e3466a084",
+        "input_hashes": {
+         "growth_rate": "2ffde053d982db220b1c7b5881cc79d08ce963330f02dda2b19e4922f6ab2cfe"
+        },
+        "model": null,
+        "model_settings": {},
+        "prompt_hash": null,
+        "variant": null,
+        "attempts": 0,
+        "rejections": [],
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "as_of": null,
+        "backtest_valid": true,
+        "stance_samples": [],
+        "cite_units": {},
+        "glossary_terms": []
+       }
+      },
+      {
+       "lens": "safety",
+       "status": "ok",
+       "stance": 1,
+       "conviction": "high",
+       "stance_mean": 1.0,
+       "stance_spread": null,
+       "coverage": 0.6666666666666666,
+       "input_sufficiency": {
+        "growth_rate": 1.0,
+        "tox_notes": 0.3333333333333333
+       },
+       "score": null,
+       "components": {},
+       "claims": [
+        {
+         "text": "grows",
+         "direction": 1,
+         "cites": [
+          "growth_rate"
+         ]
+        }
+       ],
+       "flags": [
+        {
+         "severity": "warn",
+         "code": "thin_history",
+         "text": "tox_notes: 1 of 3 desired items",
+         "cites": []
+        }
+       ],
+       "data_notes": [],
+       "error": null,
+       "provenance": {
+        "lens_version": "b11409e5c22a663d",
+        "input_hashes": {
+         "growth_rate": "2ffde053d982db220b1c7b5881cc79d08ce963330f02dda2b19e4922f6ab2cfe",
+         "tox_notes": "60290af994e9abf7f8bed9a787b481324432bb09c54d7af5dbdf61804fdbd282"
+        },
+        "model": "function:_scripted:",
+        "model_settings": {},
+        "prompt_hash": "18c1c2f496a90bde22e26d069df30c37b4268eefce771fefd177d32e96adc5a2",
+        "variant": "default",
+        "attempts": 1,
+        "rejections": [],
+        "input_tokens": 343,
+        "output_tokens": 20,
+        "as_of": null,
+        "backtest_valid": true,
+        "stance_samples": [],
+        "cite_units": {},
+        "glossary_terms": []
+       }
+      }
+     ],
+     "overall_stance": 0.40980954090963795,
+     "confidence": 0.5833333333333333,
+     "weights": {
+      "growth": 0.5,
+      "safety": 0.6666666666666666
+     },
+     "agreement": 0.34348802834271513,
+     "direction": 0.7025306415593794,
+     "evidence_share": 0.5833333333333333,
+     "coverage": {
+      "growth": "ok",
+      "safety": "ok"
+     },
+     "flags": [
+      {
+       "severity": "warn",
+       "code": "thin_history",
+       "text": "tox_notes: 1 of 3 desired items",
+       "cites": []
+      }
+     ]
+    },
+    "review": {
+     "summary": "Grows well; safety evidence is thin.",
+     "fit": [
+      {
+       "text": "grows quickly",
+       "cites": [
+        "verdict.growth"
+       ],
+       "priority": "speed"
+      }
+     ],
+     "gaps": [],
+     "flags": [],
+     "provenance": {
+      "lens_version": "a15f60ff547197d2",
+      "input_hashes": {
+       "dossier": "e6201016cb2ff9fd95bdbb0e84f591e73fd5e5ee8d1f5f948d97c271831182bc"
+      },
+      "model": "function:_scripted:",
+      "model_settings": {},
+      "prompt_hash": "ee086374de341d8f6fab928626fcdb825aa11442f8d1c0aa97eadb8bd12eb1a6",
+      "variant": null,
+      "attempts": 1,
+      "rejections": [],
+      "input_tokens": 309,
+      "output_tokens": 26,
+      "as_of": null,
+      "backtest_valid": true,
+      "stance_samples": [],
+      "cite_units": {},
+      "glossary_terms": []
+     }
+    }
+   },
+   "claims": [
+    {
+     "lens": "growth",
+     "claim_index": 0,
+     "cites": {
+      "growth_rate": "2ffde053d982db22:growth_rate"
+     }
+    },
+    {
+     "lens": "safety",
+     "claim_index": 0,
+     "cites": {
+      "growth_rate": "2ffde053d982db22:growth_rate"
+     }
+    }
+   ],
+   "flags": [
+    {
+     "lens": "safety",
+     "flag_index": 0,
+     "cites": {}
+    }
+   ],
+   "node_status": {
+    "reference_panel": "ok",
+    "assay_raw": "ok",
+    "tox_notes": "ok",
+    "assay_clean": "ok",
+    "growth_rate": "ok",
+    "growth_lens": "ok",
+    "safety_lens": "ok",
+    "dossier": "ok",
+    "review": "ok"
+   }
+  },
+  {
+   "id": "S2",
+   "record": {
+    "run_id": "20261206T095030-aaaec5",
+    "created_at": "2026-12-06T09:50:31.229526Z",
+    "dossier": {
+     "candidate": {
+      "id": "S2",
+      "attrs": {}
+     },
+     "verdicts": [
+      {
+       "lens": "growth",
+       "status": "ok",
+       "stance": 0,
+       "conviction": "low",
+       "stance_mean": 0.4182758696252459,
+       "stance_spread": null,
+       "coverage": 1.0,
+       "input_sufficiency": {
+        "growth_rate": 1.0
+       },
+       "score": 0.16731034785009835,
+       "components": {
+        "growth": 0.16731034785009835
+       },
+       "claims": [
+        {
+         "text": "growth: 0.133",
+         "direction": 1,
+         "cites": [
+          "growth_rate"
+         ]
+        }
+       ],
+       "flags": [],
+       "data_notes": [],
+       "error": null,
+       "provenance": {
+        "lens_version": "35d9b12e3466a084",
+        "input_hashes": {
+         "growth_rate": "ba11a289db070b309f4bbdd7151cf2af50703deacbc236f1fd34310fe369a312"
+        },
+        "model": null,
+        "model_settings": {},
+        "prompt_hash": null,
+        "variant": null,
+        "attempts": 0,
+        "rejections": [],
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "as_of": null,
+        "backtest_valid": true,
+        "stance_samples": [],
+        "cite_units": {},
+        "glossary_terms": []
+       }
+      },
+      {
+       "lens": "safety",
+       "status": "abstained",
+       "stance": null,
+       "conviction": null,
+       "stance_mean": null,
+       "stance_spread": null,
+       "coverage": 0.5,
+       "input_sufficiency": {
+        "growth_rate": 1.0,
+        "tox_notes": 0.0
+       },
+       "score": null,
+       "components": {},
+       "claims": [],
+       "flags": [],
+       "data_notes": [],
+       "error": "critical input 'tox_notes' unavailable",
+       "provenance": {
+        "lens_version": "b11409e5c22a663d",
+        "input_hashes": {
+         "growth_rate": "ba11a289db070b309f4bbdd7151cf2af50703deacbc236f1fd34310fe369a312",
+         "tox_notes": "5c28d529a964745c7ba2651b5591b0935543c054e7b00d25ed2139686c4a8ede"
+        },
+        "model": null,
+        "model_settings": {},
+        "prompt_hash": null,
+        "variant": null,
+        "attempts": 0,
+        "rejections": [],
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "as_of": null,
+        "backtest_valid": true,
+        "stance_samples": [],
+        "cite_units": {},
+        "glossary_terms": []
+       }
+      }
+     ],
+     "overall_stance": 0.10456896740631147,
+     "confidence": 0.25,
+     "weights": {
+      "growth": 0.5,
+      "safety": 0.0
+     },
+     "agreement": null,
+     "direction": 0.4182758696252459,
+     "evidence_share": 0.25,
+     "coverage": {
+      "growth": "ok",
+      "safety": "abstained"
+     },
+     "flags": []
+    },
+    "review": {
+     "summary": "Grows well; safety evidence is thin.",
+     "fit": [
+      {
+       "text": "grows quickly",
+       "cites": [
+        "verdict.growth"
+       ],
+       "priority": "speed"
+      }
+     ],
+     "gaps": [],
+     "flags": [],
+     "provenance": {
+      "lens_version": "a15f60ff547197d2",
+      "input_hashes": {
+       "dossier": "e2e57b9c1f0f4ed2dbd5c0cae812bd9c84c9494d69ef9f8f817b112579fd35bd"
+      },
+      "model": "function:_scripted:",
+      "model_settings": {},
+      "prompt_hash": "ee086374de341d8f6fab928626fcdb825aa11442f8d1c0aa97eadb8bd12eb1a6",
+      "variant": null,
+      "attempts": 1,
+      "rejections": [],
+      "input_tokens": 284,
+      "output_tokens": 26,
+      "as_of": null,
+      "backtest_valid": true,
+      "stance_samples": [],
+      "cite_units": {},
+      "glossary_terms": []
+     }
+    }
+   },
+   "claims": [
+    {
+     "lens": "growth",
+     "claim_index": 0,
+     "cites": {
+      "growth_rate": "ba11a289db070b30:growth_rate"
+     }
+    }
+   ],
+   "flags": [],
+   "node_status": {
+    "reference_panel": "ok",
+    "assay_raw": "ok",
+    "tox_notes": "ok",
+    "assay_clean": "ok",
+    "growth_rate": "ok",
+    "safety_lens": "ok",
+    "growth_lens": "ok",
+    "dossier": "ok",
+    "review": "ok"
+   }
+  },
+  {
+   "id": "S3",
+   "record": {
+    "run_id": "20261206T095030-aaaec5",
+    "created_at": "2026-12-06T09:50:31.229526Z",
+    "dossier": {
+     "candidate": {
+      "id": "S3",
+      "attrs": {}
+     },
+     "verdicts": [
+      {
+       "lens": "growth",
+       "status": "failed",
+       "stance": null,
+       "conviction": null,
+       "stance_mean": null,
+       "stance_spread": null,
+       "coverage": 0.0,
+       "input_sufficiency": {},
+       "score": null,
+       "components": {},
+       "claims": [],
+       "flags": [],
+       "data_notes": [],
+       "error": "upstream 'assay_clean' failed: ContractViolation: assay_clean: raw is missing columns ['od600']",
+       "provenance": {
+        "lens_version": "35d9b12e3466a084",
+        "input_hashes": {},
+        "model": null,
+        "model_settings": {},
+        "prompt_hash": null,
+        "variant": null,
+        "attempts": 0,
+        "rejections": [],
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "as_of": null,
+        "backtest_valid": true,
+        "stance_samples": [],
+        "cite_units": {},
+        "glossary_terms": []
+       }
+      },
+      {
+       "lens": "safety",
+       "status": "failed",
+       "stance": null,
+       "conviction": null,
+       "stance_mean": null,
+       "stance_spread": null,
+       "coverage": 0.0,
+       "input_sufficiency": {},
+       "score": null,
+       "components": {},
+       "claims": [],
+       "flags": [],
+       "data_notes": [],
+       "error": "upstream 'assay_clean' failed: ContractViolation: assay_clean: raw is missing columns ['od600']",
+       "provenance": {
+        "lens_version": "b11409e5c22a663d",
+        "input_hashes": {},
+        "model": null,
+        "model_settings": {},
+        "prompt_hash": null,
+        "variant": null,
+        "attempts": 0,
+        "rejections": [],
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "as_of": null,
+        "backtest_valid": true,
+        "stance_samples": [],
+        "cite_units": {},
+        "glossary_terms": []
+       }
+      }
+     ],
+     "overall_stance": null,
+     "confidence": 0.0,
+     "weights": {
+      "growth": 0.0,
+      "safety": 0.0
+     },
+     "agreement": null,
+     "direction": null,
+     "evidence_share": 0.0,
+     "coverage": {
+      "growth": "failed",
+      "safety": "failed"
+     },
+     "flags": []
+    },
+    "review": {
+     "summary": "Grows well; safety evidence is thin.",
+     "fit": [
+      {
+       "text": "grows quickly",
+       "cites": [
+        "verdict.growth"
+       ],
+       "priority": "speed"
+      }
+     ],
+     "gaps": [],
+     "flags": [],
+     "provenance": {
+      "lens_version": "a15f60ff547197d2",
+      "input_hashes": {
+       "dossier": "c263e2879bf185ae5b85db0a7f0d7641c1b8b826013a744d34e353aaae6be29c"
+      },
+      "model": "function:_scripted:",
+      "model_settings": {},
+      "prompt_hash": "ee086374de341d8f6fab928626fcdb825aa11442f8d1c0aa97eadb8bd12eb1a6",
+      "variant": null,
+      "attempts": 1,
+      "rejections": [],
+      "input_tokens": 283,
+      "output_tokens": 26,
+      "as_of": null,
+      "backtest_valid": true,
+      "stance_samples": [],
+      "cite_units": {},
+      "glossary_terms": []
+     }
+    }
+   },
+   "claims": [],
+   "flags": [],
+   "node_status": {
+    "reference_panel": "ok",
+    "tox_notes": "ok",
+    "assay_raw": "ok",
+    "assay_clean": "failed",
+    "growth_rate": "skipped",
+    "growth_lens": "recovered",
+    "safety_lens": "recovered",
+    "dossier": "ok",
+    "review": "ok"
+   }
+  }
+ ],
+ "cited": {
+  "2ffde053d982db22:growth_rate": {
+   "id": "2ffde053d982db22:growth_rate",
+   "cite": "growth_rate",
+   "source_hash": "2ffde053d982db220b1c7b5881cc79d08ce963330f02dda2b19e4922f6ab2cfe",
+   "kind": "value",
+   "table": null,
+   "json_value": 0.1244723864244175,
+   "display": null,
+   "chart": null,
+   "terms": {}
+  },
+  "ba11a289db070b30:growth_rate": {
+   "id": "ba11a289db070b30:growth_rate",
+   "cite": "growth_rate",
+   "source_hash": "ba11a289db070b309f4bbdd7151cf2af50703deacbc236f1fd34310fe369a312",
+   "kind": "value",
+   "table": null,
+   "json_value": 0.13346206957001966,
+   "display": null,
+   "chart": null,
+   "terms": {}
+  }
+ },
+ "llm_calls": [
+  {
+   "run_id": "20261206T095030-aaaec5",
+   "candidate": "S1",
+   "node": "review",
+   "model": "function:_scripted:",
+   "attempts": 1,
+   "input_tokens": 309,
+   "output_tokens": 26,
+   "cost_usd": null,
+   "rejections": []
+  },
+  {
+   "run_id": "20261206T095030-aaaec5",
+   "candidate": "S2",
+   "node": "review",
+   "model": "function:_scripted:",
+   "attempts": 1,
+   "input_tokens": 284,
+   "output_tokens": 26,
+   "cost_usd": null,
+   "rejections": []
+  },
+  {
+   "run_id": "20261206T095030-aaaec5",
+   "candidate": "S3",
+   "node": "review",
+   "model": "function:_scripted:",
+   "attempts": 1,
+   "input_tokens": 283,
+   "output_tokens": 26,
+   "cost_usd": null,
+   "rejections": []
+  },
+  {
+   "run_id": "20261206T095030-aaaec5",
+   "candidate": "S1",
+   "node": "safety_lens",
+   "model": "function:_scripted:",
+   "attempts": 1,
+   "input_tokens": 343,
+   "output_tokens": 20,
+   "cost_usd": null,
+   "rejections": []
+  }
+ ],
+ "source": {
+  "origin": "index",
+  "live": false,
+  "stalled": false,
+  "last_activity": null,
+  "note": null
+ }
+}

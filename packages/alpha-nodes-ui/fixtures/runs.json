@@ -1,0 +1,82 @@
+[
+ {
+  "run_id": "20261206T095030-aaaec5",
+  "status": "ok",
+  "started_at": "2026-12-06T09:50:30.241865Z",
+  "finished_at": "2026-12-06T09:50:31.229526Z",
+  "campaign_id": null,
+  "candidates": 3,
+  "llm_cost_usd": null,
+  "source": {
+   "origin": "index",
+   "live": false,
+   "stalled": false,
+   "last_activity": null,
+   "note": null
+  }
+ },
+ {
+  "run_id": "20261206T095031-35db82",
+  "status": "ok",
+  "started_at": "2026-12-06T09:50:31.408947Z",
+  "finished_at": "2026-12-06T09:50:31.970872Z",
+  "campaign_id": "m7",
+  "candidates": 5,
+  "llm_cost_usd": 0.0,
+  "source": {
+   "origin": "index",
+   "live": false,
+   "stalled": false,
+   "last_activity": null,
+   "note": null
+  }
+ },
+ {
+  "run_id": "20261206T095031-ff1ee8",
+  "status": "ok",
+  "started_at": "2026-12-06T09:50:32.006248Z",
+  "finished_at": "2026-12-06T09:50:32.107819Z",
+  "campaign_id": "m7",
+  "candidates": 0,
+  "llm_cost_usd": 0.0,
+  "source": {
+   "origin": "index",
+   "live": false,
+   "stalled": false,
+   "last_activity": null,
+   "note": null
+  }
+ },
+ {
+  "run_id": "20261206T095032-883b71",
+  "status": "ok",
+  "started_at": "2026-12-06T09:50:32.175870Z",
+  "finished_at": "2026-12-06T09:50:32.456939Z",
+  "campaign_id": "m7",
+  "candidates": 2,
+  "llm_cost_usd": 0.0003405,
+  "source": {
+   "origin": "index",
+   "live": false,
+   "stalled": false,
+   "last_activity": null,
+   "note": null
+  }
+ },
+ {
+  "run_id": "20261206T095032-3d0b0f",
+  "status": "ok",
+  "started_at": "2026-12-06T09:50:32.528769Z",
+  "finished_at": "2026-12-06T09:50:32.630788Z",
+  "campaign_id": "m7",
+  "candidates": 1,
+  "llm_cost_usd": 5.56e-05,
+  "source": {
+   "origin": "index",
+   "live": false,
+   "stalled": false,
+   "last_activity": null,
+   "note": null
+  }
+ }
+]
