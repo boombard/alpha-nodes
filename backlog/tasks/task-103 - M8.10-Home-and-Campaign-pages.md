@@ -1,9 +1,10 @@
 ---
 id: TASK-103
 title: M8.10 Home and Campaign pages
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:21Z'
+updated_date: '2026-12-06T10:13:24Z'
 labels:
   - finance
 milestone: m-8
@@ -85,3 +86,9 @@ Out of scope: the company page (TASK-104), glossary links (TASK-105), starting o
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_965438981daf, worktree task-103
+<!-- SECTION:NOTES:END -->

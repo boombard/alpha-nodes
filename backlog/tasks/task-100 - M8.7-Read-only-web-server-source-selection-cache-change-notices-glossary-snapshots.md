@@ -3,9 +3,10 @@ id: TASK-100
 title: >-
   M8.7 Read-only web server: source selection, cache, change notices, glossary
   snapshots
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:18Z'
+updated_date: '2026-12-06T10:13:24Z'
 labels:
   - finance
 milestone: m-8
@@ -112,3 +113,9 @@ Out of scope: the CLI and writing sidecars at run/campaign start (TASK-101), the
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_684b82cf764a, worktree task-100
+<!-- SECTION:NOTES:END -->
