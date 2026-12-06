@@ -3,10 +3,10 @@ id: TASK-95
 title: >-
   M8.2 Contracts: alpha_nodes.web view, event and finance models, schema, routes
   and toy stores
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:11Z'
-updated_date: '2026-12-06T08:51:18Z'
+updated_date: '2026-12-06T08:53:20Z'
 labels:
   - finance
   - contracts
@@ -205,3 +205,23 @@ Worker: dispatch ctx_5d5be43c8168, worktree task-95
 
 round 1 sent: 1 findings (head 6a13c2d)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-95 (M8.2 web contracts): review summary
+
+Worker summary: alpha_nodes.web now has generic views (a copy of the lensgraph run views, plus CitedView.terms, RunView.source, list items and CampaignView), discriminated events including ChangeNotice, finance models (CampaignTable, CompanyView), a generic schema.py, routes.py, and toy stores with an optional observer. A boundary test keeps the generic web modules free of finance imports. frontend.md has an "As built" note. Commits: 6a13c2d and f4fb887. pytest 1860 passed, ruff clean, pyright 0 errors.
+
+Rounds: 2.
+- Round 1 had one finding. The schema.py functions defaulted to GENERIC_MODELS, so a call with no argument silently hashed only part of the contract. Fixed: models is now required, and a test checks that the finance-bound hash covers more than the generic one.
+- Round 2 had no blocking findings. One cosmetic over-long line in the frontend.md As built note was left as is.
+
+Verdict: approve.
+
+Open points:
+- Entry point: the full contract (CONTRACT_MODELS, plus the bound contract_schema, schema_hash and main) lives in alpha_nodes.web.finance and runs as `python -m alpha_nodes.web.finance`, through finance/__main__.py, which is outside the Files list. schema.py stays generic and must be given the models list. TASK-102 (lines 33, 48 and AC #3) and this task's AC #4 still name alpha_nodes.web.schema. That backlog edit is pending with the coordinator.
+- Events have kind defaults (kind: Literal[...] = value).
+- The toy campaign gate rejects archaeon-1, because the seed-1 draws never include bacterium-1.
+- tests/web/conftest.py has pyright ignore comments on the imports from the lensgraph tests dir (no extraPaths).
+<!-- SECTION:FINAL_SUMMARY:END -->
