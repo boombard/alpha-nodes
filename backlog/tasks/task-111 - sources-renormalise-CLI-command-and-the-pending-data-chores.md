@@ -1,10 +1,10 @@
 ---
 id: TASK-111
 title: sources renormalise CLI command and the pending data chores
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T23:03:52Z'
-updated_date: '2026-12-06T03:58:49Z'
+updated_date: '2026-12-06T04:04:49Z'
 labels:
   - core
   - finance
@@ -43,17 +43,17 @@ Normaliser bumps leave stored facts stale, and nothing renormalises them automat
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `lensgraph sources renormalise DATASET PROVIDER [--store DIR]` rebuilds facts from stored raw responses offline and prints the rows written, with tests
-- [ ] #2 `lensgraph sources status` shows stored rows per normaliser version against the provider's current version, flagging stale ones
-- [ ] #3 finance.md lists the operator steps for the pending chores (listings to v4, US listings re-fetch) using the new command
+- [x] #1 `lensgraph sources renormalise DATASET PROVIDER [--store DIR]` rebuilds facts from stored raw responses offline and prints the rows written, with tests
+- [x] #2 `lensgraph sources status` shows stored rows per normaliser version against the provider's current version, flagging stale ones
+- [x] #3 finance.md lists the operator steps for the pending chores (listings to v4, US listings re-fetch) using the new command
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -78,4 +78,6 @@ Rulings / open points:
 - renormalise does not rewrite unchanged rows. Status treats a (dataset, provider) as current once a renormalisations log row exists at the current version.
 - The real-store chores are not run; they are a human step. The US listings re-fetch is live and has no command.
 - duckdb_store.py is also touched by TASK-115 (column migration), so expect an easy merge on land.
+
+Landed 1ec95e5..1ec95e5 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
