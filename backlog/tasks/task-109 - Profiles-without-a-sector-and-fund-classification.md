@@ -1,9 +1,10 @@
 ---
 id: TASK-109
 title: Profiles without a sector, and fund classification
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T23:03:34Z'
+updated_date: '2026-12-06T00:17:53Z'
 labels:
   - finance
 dependencies: []
@@ -55,3 +56,9 @@ Provider-neutral contracts: the taxonomy is canonical (`sectors.py`), and Yahoo'
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_61e455b5fe14, worktree task-109
+<!-- SECTION:NOTES:END -->

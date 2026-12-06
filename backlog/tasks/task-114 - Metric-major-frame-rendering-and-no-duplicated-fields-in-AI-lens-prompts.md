@@ -1,9 +1,10 @@
 ---
 id: TASK-114
 title: Metric-major frame rendering and no duplicated fields in AI lens prompts
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T23:51:09Z'
+updated_date: '2026-12-06T00:17:54Z'
 labels:
   - core
 dependencies:
@@ -63,3 +64,9 @@ Separately, every model input renders twice: a node-level JSON block holding all
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_958c0b71e753, worktree task-114
+<!-- SECTION:NOTES:END -->
