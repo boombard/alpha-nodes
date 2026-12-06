@@ -4,7 +4,7 @@ title: M8.5 Finance campaign table, which-run and section status
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:15Z'
-updated_date: '2026-12-06T09:01:23Z'
+updated_date: '2026-12-06T09:13:25Z'
 labels:
   - finance
 milestone: m-8
@@ -99,4 +99,6 @@ Out of scope: `CompanyView` (TASK-99), the server and caching (TASK-100), column
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_71948d38093e, worktree task-98
+
+round 1 sent: 5 findings
 <!-- SECTION:NOTES:END -->
