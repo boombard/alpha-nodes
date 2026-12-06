@@ -1,10 +1,10 @@
 ---
 id: TASK-109
 title: Profiles without a sector, and fund classification
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T23:03:34Z'
-updated_date: '2026-12-06T00:37:15Z'
+updated_date: '2026-12-06T03:39:42Z'
 labels:
   - finance
 dependencies: []
@@ -43,18 +43,18 @@ Provider-neutral contracts: the taxonomy is canonical (`sectors.py`), and Yahoo'
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The causes of the sector-less stored profiles are reported with counts per cause
-- [ ] #2 Closed-end funds and investment trusts map to the canonical Investment Funds industry in the yfinance adapter where the raw payload allows it, with tests on recorded payloads
-- [ ] #3 Operating companies that lack a sector only because of a stale or incomplete stored payload are listed with the operator step that fixes them (renormalise or re-fetch)
-- [ ] #4 finance.md describes the mapping and the remaining gaps
+- [x] #1 The causes of the sector-less stored profiles are reported with counts per cause
+- [x] #2 Closed-end funds and investment trusts map to the canonical Investment Funds industry in the yfinance adapter where the raw payload allows it, with tests on recorded payloads
+- [x] #3 Operating companies that lack a sector only because of a stale or incomplete stored payload are listed with the operator step that fixes them (renormalise or re-fetch)
+- [x] #4 finance.md describes the mapping and the remaining gaps
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -78,4 +78,6 @@ Open points (operator, after landing):
 1. Run store.renormalise('profile','yfinance') for the fund classification.
 2. Re-fetch the 41 IOB lines plus LIN.DE (the lookup is fetch-time; renormalise cannot reach it), by deleting their coverage rows or waiting for the TTL. No CLI exists to force a profile re-fetch, and that path is untested; a possible follow-up.
 3. AAS.L, JEMI.L, JMGI.L and UKW.L stay unclassified. 3i Group and Molten Ventures are classified as funds.
+
+Landed eb47f4c..eb47f4c on main
 <!-- SECTION:FINAL_SUMMARY:END -->
