@@ -9,6 +9,8 @@ dependencies = [
     "yfinance[repair]==1.8.0",
     "curl_cffi==0.17.0",
     "pyyaml",
+    "fastapi>=0.165.2",
+    "uvicorn>=0.55.0",
 ]
 
 [tool.uv.sources]

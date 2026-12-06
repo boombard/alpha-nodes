@@ -88,7 +88,7 @@ def build_finance_campaign_store(root: Path, *, observer: Observer | None = None
         campaign = Campaign(root, clock, ScriptedModel())
         spec = campaign.config().campaign.model_dump(mode="json")
         spec["stages"][0]["gate"]["params"]["reject_at_or_below"] = PRICE_GATE_REJECTS_AT_OR_BELOW
-        result = asyncio.run(campaign.run(campaign.config(stages=spec["stages"])))
+        result = asyncio.run(campaign.run(campaign.config(stages=spec["stages"]), observer=observer))
     assert result.campaign_id == CAMPAIGN_ID
     return ToyStore(root=root, campaign_id=result.campaign_id)
 

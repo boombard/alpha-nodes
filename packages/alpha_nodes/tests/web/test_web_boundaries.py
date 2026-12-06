@@ -10,6 +10,7 @@ GENERIC = [
     *WEB_ROOT.glob("*.py"),
     *(WEB_ROOT / "views").rglob("*.py"),
     *(WEB_ROOT / "events").rglob("*.py"),
+    *(p for p in (WEB_ROOT / "server").rglob("*.py") if p.name != "app.py"),  # app.py assembles both
 ]
 
 
@@ -30,7 +31,7 @@ def _imported_modules(path: Path) -> set[str]:
 
 
 def test_generic_web_modules_import_no_finance() -> None:
-    assert len(GENERIC) >= 6
+    assert len(GENERIC) >= 11
     offenders = []
     for path in GENERIC:
         for module in _imported_modules(path):

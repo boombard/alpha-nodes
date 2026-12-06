@@ -23,6 +23,7 @@ from alpha_nodes.registry import build_registry
 from lensgraph import acampaign
 from lensgraph.campaign import CampaignConfig, CampaignResult, loop
 from lensgraph.llm import LLMProfile, ProfileRegistry
+from lensgraph.observe import Observer
 from lensgraph.sources import FakeClock
 from pydantic_ai.messages import (
     ModelMessage,
@@ -170,11 +171,14 @@ class Campaign:
         }  # the fixtures hold ~2 years
         return CampaignConfig.model_validate(raw)
 
-    async def run(self, config: CampaignConfig | None = None) -> CampaignResult:
-        """One campaign run; the id is fixed, so a second run resumes from the memo cache."""
+    async def run(
+        self, config: CampaignConfig | None = None, *, observer: Observer | None = None
+    ) -> CampaignResult:
+        """One campaign run (optionally observed); the id is fixed, so a second run resumes from the memo cache."""
         return await acampaign(
             config or self.config(), build_registry(), build_campaign_registry(),
             store_root=self.root, services={"profiles": self.profiles}, campaign_id=CAMPAIGN_ID,
+            observer=observer,
         )  # fmt: skip
 
 

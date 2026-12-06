@@ -357,6 +357,20 @@ campaign view, campaign table, company view, run list and run view, glossary (cu
 hash), SSE change-notice streams for a running campaign or run; plus the static bundle at `/`. Generic and
 finance routes are separate routers. Binds to 127.0.0.1 by default. The builder fixes exact paths.
 
+- **As built** (TASK-100): `web/server/` holds `access.py` (`StoreAccess`, `StoreBusy`, `UnknownId`), `generic.py`
+  (`generic_router`), `sse.py` (`change_notices`), `glossary.py` (snapshots) and `app.py` (`create_app`, the only
+  module importing both routers); `web/finance/routes.py` holds `finance_router`. `StoreAccess.campaign` and
+  `.run` are context managers (the index readers are valid only while the index is open); an unknown id raises
+  `UnknownId` (a `KeyError`, HTTP 404) and `StoreBusy` gives 503 with `Retry-After: 2`. A locked index is retried
+  twice, 50 ms apart. `SourceNote.live` is true when the log says running; a finished campaign read from its log
+  has `origin="log"`, `live=False`. Only finished views are cached; when the store is busy a view seen before is
+  served from the cache. The SSE stream sends a notice at connect and on every growth; `seq` is the total event
+  count over the watched logs minus one (a campaign watches its own log and its runs' logs); it ends after the
+  main log's finish event. A campaign or run without a log has no events route (404). Run views and the
+  campaign table and company routes take their glossary terms from the campaign's (run's) snapshot, else the
+  current glossary. `GLOSSARY_SNAPSHOT` finds a snapshot by `content_hash` among the sidecars; the server loads
+  the current glossary once at start.
+
 ### App
 
 React + TypeScript + MUI, hash or history routing (builder's choice; history needs the server to
