@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:14Z'
-updated_date: '2026-12-06T09:01:23Z'
+updated_date: '2026-12-06T09:08:15Z'
 labels:
   - finance
 milestone: m-8
@@ -105,4 +105,6 @@ Out of scope: choosing index vs log and caching (TASK-100), finance views (TASK-
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_b61d12f0d172, worktree task-97
+
+round 1 sent: 3 findings (models.py docstring-only edit authorised outside Files)
 <!-- SECTION:NOTES:END -->
