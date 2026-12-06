@@ -4,7 +4,7 @@ title: Exclude secondary lines from the listing screen
 status: In Progress
 assignee: []
 created_date: '2026-12-06T03:34:16Z'
-updated_date: '2026-12-06T03:47:41Z'
+updated_date: '2026-12-06T03:55:33Z'
 labels:
   - finance
 dependencies:
@@ -63,4 +63,6 @@ TASK-109 resolves the main listing at fetch time (yfinance adapter, `YFProfilePa
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_309f9fc431f5, worktree task-115
+
+round 1 sent: 1 finding (head 0b2167d)
 <!-- SECTION:NOTES:END -->
