@@ -3,10 +3,10 @@ id: TASK-102
 title: >-
   M8.9 App scaffold: alpha-nodes-ui with carried-over generic code, live hook
   and run pages
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:20Z'
-updated_date: '2026-12-06T10:00:31Z'
+updated_date: '2026-12-06T10:03:59Z'
 labels:
   - finance
 milestone: m-8
@@ -103,3 +103,23 @@ Worker: dispatch ctx_8044b76beb9b, worktree task-102
 
 round 1 sent: 4 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-102 review summary (head 27c1a83, 4 commits ahead of main)
+
+Worker summary: New packages/alpha-nodes-ui. It carries over the generic code from lensgraph-ui into src/generic with its tests, generates types from alpha_nodes.web.finance (hash checked), and adds the data client, the useLiveView live hook with 503/StoreBusy handling, the runs list and the run pages (summary, plan graph, candidate). The bundle is committed to alpha_nodes/web/app with Python freshness tests. lensgraph-ui is untouched. All 6 ACs met. pnpm test 95 passed, lint and typecheck clean; pytest 1922 passed, ruff and pyright clean.
+
+Rounds: 2. Round 1 had 4 findings: the retry logic is now in one shared createLoader; a failed refetch keeps the loaded page with an inline alert; load is guarded against concurrent fetches; pages take list as a prop instead of calling useRoute again. Round 2: all resolved, no new findings.
+
+Verdict: approve.
+
+Open points for the human:
+- TypeScript is pinned to ~6.0.3 (lensgraph-ui uses 7.0.2) because typescript-eslint rejects TS 7 and ESLint enforces the generic->pages boundary rule. Lift the pin when typescript-eslint supports TS 7.
+- playwright.config.ts is a stub; e2e is TASK-107.
+- The generated contracts.ts has an unused Contract interface (generated output, not hand-edited).
+- make_ui_fixtures.py loads the web/conftest builders through a synthetic package, because conftest uses relative imports.
+- .gitignore (dist) and documentation/design/frontend.md (As built note) were edited outside the Files list.
+- Worth a browser look at the run pages before landing.
+<!-- SECTION:FINAL_SUMMARY:END -->
