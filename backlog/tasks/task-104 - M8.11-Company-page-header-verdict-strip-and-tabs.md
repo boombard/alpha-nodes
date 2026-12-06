@@ -1,10 +1,10 @@
 ---
 id: TASK-104
 title: 'M8.11 Company page: header, verdict strip and tabs'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:23Z'
-updated_date: '2026-12-06T13:53:28Z'
+updated_date: '2026-12-06T13:54:03Z'
 labels:
   - finance
 milestone: m-8
@@ -96,3 +96,32 @@ round 1 sent: 4 findings (head b5f00e1); coordinator authorised edits to RunCand
 
 round 2 sent: 1 finding (head e1c240b; duplicated doc comment)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-104 review summary
+
+Worker summary: company page (CompanyPage, Header, VerdictStrip, six tabs: Overview, Financials, Price, Verdicts, Review, Data) with status text for every non-ok section, anchored cites that switch tab and highlight the value, and Back/Previous/Next following the campaign table's sorted, filtered order ("k of n"). LLM text rendered as text only. Two fixtures (accepted, price-reject) from the Python fixture builder; bundle rebuilt. frontend.md has an "As built (TASK-104)" note.
+
+Commits: b5f00e1 (feature), e1c240b (round 1 fixes), 407ee9f (round 2 nit). Checks: vitest 127 passed, typecheck/eslint clean, pytest 1978 passed, ruff and pyright clean.
+
+Rounds: 3.
+- Round 1 (4 findings): duplicated/drifted lens, flag and review cards; highlight never cleared and re-scrolled on every refetch; missing tests (filtered prev/next, "Not fetched yet", scrollIntoView); detached "show in" buttons. All fixed.
+- Round 2 (1 finding): duplicated doc comment. Fixed.
+- Round 3: one-line comment deletion only; closed without a further review pass.
+
+Verdict: approve.
+
+Outside the Files list (coordinator-authorised in round 1): src/pages/RunCandidate.tsx (now uses the shared cards), new src/pages/shared/cards.tsx (VerdictCard, FlagItem, ReviewCard, StatusChip), new src/pages/company/shared.tsx (Gate, Anchored). Also frontend.md (doc update).
+
+Open points / rulings:
+1. The metric_gate reject case is built in the test by editing the accepted fixture, not a real builder output; only exercises the verdict strip. A real fixture could come later.
+2. "Not fetched yet (<lenses or stage> at <stage>)" text for not_fetched sections of a not-yet-rejected company was the worker's choice (lens list omitted when empty); documented and tested.
+3. Overview is the default tab with no path segment; overview# anchors highlight key metrics in the header.
+4. Financial statement uses a plain MUI table so rows carry ids.
+5. Campaign view is fetched once with useJson for finalStageOf; it won't pick up a later change to the campaign's final stage.
+6. Highlight clears after 4s (HIGHLIGHT_MS) or on leaving the tab.
+7. Not checked in a real browser (no served store in the worker's worktree): look at an accepted and a price-rejected company with `alpha-nodes serve`.
+8. Tests were written after the implementation (not TDD).
+<!-- SECTION:FINAL_SUMMARY:END -->
