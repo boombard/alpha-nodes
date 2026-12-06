@@ -3,9 +3,10 @@ id: TASK-94
 title: >-
   M8.1 Contracts: lensgraph observer hook, read-only index reads and reader
   protocols
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:09Z'
+updated_date: '2026-12-06T08:21:23Z'
 labels:
   - core
   - contracts
@@ -130,3 +131,9 @@ Out of scope: event models, sinks or files (TASK-96); any view code; removing `l
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_eec3b791da06, worktree task-94
+<!-- SECTION:NOTES:END -->
