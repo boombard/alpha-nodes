@@ -1,9 +1,10 @@
 ---
 id: TASK-98
 title: M8.5 Finance campaign table, which-run and section status
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:15Z'
+updated_date: '2026-12-06T09:01:23Z'
 labels:
   - finance
 milestone: m-8
@@ -93,3 +94,9 @@ Out of scope: `CompanyView` (TASK-99), the server and caching (TASK-100), column
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_71948d38093e, worktree task-98
+<!-- SECTION:NOTES:END -->

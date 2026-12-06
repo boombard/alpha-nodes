@@ -1,9 +1,10 @@
 ---
 id: TASK-96
 title: 'M8.3 Events log: JSONL sink observer and log-backed run and campaign readers'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:12Z'
+updated_date: '2026-12-06T09:01:22Z'
 labels:
   - finance
 milestone: m-8
@@ -90,3 +91,9 @@ Out of scope: choosing between index and log (TASK-100), SSE (TASK-100), the CLI
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_f344c72723a6, worktree task-96
+<!-- SECTION:NOTES:END -->
