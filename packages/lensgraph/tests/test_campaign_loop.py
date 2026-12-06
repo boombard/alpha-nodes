@@ -18,10 +18,11 @@ from lensgraph.campaign import (
 from lensgraph.executor.base import RunAborted
 from lensgraph.graph import ParamsError
 from lensgraph.llm import LLMProfile, ProfileRegistry
+from lensgraph.node import CalcNode, NodeContext
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
 from lensgraph.verdict import Dossier
-from pydantic import Field
+from pydantic import BaseModel, Field
 from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from toy.population import ToyPopulation
@@ -52,6 +53,35 @@ class RejectIds(DossierPolicy):
         if dossier.candidate.id in self.ids:
             return Decision(outcome="reject", rule=self.name, reason="listed")
         return Decision(outcome="pass", rule=self.name, reason="not listed")
+
+
+class IndexStats(BaseModel):
+    """Output of `IndexStats`: the candidate's trailing number, None for the "-3" ones."""
+
+    index: int | None
+
+
+class IndexStatsNode(CalcNode):
+    """Test calc node: a deterministic per-candidate metric a `metric_gate` can threshold."""
+
+    name: ClassVar[str] = "index_stats"
+    inputs: ClassVar[dict[str, str]] = {"rate": "growth_rate"}
+    output: ClassVar[Any] = IndexStats
+
+    def run(self, ctx: NodeContext, rate: float) -> IndexStats:
+        assert ctx.candidate is not None
+        n = int(ctx.candidate.id.rsplit("-", 1)[1])
+        return IndexStats(index=None if n == 3 else n)
+
+
+def _registry() -> Any:
+    registry = build_registry()
+    registry.register(IndexStatsNode)
+    return registry
+
+
+METRIC_STAGE = {"nodes": ["index_stats"],
+                "gate": {"name": "metric_gate", "params": {"node": "index_stats", "field": "index", "reject_below": 2}}}
 
 
 class ExplodingPopulation(ToyPopulation):
@@ -121,7 +151,7 @@ def _config(*, reject_at_gate: list[str] = (), reject_at_acceptance: list[str] =
 
 async def _run(config: CampaignConfig, campaigns: CampaignRegistry, root: Path,
                services: dict[str, Any] | None = None, **kwargs: Any) -> CampaignResult:
-    return await acampaign(config, build_registry(), campaigns, store_root=root,
+    return await acampaign(config, _registry(), campaigns, store_root=root,
                            services=services or _services(), **kwargs)
 
 
@@ -415,3 +445,69 @@ async def test_abort_marks_campaign_aborted(campaigns: CampaignRegistry, tmp_pat
     assert rows == [("aborted", None)]
     # the draws made before the abort stay recorded, so a rerun can resume from the cache
     assert _rows(tmp_path, "SELECT count(*) FROM campaign_draws")[0][0] > 0
+
+
+def _with_metric_stage(config: CampaignConfig, stage: dict[str, Any] = METRIC_STAGE) -> CampaignConfig:
+    stages = config.campaign.model_dump(mode="json")["stages"]
+    return _with(config, stages=[stages[0], stage, stages[1]])
+
+
+async def test_metric_stage_rejects_without_running_later_lenses(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    result = await _run(_with_metric_stage(_config(total_min=9, batch_size=11)), campaigns, tmp_path)
+    metric = {d.candidate: d for d in result.decisions if d.stage == "stage[1]"}
+    rejected = {c for c, d in metric.items() if d.outcome == "reject"}
+    assert rejected == {c for c in metric if c.endswith("-1")}  # -1 < 2 rejects; -3 (None) passes
+    assert metric["bacterium-3"].outcome == "pass"
+    assert all(d.rule == "metric_gate" for d in metric.values())
+    nodes: dict[str, set[str]] = {}
+    for _run_id, node, candidate, _hit in _node_rows(tmp_path, result):
+        nodes.setdefault(str(candidate), set()).add(node)
+    for cand in rejected:
+        assert "growth_lens" in nodes[cand]
+        assert "safety_lens" not in nodes[cand]
+    assert all("safety_lens" in nodes[c] for c in metric if c not in rejected)
+
+
+async def test_node_stage_nodes_are_computed_once_and_reused_by_later_stages(
+    campaigns: CampaignRegistry, tmp_path: Path
+) -> None:
+    result = await _run(_with_metric_stage(_config(total_min=9, batch_size=11)), campaigns, tmp_path)
+    passed = {d.candidate for d in result.decisions if d.stage == "stage[1]" and d.outcome == "pass"}
+    assert passed
+    for cand in passed:
+        rows = _rows(
+            tmp_path,
+            "SELECT r.stage, n.cache_hit FROM node_results n JOIN campaign_runs r ON r.run_id = n.run_id "
+            "WHERE r.campaign_id = ? AND n.node = 'index_stats' AND n.candidate = ? ORDER BY r.seq",
+            result.campaign_id, cand,
+        )
+        assert rows[0] == ("stage[1]", False), (cand, rows)
+        assert [r for r in rows[1:] if not r[1]] == [], (cand, rows)  # later runs only hit the cache
+
+
+@pytest.mark.parametrize(
+    "stage",
+    [
+        {**METRIC_STAGE, "gate": {"name": "metric_gate", "params": {"node": "index_stats", "field": "nope", "reject_below": 2}}},
+        {**METRIC_STAGE, "gate": {"name": "metric_gate", "params": {"node": "growth_rate", "field": "index", "reject_below": 2}}},
+        {**METRIC_STAGE, "nodes": ["not_a_node"]},
+        {**METRIC_STAGE, "gate": {"name": "evidence_floor", "params": {"min_direction": 0, "min_evidence_share": 0}}},
+    ],
+)
+async def test_bad_metric_stage_fails_before_snapshot(stage: dict[str, Any], campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    with pytest.raises(ParamsError):
+        await _run(_with_metric_stage(_config(), stage), campaigns, tmp_path)
+    assert not (tmp_path / "index.duckdb").exists()
+
+
+async def test_metric_gate_on_a_lens_stage_is_a_setup_error(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    config = _config()
+    stages = config.campaign.model_dump(mode="json")["stages"]
+    stages[0]["gate"] = METRIC_STAGE["gate"]
+    with pytest.raises(ParamsError, match="node stage"):
+        await _run(_with(config, stages=stages), campaigns, tmp_path)
+
+
+def test_last_stage_cannot_be_a_node_stage() -> None:
+    with pytest.raises(ValueError, match="last stage"):
+        _with(_config(), stages=[{"lenses": ["growth_lens"]}, METRIC_STAGE])

@@ -41,7 +41,7 @@ from .models import (
     StopReason,
     StratumStats,
 )
-from .policies import Decision, DossierPolicy
+from .policies import Decision, DossierPolicy, NodePolicy
 from .population import Population
 from .registry import CampaignRegistry
 
@@ -96,7 +96,7 @@ class _Setup(BaseModel):
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
     population: Population
-    gates: list[DossierPolicy | None]
+    gates: list[DossierPolicy | NodePolicy | None]
     acceptance: DossierPolicy
 
 
@@ -111,6 +111,8 @@ def _validate(config: CampaignConfig, registry: NodeRegistry, campaigns: Campaig
     population = campaigns.population(spec.population)
     gates = [campaigns.policy(s.gate) if s.gate else None for s in spec.stages]
     acceptance = campaigns.policy(spec.acceptance)
+    if not isinstance(acceptance, DossierPolicy):
+        raise ParamsError(f"acceptance policy {acceptance.name!r} reads node outputs; acceptance needs a dossier policy")
     quotas = spec.quotas
     if quotas.mode == "explicit" and sum(quotas.per_stratum_min.values()) < quotas.total_min:
         raise ParamsError(
@@ -118,10 +120,16 @@ def _validate(config: CampaignConfig, registry: NodeRegistry, campaigns: Campaig
             f"is below total_min ({quotas.total_min})"
         )
     known = set(registry.names())
-    for stage in spec.stages:
-        missing = [lens for lens in stage.lenses if lens not in known]
-        if missing:
-            raise ParamsError(f"unknown lens {missing[0]!r}; known nodes: {sorted(known)}")
+    for stage, gate in zip(spec.stages, gates, strict=True):
+        unknown = [name for name in [*stage.lenses, *stage.nodes] if name not in known]
+        if unknown:
+            raise ParamsError(f"unknown lens or node {unknown[0]!r}; known nodes: {sorted(known)}")
+        if stage.nodes:
+            if not isinstance(gate, NodePolicy):
+                raise ParamsError(f"a node stage ({stage.nodes}) needs a node policy gate, got {stage.gate and stage.gate.name!r}")
+            gate.check({n: registry.get(n) for n in stage.nodes})
+        elif isinstance(gate, NodePolicy):
+            raise ParamsError(f"gate {gate.name!r} reads node outputs; it belongs on a node stage, not a lens stage")
     if spec.review is not None:
         name = spec.review.reviewer
         try:
@@ -275,10 +283,15 @@ class _Loop:
 
     async def _stage(self, batch: int, k: int, cands: list[CandidateRef], *, is_last: bool
                      ) -> list[CandidateRef]:
-        """Run stage k's cumulative panel over `cands`, apply its gate (and acceptance if last)."""
+        """Run stage k's cumulative panel (or nodes) over `cands`, apply its gate (and acceptance if last)."""
+        stage = self.spec.stages[k]
+        gate = self.setup.gates[k]
+        if stage.nodes:
+            assert isinstance(gate, NodePolicy)
+            return await self._node_stage(batch, k, stage.nodes, gate, cands)
+        assert not isinstance(gate, NodePolicy)
         result = await self._arun(batch, f"stage[{k}]", self.spec.stage_lenses(k), cands)
         found = {d.candidate.id: d for d in dossiers(result)}
-        gate = self.setup.gates[k]
         survivors = self._decide(
             batch, f"stage[{k}]", cands, found, result.run_id,
             lambda d: gate.decide(d) if gate else Decision(outcome="pass", rule="no_gate",
@@ -287,6 +300,23 @@ class _Loop:
         if is_last:
             survivors = self._decide(batch, "acceptance", survivors, found, result.run_id,
                                      self.setup.acceptance.decide)
+        return survivors
+
+    async def _node_stage(self, batch: int, k: int, nodes: list[str], gate: NodePolicy,
+                          cands: list[CandidateRef]) -> list[CandidateRef]:
+        """Run just `nodes` over `cands` and reject by `gate`; a candidate with a failed node is `run_failed`."""
+        result = await self._arun(batch, f"stage[{k}]", [], cands, targets=nodes)
+        survivors: list[CandidateRef] = []
+        for c in cands:
+            values = {n: result.values.get(NodeKey(name=n, candidate=c.id)) for n in nodes}
+            if any(v is None for v in values.values()):
+                decision = Decision(outcome="reject", rule="run_failed", reason="a stage node failed")
+            else:
+                decision = gate.decide_nodes(values)
+            self._record(batch, f"stage[{k}]", c, decision, result.run_id)
+            if decision.outcome == "pass":
+                survivors.append(c)
+        self._flush_decisions()
         return survivors
 
     async def _review(self, batch: int, accepted: list[CandidateRef]) -> list[CandidateRef]:
@@ -352,14 +382,18 @@ class _Loop:
         self._flushed = len(self.decisions)
 
     async def _arun(self, batch: int, stage: str, lenses: list[str], cands: list[CandidateRef],
-                    *, reviewer: str | None = None) -> Any:
-        """One `arun` over `cands`; links the run to the campaign and adds its LLM cost."""
+                    *, reviewer: str | None = None, targets: list[str] | None = None) -> Any:
+        """One `arun` over `cands`; links the run to the campaign and adds its LLM cost.
+
+        With `targets` (a node stage) the run computes just those nodes, with no panel.
+        """
         cfg = self.config
-        panel = Panel(lenses=lenses, reviewer=reviewer)
+        panel = None if targets else Panel(lenses=lenses, reviewer=reviewer)
         # `nodes` params for lenses added at a later stage (or the reviewer) are not in this graph.
-        in_graph = resolve_classes(panel.targets(), panel_registry(panel, self.registry))
+        in_graph = (resolve_classes(targets or [], self.registry) if panel is None
+                    else resolve_classes(panel.targets(), panel_registry(panel, self.registry)))
         spec = RunConfig(
-            registry=cfg.registry, brief=cfg.brief, panel=panel, candidates=cands,
+            registry=cfg.registry, brief=cfg.brief, panel=panel, targets=targets or [], candidates=cands,
             nodes={n: p for n, p in cfg.nodes.items() if n in in_graph}, limits=cfg.limits, profile_override=cfg.profile_override,
         )
         try:

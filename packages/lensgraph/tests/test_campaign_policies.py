@@ -3,9 +3,12 @@
 from typing import Any
 
 import pytest
-from lensgraph.campaign import EvidenceFloor, LensGate
+from lensgraph.campaign import EvidenceFloor, LensGate, MetricGate
+from lensgraph.graph import ParamsError
+from lensgraph.node import CalcNode
 from lensgraph.types import CandidateRef
 from lensgraph.verdict import Dossier, Flag, LensVerdict, Provenance
+from pydantic import BaseModel
 
 
 def _verdict(lens: str, status: str = "ok", stance: int = 1) -> LensVerdict:
@@ -74,3 +77,56 @@ def test_lens_gate_stance_failed_abstained(status: str, stance: int, kwargs: dic
 def test_lens_gate_missing_lens_raises() -> None:
     with pytest.raises(ValueError, match="a"):
         LensGate(lens="a").decide(_dossier(verdicts=[_verdict("b")]))
+
+
+class _Stats(BaseModel):
+    """Toy node output for the metric gate tests."""
+
+    mean: float | None
+    label: str = "x"
+    maybe_label: str | None = None
+
+
+class _StatsNode(CalcNode):
+    name = "stats"  # type: ignore[assignment]
+    output = _Stats  # type: ignore[assignment]
+
+
+@pytest.mark.parametrize(
+    ("value", "kwargs", "outcome"),
+    [
+        (0.04, {"reject_below": 0.05}, "reject"),
+        (0.05, {"reject_below": 0.05}, "pass"),
+        (0.06, {"reject_below": 0.05}, "pass"),
+        (3.0, {"reject_at_or_above": 3}, "reject"),
+        (2.9, {"reject_at_or_above": 3}, "pass"),
+        (None, {"reject_below": 0.05}, "pass"),
+        (None, {"reject_at_or_above": 3}, "pass"),
+    ],
+)
+def test_metric_gate_thresholds_and_missing_value(value: float | None, kwargs: dict[str, float], outcome: str) -> None:
+    d = MetricGate(node="stats", field="mean", **kwargs).decide_nodes({"stats": _Stats(mean=value)})
+    assert d.outcome == outcome
+    assert d.rule == "metric_gate"
+    assert "stats.mean" in d.reason
+
+
+def test_metric_gate_needs_a_threshold() -> None:
+    with pytest.raises(ValueError, match="reject_below or reject_at_or_above"):
+        MetricGate(node="stats", field="mean")
+
+
+@pytest.mark.parametrize(("node", "field"), [("nope", "mean"), ("stats", "nope")])
+def test_metric_gate_unknown_node_or_field_is_a_setup_error(node: str, field: str) -> None:
+    with pytest.raises(ParamsError, match="nope"):
+        MetricGate(node=node, field=field, reject_below=1).check({"stats": _StatsNode})
+
+
+@pytest.mark.parametrize("field", ["label", "maybe_label"])
+def test_metric_gate_non_numeric_field_is_a_setup_error(field: str) -> None:
+    with pytest.raises(ParamsError, match="not numeric"):
+        MetricGate(node="stats", field=field, reject_below=1).check({"stats": _StatsNode})
+
+
+def test_metric_gate_check_accepts_a_real_field() -> None:
+    MetricGate(node="stats", field="mean", reject_below=1).check({"stats": _StatsNode})

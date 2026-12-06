@@ -26,15 +26,29 @@ class RegisteredRef(_Model):
 
 
 class Stage(_Model):
-    """One cumulative lens set and the optional gate that reads the partial dossier after it.
+    """One cumulative lens set, or one node stage, and the optional gate that reads its result.
+
+    A lens stage runs the lenses of stages 0..k and its gate (a `DossierPolicy`) reads the partial
+    dossier. A node stage lists `nodes` instead of lenses: it runs just those nodes (no lens, no
+    LLM call of its own) and its gate must be a `NodePolicy` reading their outputs.
 
     Args:
         lenses: lenses newly added at this stage; stage k runs the lenses of stages 0..k.
-        gate: policy deciding early rejection; None means the stage never rejects.
+        nodes: for a node stage, the nodes to run and gate on; excludes `lenses`.
+        gate: policy deciding early rejection; None means the stage never rejects (required for a node stage).
     """
 
-    lenses: list[str] = Field(min_length=1)
+    lenses: list[str] = []
+    nodes: list[str] = []
     gate: RegisteredRef | None = None
+
+    @model_validator(mode="after")
+    def _lenses_xor_nodes(self) -> Self:
+        if bool(self.lenses) == bool(self.nodes):
+            raise ValueError("a stage needs lenses or nodes, not both and not neither")
+        if self.nodes and self.gate is None:
+            raise ValueError("a node stage needs a gate")
+        return self
 
 
 class Quotas(_Model):
@@ -96,7 +110,8 @@ class CampaignSpec(_Model):
 
     Args:
         strata: name of the `CandidateRef.attrs` key the population fills with the stratum.
-        stages: cumulative lens stages; the last stage's dossier goes to `acceptance`.
+        stages: cumulative lens stages, optionally with node stages between; the last (lens) stage's
+            dossier goes to `acceptance`.
         acceptance: registered dossier policy deciding acceptance.
         review: optional reject-only post-acceptance review.
         seed: seeds draws, so a campaign is reproducible.
@@ -121,6 +136,8 @@ class CampaignSpec(_Model):
                 if lens in seen:
                     raise ValueError(f"lens {lens!r} appears in more than one stage")
                 seen.add(lens)
+        if not self.stages[-1].lenses:
+            raise ValueError("the last stage must be a lens stage: acceptance reads its dossier")
         return self
 
     def stage_lenses(self, k: int) -> list[str]:

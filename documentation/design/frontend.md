@@ -282,7 +282,9 @@ alongside raw values for sorting.
     process; with the reason). Derivation: the section's source nodes are looked up in that
     run's `node_results` (failure is data, so a failed node's `NodeResult` carries its error); a
     node absent from the run is `not_fetched`, and the stage that would have run it is the first `k`
-    whose `CampaignSpec.stage_lenses(k)` includes a lens depending on it (from the plan graph).
+    whose stage runs it: a node stage (`Stage.nodes`) that lists the node or depends on it, or a lens stage whose
+    `CampaignSpec.stage_lenses(k)` includes a lens depending on it (from the plan graph). A section sourced from a
+    node a node stage computes is therefore attributed to that earlier stage, not to the first lens stage.
     Gate decisions read a partial dossier, so an early reject still has a stance from the lenses
     that ran; lenses that did not run are listed as "not run (stage k)".
 - **`RunView`** (generic, moved from lensgraph): unchanged contract, served per run.

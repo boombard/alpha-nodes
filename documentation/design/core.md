@@ -996,7 +996,7 @@ class CampaignSpec(BaseModel):
     strata: str                          # a CandidateRef.attrs key the population fills
     quotas: Quotas                       # total_min, mode: equal | proportional | explicit,
                                          # per_stratum_min (explicit only), per_stratum_max
-    stages: list[Stage]                  # cumulative lens sets, each with an optional gate policy
+    stages: list[Stage]                  # cumulative lens sets or node stages, each with a gate policy (optional on lens stages)
     acceptance: RegisteredRef            # registered DossierPolicy over the last stage's dossier
     review: ReviewRule | None            # reject-only post-acceptance review (reviewer + flag codes)
     budget: Budget                       # max candidates evaluated, max LLM cost, max wall time
@@ -1009,17 +1009,27 @@ class CampaignSpec(BaseModel):
   it; members without it are excluded at snapshot time, with a reason in
   `PopulationSnapshot.excluded`. There is no stratum-key registry. `PopulationSnapshot.notes` holds
   population-level remarks that are not exclusions (e.g. an uncovered country); it is part of the hash.
-- **A stage is a cumulative lens set.** Stage k runs the panel over the lenses of stages 0..k
-  (`CampaignSpec.stage_lenses(k)`; earlier lenses are cache hits) and its gate reads that partial
-  dossier. A lens may appear in only one stage. The last stage's dossier goes to acceptance.
-  There are no non-lens stages: population filters run in the snapshot.
+- **A lens stage is a cumulative lens set.** Lens stage k runs the panel over the lenses of the lens
+  stages among 0..k (`CampaignSpec.stage_lenses(k)`; node stages add none, earlier lenses are cache
+  hits) and its gate reads that partial dossier. A lens may appear in only one stage. The last stage
+  (a lens stage) has its dossier go to acceptance.
+- **A node stage** lists `nodes` instead of `lenses` and requires a gate that is a `NodePolicy`.
+  It runs only those nodes (and their inputs; a memoized node is a cache hit in later stages, a `memoize = False` node is recomputed there) for the survivors, with no panel,
+  so it costs no LLM call of its own, and its gate reads their outputs; the rejection is recorded
+  as `stage[k]` like any gate. A candidate whose stage node failed is rejected `run_failed`. The last
+  stage must be a lens stage (acceptance reads its dossier). A `NodePolicy` on a lens stage, a
+  `DossierPolicy` on a node stage, a node unknown to the registry or a gate naming a node not in
+  its stage is a setup error. Population filters still run in the snapshot.
 - **Policies are registered pydantic classes with params** (`RegisteredRef(name, params)`):
   populations (`Population`) and dossier policies (`DossierPolicy`, used for gates and
   acceptance). `CampaignRegistry` resolves them; an unknown name or a bad param raises
-  `ParamsError` when the campaign loads, so typos never pass silently. Two generic built-ins
+  `ParamsError` when the campaign loads, so typos never pass silently. Three generic built-ins
   ship in `default_campaign_registry()`: `EvidenceFloor` (floors on `direction` and
   `evidence_share`, plus rejecting flags) and `LensGate` (reject on one lens's low stance,
-  failure or abstention).
+  failure or abstention). A third, `MetricGate` (`NodePolicy`; `node`, `field`, `reject_below`,
+  `reject_at_or_above`), gates a node stage: it rejects on one numeric field of a pydantic node
+  output, a missing (None) value passes, and its node and field are checked at setup. It is generic
+  (any calc node's output model), so finance metrics live in config, not in `lensgraph`.
 - **`CampaignConfig`** is the YAML file: the `RunWiring` it shares with `RunConfig` (`registry`,
   `services`, `sources`, `brief`, `report`), `nodes`, `limits`, `profile_override`, an optional
   `campaign_registry` ("module:attr"; default registry otherwise) and the `campaign:` spec.
@@ -1046,7 +1056,12 @@ Loop (`acampaign`):
      requesting stratum getting at least 1 while the cap allows. Each stratum's members are
      shuffled once by `random.Random(hash(seed, stratum))` and drawn in that order.) Because a
      batch is sized by pass rate, a stratum can end a little above its target.
-   - stage k is one `arun` over the batch's survivors with the panel of `stage_lenses(k)`; its
+   - a node stage k is one `arun` over the batch's survivors with `targets` = the stage's nodes and
+     no panel; its `NodePolicy` gate reads their outputs, and a candidate whose node failed is
+     rejected, rule `run_failed`. The nodes are computed there (cache hit false); a memoized one is a memo cache
+     hit in the later lens stages (`test_node_stage_nodes_are_computed_once_and_reused_by_later_stages`),
+     a `memoize = False` one is recomputed there from its cached inputs.
+   - a lens stage k is one `arun` over the batch's survivors with the panel of `stage_lenses(k)`; its
      gate's decision (`stage[k]`; a stage without a gate records a pass, rule `no_gate`) removes
      the rejected. A candidate with no dossier (the aggregator failed) is rejected, rule
      `run_failed`. The last stage's survivors go to the acceptance policy (`acceptance`).

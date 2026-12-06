@@ -1089,9 +1089,11 @@ campaign:
     params: {regions: [eu_uk], min_mcap_usd: 300e6, min_adv_usd: 1e6, exclude_sectors: [], broker: ig_uk_share_dealing}
   strata: sector
   quotas: {total_min: 50, mode: proportional}    # per-sector min by sector size, leftovers to the largest remainders
-  stages:                                       # cumulative lens sets; no stage 0, no non-lens stages
+  stages:                                       # cumulative lens sets (plus node stages); no stage 0
     - lenses: [price_behaviour]                 # stage 0: prices only
       gate: {name: lens_gate, params: {lens: price_behaviour, reject_at_or_below: -1}}
+    - nodes: [capital_returns]                  # deterministic pre-gate (see Deterministic quality pre-gate)
+      gate: {name: metric_gate, params: {node: capital_returns, field: roic_pretax_mean, reject_below: 0.05}}
     - lenses: [quality_value, price_vs_fundamentals]
   acceptance: {name: evidence_floor, params: {min_direction: 0.5, min_evidence_share: 0.5, reject_on_veto: true}}
   budget: {max_evaluated: 400, max_llm_cost_usd: 20}
@@ -1175,3 +1177,49 @@ Requirements carried over from alpha-capture's failures:
 
 Gate expressions above are illustrative. Policies are registered Python callables with
 params. A string expression language is not required.
+
+### Deterministic quality pre-gate (user ruling, 2026-12-06, TASK-112)
+
+The quality floor (a `lens_gate` on `quality_value`, stance 0 or better) only rejects after
+`quality_value`'s LLM call has been paid, and `price_vs_fundamentals` runs in the same stage. A stage
+of `capital_returns` alone, gated by the generic `metric_gate` (core.md, Campaigns), rejects on a
+calc output first. The policy stays on calc outputs; no AI number is used.
+
+**Offline measurement** (computed offline from the stored pilot runs' node results and decisions; no live run was made for it; stage-2 candidates only; "caught" = candidates the
+quality gate also rejects or abstains on; "false" = candidates that the gate or acceptance would have kept):
+
+- Pilot 3, `campaign-45dc4bad6ec1`: n = 38 reached stage 2; quality gate equivalent rejects 20 plus 2 abstained;
+  10 accepted. Pilot 4, `campaign-03f825ecb88c`: n = 37; gate rejected 18 plus 2 abstained; 9 accepted.
+  The same snapshot (`49c7ede03769`) and seed, so the candidates largely overlap.
+
+| Rule | Pilot 3: drops / caught / false stance >= 0 / false accepted | Pilot 4: same columns |
+|---|---|---|
+| A: `loss_years >= 2` | 9 / 8 / 1 / 1 | 7 / 7 / 0 / 0 |
+| **B: `roic_pretax_mean < 0.05`** | 13 / 13 / 0 / 0 | 9 / 9 / 0 / 0 |
+| C: `roic_pretax_min < 0.03` | 13 / 13 / 0 / 0 | 10 / 10 / 0 / 0 |
+| D: A or B | 15 / 14 / 1 / 1 | 11 / 11 / 0 / 0 |
+
+Also measured: `loss_years >= 1` is too blunt (19 / 16 / 3 / 2 and 18 / 15 / 3 / 1), and
+`roic_pretax_mean < 0.08` drops 2 (pilot 3) and 3 (pilot 4) names with a quality stance >= 0.
+Four (pilot 3) and three (pilot 4) candidates have no `roic_pretax_mean`.
+
+**Decision: rule B**, `capital_returns.roic_pretax_mean < 0.05`. It had no false drop in either pilot and
+caught 13 of 22 and 9 of 20 of the quality rejects (abstentions included). D was not chosen: A's `loss_years >= 2`
+wrongly dropped one finally-accepted name in pilot 3 for a gain of one catch. C (`roic_pretax_min < 0.03`) ties B in
+pilot 3 and catches one more in pilot 4 (10 against 9), also with no false drop, so the data does not separate them:
+the user took B on Claude's recommendation, because the mean over the window is a steadier statistic than a single worst
+year (one bad period moves the minimum, not the mean) and reads closer to the brief's "returns on capital well above the
+cost of capital". C is the first alternative to try if B proves too lax in a full run.
+**A missing value passes**: a
+`None` ROIC (e.g. a non-positive invested capital in every period) is not evidence of low quality, so the AI lenses and
+the existing quality gate decide it. Of the 4 such candidates in pilot 3 and 3 in pilot 4, the quality gate rejected 2
+in each (both abstained, banks: VLK.AS and NBS.L, "not applicable to industry 'Banks'"); the others (BPM.L, SUPR.L in pilot 3)
+were left to the AI lenses. A candidate whose `capital_returns` fails is rejected `run_failed`.
+
+**Effect.** A pre-gated name skips both stage-three AI lenses, `quality_value` and `price_vs_fundamentals`, about
+0.003 USD per name (about 0.0016 each), and the 34 percent (pilot 3) and 24 percent (pilot 4) of stage-2 candidates it removes are
+the ones the quality gate would have rejected anyway. Money is small; it matters for larger or pricier runs.
+`capital_returns` is not memoized (`memoize = False`, like the finance calc nodes), so a candidate that passes the
+pre-gate recomputes it in the AI stage; that is cheap and its inputs are cached. **Trade-off:** a pre-gated name gets a recorded `stage[1]` decision (rule `metric_gate`, reason
+`capital_returns.roic_pretax_mean <value> < 0.05`) but no AI commentary in its dossier, and the reviewer never runs on
+it, as for any rejected name. Stage labels shift: the quality gate is now `stage[2]`.

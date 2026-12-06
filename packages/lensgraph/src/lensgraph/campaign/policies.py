@@ -1,12 +1,17 @@
-"""Dossier policies: deterministic pass/reject decisions over a (possibly partial) dossier.
+"""Campaign policies: deterministic pass/reject decisions.
 
-Used for stage gates and for acceptance; see documentation/design/core.md, Campaigns.
+`DossierPolicy` reads a (possibly partial) dossier and serves lens-stage gates and acceptance;
+`NodePolicy` reads node outputs and gates a node stage (`MetricGate`). See documentation/design/core.md, Campaigns.
 """
 
-from typing import ClassVar
+from collections.abc import Mapping
+from types import UnionType
+from typing import Any, ClassVar, Self, Union, get_args, get_origin
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..graph import ParamsError
+from ..node import Node
 from ..verdict import Dossier
 from .models import Outcome
 
@@ -100,3 +105,73 @@ class LensGate(DossierPolicy):
         if reason is None:
             return Decision(outcome="pass", rule=self.name, reason=f"{self.lens} not rejected")
         return Decision(outcome="reject", rule=self.name, reason=reason)
+
+
+class NodePolicy(BaseModel):
+    """A registered, parameterised rule over node outputs: the gate of a node stage.
+
+    Unlike a `DossierPolicy` it needs no lens verdicts, so the stage runs only calc nodes and
+    rejects before any AI lens is paid for; see documentation/design/core.md, Campaigns.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    name: ClassVar[str]
+
+    def check(self, nodes: Mapping[str, type[Node]]) -> None:
+        """Setup validation against the stage's node classes (by name); raise `ParamsError`."""
+        raise NotImplementedError
+
+    def decide_nodes(self, values: Mapping[str, Any]) -> Decision:
+        """Pass or reject one candidate given its output of each stage node (by node name)."""
+        raise NotImplementedError
+
+
+class MetricGate(NodePolicy):
+    """Reject on a numeric field of one node's output; a missing (None) value passes.
+
+    A missing value is not evidence of low quality, so it is left to the later AI lenses.
+
+    Args:
+        node: stage node whose output is read; its output contract must be a pydantic model.
+        field: numeric field of that output.
+        reject_below: a value strictly below this rejects.
+        reject_at_or_above: a value at or above this rejects.
+    """
+
+    name: ClassVar[str] = "metric_gate"
+    node: str
+    field: str
+    reject_below: float | None = None
+    reject_at_or_above: float | None = None
+
+    @model_validator(mode="after")
+    def _has_threshold(self) -> Self:
+        if self.reject_below is None and self.reject_at_or_above is None:
+            raise ValueError("metric_gate needs reject_below or reject_at_or_above")
+        return self
+
+    def check(self, nodes: Mapping[str, type[Node]]) -> None:
+        """`node` must be a stage node and `field` a numeric (int or float, optionally None) field of its pydantic output."""
+        cls = nodes.get(self.node)
+        if cls is None:
+            raise ParamsError(f"metric_gate: node {self.node!r} is not in the stage; stage nodes: {sorted(nodes)}")
+        fields = getattr(cls.output, "model_fields", None)
+        if fields is None or self.field not in fields:
+            raise ParamsError(f"metric_gate: node {self.node!r} has no output field {self.field!r}")
+        annotation = fields[self.field].annotation
+        members = get_args(annotation) if get_origin(annotation) in (Union, UnionType) else (annotation,)
+        if not any(m in (int, float) for m in members) or any(m not in (int, float, type(None)) for m in members):
+            raise ParamsError(f"metric_gate: field {self.node}.{self.field} is not numeric ({annotation})")
+
+    def decide_nodes(self, values: Mapping[str, Any]) -> Decision:
+        """Compare the field with the thresholds; None passes."""
+        value = getattr(values[self.node], self.field)
+        label = f"{self.node}.{self.field}"
+        if value is None:
+            return Decision(outcome="pass", rule=self.name, reason=f"{label} missing; passes")
+        if self.reject_below is not None and value < self.reject_below:
+            return Decision(outcome="reject", rule=self.name, reason=f"{label} {value:.4g} < {self.reject_below}")
+        if self.reject_at_or_above is not None and value >= self.reject_at_or_above:
+            return Decision(outcome="reject", rule=self.name,
+                            reason=f"{label} {value:.4g} >= {self.reject_at_or_above}")
+        return Decision(outcome="pass", rule=self.name, reason=f"{label} not rejected")

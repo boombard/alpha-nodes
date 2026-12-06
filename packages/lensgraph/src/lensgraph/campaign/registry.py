@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from ..graph import ParamsError
 from .models import RegisteredRef
-from .policies import DossierPolicy, EvidenceFloor, LensGate
+from .policies import DossierPolicy, EvidenceFloor, LensGate, MetricGate, NodePolicy
 from .population import Population
 
 
@@ -16,7 +16,7 @@ class CampaignRegistry:
 
     def __init__(self) -> None:
         self._populations: dict[str, type[Population]] = {}
-        self._policies: dict[str, type[DossierPolicy]] = {}
+        self._policies: dict[str, type[DossierPolicy | NodePolicy]] = {}
 
     def register_population(self, cls: type[Population]) -> None:
         """Register `cls` under `cls.name`; ValueError if taken."""
@@ -24,7 +24,7 @@ class CampaignRegistry:
             raise ValueError(f"population {cls.name!r} is already registered")
         self._populations[cls.name] = cls
 
-    def register_policy(self, cls: type[DossierPolicy]) -> None:
+    def register_policy(self, cls: type[DossierPolicy | NodePolicy]) -> None:
         """Register `cls` under `cls.name`; ValueError if taken."""
         if cls.name in self._policies:
             raise ValueError(f"policy {cls.name!r} is already registered")
@@ -34,12 +34,12 @@ class CampaignRegistry:
         """Instantiate the population `ref` names; ParamsError for an unknown name or bad params."""
         return _build("population", self._populations, ref)
 
-    def policy(self, ref: RegisteredRef) -> DossierPolicy:
+    def policy(self, ref: RegisteredRef) -> DossierPolicy | NodePolicy:
         """Instantiate the policy `ref` names; ParamsError for an unknown name or bad params."""
         return _build("policy", self._policies, ref)
 
 
-def _build[T: Population | DossierPolicy](kind: str, classes: dict[str, type[T]], ref: RegisteredRef) -> T:
+def _build[T: Population | DossierPolicy | NodePolicy](kind: str, classes: dict[str, type[T]], ref: RegisteredRef) -> T:
     """Look up `ref.name` and validate its params into an instance."""
     cls = classes.get(ref.name)
     if cls is None:
@@ -51,8 +51,9 @@ def _build[T: Population | DossierPolicy](kind: str, classes: dict[str, type[T]]
 
 
 def default_campaign_registry() -> CampaignRegistry:
-    """A registry with the generic built-in policies (`EvidenceFloor`, `LensGate`) registered."""
+    """A registry with the generic built-in policies (`EvidenceFloor`, `LensGate`, `MetricGate`) registered."""
     reg = CampaignRegistry()
     reg.register_policy(EvidenceFloor)
     reg.register_policy(LensGate)
+    reg.register_policy(MetricGate)
     return reg
