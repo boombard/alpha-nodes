@@ -4,7 +4,7 @@ title: Profiles without a sector, and fund classification
 status: In Review
 assignee: []
 created_date: '2026-12-05T23:03:34Z'
-updated_date: '2026-12-06T00:34:30Z'
+updated_date: '2026-12-06T00:37:15Z'
 labels:
   - finance
 dependencies: []
@@ -70,7 +70,12 @@ round 3 sent: 3 findings (head cfd1cda)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker: funds classified as Investment Funds (ETF/MUTUALFUND quoteType; trusts via absent profile block + fund word in name). 117 of 760 latest profiles lacked a sector: 75 UK trusts/investment companies, 41 London IOB lines of US/EU operating companies, 1 LIN.DE. Raw payloads lack sector (not stale), so renormalise won't fix the operating companies. PROFILE_NORMALISER_VERSION 6; dry-run: 71 Investment Funds, 46 still sector-less. pytest 1743 passed, ruff and pyright clean.
-Rounds: 1. Verdict: NO FINDINGS.
-Open points: operator runs store.renormalise('profile','yfinance') after landing; 4 trusts (AAS.L, JEMI.L, JMGI.L, UKW.L) stay unclassified; 3i Group and Molten Ventures classified as funds; 41 IOB lines need a follow-up task to take sector from the primary listing.
+Worker (round 1): funds classified as Investment Funds (ETF/MUTUALFUND quoteType; trusts need an absent profile block plus a fund word in the name). Of 760 stored profiles, 117 lacked a sector: 75 UK trusts or investment companies, 41 London IOB lines of US/EU operating companies, 1 LIN.DE. Their raw payloads lack the sector (they are not stale).
+Worker (round 2, user request): a fetch-time primary-listing lookup in the yfinance adapter. One Yahoo Search by longName; same-name EQUITY candidates, up to 4 .info probes, confirmed by website host; all candidates must agree, else null. The result is stored in the raw payload as primary (symbol, sector, industry). The normaliser fills sector/industry only when the listing has none and is not a fund, with provenance repair 'sector_from_primary:<SYMBOL>'. Live check: 0QYP.L -> MSFT (Technology), LIN.DE -> LIN (Basic Materials). PROFILE_NORMALISER_VERSION 7.
+Round 3: a bad candidate (404, tz-missing, empty info, no currency) is skipped, while retryable failures propagate. An empty search is a retryable error, not a cached no-match. A genuine no-match is cached for the 90-day TTL (documented). The worker rejected "own symbol missing = error" with evidence: Yahoo search never returns 0XXX.L lines. Accepted.
+Rounds: 3 review rounds (1: none; 2: 3 findings; 3: resolved). Head 40d3fa3. pytest 1763 passed, ruff and pyright clean. Verdict: accepted.
+Open points (operator, after landing):
+1. Run store.renormalise('profile','yfinance') for the fund classification.
+2. Re-fetch the 41 IOB lines plus LIN.DE (the lookup is fetch-time; renormalise cannot reach it), by deleting their coverage rows or waiting for the TTL. No CLI exists to force a profile re-fetch, and that path is untested; a possible follow-up.
+3. AAS.L, JEMI.L, JMGI.L and UKW.L stay unclassified. 3i Group and Molten Ventures are classified as funds.
 <!-- SECTION:FINAL_SUMMARY:END -->
