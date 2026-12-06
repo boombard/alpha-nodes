@@ -1,10 +1,10 @@
 ---
 id: TASK-101
 title: 'M8.8 alpha-nodes CLI: run, campaign and serve'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:19Z'
-updated_date: '2026-12-06T13:49:53Z'
+updated_date: '2026-12-06T13:52:47Z'
 labels:
   - finance
 milestone: m-8
@@ -97,3 +97,28 @@ round 1 sent: 3 findings (head df6c513)
 
 round 2 sent: 2 findings (head aeb1d72; racy serve browser tests)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-101 review summary
+
+Worker summary: `alpha-nodes run`, `campaign` and `serve` commands. lensgraph.cli exposes execute_run/execute_campaign (observer=None) and a public store_root helper; the lensgraph click commands call them unchanged. alpha-nodes run/campaign reuse the lensgraph click params minus --no-report, write event logs + glossary sidecars, no static report, and end with a `view:` line. serve builds the web app, takes --host/--port/--no-open, falls back to the store root from settings, and opens the browser only once the port accepts connections (gives up after 15s or when uvicorn returns). frontend.md and finance.md updated.
+
+Commits: df6c513 (feature), aeb1d72 (round 1 fixes), 22d4992 (round 2 test fixes). Checks: pytest 1985 passed, ruff clean, pyright 0 errors.
+
+Rounds: 3.
+- Round 1 (3 findings): frontend.md not updated; duplicated store-root default; browser opened before the server listened. All fixed.
+- Round 2 (2 findings): browser-opening tests racy/vacuous. Fixed with deterministic Event-based test and direct _open_when_listening tests.
+- Round 3: NO FINDINGS.
+
+Verdict: approve.
+
+Open points / rulings:
+1. alpha-nodes run/campaign copy click params from the lensgraph commands minus no_report (keeps the CLIs in sync).
+2. FinanceObserver builds its own FileBlobStore(root/blobs) (same dir the run uses); glossary loaded once per command.
+3. The campaign restart test exercises FinanceObserver.campaign_started twice on a toy-store record rather than re-running a campaign by id via the CLI (the CLI generates the id). Weaker than an end-to-end restart, accepted.
+4. finance.md notes `lensgraph campaign` still works, without live progress.
+5. lensgraph.cli._store_root renamed to public store_root (all 8 call sites updated).
+Uses the root workspace uv.lock (task listed packages/alpha_nodes/uv.lock).
+<!-- SECTION:FINAL_SUMMARY:END -->
