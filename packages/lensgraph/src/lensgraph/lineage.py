@@ -59,6 +59,13 @@ def resolve_citation(verdict: LensVerdict, cite: str, blobs: BlobStore) -> Cited
         raise UnresolvedCitation(f"{cite}: blob {h} not available ({exc})") from exc
     if match["field"] is not None:
         field = match["field"]
+        if isinstance(root, pd.DataFrame):
+            # Cite ids carry str(label); map back so non-string labels (e.g. 0) resolve.
+            label = {str(c): c for c in root.columns}.get(field)
+            if label is None:
+                raise UnresolvedCitation(f"{cite}: input {name!r} has no column {field!r}")
+            # A column cite keeps kind "frame": the value is the frame cut down to that column.
+            return CitedValue(cite=cite, source_hash=h, value=root[[label]], kind="frame")
         if not isinstance(root, BaseModel) or field not in type(root).model_fields:
             raise UnresolvedCitation(f"{cite}: input {name!r} has no field {field!r}")
         value = getattr(root, field)

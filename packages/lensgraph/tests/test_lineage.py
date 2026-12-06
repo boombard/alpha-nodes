@@ -107,3 +107,22 @@ def test_line_chart_cite_has_chart_kind(blobs):
     )
     assert resolve_citation(v, "price_chart", blobs).kind == "chart"
     assert resolve_citation(v, "holder.chart", blobs).kind == "chart"
+
+
+def test_resolve_frame_column_is_single_column_frame(blobs):
+    h = blobs.put(pd.DataFrame({"a": [1, 2], "b": [3, 4]}))
+    got = resolve_citation(_verdict({"df": h}, ["df.b"]), "df.b", blobs)
+    assert got.kind == "frame" and got.cite == "df.b" and got.source_hash == h
+    assert list(got.value.columns) == ["b"] and got.value["b"].tolist() == [3, 4]
+
+
+def test_resolve_frame_missing_column_raises(blobs):
+    h = blobs.put(pd.DataFrame({"a": [1]}))
+    with pytest.raises(UnresolvedCitation, match="df.zz"):
+        resolve_citation(_verdict({"df": h}, ["df.zz"]), "df.zz", blobs)
+
+
+def test_resolve_frame_column_with_non_string_label(blobs):
+    h = blobs.put(pd.DataFrame({0: [1, 2], "b": [3, 4]}))
+    got = resolve_citation(_verdict({"df": h}, ["df.0"]), "df.0", blobs)
+    assert got.kind == "frame" and got.value.iloc[:, 0].tolist() == [1, 2]

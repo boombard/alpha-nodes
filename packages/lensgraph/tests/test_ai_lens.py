@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 from typing import Annotated, Any, ClassVar
 
+import pandas as pd
 import pandera.pandas as pa
 import pytest
 from lensgraph import RunSpec, run
@@ -17,6 +18,7 @@ from lensgraph.ai import (
     data_limit_hit,
     guard_rail,
 )
+from lensgraph.citations import citable_ids
 from lensgraph.glossary import GlossaryError
 from lensgraph.graph import build_plan
 from lensgraph.lens import DepthRequirement
@@ -982,3 +984,27 @@ def test_guard_rail_messages_differ_for_data_limits_and_computed_numbers():
         guard_rail(out, citables, None, computed_number_patterns=(r"\babout\s+\d",))
     with pytest.raises(ModelRetry, match=r"states a data limit.*Move it to `data_notes`"):
         guard_rail(out, citables, None, data_limit_patterns=(r"\babout\b",))
+
+
+def test_frame_column_cite_passes_guard_rail_and_unknown_column_names_valid_ids():
+    """The common pilot pattern `<frame>.<column>` is accepted; a wrong column lists the valid ids."""
+    frame = pd.DataFrame({"net_income": [1.0], "cash": [2.0]})
+    citables = citable_ids({"annual_fundamentals": frame})
+    ok = AIAssessmentOut(status="ok", stance=1, conviction="low", claims=[
+        Claim(text="x", direction=1, cites=["annual_fundamentals.net_income"])])
+    assert guard_rail(ok, citables, None) is ok
+    bad = ok.model_copy(update={"claims": [Claim(text="x", direction=1, cites=["annual_fundamentals.nope"])]})
+    with pytest.raises(ModelRetry, match=r"Valid ids: .*annual_fundamentals\.cash"):
+        guard_rail(bad, citables, None)
+
+
+def test_unknown_column_hint_names_valid_columns_not_no_suffix():
+    frame = pd.DataFrame({"net_income": [1.0], "cash": [2.0]})
+    citables = citable_ids({"fund": frame})
+    bad = AIAssessmentOut(status="ok", stance=1, conviction="low", claims=[
+        Claim(text="x", direction=1, cites=["fund.nope"])])
+    with pytest.raises(ModelRetry) as exc:
+        guard_rail(bad, citables, None)
+    text = str(exc.value)
+    assert "cite 'fund' or one of its columns/fields: fund.cash, fund.net_income" in text
+    assert "no suffix" not in text

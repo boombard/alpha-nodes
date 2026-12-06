@@ -10,6 +10,7 @@ class Doc(BaseModel):
     title: str
     year: int
     tags: list[str] = []
+    periods: dict[str, str] = {}
 
 
 class NoId(BaseModel):
@@ -26,8 +27,8 @@ def test_citable_ids_model_fields_list_items_frames():
     }
     assert citable_ids(inputs) == frozenset(
         {
-            "doc", "doc.id", "doc.title", "doc.year",
+            "doc", "doc.id", "doc.title", "doc.year", "doc.periods",
             "docs", "docs[a]", "docs[b]",
-            "plain", "frame", "num",
+            "plain", "frame", "frame.a", "num",
         }
     )

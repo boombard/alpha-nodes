@@ -47,8 +47,14 @@ def _json_list(items: list[Any], fields: Mapping[str, Unit]) -> str:
     return json.dumps([json.loads(_json(item, fields)) for item in items], default=str)
 
 
-def _block(cid: str, body: str) -> str:
-    return f"### [{cid}]\n{body}"
+def _column_note(name: str, frame: pd.DataFrame) -> str:
+    """The header line telling the model which `name.<column>` ids it may cite (the whole column)."""
+    columns = ", ".join(sorted(f"{name}.{c}" for c in frame.columns))
+    return f"Cite a column as {name}.<column>: {columns}"
+
+
+def _block(cid: str, body: str, note: str = "") -> str:
+    return f"### [{cid}]\n{note}\n{body}" if note else f"### [{cid}]\n{body}"
 
 
 def _formatted_frame(frame: pd.DataFrame, fields: Mapping[str, Unit]) -> pd.DataFrame:
@@ -74,7 +80,7 @@ def _frame_body(frame: pd.DataFrame, max_rows: int, fields: Mapping[str, Unit] |
 def _blocks(name: str, value: Any, max_rows: int, fields: Mapping[str, Unit]) -> list[str]:
     """One block per citable id of the input `name`, node-level block first."""
     if isinstance(value, pd.DataFrame):
-        return [_block(name, _frame_body(value, max_rows, fields))]
+        return [_block(name, _frame_body(value, max_rows, fields), _column_note(name, value))]
     ids = sorted(citable_ids({name: value}) - {name})
     if isinstance(value, BaseModel):
         return [_block(name, _json(value, fields))] + [

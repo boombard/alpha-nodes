@@ -56,7 +56,14 @@ def test_every_citable_id_has_a_block():
     }
     text = render_context(inputs)
     for cid in citable_ids(inputs):
+        if cid == "frame.a":  # frame columns share the frame's block
+            continue
         assert f"### [{cid}]" in text
+
+
+def test_render_context_frame_header_lists_citable_columns():
+    text = render_context({"fund": pd.DataFrame({"net_income": [1], "cash": [2]})})
+    assert "### [fund]\nCite a column as fund.<column>: fund.cash, fund.net_income" in text
 
 
 def test_render_context_depth_notes_are_appended():
@@ -107,7 +114,7 @@ def test_frame_cells_formatted_headers_unchanged():
 
     frame = pd.DataFrame({"ret": [0.05, -0.0004], "label": ["a", "b"]})
     text = render_context({"px": frame}, units={"px.ret": FRACTION})
-    assert text.splitlines()[1] == "ret,label"
+    assert text.splitlines()[2] == "ret,label"  # line 1 is the column-citation note
     assert "5%,a" in text and "-0.04%,b" in text
     assert "0.05" not in text
     assert frame["ret"].tolist() == [0.05, -0.0004]  # the input frame is not mutated

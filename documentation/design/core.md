@@ -359,7 +359,13 @@ in config and are selected per run (`llm_profile: dev`) or per lens.
 - **Context assembly**: every input is rendered into the prompt under a **citable id**:
   - node-level (`momentum`, `fundamentals`)
   - item-level for collections (`news[<item id>]`)
-  - field-level for calc outputs that expose named fields (`quality_metrics.roe_5y_mean`)
+  - field-level for calc outputs that expose named fields (`quality_metrics.roe_5y_mean`);
+    mapping-typed fields (`n.field_periods`) are citable too
+  - column-level for frames (`annual_fundamentals.net_income`): the cite is the whole column.
+    The frame's block has no per-column blocks; its header line `Cite a column as x.<column>: ...`
+    lists the valid ids. Lineage resolves such a cite to kind `frame` with the frame cut to that
+    one column. (Pilot runs showed models cite columns this way naturally; each such cite
+    used to cost a retry.)
 
   The set of citable ids is computed by the framework, not the prompt author.
 - The LLM-facing output schema is a **subset** of `LensVerdict`: stance, conviction,

@@ -80,8 +80,9 @@ CITE_RULE = (
     "Citations: each piece of evidence has a heading `### [id]`. Cite the id inside the brackets, "
     "without the brackets (e.g. growth_rate, not [growth_rate]). Only ids of the headings shown can "
     "be cited, exactly as shown: a heading shown as `input.field` is its own id and may be cited, "
-    "but never add a field or column suffix to a heading that does not show one. A heading's id "
-    "covers everything shown under it. Every claim needs at least one citation. "
+    "but never add a field or column suffix to a heading that does not show one. A line "
+    "`Cite a column as x.<column>: ...` under a table heading lists the column ids that may also be cited. "
+    "A heading's id covers everything shown under it. Every claim needs at least one citation. "
     "Each claim's direction is +1 (supports a higher stance) or -1 (supports a lower one), never 0: "
     "a neutral fact is left out, not claimed with direction 0."
 )
@@ -248,6 +249,9 @@ def _cite_hint(cite: str, citables: frozenset[str]) -> str | None:
     while "." in prefix:
         prefix = prefix.rsplit(".", 1)[0]
         if prefix in citables:
+            children = sorted(c for c in citables if c.startswith(f"{prefix}."))
+            if children:
+                return f"cite '{prefix}' or one of its columns/fields: {', '.join(children)}"
             return f"cite '{prefix}' (an id covers everything under its heading; no suffix)"
     return None
 
