@@ -254,9 +254,15 @@ alongside raw values for sorting.
   term), not hand-written per page.
 - **`CompanyView`** (finance), per (campaign, company):
   - **which run (F13):** the run named by the company's last `CandidateDecision` (its deepest
-    stage). Stages are cumulative, so that run holds every node the company went through, earlier
-    stages as cache hits. A company drawn but not yet decided has no run yet: header from snapshot
-    attrs only. Restarts discard old rows, so there is never more than one candidate history;
+    stage). Lens stages are cumulative, so that run holds every lens-stage node the company went
+    through, earlier stages as cache hits; a node stage's run holds only its own nodes (and their
+    dependencies), so readers take each node's output from the company's deepest run that has it
+    (`company_run` names the last one; `merged_results` in `web/finance/sections.py` merges across
+    the company's decision runs, and `CompanyView` must use that same helper, not its own copy). A
+    company drawn but not yet decided has no run yet: header from snapshot attrs only. The dossier,
+    and so `overall_stance`, is the exception: it is read from the last run only, so a node-stage
+    reject has no stance. Restarts discard old rows, so there is never more than one candidate
+    history;
   - header: snapshot attrs, plus the profile (name, venue, currencies, business summary) read
     with the source store's read-only `query(..., as_of=<snapshot date>)`, never `ensure`, so the
     server can never fetch (F11: the population step fetched it, so it was gathered). The snapshot
@@ -301,6 +307,14 @@ alongside raw values for sorting.
   `alpha_nodes.web.finance.CONTRACT_MODELS` (generic plus finance views) with the bound `contract_schema()`, `schema_hash()` and `main()` (run with
   `python -m alpha_nodes.web.finance`; the UI's gen-types input). `web/routes.py` holds every API
   path as a constant.
+- **As built** (TASK-98): `web/finance/sections.py` holds `company_run`, `merged_results` (the
+  shared merge over a company's decision runs), `scoped_results`, `stage_needing` and
+  `section_status`; `web/finance/table.py` holds `COLUMNS` (snapshot attrs, then `<node>.<field>`
+  result model fields; label and term filled from the glossary when the builder runs) and
+  `build_campaign_table`. A node column's cell is `ok` with the formatted value, or empty with the
+  section-status state; a recorded output whose blob is missing, or that is not the declared result
+  model, raises instead of becoming an empty cell; a column whose node no stage runs (e.g.
+  `fundamental_trend` in the M7 config) stays `not_fetched` with no stage.
 - **Glossary**: `GlossaryExport` from `lensgraph.glossary`. At campaign/run start, the
   `alpha-nodes` entry point stores the export as a blob keyed by its `content_hash` and writes the
   hash to a sidecar file next to the events log (`<store>/campaigns/<id>/glossary.json`,

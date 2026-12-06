@@ -1,6 +1,5 @@
 """Events log: the JSONL sink, the tolerant reader, and log-backed readers equal to the index."""
 
-import importlib.util
 import json
 import logging
 from datetime import UTC, datetime
@@ -20,14 +19,7 @@ from alpha_nodes.web.events import (
 )
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 
-# The sibling conftest's name clashes with lensgraph's on sys.modules, so load it by path.
-_spec = importlib.util.spec_from_file_location("web_conftest", Path(__file__).with_name("conftest.py"))
-assert _spec and _spec.loader
-_web_conftest = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_web_conftest)
-ToyStore = _web_conftest.ToyStore
-build_toy_run_store = _web_conftest.build_toy_run_store
-build_toy_campaign_store = _web_conftest.build_toy_campaign_store
+from .conftest import ToyStore, build_toy_campaign_store, build_toy_run_store
 
 
 @pytest.fixture(scope="module")

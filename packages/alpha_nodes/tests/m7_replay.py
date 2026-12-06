@@ -1,0 +1,201 @@
+"""The M7 campaign (`runs/m7_universe.yaml`) replayed offline from the recorded yfinance fixtures.
+
+Shared by `test_m7_e2e.py` and the M8 web tests (`web/conftest.py` builds a finished finance
+campaign store from it). The universe is the recorded UK listings of four companies with recorded
+profiles plus the Amsterdam and Xetra listings of ASML and SAP (quotes rebuilt from their recorded
+profiles), so the screen, the profiles, prices, fundamentals and fx all replay without a network.
+The lenses and the reviewer answer through one scripted `FunctionModel`.
+"""
+
+import functools
+import json
+import re
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pydantic_ai.models
+import pytest
+from alpha_nodes.campaigns import build_campaign_registry
+from alpha_nodes.providers.yfinance.screen import YFScreenPayload
+from alpha_nodes.registry import build_registry
+from lensgraph import acampaign
+from lensgraph.campaign import CampaignConfig, CampaignResult, loop
+from lensgraph.llm import LLMProfile, ProfileRegistry
+from lensgraph.sources import FakeClock
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    UserPromptPart,
+)
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from .conftest import YF_FIXTURES
+from .yf_replay import YFReplay
+
+ROOT = Path(__file__).parents[3]
+RUN_YAML = ROOT / "runs" / "m7_universe.yaml"
+LENSES = ["price_behaviour", "quality_value", "price_vs_fundamentals"]  # every lens in the shipped config
+UK = ["BOOT.L", "BP.L", "HSBA.L", "VOD.L"]
+UNIVERSE = {"GB": UK, "NL": ["ASML.AS"], "DE": ["SAP.DE"]}
+PRICED_MODEL = (
+    "anthropic:claude-haiku-5-5"  # a priced name, so the campaign cost cap can be checked
+)
+MEMBERS = 5  # Henry Boot (market cap about USD 200m) falls below the config's min_mcap_usd of 3e8
+VENUES = {"GB": "XLON", "NL": "XAMS", "DE": "XETR"}  # the ig_uk_share_dealing venue of each; AT:XWBO has no fixture
+SECTORS = 4  # Energy, Financials, Communication Services, Information Technology
+PREFERRED_CITES = ("profitability.roe_mean", "momentum.total_return")
+CAMPAIGN_ID = "m7"
+CLOCK_NOW = datetime(2026, 11, 25, 10, 0, tzinfo=UTC)  # a Wednesday in LSE hours, the day after the fixtures' last bar
+
+
+def _revenue_cells(user: str) -> list[str]:
+    """The cells of the `revenue` row of the metric-major fundamentals table in a prompt."""
+    row = next((ln for ln in user.splitlines() if ln.startswith("| revenue |")), "")
+    return [c.strip() for c in row.strip("|").split("|")]
+
+
+class ScriptedModel(FunctionModel):
+    """Answers lens calls with a valid verdict and review calls with a clean review.
+
+    Args:
+        conflicts: candidates the reviewer flags `brief_conflict`.
+        quality: text in a candidate's quality_value prompt (its revenue cell) -> its stance; None = abstain.
+
+    Attributes:
+        lens_calls, review_calls: requests served so far, by kind.
+    """
+
+    def __init__(
+        self,
+        conflicts: frozenset[str] = frozenset(),
+        quality: dict[str, int | None] | None = None,
+    ) -> None:
+        self.conflicts = conflicts
+        self.quality = quality or {}
+        self.lens_calls = 0
+        self.review_calls = 0
+        super().__init__(self._answer, model_name=PRICED_MODEL)
+
+    def _answer(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        user = "\n".join(
+            str(p.content)
+            for m in messages
+            if isinstance(m, ModelRequest)
+            for p in m.parts
+            if isinstance(p, UserPromptPart)
+        )
+        ids = re.findall(r"^### \[(.+)\]$", user, flags=re.MULTILINE)
+        schema = info.output_tools[0].parameters_json_schema if info.output_tools else {}
+        if "summary" in schema.get("properties", {}):
+            self.review_calls += 1
+            payload = self._review(user, ids)
+        else:
+            self.lens_calls += 1
+            cite = next((c for c in PREFERRED_CITES if c in ids), next(i for i in ids if "." in i))
+            quality = "profitability.roe_mean" in ids
+            marker = next((m for m in self.quality if m in _revenue_cells(user)), None)
+            stance = self.quality[marker] if quality and marker else 1
+            payload = {
+                "status": "ok", "stance": stance, "conviction": "medium", "flags": [],
+                "claims": [{"text": "Evidence supports the view", "direction": 1, "cites": [cite]}],
+            }  # fmt: skip
+        if "stance" in payload and payload["stance"] is None:
+            payload = {"status": "abstained", "abstain_reason": "not applicable to industry 'Banks'", "claims": [], "flags": []}  # fmt: skip
+        if info.output_tools:
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, payload)])
+        return ModelResponse(parts=[TextPart(json.dumps(payload))])
+
+    def _review(self, user: str, ids: list[str]) -> dict[str, Any]:
+        """A review without flags, or with `brief_conflict` when the dossier is a conflicting one."""
+        flags = []
+        if any(f'"candidate": "{symbol}"' in user for symbol in self.conflicts):
+            cite = next(i for i in ids if i.startswith("verdict."))
+            flags = [{"severity": "warn", "code": "brief_conflict", "text": "Conflicts with the brief", "cites": [cite]}]  # fmt: skip
+        return {"summary": "Reviewed.", "fit": [], "gaps": [], "flags": flags}
+
+
+def install_universe(replay: YFReplay) -> None:
+    """Make the screen return the listings per country (`UNIVERSE`), instead of the full recorded screens."""
+    recorded = YFScreenPayload.model_validate_json(
+        (YF_FIXTURES / "screen" / "screen_GB.json").read_text()
+    )
+    quotes = {"GB": [q for q in recorded.quotes if q["symbol"] in UK]}
+    for country, (symbol,) in (("NL", UNIVERSE["NL"]), ("DE", UNIVERSE["DE"])):
+        info = json.loads((YF_FIXTURES / f"profile_{symbol}.json").read_text())["info"]
+        quotes[country] = [{
+            "symbol": symbol, "longName": info["longName"], "currency": info["currency"],
+            "regularMarketPrice": info["regularMarketPrice"], "marketCap": info["marketCap"],
+            "averageDailyVolume3Month": info["averageDailyVolume3Month"],
+        }]  # fmt: skip
+    for country, items in quotes.items():  # the broker makes the screen one entity per venue: CC:MIC
+        mic = VENUES[country]
+        replay.screens[f"{country}:{mic}"] = YFScreenPayload(
+            country=country, mic=mic, total=len(items), quotes=items
+        )
+
+
+def use_clock(monkeypatch: pytest.MonkeyPatch, clock: FakeClock) -> None:
+    """Run the campaign's own source store on `clock`."""
+    monkeypatch.setattr(
+        loop, "build_source_store", functools.partial(loop.build_source_store, clock=clock)
+    )
+
+
+class Campaign:
+    """Runs the shipped campaign config on the fake clock into one store (`root`) with a shared model."""
+
+    def __init__(self, root: Path, clock: FakeClock, model: ScriptedModel) -> None:
+        self.root, self.clock, self.model = root, clock, model
+        self.profiles = ProfileRegistry(
+            {"dev": LLMProfile(name="dev", model=PRICED_MODEL)},
+            model_overrides={"dev": model},
+        )
+
+    def config(self, quota: int = SECTORS, **campaign: Any) -> CampaignConfig:
+        """The shipped config narrowed to the replayed countries, with `quota` accepted wanted."""
+        cfg = CampaignConfig.from_yaml(RUN_YAML)
+        spec = cfg.campaign.model_dump(mode="json")
+        spec["population"]["params"]["countries"] = ["GB", "NL", "DE"]
+        spec["quotas"]["total_min"] = quota
+        spec.update(campaign)
+        raw = cfg.model_dump(mode="json") | {"campaign": spec}
+        raw["nodes"] = {
+            **raw["nodes"],
+            "prices": {"lookback_days": 700},
+        }  # the fixtures hold ~2 years
+        return CampaignConfig.model_validate(raw)
+
+    async def run(self, config: CampaignConfig | None = None) -> CampaignResult:
+        """One campaign run; the id is fixed, so a second run resumes from the memo cache."""
+        return await acampaign(
+            config or self.config(), build_registry(), build_campaign_registry(),
+            store_root=self.root, services={"profiles": self.profiles}, campaign_id=CAMPAIGN_ID,
+        )  # fmt: skip
+
+
+@contextmanager
+def offline_replay(clock: FakeClock | None = None) -> Any:
+    """Patch in the yfinance replay, the universe, the fake clock and the no-model-request guard.
+
+    For callers that cannot use the function-scoped fixtures (a session-scoped store fixture).
+    Yields the `YFReplay` and the `FakeClock`; everything is undone on exit.
+    """
+    import yfinance as yf
+
+    clock = clock or FakeClock(CLOCK_NOW)
+    with pytest.MonkeyPatch.context() as mp:
+        replay = YFReplay()
+        replay.install(mp)
+        saved = (yf.config.debug.hide_exceptions, yf.config.network.retries)  # the provider sets these
+        install_universe(replay)
+        use_clock(mp, clock)
+        mp.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", False)
+        try:
+            yield replay, clock
+        finally:
+            yf.config.debug.hide_exceptions, yf.config.network.retries = saved

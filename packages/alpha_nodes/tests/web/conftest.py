@@ -21,6 +21,8 @@ from pydantic import BaseModel
 from toy.population import ToyPopulation  # pyright: ignore[reportMissingImports]
 from toy.registry import build_registry, build_services  # pyright: ignore[reportMissingImports]
 
+from ..m7_replay import CAMPAIGN_ID, Campaign, ScriptedModel, offline_replay
+
 TOY_RUN_YAML = Path(__file__).parents[3] / "lensgraph" / "tests" / "toy" / "toy_run.yaml"
 
 
@@ -65,3 +67,33 @@ def toy_run_store(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
 def toy_campaign_store(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
     """A finished toy campaign in its own tmp store."""
     return build_toy_campaign_store(tmp_path_factory.mktemp("toy_campaign"))
+
+
+PRICE_GATE_REJECTS_AT_OR_BELOW = 0
+"""The price_behaviour gate threshold of the finance store: stance 0 or less is rejected at stage[0].
+
+The shipped config rejects -1 or less; with the recorded prices that rejects nobody, so the store
+raises it to reject ASML.AS and SAP.DE (stance 0), keeping the real deterministic lens.
+"""
+
+
+def build_finance_campaign_store(root: Path, *, observer: Observer | None = None) -> ToyStore:
+    """Replay the M7 finance campaign into `root` (see `tests/m7_replay.py`).
+
+    Outcomes: ASML.AS and SAP.DE are rejected at the price gate (stage[0]), VOD.L at the
+    `metric_gate` pre-gate (stage[1]), HSBA.L at the quality gate (stage[2]: the lens abstains on
+    banks) and BP.L is accepted (after review).
+    """
+    with offline_replay() as (_, clock):
+        campaign = Campaign(root, clock, ScriptedModel())
+        spec = campaign.config().campaign.model_dump(mode="json")
+        spec["stages"][0]["gate"]["params"]["reject_at_or_below"] = PRICE_GATE_REJECTS_AT_OR_BELOW
+        result = asyncio.run(campaign.run(campaign.config(stages=spec["stages"])))
+    assert result.campaign_id == CAMPAIGN_ID
+    return ToyStore(root=root, campaign_id=result.campaign_id)
+
+
+@pytest.fixture(scope="session")
+def finance_campaign_store(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
+    """A finished, replayed M7 finance campaign in its own tmp store (offline, scripted model)."""
+    return build_finance_campaign_store(tmp_path_factory.mktemp("finance_campaign"))
