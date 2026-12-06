@@ -4,7 +4,7 @@ title: 'M8.8 alpha-nodes CLI: run, campaign and serve'
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:19Z'
-updated_date: '2026-12-06T13:47:02Z'
+updated_date: '2026-12-06T13:49:53Z'
 labels:
   - finance
 milestone: m-8
@@ -94,4 +94,6 @@ From TASK-100: StoreAccess.campaign() and StoreAccess.run() (alpha_nodes/web/ser
 Worker: dispatch ctx_f8290a3c18c7, worktree task-101
 
 round 1 sent: 3 findings (head df6c513)
+
+round 2 sent: 2 findings (head aeb1d72; racy serve browser tests)
 <!-- SECTION:NOTES:END -->
