@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:16Z'
-updated_date: '2026-12-06T10:05:59Z'
+updated_date: '2026-12-06T10:08:13Z'
 labels:
   - finance
 milestone: m-8
@@ -126,11 +126,11 @@ round 3 sent: 1 finding (user: make table.py helpers public)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-TASK-99 review summary (head c3ed4c7, 3 commits ahead of main)
+TASK-99 review summary (head 831da59, 4 commits ahead of main)
 
 Worker summary: Finance company view (header, verdict strip, financials pivot/scale/caveats, price and valuation history, verdicts, review, data), a read-only lensgraph source store (generic, writes and expire refused), and core.md and frontend.md updates. All 6 ACs met. pytest 1937 passed, ruff and pyright clean.
 
-Rounds: 2. Round 1 had 3 findings: the profile read now narrows the sources config to the profile provider, so EDGAR without credentials no longer marks the profile unavailable and no cache dirs are created; the profile as_of is normalised to UTC; the valuation history test asserts a non-None earnings_yield point. Round 2: all resolved, no new findings.
+Rounds: 2. Round 1 had 3 findings: the profile read now narrows the sources config to the profile provider, so EDGAR without credentials no longer marks the profile unavailable and no cache dirs are created; the profile as_of is normalised to UTC; the valuation history test asserts a non-None earnings_yield point. Round 2: all resolved, no new findings. Round 3 (the user's call): table.py's private helpers were made public (stored_output, cell_raw, display_value, column_source, ColumnSource) with docstrings, and table.py was edited outside Files by the user's authorisation. Behaviour is unchanged; reviewed with no findings.
 
 Verdict: approve.
 
@@ -138,7 +138,6 @@ Open points for the human:
 - Dossier from the last run only (per F13): a metric_gate reject shows price_behaviour as not_run at stage[0] even though it ran.
 - The task text names price_vs_fundamentals at stage[2]; the strip follows the shipped config (quality_value) instead.
 - LensStance.confidence = verdict.coverage. Profile as_of = campaign start date (UTC), so a profile fetched after midnight would be missed.
-- company.py imports four private helpers (_output, _display, _raw, _source) from table.py. Follow-up: make them public.
 - Optional: a test for a near-midnight non-UTC started_at (RunInfo is always UTC-aware today, so low value).
 - P/E history is None for BP in the test store (net income under 1% of revenue), so the P/E chart is only checked for equality with valuation_on.
 - frontend.md was edited outside the Files list (As built note).
