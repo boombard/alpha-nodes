@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:20Z'
-updated_date: '2026-12-06T09:49:05Z'
+updated_date: '2026-12-06T10:00:31Z'
 labels:
   - finance
 milestone: m-8
@@ -100,4 +100,6 @@ Out of scope: home, campaign, company and glossary pages (TASK-103 to TASK-105);
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_8044b76beb9b, worktree task-102
+
+round 1 sent: 4 findings
 <!-- SECTION:NOTES:END -->
