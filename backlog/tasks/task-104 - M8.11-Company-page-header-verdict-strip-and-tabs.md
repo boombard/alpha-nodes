@@ -4,7 +4,7 @@ title: 'M8.11 Company page: header, verdict strip and tabs'
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:23Z'
-updated_date: '2026-12-07T00:11:47Z'
+updated_date: '2026-12-07T00:12:07Z'
 labels:
   - finance
 milestone: m-8
@@ -110,26 +110,29 @@ round 6 sent: 1 nit (head f833002; trailing blank line)
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-104 review summary
 
-Worker summary: company page (CompanyPage, Header, VerdictStrip, six tabs: Overview, Financials, Price, Verdicts, Review, Data) with status text for every non-ok section, anchored cites that switch tab and highlight the value, and Back/Previous/Next following the campaign table's sorted, filtered order ("k of n"). LLM text rendered as text only. Two fixtures (accepted, price-reject) from the Python fixture builder; bundle rebuilt. frontend.md has an "As built (TASK-104)" note.
+Worker summary: company page (CompanyPage, Header, VerdictStrip, six tabs: Overview, Financials, Price, Verdicts, Review, Data) with status text for every non-ok section, anchored cites that switch tab and highlight the value, and Back/Previous/Next following the campaign table's sorted, filtered order ("k of n"). LLM text rendered as text only. Three fixtures from the real builder: company-accepted (BP.L), company-price-reject (ASML.AS), company-metric-reject (VOD.L). Bundle rebuilt. frontend.md has an "As built (TASK-104)" note.
 
-Commits: b5f00e1 (feature), e1c240b (round 1 fixes), 407ee9f (round 2 nit). Checks: vitest 127 passed, typecheck/eslint clean, pytest 1978 passed, ruff and pyright clean.
+Commits: b5f00e1 (feature), e1c240b (round 1), 407ee9f (round 2), 92df9c0 (round 3), cf40d26 (round 4), f833002 (round 5), 9b200ce (round 6). Checks: pytest 1981 passed, ruff and pyright clean, vitest 131 passed, typecheck and eslint clean.
 
-Rounds: 3.
-- Round 1 (4 findings): duplicated/drifted lens, flag and review cards; highlight never cleared and re-scrolled on every refetch; missing tests (filtered prev/next, "Not fetched yet", scrollIntoView); detached "show in" buttons. All fixed.
-- Round 2 (1 finding): duplicated doc comment. Fixed.
-- Round 3: one-line comment deletion only; closed without a further review pass.
+Rounds: 6.
+- Round 1 (4): duplicated/drifted cards -> shared src/pages/shared/cards.tsx; highlight never cleared; missing tests; detached "show in" buttons. Fixed.
+- Round 2 (1): duplicated doc comment. Fixed.
+- Round 3 (user): real metric-gate reject fixture (VOD.L) replaces the hand-edited case. The real shape differed (price_behaviour not run at stage[0]); test fixed to match, UI unchanged.
+- Round 4 (user, after coordinator browser check over the replayed finance store): empty P/E and earnings-yield charts now show "not enough values to draw a line (n of m periods have one)"; header attributes shown once; price/valuation fact labels from glossary entry names (server-side, alpha_nodes only); single units caption on Financials. Fixed.
+- Round 5 (2): listing_country wrongly dropped (kept now; profile country labelled "Company country"); glossary label mapping moved to field_names() in web/views/glossary.py. Fixed.
+- Round 6 (1): trailing blank line. Fixed.
 
-Verdict: approve.
+Verdict: approve. Browser-checked BP.L (overview, financials, price, verdicts) and ASML.AS (overview, financials); no console errors.
 
-Outside the Files list (coordinator-authorised in round 1): src/pages/RunCandidate.tsx (now uses the shared cards), new src/pages/shared/cards.tsx (VerdictCard, FlagItem, ReviewCard, StatusChip), new src/pages/company/shared.tsx (Gate, Anchored). Also frontend.md (doc update).
+Outside the original Files list (coordinator-authorised): src/pages/RunCandidate.tsx, src/pages/shared/cards.tsx, src/pages/company/shared.tsx, fixtures/company-metric-reject.json, web/finance/{company,price,statements}.py, web/views/{__init__,glossary}.py, tests/web/{test_finance_company,test_views_run}.py, documentation/design/frontend.md.
 
 Open points / rulings:
-1. The metric_gate reject case is built in the test by editing the accepted fixture, not a real builder output; only exercises the verdict strip. A real fixture could come later.
-2. "Not fetched yet (<lenses or stage> at <stage>)" text for not_fetched sections of a not-yet-rejected company was the worker's choice (lens list omitted when empty); documented and tested.
-3. Overview is the default tab with no path segment; overview# anchors highlight key metrics in the header.
-4. Financial statement uses a plain MUI table so rows carry ids.
-5. Campaign view is fetched once with useJson for finalStageOf; it won't pick up a later change to the campaign's final stage.
-6. Highlight clears after 4s (HIGHLIGHT_MS) or on leaving the tab.
-7. Not checked in a real browser (no served store in the worker's worktree): look at an accepted and a price-rejected company with `alpha-nodes serve`.
+1. "Not fetched yet (<lenses or stage> at <stage>)" text for not_fetched sections of a not-yet-rejected company (lens list omitted when empty); documented and tested.
+2. Overview is the default tab with no path segment; overview# anchors highlight key metrics in the header.
+3. Campaign view fetched once with useJson for finalStageOf; won't pick up a later change of the campaign's final stage.
+4. Highlight clears after 4 s (HIGHLIGHT_MS) or on leaving the tab.
+5. Fact labels: glossary entry name when the entry covers exactly one field, else the field humanised with P/E, MA, FX abbreviations.
+6. Layout: the full header (attrs, key metrics, business summary) and verdict strip sit above every tab, so tab content starts low on the page (e.g. BP.L Financials ~1000px down). Not changed; user to judge.
+7. BP.L's P/E is null for all 4 fiscal years and earnings yield has 1 of 4 points; the page now says so instead of drawing empty charts. Whether the valuation data itself should have more points is outside this task.
 8. Tests were written after the implementation (not TDD).
 <!-- SECTION:FINAL_SUMMARY:END -->
