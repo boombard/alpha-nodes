@@ -1,10 +1,10 @@
 ---
 id: TASK-104
 title: 'M8.11 Company page: header, verdict strip and tabs'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:23Z'
-updated_date: '2026-12-07T00:27:12Z'
+updated_date: '2026-12-07T00:28:48Z'
 labels:
   - finance
 milestone: m-8
@@ -70,19 +70,19 @@ Out of scope: glossary links and tooltips (TASK-105), cross-campaign company sea
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The header shows attrs, profile facts, key metrics, data date and business summary, with the verdict strip
-- [ ] #2 Overview, Financials, Price, Verdicts & claims, Review and Data tabs render their sections
-- [ ] #3 Any non-ok section shows its status text and no empty table or chart
-- [ ] #4 A cite with an anchor switches tab and highlights the value
-- [ ] #5 Back, previous and next follow the campaign table's order with k of n
+- [x] #1 The header shows attrs, profile facts, key metrics, data date and business summary, with the verdict strip
+- [x] #2 Overview, Financials, Price, Verdicts & claims, Review and Data tabs render their sections
+- [x] #3 Any non-ok section shows its status text and no empty table or chart
+- [x] #4 A cite with an anchor switches tab and highlights the value
+- [x] #5 Back, previous and next follow the campaign table's order with k of n
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -146,4 +146,6 @@ Open points / rulings:
 11. Follow-up TASK-118 covers the thin P/E and earnings-yield series.
 7. BP.L's P/E is null for all 4 fiscal years and earnings yield has 1 of 4 points; the page now says so instead of drawing empty charts. Whether the valuation data itself should have more points is outside this task.
 8. Tests were written after the implementation (not TDD).
+
+Landed 30d884f..30d884f on main
 <!-- SECTION:FINAL_SUMMARY:END -->
