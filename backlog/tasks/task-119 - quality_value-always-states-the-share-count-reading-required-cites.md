@@ -1,10 +1,10 @@
 ---
 id: TASK-119
 title: quality_value always states the share-count reading (required cites)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07T03:13:51Z'
-updated_date: '2026-12-07T03:25:32Z'
+updated_date: '2026-12-07T03:34:20Z'
 labels:
   - finance
   - lensgraph
@@ -67,3 +67,19 @@ Out of scope: showing evidence values to the reviewer; other brief priorities; c
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_f13321f7b495, worktree task-119
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-119 final summary
+
+Worker summary: AINode gets a generic `required_cites` guard rail (ModelRetry when a required, citable id has no claim) with a `required_cites_for(inputs)` hook; QualityValue requires `cash_generation.share_count_cagr` only when its value is non-null. Rail applies to status ok only (abstentions exempt). required_cites is in memo_salt. Prompts (both quality_value templates) ask for the share-count claim. core.md and finance.md describe the rule. One commit b5ad8e4; pytest 1975 passed, ruff clean, pyright 0 errors.
+
+Rounds: 1. Verdict: all 3 ACs met, NO FINDINGS.
+
+Outside Files list: packages/alpha_nodes/tests/test_m6_e2e.py and tests/m7_replay.py scripted fakes add the share-count claim (13 tests failed otherwise); test-only, minimal.
+
+Open points:
+- Live LLM check not run; the retry rate the new rule causes on dev/Haiku is unmeasured.
+- Cosmetic: mid-module SHARE_COUNT_CITE import in the two OUTSIDE test files; one over-long docstring line in guard_rail.
+<!-- SECTION:FINAL_SUMMARY:END -->
