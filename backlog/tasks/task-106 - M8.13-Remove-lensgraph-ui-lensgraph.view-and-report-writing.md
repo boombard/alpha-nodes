@@ -1,10 +1,10 @@
 ---
 id: TASK-106
 title: M8.13 Remove lensgraph-ui, lensgraph.view and report writing
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:25Z'
-updated_date: '2026-12-07T01:30:56Z'
+updated_date: '2026-12-07T01:56:06Z'
 labels:
   - core
 milestone: m-8
@@ -61,18 +61,18 @@ Out of scope: any new feature; editing other backlog tasks' text.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 packages/lensgraph-ui, lensgraph.view, the view tests and the toy Playwright e2e are gone
-- [ ] #2 lensgraph run and campaign write no reports; lensgraph report, --no-report and ReportOptions are gone
-- [ ] #3 The M5 and M6 e2e report assertions pass via alpha_nodes.web.views
-- [ ] #4 core.md, overview.md, README, CLAUDE.md and the plan doc point at the finance app
+- [x] #1 packages/lensgraph-ui, lensgraph.view, the view tests and the toy Playwright e2e are gone
+- [x] #2 lensgraph run and campaign write no reports; lensgraph report, --no-report and ReportOptions are gone
+- [x] #3 The M5 and M6 e2e report assertions pass via alpha_nodes.web.views
+- [x] #4 core.md, overview.md, README, CLAUDE.md and the plan doc point at the finance app
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -101,4 +101,6 @@ Verdict: approve.
 Open points:
 - The coordinator must apply this edit on landing (it is in backlog/, which the worker doesn't touch): doc-1 Global Constraints line 46 becomes "UI tasks (`packages/alpha-nodes-ui`, pnpm) also pass `pnpm -C packages/alpha-nodes-ui test` and `typecheck`. The built bundle is committed into `alpha_nodes/web/app`; Python tests check it is up to date, so Python-only work never needs Node."
 - In round 2 the worker ran only the lensgraph pytest suite (the delta was docstring, comment and config edits only). Run the full pytest on landing.
+
+Landed c348b8d..c348b8d on main
 <!-- SECTION:FINAL_SUMMARY:END -->
