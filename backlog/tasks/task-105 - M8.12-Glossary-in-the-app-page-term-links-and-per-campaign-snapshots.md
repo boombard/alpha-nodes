@@ -1,10 +1,10 @@
 ---
 id: TASK-105
 title: 'M8.12 Glossary in the app: page, term links and per-campaign snapshots'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:24Z'
-updated_date: '2026-12-07T00:37:20Z'
+updated_date: '2026-12-07T00:40:03Z'
 labels:
   - finance
 milestone: m-8
@@ -93,3 +93,20 @@ Worker: dispatch ctx_9259d9ece3fa, worktree task-105
 
 round 1 sent: 4 findings (head 1850050)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: glossary page (grouped by category, search over name/abbreviation/alias, status badges, KaTeX, safe Markdown with .md links rewritten to glossary routes), TermLabel term links with summary tooltips on company headers, statement lines, facts, cited fields and campaign table headers, glossary scopes (current, per-campaign snapshot, run snapshot) and the Python run glossary route (sidecar snapshot, else current, unknown 404). Glossary links in every app bar; routes #/glossary[/term] and #/campaigns/<id>/glossary[/term]. Docs updated in core.md and frontend.md.
+
+Rounds: 2. Round 1 had 4 findings: a silently swallowed glossary load error, a plain fetch duplicating getJson, no test for cited-field term links, and an undocumented run-page link mismatch. All were fixed in 16f7613, and round 2 found nothing open.
+
+Verdict: approved. Commits 1850050, 16f7613. pytest 1993 passed, ruff and pyright clean, pnpm test 162 passed, typecheck and lint clean, bundle rebuilt.
+
+Open points:
+- Known limitation (documented in frontend.md): on run pages, tooltips come from the run's snapshot but links open the current glossary. No run glossary page exists.
+- The StoreBusy retry in GlossaryProvider has no test (reviewer nit, the code looked correct).
+- All UI fixtures were regenerated, so ids and timestamps changed across them.
+- The KaTeX CSS is inlined in the bundle, so the bundle is larger.
+- The task's Files list used wrong paths (src/generic/components/*), but the real files are src/generic/*.tsx. DataTable was not touched, because headers use renderHeader.
+<!-- SECTION:FINAL_SUMMARY:END -->
