@@ -1,10 +1,10 @@
 ---
 id: TASK-101
 title: 'M8.8 alpha-nodes CLI: run, campaign and serve'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:19Z'
-updated_date: '2026-12-06T13:52:47Z'
+updated_date: '2026-12-07T00:20:51Z'
 labels:
   - finance
 milestone: m-8
@@ -71,19 +71,19 @@ Out of scope: removing lensgraph report writing (TASK-106); any start/stop contr
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 lensgraph run and campaign bodies are public execute_run and execute_campaign with an optional observer; lensgraph CLI behaviour is unchanged
-- [ ] #2 alpha-nodes run and campaign write events logs and glossary sidecars and no static report
-- [ ] #3 Restarting a campaign id restarts its log
-- [ ] #4 alpha-nodes serve starts the app on 127.0.0.1 by default and opens the browser unless --no-open
-- [ ] #5 Exit codes match the lensgraph commands
+- [x] #1 lensgraph run and campaign bodies are public execute_run and execute_campaign with an optional observer; lensgraph CLI behaviour is unchanged
+- [x] #2 alpha-nodes run and campaign write events logs and glossary sidecars and no static report
+- [x] #3 Restarting a campaign id restarts its log
+- [x] #4 alpha-nodes serve starts the app on 127.0.0.1 by default and opens the browser unless --no-open
+- [x] #5 Exit codes match the lensgraph commands
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -121,4 +121,6 @@ Open points / rulings:
 4. finance.md notes `lensgraph campaign` still works, without live progress.
 5. lensgraph.cli._store_root renamed to public store_root (all 8 call sites updated).
 Uses the root workspace uv.lock (task listed packages/alpha_nodes/uv.lock).
+
+Landed 8c77cb4..8c77cb4 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
