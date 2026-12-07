@@ -863,10 +863,17 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
 - A `DossierReviewer` subclass (`alpha_nodes.review.FinanceReviewer`, prompt `prompts/reviewer.md.j2`)
   for candidates the campaign has already accepted. In M7 its flags can only reject; there is no refer.
 - The prompt asks for a summary, `fit` points per brief priority and `gaps` for priorities the
-  dossier cannot speak to, judged from the cited claims and flags only. It never restates or
+  dossier cannot speak to, judged from the cited claims, flags and evidence values only. It never restates or
   re-scores the stances, and it names no investors or sources. `brief_conflict` is raised only when a
   cited claim or flag clearly contradicts a stated priority; `evidence_gap` marks a priority the
   dossier can't speak to. No finance-specific flag codes are added.
+- **Evidence (TASK-120).** The reviewer also reads configured evidence nodes directly, cited as
+  `<node>.<field>` (core.md, Assessment brief and post-panel review). `runs/m8_demo.yaml`
+  (`campaign.review.evidence`) and `runs/debug_review.yaml` (`panel.reviewer_evidence`) list
+  `cash_generation` (its `share_count_cagr` answers "avoid heavy dilution") and `balance_sheet`
+  (leverage and cover for "balance-sheet resilience"). The prompt tells it to judge from cited claims,
+  flags and evidence values, quoting values as shown, and carries the finance glossary's data
+  dictionary for those fields. Replaces the dropped TASK-119 (forcing `quality_value` to restate the share count).
 - The M7 campaign brief (`runs/debug_review.yaml` uses it): purpose "Screen listed equities for a
   long-only private portfolio", horizon 3-5 years, priorities capital preservation, balance-sheet
   resilience and avoid heavy dilution; out of scope short-term trading signals and tax

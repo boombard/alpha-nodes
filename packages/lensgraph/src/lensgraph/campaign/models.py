@@ -100,10 +100,13 @@ class ReviewRule(_Model):
     Args:
         reviewer: registered `DossierReviewer` class name.
         reject_on_flags: review flag codes that turn an acceptance into a reject.
+        evidence: names of registered nodes the reviewer reads next to the dossier (optional
+            inputs, citable as `<node>.<field>`); see core.md, Assessment brief and post-panel review.
     """
 
     reviewer: str
     reject_on_flags: list[str] = Field(min_length=1)
+    evidence: list[str] = []
 
 
 class CampaignSpec(_Model):

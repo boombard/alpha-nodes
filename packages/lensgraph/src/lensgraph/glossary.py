@@ -382,3 +382,38 @@ def _resolves(dotted: str) -> bool:
             obj = getattr(obj, attr)
         return True
     return False
+
+
+def bind_dictionary(
+    owner: str,
+    directory: Path,
+    outputs: Mapping[str, Any],
+    concepts: frozenset[str] = frozenset(),
+) -> tuple[str, list[str]]:
+    """Derive a prompt's data dictionary from its inputs' output contracts (core.md, Glossary).
+
+    Shared by `AINode` (lens inputs) and `DossierReviewer` (evidence inputs). Loads the glossary
+    at `directory`, resolves every field of every contract in `outputs` (input name -> contract)
+    to an entry, and returns `(block, sorted entry ids)`; the block is "" when there are no
+    terms. Raises `GlossaryError` naming `owner`, the input and the field when a field has no
+    entry, and for unknown `concepts`. Depends on classes only, never on values.
+    """
+    glossary = Glossary.load(directory)
+    unknown = sorted(concepts - set(glossary.entries))
+    if unknown:
+        raise GlossaryError(f"{owner}: unknown glossary_concepts ids: {unknown}")
+    paths: dict[str, list[str]] = {}
+    for input_name, output in outputs.items():
+        model = contract_model(output)
+        if model is None:
+            continue
+        for field in model_fields(model):
+            term = glossary.term_for(model, field)
+            if term is None:
+                raise GlossaryError(
+                    f"{owner}: input {input_name!r} field {field!r} ({model.__name__}) "
+                    "has no glossary entry"
+                )
+            paths.setdefault(term, []).append(f"{input_name}.{field}")
+    terms = sorted({*paths, *concepts})
+    return (glossary.dictionary_block(paths, concepts) if terms else ""), terms

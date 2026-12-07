@@ -40,7 +40,7 @@ campaign:
     - lenses: [quality_value]
       gate: {name: lens_gate, params: {lens: quality_value, reject_at_or_below: -1, reject_abstained: true}}
   acceptance: {name: evidence_floor, params: {min_direction: 0.3, min_evidence_share: 0.5}}
-  review: {reviewer: finance_reviewer, reject_on_flags: [brief_conflict]}
+  review: {reviewer: finance_reviewer, reject_on_flags: [brief_conflict], evidence: [cash_generation, balance_sheet]}
   budget: {max_evaluated: 40, max_llm_cost_usd: 0.10}
   batch_size: 5
   seed: 8

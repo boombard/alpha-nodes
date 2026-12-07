@@ -19,7 +19,7 @@ from pydantic_ai.messages import ModelMessage, ModelRequest, RetryPromptPart, To
 from pydantic_ai.settings import ModelSettings
 
 from .context import render_context, unavailable_inputs
-from .glossary import Glossary, GlossaryError, contract_model, model_fields
+from .glossary import GlossaryError, bind_dictionary
 from .hashing import content_hash
 from .lens import DepthRequirement, LensAssessment, LensNode
 from .llm import ProfileRegistry, describe_model
@@ -377,27 +377,9 @@ class AINode(LensNode):
         self._bound = True
         if self.glossary is None:
             return
-        glossary = Glossary.load(self.glossary)
-        unknown = sorted(self.glossary_concepts - set(glossary.entries))
-        if unknown:
-            raise GlossaryError(f"{self.name}: unknown glossary_concepts ids: {unknown}")
-        paths: dict[str, list[str]] = {}
-        for input_name, output in outputs.items():
-            model = contract_model(output)
-            if model is None:
-                continue
-            for field in model_fields(model):
-                term = glossary.term_for(model, field)
-                if term is None:
-                    raise GlossaryError(
-                        f"{self.name}: input {input_name!r} field {field!r} ({model.__name__}) "
-                        "has no glossary entry"
-                    )
-                paths.setdefault(term, []).append(f"{input_name}.{field}")
-        terms = sorted({*paths, *self.glossary_concepts})
-        if terms:
-            self._dictionary = glossary.dictionary_block(paths, self.glossary_concepts)
-            self._terms = terms
+        self._dictionary, self._terms = bind_dictionary(
+            self.name, self.glossary, outputs, self.glossary_concepts
+        )
 
     def _check_bound(self) -> None:
         """An AI node with a glossary must have been through `build_plan`, else its prompt is incomplete."""

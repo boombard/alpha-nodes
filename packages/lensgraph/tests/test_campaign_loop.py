@@ -272,6 +272,7 @@ async def test_rerun_with_bigger_quota_reuses_cache(campaigns: CampaignRegistry,
         {"stages": [{"lenses": ["growth_lens"], "gate": {"name": "no_gate"}}]},
         {"review": {"reviewer": "growth_lens", "reject_on_flags": ["brief_conflict"]}},
         {"review": {"reviewer": "toy_reviewer", "reject_on_flags": ["not_a_flag"]}},
+        {"review": {"reviewer": "toy_reviewer", "reject_on_flags": ["brief_conflict"], "evidence": ["no_such_node"]}},
     ],
 )
 async def test_unknown_policy_name_fails_before_snapshot(
@@ -395,3 +396,10 @@ async def test_metric_gate_on_a_lens_stage_is_a_setup_error(campaigns: CampaignR
 def test_last_stage_cannot_be_a_node_stage() -> None:
     with pytest.raises(ValueError, match="last stage"):
         _with(_config(), stages=[{"lenses": ["growth_lens"]}, METRIC_STAGE])
+
+
+async def test_review_evidence_is_wired_into_the_review_run(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    """A known evidence node becomes an optional input of the review node of the review run."""
+    review = {"reviewer": "toy_reviewer", "reject_on_flags": ["brief_conflict"], "evidence": ["growth_rate"]}
+    outcome = await _run(_with(_config(), review=review), campaigns, tmp_path)
+    assert outcome.decisions

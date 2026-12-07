@@ -12,6 +12,7 @@ candidates:
 panel:
   lenses: [quality_value, price_vs_fundamentals]
   reviewer: finance_reviewer
+  reviewer_evidence: [cash_generation, balance_sheet]  # read by the reviewer next to the dossier
 brief:
   purpose: "Screen listed equities for a long-only private portfolio"
   horizon: "3-5 years"

@@ -105,8 +105,8 @@ def _validate(config: CampaignConfig, registry: NodeRegistry, campaigns: Campaig
     """Resolve every registered name of the spec; `ParamsError` names the first bad one.
 
     Checks the population, gates, acceptance policy, that every stage lens and the reviewer are in
-    `registry`, that explicit quotas reach `total_min`, that the reviewer is a `DossierReviewer`, and that `reject_on_flags` are codes it
-    can raise.
+    `registry`, that explicit quotas reach `total_min`, that the reviewer is a `DossierReviewer`, that `reject_on_flags` are codes it
+    can raise, and that every `review.evidence` name is a registered node.
     """
     spec = config.campaign
     population = campaigns.population(spec.population)
@@ -142,6 +142,9 @@ def _validate(config: CampaignConfig, registry: NodeRegistry, campaigns: Campaig
         bad = sorted(set(spec.review.reject_on_flags) - cls.flag_codes)
         if bad:
             raise ParamsError(f"review.reject_on_flags {bad} are not flag codes of {name!r}")
+        missing = sorted(set(spec.review.evidence) - known)
+        if missing:
+            raise ParamsError(f"review.evidence names unknown nodes {missing}; known nodes: {sorted(known)}")
     return _Setup(population=population, gates=gates, acceptance=acceptance)
 
 
@@ -329,7 +332,8 @@ class _Loop:
         review = self.spec.review
         assert review is not None
         lenses = self.spec.stage_lenses(len(self.spec.stages) - 1)
-        result = await self._arun(batch, "review", lenses, accepted, reviewer=review.reviewer)
+        result = await self._arun(batch, "review", lenses, accepted, reviewer=review.reviewer,
+                                evidence=review.evidence)
         codes = set(review.reject_on_flags)
         out: list[CandidateRef] = []
         for c in accepted:
@@ -390,13 +394,14 @@ class _Loop:
         self._flushed = len(self.decisions)
 
     async def _arun(self, batch: int, stage: str, lenses: list[str], cands: list[CandidateRef],
-                    *, reviewer: str | None = None, targets: list[str] | None = None) -> Any:
+                    *, reviewer: str | None = None, evidence: list[str] | None = None,
+                    targets: list[str] | None = None) -> Any:
         """One `arun` over `cands`; links the run to the campaign and adds its LLM cost.
 
         With `targets` (a node stage) the run computes just those nodes, with no panel.
         """
         cfg = self.config
-        panel = None if targets else Panel(lenses=lenses, reviewer=reviewer)
+        panel = None if targets else Panel(lenses=lenses, reviewer=reviewer, reviewer_evidence=evidence or [])
         # `nodes` params for lenses added at a later stage (or the reviewer) are not in this graph.
         in_graph = (resolve_classes(targets or [], self.registry) if panel is None
                     else resolve_classes(panel.targets(), panel_registry(panel, self.registry)))

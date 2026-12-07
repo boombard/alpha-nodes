@@ -19,6 +19,8 @@ class Panel(BaseModel):
     lenses: list[str]  # registered lens node names
     aggregator: str = "dossier"  # node name of the aggregator; the run target
     reviewer: str | None = None  # registered `DossierReviewer` class name, or None for no review
+    # node names the reviewer reads as optional evidence inputs, citable as `<node>.<field>`
+    reviewer_evidence: list[str] = []
 
     def targets(self) -> list[str]:
         """Run targets: the aggregator, plus the `review` node when a reviewer is set."""
@@ -33,7 +35,8 @@ def panel_registry(
     """Copy `registry` and add an `aggregator_cls` subclass named `panel.aggregator`.
 
     If `panel.reviewer` is set, also register that reviewer class (looked up in `registry`)
-    under the name `review`, reading the aggregator's dossier.
+    under the name `review`, reading the aggregator's dossier and, as optional inputs (so a failed
+    one leaves the review running), each node in `panel.reviewer_evidence`.
 
     Each lens is an optional input (kwarg = lens node name), so one failed lens becomes a
     failed verdict instead of skipping the dossier.
@@ -64,6 +67,7 @@ def panel_registry(
         class PanelReviewer(reviewer_cls):  # type: ignore[valid-type, misc]
             name: ClassVar[str] = "review"
             inputs: ClassVar[dict[str, str]] = {"dossier": panel.aggregator}
+            optional_inputs: ClassVar[dict[str, str]] = {n: n for n in panel.reviewer_evidence}
 
         copy.register(PanelReviewer)
     return copy

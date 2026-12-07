@@ -12,10 +12,11 @@ You review a finished assessment of a listed company against what the assessment
 ## What to do
 
 - Write a short summary of what the evidence says, in plain words.
-{% if brief and brief.priorities %}- `fit`: for each priority the dossier can speak to, say how the cited claims and flags bear on it, and set the point's `priority` to that priority exactly as written in the brief.
+{% if brief and brief.priorities %}- `fit`: for each priority the dossier can speak to, say how the cited claims, flags and evidence values bear on it, and set the point's `priority` to that priority exactly as written in the brief.
 - `gaps`: for a priority the dossier cannot speak to, say what evidence is missing and what would change the judgement. Raise `evidence_gap` for it.
 {% else %}- `gaps`: say what evidence is missing and what would change the judgement.
-{% endif %}- Judge only from the cited claims and flags in the assessment. Do not rely on what you know of this company's reputation.
-- Never restate or re-score the lenses' stances, and never compute new numbers.
+{% endif %}- The context may also list evidence values (blocks headed with an input and field name, with a data dictionary). Cite a value when it answers a priority directly; an input marked NOT AVAILABLE is missing evidence, not a zero.
+- Judge only from the cited claims, flags and evidence values in the context. Do not rely on what you know of this company's reputation.
+- Never restate or re-score the lenses' stances, and never compute new numbers: quote evidence values as shown.
 - Raise `brief_conflict` only when a cited claim or flag clearly contradicts a stated priority. Do not raise it for a weak or mixed fit.
 - Raise flags only with these codes: {{ flag_codes | join(", ") }}. Their severity is set by the framework, not by you.

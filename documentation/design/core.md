@@ -940,7 +940,8 @@ Decided 2026-11-24 (design only; built in M3, used by campaigns in M7).
     fine; any independent fit judgement should be given the evidence and claims, not the stances.
   - Node name `review` (`Panel.reviewer` names the registered class; `panel_registry` wires it
     to the aggregator, and `Panel.targets()` adds it to the run targets). Citable ids:
-    `verdict.<lens>`, `verdict.<lens>.claim[<i>]` (0-based) and `flag.<lens>.<code>`. Guard
+    `verdict.<lens>`, `verdict.<lens>.claim[<i>]` (0-based), `flag.<lens>.<code>` and the evidence ids
+    `<input>.<field>` (below). Guard
     rails: unknown cites, flag codes outside the closed list, priorities outside the brief's,
     and any `fit` when there is no brief are retried, then the node fails (no fallback). The
     brief goes in the system prompt, the dossier in the user message; `show_stances=False`
@@ -949,8 +950,21 @@ Decided 2026-11-24 (design only; built in M3, used by campaigns in M7).
     reviewer prompt (the review-side counterpart of the AI lenses' `CITE_RULE`). It says to cite
     ids without the heading's brackets, keep the literal brackets of the claim index, copy ids
     exactly as listed and never invent sub-ids. Templates must not restate it.
-  - Its memo key is the dossier hash plus the brief hash. Dossiers carry no `run_id`, so reviews
-    rerun only when either changes.
+  - **Evidence nodes (TASK-120).** `Panel.reviewer_evidence` (campaigns: `review.evidence`, checked
+    at setup against the registry, `ParamsError` for an unknown name) lists nodes the reviewer reads
+    directly, next to the dossier. `panel_registry` wires each as an *optional* input of `review`
+    (kwarg = node name), so a failed evidence node leaves the review running and shows as
+    `NOT AVAILABLE`, not citable. Evidence is rendered by the lens renderer (`render_context`,
+    with the bound units) and cited as `<input>.<field>` under the same guard rail: `review_citables`
+    is the dossier ids plus `citable_ids` of the available evidence. Why: a priority such as dilution
+    is answered by a calc number that otherwise reaches the reviewer only if an AI lens happens to
+    write a claim about it. The reviewer still has no stance or score and cannot promote.
+  - **Data dictionary for evidence.** A reviewer with a `glossary` directory gets the same data
+    dictionary as an AI lens for the evidence fields (`glossary.bind_dictionary`, shared with
+    `AINode`), appended after the cite rule; an evidence field without an entry fails plan build.
+  - Its memo key is the dossier hash plus the brief hash, the evidence input hashes (so a changed
+    evidence value reruns only the review) and the rendered-prompt, dictionary and unit fingerprint.
+    Dossiers carry no `run_id`, so reviews rerun only when one of these changes.
 - **Caching:** anything the brief is rendered into must include the brief's hash in its memo key
   and provenance. A template-only prompt hash would serve stale results under a new brief.
 
