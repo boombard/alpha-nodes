@@ -1,10 +1,10 @@
 ---
 id: TASK-105
 title: 'M8.12 Glossary in the app: page, term links and per-campaign snapshots'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:24Z'
-updated_date: '2026-12-07T01:10:04Z'
+updated_date: '2026-12-07T01:20:35Z'
 labels:
   - finance
 milestone: m-8
@@ -72,18 +72,18 @@ Out of scope: editing glossary entries in the app; term links inside free claim 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The Glossary page groups by category, searches names, abbreviations and aliases, shows status badges and renders KaTeX
-- [ ] #2 Glossary Markdown renders no raw HTML and rewrites relative .md links to app routes
-- [ ] #3 TermLabel links table headers, statement lines, facts and cited fields to entries with the summary on hover
-- [ ] #4 Campaign and run pages resolve terms against their snapshot, else the current glossary marked as such
+- [x] #1 The Glossary page groups by category, searches names, abbreviations and aliases, shows status badges and renders KaTeX
+- [x] #2 Glossary Markdown renders no raw HTML and rewrites relative .md links to app routes
+- [x] #3 TermLabel links table headers, statement lines, facts and cited fields to entries with the summary on hover
+- [x] #4 Campaign and run pages resolve terms against their snapshot, else the current glossary marked as such
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -114,4 +114,6 @@ Open points:
 - The KaTeX CSS is inlined in the bundle, so the bundle is larger.
 - The task's Files list used wrong paths (src/generic/components/*), but the real files are src/generic/*.tsx. DataTable was not touched, because headers use renderHeader.
 - The branch is 4 commits behind main (backlog commits only), so a rebase is needed on land.
+
+Landed b08d671..b08d671 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
