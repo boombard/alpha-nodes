@@ -28,6 +28,12 @@ LENSGRAPH_TESTS = TOY_RUN_YAML.parents[1]
 _CLI_SERVICES: dict[str, Any] = {}
 
 
+@pytest.fixture(autouse=True)
+def _empty_cwd(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run from an empty directory: the CLI loads `./.env`, which must never leak a real key into tests."""
+    monkeypatch.chdir(tmp_path_factory.mktemp("cwd"))
+
+
 def cli_services() -> dict[str, Any]:
     """Services factory the campaign config names (`services:`); filled by the `campaign_env` fixture."""
     return _CLI_SERVICES

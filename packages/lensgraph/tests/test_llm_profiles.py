@@ -1,7 +1,13 @@
 """Model profiles: defaults, local-model env resolution, overrides and fingerprints."""
 
 import pytest
-from lensgraph.llm import DEFAULT_PROFILES, LLMProfile, ProfileRegistry, UsageCaps
+from lensgraph.llm import (
+    DEFAULT_PROFILES,
+    LLMProfile,
+    MissingCredentialsError,
+    ProfileRegistry,
+    UsageCaps,
+)
 from toy.safety_lens import SafetyLens
 
 
@@ -111,3 +117,33 @@ def test_changing_usage_limits_changes_fingerprint():
 def test_usage_caps_convert_to_pydantic_ai_limits():
     limits = UsageCaps(request_limit=3, output_tokens_limit=7).to_limits()
     assert (limits.request_limit, limits.output_tokens_limit, limits.input_tokens_limit) == (3, 7, None)
+
+
+def _keyed(*names: str) -> ProfileRegistry:
+    """A registry of fake profiles whose models name hosted providers (never called)."""
+    models = {"cloud": "anthropic:fake", "other": "openai:fake", "local": "ollama:fake"}
+    return ProfileRegistry({n: LLMProfile(name=n, model=models[n]) for n in names})
+
+
+def test_missing_provider_key_names_profile_and_variable(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(MissingCredentialsError) as err:
+        _keyed("cloud", "other").require_credentials(["cloud", "other"])
+    message = str(err.value)
+    assert "'cloud'" in message and "ANTHROPIC_API_KEY" in message
+    assert "'other'" in message and "OPENAI_API_KEY" in message
+
+
+def test_provider_key_set_or_not_needed_passes(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    _keyed("cloud", "other", "local").require_credentials(["cloud", "local"])  # `other` is not used
+
+
+def test_model_override_needs_no_key(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    registry = ProfileRegistry(
+        {"cloud": LLMProfile(name="cloud", model="anthropic:fake")}, model_overrides={"cloud": object()}
+    )
+    registry.require_credentials(["cloud"])

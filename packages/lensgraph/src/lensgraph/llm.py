@@ -6,7 +6,7 @@ is part of the AI node's memo key (`AINode.memo_salt`).
 """
 
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -103,6 +103,19 @@ validation. See documentation/design/core.md, Model profiles.
 """
 
 
+PROVIDER_KEY_ENV: dict[str, str] = {
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "google-gla": "GOOGLE_API_KEY",
+}
+"""Environment variable holding the API key of each hosted provider (the `<provider>:` prefix of a
+model string). A provider not listed (e.g. `ollama`, a local endpoint) is assumed to need none."""
+
+
+class MissingCredentialsError(ValueError):
+    """A profile's hosted provider has no API key in the environment; the message names the variable."""
+
+
 def _env_model(var: str) -> str | None:
     """The model string named by `var`; the local model is read through `Settings`."""
     if var == LOCAL_MODEL_ENV:
@@ -153,6 +166,26 @@ class ProfileRegistry:
                 raise ValueError(f"profile {name!r} needs a model: set environment variable {var}")
             return profile.model_copy(update={"model": value})
         return profile
+
+    def require_credentials(self, names: Iterable[str]) -> None:
+        """Fail fast when a profile in `names` needs a provider API key that is not set.
+
+        Called by the CLIs before any work, so a missing key is an error rather than every AI node
+        failing inside a run (which looks like a valid all-rejected result). A profile with a model
+        override, or a provider with no entry in `PROVIDER_KEY_ENV`, needs no key. Raises
+        `MissingCredentialsError` naming each profile and variable, `KeyError` or `ValueError`
+        as `get` does. See documentation/design/core.md, Model profiles.
+        """
+        missing: list[str] = []
+        for name in sorted(set(names)):
+            if name in self._overrides:
+                continue
+            model = self.get(name).model
+            var = PROVIDER_KEY_ENV.get(model.partition(":")[0])
+            if var and not os.environ.get(var):
+                missing.append(f"profile {name!r} uses {model} and needs environment variable {var}")
+        if missing:
+            raise MissingCredentialsError("; ".join(missing) + " (set it, or put it in a .env file in the working directory)")
 
     def model_for(self, name: str) -> Any:
         """The override instance for `name` if any, else the profile's model string."""

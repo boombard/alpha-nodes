@@ -1,5 +1,6 @@
 """The `lensgraph` CLI, driven in-process against the toy domain with tmp_path stores."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,12 @@ from toy.sources import FakeAssaySource
 TESTS_DIR = Path(__file__).parent
 TOY_YAML = TESTS_DIR / "toy" / "toy_run.yaml"
 AI_NODES = {"safety_lens", "review"}
+
+
+@pytest.fixture(autouse=True)
+def _empty_cwd(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run from an empty directory: the CLI loads `./.env`, which must never leak a real key into tests."""
+    monkeypatch.chdir(tmp_path_factory.mktemp("cwd"))
 
 
 def _cli(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, dict[str, str], str]:
@@ -499,3 +506,45 @@ def test_cli_provider_build_failure_is_a_clean_error(tmp_path, command):
     assert "Error: " in result.stderr and "needs FAKE_CREDENTIAL" in result.stderr
     assert "Traceback" not in result.stderr
     assert isinstance(result.exception, SystemExit)  # click's clean exit, not a leaked ValueError
+
+
+def keyed_services() -> dict:
+    """Toy services whose `cloud` profile names a hosted provider (a key is needed; nothing is called)."""
+    from lensgraph.llm import LLMProfile
+
+    return {"profiles": ProfileRegistry({"cloud": LLMProfile(name="cloud", model="anthropic:fake")})}
+
+
+def test_cli_run_fails_fast_without_provider_key(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    raw = yaml.safe_load(TOY_YAML.read_text())
+    raw["services"] = "test_cli:keyed_services"
+    raw["nodes"] = {"safety_lens": {"profile": "cloud"}, "review": {"profile": "cloud"}}
+    config = tmp_path / "keyed.yaml"
+    config.write_text(yaml.safe_dump(raw))
+    code, _, err = _run(capsys, tmp_path / "store", config=config)
+    assert code == 2
+    assert "ANTHROPIC_API_KEY" in err and "'cloud'" in err
+    assert not (tmp_path / "store" / "index.duckdb").exists()  # nothing ran
+
+
+def test_cli_profile_flag_is_checked_too(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    raw = yaml.safe_load(TOY_YAML.read_text())
+    raw["services"] = "test_cli:keyed_services"
+    config = tmp_path / "keyed.yaml"
+    config.write_text(yaml.safe_dump(raw))
+    code, _, err = _run(capsys, tmp_path / "store", "--profile", "cloud", config=config)
+    assert code == 2 and "ANTHROPIC_API_KEY" in err
+
+
+def test_cli_loads_dotenv_without_overriding(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text("FROM_DOTENV=file\nALREADY_SET=file\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("FROM_DOTENV", raising=False)
+    monkeypatch.setenv("ALREADY_SET", "environment")
+    result = CliRunner().invoke(main, ["glossary", "--help"])
+    assert result.exit_code == 0
+    assert os.environ["FROM_DOTENV"] == "file"
+    assert os.environ["ALREADY_SET"] == "environment"
+    monkeypatch.delenv("FROM_DOTENV")  # loaded outside monkeypatch's tracking

@@ -16,7 +16,7 @@ from typing import Any
 import click
 import uvicorn
 from lensgraph.campaign.models import CampaignRecord
-from lensgraph.cli import execute_campaign, execute_run, store_root
+from lensgraph.cli import execute_campaign, execute_run, load_env, store_root
 from lensgraph.cli import main as lensgraph_main
 from lensgraph.glossary import Glossary, GlossaryExport
 from lensgraph.plangraph import PlanGraph
@@ -71,6 +71,7 @@ def _copy_options(command: click.Command, drop: set[str]) -> list[click.Paramete
 @click.group()
 def main() -> None:
     """Run lens panels with live progress and serve the local app over the store."""
+    load_env()
 
 
 def _finish(code: int, root: Path) -> None:

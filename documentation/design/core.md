@@ -340,6 +340,16 @@ in config and are selected per run (`llm_profile: dev`) or per lens.
   `ProfileRegistry()`). The `local` profile reads its model string from the environment
   variable `LENSGRAPH_LOCAL_MODEL`; resolving it when unset raises a `ValueError` naming the
   variable. Tests plug a `FunctionModel` in through `model_overrides`.
+- **Credentials fail fast.** `ProfileRegistry.require_credentials(names)` raises
+  `MissingCredentialsError` (a `ValueError`) naming each profile and the API-key variable its
+  provider needs (`PROVIDER_KEY_ENV`: `anthropic` -> `ANTHROPIC_API_KEY`, `openai` ->
+  `OPENAI_API_KEY`, `google-gla` -> `GOOGLE_API_KEY`; `ollama` and other local providers need none;
+  a model override needs none). `lensgraph` and `alpha-nodes` `run` and `campaign` call it, after
+  loading the wiring and before any work, for the profiles of the AI nodes (and reviewer) in the
+  plan (`--profile`, else the node's `profile` param, else its class default): exit 2 with the
+  message. Without it every AI node would fail inside the run and a campaign would finish
+  "successfully" with every candidate rejected at $0.00. `alpha-nodes serve` starts no run, so it
+  does not check.
 - Each profile may carry `usage_limits` (request and token ceilings for one call, retries
   included; defaults `request_limit = max_retries + 2`, plus `total_tokens_limit = 50_000` for
   `dev` and `quality`). Exceeding one raises pydantic-ai's `UsageLimitExceeded`, which fails the
@@ -719,6 +729,8 @@ Recorded 2026-11-23 after a research pass; see TASK-16 for the related aggregati
     DuckDB file another process holds (DuckDB's lock message is shown): close the viewer first.
   - `lensgraph campaign CONFIG.yaml` and `lensgraph campaign-report CAMPAIGN_ID`: see Campaigns, Output and CLI.
   - Store root: `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`.
+  - `.env`: both CLIs load a `.env` in the working directory (python-dotenv) before the command, never
+    overriding a variable already set, so `ANTHROPIC_API_KEY` can live there.
   - Prints `run id:`, `store:`, a `nodes:` line (counts by status, zero counts omitted, e.g.
     `nodes: 21 ok, 2 failed, 3 skipped`), one `failed: <node>[<candidate>]: <first line of the error>` line per
     failed node (capped at 20, then `… and N more`; skipped nodes are counted, not listed). An aborted run prints the same status lines (from `RunAborted.result`).

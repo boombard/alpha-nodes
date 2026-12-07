@@ -47,5 +47,17 @@ real builders (toy run, replayed finance campaign); Python checks they validate 
 (`tests/web/test_ui_fixtures.py`). Unit tests are in `tests/unit/` (`generic/`, `pages/`, `helpers/`); import app code
 through the `@` alias. LLM text is rendered as text only; never use `dangerouslySetInnerHTML` (a test enforces it).
 
+## End to end
+
+```sh
+pnpm exec playwright install chromium   # once
+pnpm e2e                                # not part of `pnpm test` or `uv run pytest`
+```
+
+`tests/e2e/global-setup.ts` builds a store with `packages/alpha_nodes/tests/web/make_e2e_store.py` (the
+replayed finance campaign through `FinanceObserver`, plus one toy run outside campaigns), serves it with
+`uv run alpha-nodes serve --no-open --port <free port>` and exposes the URL as `E2E_BASE_URL`;
+`global-teardown.ts` stops it. `tests/e2e/app.spec.ts` drives the served app in Chromium.
+
 TypeScript is pinned to 6.0 because typescript-eslint does not support TypeScript 7 yet
 (typescript-eslint#10940); lift the pin when it does.

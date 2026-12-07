@@ -9,16 +9,17 @@ Exit codes: 0 ok (failed nodes are data, not errors), 2 config or params error, 
 import asyncio
 import sys
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import click
 import duckdb
 import yaml
+from dotenv import load_dotenv
 from pydantic import ValidationError
 
-from .ai import PROMPT_DUMP_SERVICE
+from .ai import PROMPT_DUMP_SERVICE, AINode
 from .campaign import (
     CampaignConfig,
     CampaignRegistry,
@@ -29,10 +30,14 @@ from .campaign.report import progress_line, render_campaign_text, write_campaign
 from .config import RunConfig, RunWiring, Settings, load_object
 from .executor.base import RunAborted
 from .glossary import Glossary, GlossaryError
-from .graph import GraphError, ParamsError
+from .graph import GraphError, ParamsError, resolve_classes
+from .llm import MissingCredentialsError, ProfileRegistry
+from .node import Node
 from .observe import Observer
+from .panel import Panel, panel_registry
 from .plan import RunResult
 from .registry import NodeRegistry
+from .review import DossierReviewer
 from .run import arun
 from .sources.catalog import SourcesConfig, build_source_store
 from .sources.coverage import CoverageState
@@ -67,6 +72,7 @@ _SOURCES_CONFIG = click.option(
 @click.group()
 def main() -> None:
     """Run lens panels from YAML run configs and campaigns."""
+    load_env()
 
 
 @main.command("run")
@@ -122,6 +128,7 @@ def execute_run(
     """
     cfg = _load_config(config, invalidate, no_cache, profile, offline)
     registry, services = _load_wiring(cfg, paths)
+    _require_credentials(_run_ai_classes(cfg, registry), cfg.nodes, cfg.profile_override, services)
     if dump_prompts is not None:
         services = {**(services or {}), PROMPT_DUMP_SERVICE: dump_prompts}
     root = store_root(store)
@@ -200,6 +207,7 @@ def execute_campaign(
     cfg = _read_yaml_config(CampaignConfig.from_yaml, config)
     cfg = cfg.model_copy(update=_wiring_overrides(cfg, profile, offline))
     registry, services = _load_wiring(cfg, paths)
+    _require_credentials(_campaign_ai_classes(cfg, registry), cfg.nodes, cfg.profile_override, services)
     campaigns = _load_campaign_registry(cfg)
     root = store_root(store)
     try:
@@ -548,6 +556,64 @@ def _one_line(exc: ValidationError) -> str:
     """A validation error as one line naming each offending key."""
     parts = [f"{'.'.join(map(str, e['loc'])) or 'config'}: {e['msg']}" for e in exc.errors()]
     return "invalid config: " + "; ".join(parts)
+
+
+def load_env() -> None:
+    """Load `.env` from the working directory into the environment, never overriding a set variable."""
+    path = Path.cwd() / ".env"
+    if path.is_file():
+        load_dotenv(path, override=False)
+
+
+def _run_ai_classes(config: RunConfig, registry: NodeRegistry) -> dict[str, type[Node]]:
+    """The node classes a run config's plan contains (as `arun` resolves them), by name."""
+    if config.panel is not None and config.panel.aggregator not in registry.names():
+        registry = panel_registry(config.panel, registry)
+    targets = config.targets or (config.panel.targets() if config.panel else [])
+    return _resolve(targets, registry)
+
+
+def _campaign_ai_classes(config: CampaignConfig, registry: NodeRegistry) -> dict[str, type[Node]]:
+    """The node classes a campaign's stages and review run, by name (as the loop resolves them)."""
+    spec = config.campaign
+    classes: dict[str, type[Node]] = {}
+    for k, stage in enumerate(spec.stages):
+        if stage.nodes:
+            classes |= _resolve(stage.nodes, registry)
+        else:
+            panel = Panel(lenses=spec.stage_lenses(k))
+            classes |= _resolve(panel.targets(), panel_registry(panel, registry))
+    if spec.review is not None:
+        panel = Panel(lenses=spec.stage_lenses(len(spec.stages) - 1), reviewer=spec.review.reviewer)
+        classes |= _resolve(panel.targets(), panel_registry(panel, registry))
+    return classes
+
+
+def _resolve(targets: Sequence[str], registry: NodeRegistry) -> dict[str, type[Node]]:
+    """`resolve_classes`, with a graph error as a `CliError`."""
+    try:
+        return resolve_classes(targets, registry)
+    except GraphError as exc:
+        raise CliError(str(exc)) from exc
+
+
+def _require_credentials(
+    classes: Mapping[str, type[Node]], params: Mapping[str, Mapping[str, Any]], override: str | None, services: Any
+) -> None:
+    """Exit with a clear error, before any work, if an AI node's profile needs an unset provider key.
+
+    A node's profile is `--profile` if given, else its `nodes.<name>.profile` param, else the
+    class default. Offline-run services may inject model overrides, which need no key.
+    """
+    names = {
+        override or params.get(name, {}).get("profile") or cls.model_fields["profile"].default
+        for name, cls in classes.items() if issubclass(cls, AINode | DossierReviewer)
+    }
+    try:
+        profiles: ProfileRegistry = (services or {}).get("profiles") or ProfileRegistry()
+        profiles.require_credentials(names)
+    except (MissingCredentialsError, KeyError, ValueError) as exc:
+        raise CliError(str(exc.args[0]) if isinstance(exc, KeyError) else str(exc)) from exc
 
 
 def _load_wiring(config: RunWiring, paths: Sequence[Path]) -> tuple[NodeRegistry, Any]:

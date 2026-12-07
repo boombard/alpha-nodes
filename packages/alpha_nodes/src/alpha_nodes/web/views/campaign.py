@@ -165,7 +165,9 @@ def build_campaign_view(
         source: where the reader's data came from, passed on as `CampaignView.source`.
     """
     record = reader.campaign_record(campaign_id)
-    config = CampaignConfig.model_validate(record.config)
+    # Configs recorded before TASK-106 (report writing removed) carry a `report` key that the strict
+    # CampaignConfig rejects. Drop it from the stored copy only: YAML files that still have it keep failing.
+    config = CampaignConfig.model_validate({k: v for k, v in record.config.items() if k != "report"})
     spec = config.campaign
     snapshot = blobs.get(record.snapshot_hash)
     if not isinstance(snapshot, PopulationSnapshot):

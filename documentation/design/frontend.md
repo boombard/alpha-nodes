@@ -3,7 +3,8 @@
 Status: built (M8; designed 2026-12-05 with the user, planned the same day in TASK-93: F19-F23
 and the M8 tasks). `lensgraph-ui`, `lensgraph.view` and report writing were removed in TASK-106. Supersedes core.md
 "Reporting: run view" and the parked sketches TASK-23 (live run view) and TASK-65 (glossary in
-the browser). Today's M8 (as-of runs and lens backtests) becomes M9.
+the browser). Today's M8 (as-of runs and lens backtests) becomes M9. The e2e (`pnpm -C packages/alpha-nodes-ui e2e`,
+TASK-107) is built; the live demo gate is run with the user (results in the TASK-107 report).
 
 ## Intent and why
 
@@ -408,6 +409,12 @@ Run (carried-over run view: summary, plan graph, candidate), Glossary. Carried o
 in the URL and `orderedCandidateIds` (generalised to the campaign table), format helpers. Tests
 come across with the code (vitest unit tests; one Playwright e2e against a served fixture store).
 
+- **As built** (TASK-107): `pnpm -C packages/alpha-nodes-ui e2e` (not part of `pnpm test` or `uv run pytest`)
+  builds a store with `packages/alpha_nodes/tests/web/make_e2e_store.py` (the replayed M7 campaign
+  recorded through `FinanceObserver`, plus one toy run), serves it with `alpha-nodes serve --no-open`
+  on a free port (`tests/e2e/global-setup.ts`), and runs `tests/e2e/app.spec.ts`: home, campaign
+  page and filter, accepted company, price-gate reject, a cite's "show in" jump and a glossary link,
+  failing on any page or console error.
 - **As built** (TASK-102): `packages/alpha-nodes-ui` holds the carried generic code in `src/generic/`
   (theme, format, `CitedValue`, `Cites` (takes `RunView.cited` as a prop), `Facts`, `DataTable`,
   `LineChartView`, `graph/`, `FlowCanvas`, `CandidateGraph`, `listState`, `listOrder`, `SourceChip`,

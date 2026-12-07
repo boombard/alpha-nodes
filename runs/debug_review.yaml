@@ -1,9 +1,9 @@
 # Minimal live run for debugging the post-panel reviewer (TASK-76): the debug_ai.yaml candidates and
 # panel, plus `finance_reviewer` and a brief. One extra guard-railed call per candidate on the default
-# `dev` profile (about a cent). `lensgraph run` does not load .env itself, so run it through an env
-# file that sets ANTHROPIC_API_KEY and ALPHA_NODES_SEC_USER_AGENT; sources are fetched live, so do
+# `dev` profile (about a cent). `lensgraph run` loads a .env in the working directory (never overriding
+# set variables), so put ANTHROPIC_API_KEY and ALPHA_NODES_SEC_USER_AGENT there; sources are fetched live, so do
 # not use --offline. To rerun only the review, add --invalidate review.
-#   uv run --env-file .env lensgraph run runs/debug_review.yaml
+#   uv run lensgraph run runs/debug_review.yaml
 # `show_stances: false` keeps the lens stances out of the reviewer's context (anchoring guard).
 registry: alpha_nodes.registry:build_registry
 candidates:

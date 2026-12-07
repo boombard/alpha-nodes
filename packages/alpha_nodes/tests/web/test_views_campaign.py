@@ -37,13 +37,19 @@ class PartialCampaign:
     `status` makes the record look unfinished (running/aborted) with no result.
     """
 
-    def __init__(self, index: DuckDBRunIndex, *, decisions: int | None = None, status: str | None = None) -> None:
+    def __init__(
+        self, index: DuckDBRunIndex, *, decisions: int | None = None, status: str | None = None,
+        legacy_report: bool = False,
+    ) -> None:
         self._index = index
         self._decisions = decisions
         self._status = status
+        self._legacy_report = legacy_report
 
     def campaign_record(self, campaign_id: str) -> CampaignRecord:
         record = self._index.campaign_record(campaign_id)
+        if self._legacy_report:  # a config recorded before TASK-106 removed report writing
+            record = record.model_copy(update={"config": {**record.config, "report": {"enabled": True, "max_rows": 200}}})
         if self._status is None:
             return record
         return record.model_copy(update={"status": self._status, "finished_at": None, "result_hash": None})
@@ -146,6 +152,14 @@ def test_unknown_cost_is_none(
     view = build_campaign_view(campaign_id, index, index, blobs, source=SOURCE)
     assert view.llm_cost_usd is None
     assert all(r.llm_cost_usd is None for r in view.runs if r.stage == "stage[1]")
+
+
+def test_view_of_a_config_recorded_with_the_removed_report_key(
+    index: DuckDBRunIndex, blobs: FileBlobStore, campaign_id: str, finished: CampaignView
+) -> None:
+    """Campaigns recorded before TASK-106 carry `report` in their stored config; they still open."""
+    view = build_campaign_view(campaign_id, PartialCampaign(index, legacy_report=True), index, blobs, source=SOURCE)
+    assert view.accepted == finished.accepted
 
 
 def test_campaign_funnel_counts(finished: CampaignView, result: CampaignResult) -> None:

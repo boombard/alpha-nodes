@@ -13,6 +13,12 @@ from toy.population import ToyPopulation
 TESTS_DIR = Path(__file__).parent
 
 
+@pytest.fixture(autouse=True)
+def _empty_cwd(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run from an empty directory: the CLI loads `./.env`, which must never leak a real key into tests."""
+    monkeypatch.chdir(tmp_path_factory.mktemp("cwd"))
+
+
 def toy_campaigns() -> CampaignRegistry:
     """Default campaign registry plus the toy population (referenced by `campaign_registry`)."""
     reg = default_campaign_registry()
@@ -137,3 +143,15 @@ def test_campaign_cli_abort_exits_aborted(tmp_path: Path, write_config, monkeypa
     result = _campaign(write_config(), tmp_path / "store")
     assert result.exit_code == cli.EXIT_ABORTED
     assert "provider down" in result.stderr
+
+
+def test_campaign_cli_fails_fast_without_provider_key(tmp_path: Path, write_config, monkeypatch) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    raw = _raw()
+    raw["services"] = "test_cli:keyed_services"
+    raw["nodes"] = {"safety_lens": {"profile": "cloud"}, "review": {"profile": "cloud"}}
+    store = tmp_path / "store"
+    result = _campaign(write_config(raw), store)
+    assert result.exit_code == 2
+    assert "ANTHROPIC_API_KEY" in result.stderr and "'cloud'" in result.stderr
+    assert not (store / "index.duckdb").exists()  # no campaign was started
