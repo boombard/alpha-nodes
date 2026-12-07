@@ -5,7 +5,8 @@
 `run-view.json` is the toy run's `RunView`, `runs.json` the `RunListItem`s of the toy run and of
 the replayed finance campaign's runs, `campaign-view.json` / `campaign-table.json` that campaign's
 `CampaignView` and `CampaignTable`, `campaigns.json` its `CampaignListItem` (the list page's
-fixture, with a stalled copy added), `routes.json` the API path table. Python checks each fixture
+fixture, with a stalled copy added), `company-accepted.json` / `company-price-reject.json` / `company-metric-reject.json` the
+`CompanyView`s of BP.L (accepted), ASML.AS (rejected at the price gate) and VOD.L (metric gate), `routes.json` the API path table. Python checks each fixture
 validates against its model (`test_ui_fixtures.py`), not byte equality: timestamps differ per build.
 """
 
@@ -86,6 +87,32 @@ def _campaign_fixtures(root: Path, campaign_id: str):
     return view, table, [stalled, item]
 
 
+def _company_fixtures(root: Path, campaign_id: str):
+    """`CompanyView`s of an accepted company (BP.L), one rejected at the price gate (ASML.AS) and one at the metric gate (VOD.L)."""
+    from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
+    from alpha_nodes.registry import build_registry
+    from alpha_nodes.web.finance import build_company_view
+    from alpha_nodes.web.views import SourceNote
+    from lensgraph.glossary import Glossary
+    from lensgraph.store.duckdb_index import DuckDBRunIndex
+    from lensgraph.store.files import FileBlobStore
+
+    source = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)
+    glossary, registry = Glossary.load(FINANCE_GLOSSARY_DIR).export(), build_registry()
+    index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
+    blobs = FileBlobStore(root / "blobs")
+    try:
+        return {
+            name: build_company_view(
+                campaign_id, candidate, index, index, blobs, registry,
+                store_root=root, glossary=glossary, source=source,
+            )
+            for name, candidate in (("company-accepted", "BP.L"), ("company-price-reject", "ASML.AS"), ("company-metric-reject", "VOD.L"))
+        }
+    finally:
+        index.close()
+
+
 def main(out: Path = OUT) -> None:
     """Build the toy and finance stores in temp dirs and write the three fixture files."""
     from alpha_nodes.web import routes
@@ -106,6 +133,7 @@ def main(out: Path = OUT) -> None:
         finally:
             index.close()
         campaign_view, campaign_table, campaigns = _campaign_fixtures(finance.root, finance.campaign_id)
+        companies = _company_fixtures(finance.root, finance.campaign_id)
         runs = [*_run_items(toy.root, None), *_run_items(finance.root, finance.campaign_id)]
 
     def write(name: str, text: str) -> None:
@@ -115,6 +143,8 @@ def main(out: Path = OUT) -> None:
     write("runs", json.dumps([r.model_dump(mode="json") for r in runs], indent=1))
     write("campaign-view", campaign_view.model_dump_json(indent=1))
     write("campaign-table", campaign_table.model_dump_json(indent=1))
+    for name, company in companies.items():
+        write(name, company.model_dump_json(indent=1))
     write("campaigns", json.dumps([c.model_dump(mode="json") for c in campaigns], indent=1))
     write(
         "routes",

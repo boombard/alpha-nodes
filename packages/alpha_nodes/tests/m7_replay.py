@@ -112,12 +112,24 @@ class ScriptedModel(FunctionModel):
         return ModelResponse(parts=[TextPart(json.dumps(payload))])
 
     def _review(self, user: str, ids: list[str]) -> dict[str, Any]:
-        """A review without flags, or with `brief_conflict` when the dossier is a conflicting one."""
+        """A deterministic review: two-sentence summary, one cited fit and one cited gap point.
+
+        It carries `brief_conflict` when the dossier is a conflicting one. Cites are ids shown to the
+        reviewer (a verdict for the fit, another input for the gap), as the node requires.
+        """
         flags = []
         if any(f'"candidate": "{symbol}"' in user for symbol in self.conflicts):
             cite = next(i for i in ids if i.startswith("verdict."))
             flags = [{"severity": "warn", "code": "brief_conflict", "text": "Conflicts with the brief", "cites": [cite]}]  # fmt: skip
-        return {"summary": "Reviewed.", "fit": [], "gaps": [], "flags": flags}
+        verdict = next((i for i in ids if i.startswith("verdict.")), ids[0])
+        other = next((i for i in ids if i != verdict), verdict)
+        return {
+            "summary": "The panel's stances agree with the brief on price behaviour and quality. "
+            "Coverage of the fundamentals is thin, so the view rests on a short history.",
+            "fit": [{"text": "The lens verdicts point the same way as the brief's priorities.", "cites": [verdict]}],
+            "gaps": [{"text": "More annual periods would show whether the margins are durable.", "cites": [other]}],
+            "flags": flags,
+        }
 
 
 def install_universe(replay: YFReplay) -> None:

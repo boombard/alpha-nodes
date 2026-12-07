@@ -4,7 +4,8 @@
  * (summary and candidate list), `#/runs/<run_id>/graph` and `#/runs/<run_id>/candidate/<id>`. The
  * summary, candidate and campaign routes carry a list's state in the hash query
  * (`generic/listState.ts`); the campaign's list state is its companies table's. The company page
- * route (`companyHref`) is parsed by TASK-104. See documentation/design/frontend.md, App.
+ * is `#/campaigns/<id>/companies/<candidate>[/financials|price|verdicts|review|data]?<companies
+ * list state>`. See documentation/design/frontend.md, App.
  */
 import { useEffect, useState } from "react";
 import { EMPTY_LIST, listFromQuery, listToQuery, type ListState } from "./generic/listState";
@@ -15,10 +16,17 @@ export const CAMPAIGN_TABS = ["overview", "companies", "runs", "cost"] as const;
 /** One of the campaign page's tabs. */
 export type CampaignTab = (typeof CAMPAIGN_TABS)[number];
 
+/** The company page's tabs, in display order; the first is the default. */
+export const COMPANY_TABS = ["overview", "financials", "price", "verdicts", "review", "data"] as const;
+
+/** One of the company page's tabs. */
+export type CompanyTab = (typeof COMPANY_TABS)[number];
+
 /** A parsed location. */
 export type Route =
   | { page: "home" }
   | { page: "campaign"; campaignId: string; tab: CampaignTab; list: ListState }
+  | { page: "company"; campaignId: string; candidate: string; tab: CompanyTab; list: ListState }
   | { page: "summary"; runId: string; list: ListState }
   | { page: "graph"; runId: string }
   | { page: "candidate"; runId: string; id: string; list: ListState };
@@ -27,6 +35,10 @@ export type Route =
 export function parseHash(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?", 2);
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === "campaigns" && parts[1] && parts[2] === "companies" && parts[3] && !parts[5]) {
+    const tab = COMPANY_TABS.find((t) => t === parts[4]) ?? "overview";
+    return { page: "company", campaignId: parts[1], candidate: parts[3], tab, list: listFromQuery(query) };
+  }
   if (parts[0] === "campaigns" && parts[1] && !parts[3]) {
     const tab = CAMPAIGN_TABS.find((t) => t === parts[2]) ?? "overview";
     return { page: "campaign", campaignId: parts[1], tab, list: listFromQuery(query) };
@@ -42,7 +54,7 @@ export function parseHash(hash: string): Route {
 
 /** The list state carried by a route (empty on routes without a list). */
 export function routeList(route: Route): ListState {
-  return route.page === "summary" || route.page === "candidate" || route.page === "campaign" ? route.list : EMPTY_LIST;
+  return route.page === "summary" || route.page === "candidate" || route.page === "campaign" || route.page === "company" ? route.list : EMPTY_LIST;
 }
 
 function withQuery(path: string, list: ListState): string {
@@ -64,9 +76,12 @@ export function campaignHref(id: string, tab: CampaignTab = "overview", list: Li
   return withQuery(tab === "overview" ? campaignBase(id) : `${campaignBase(id)}/${tab}`, list);
 }
 
-/** Href of a company page under its campaign, keeping the companies list state for Back/Previous/Next. */
-export function companyHref(campaignId: string, candidate: string, list: ListState = EMPTY_LIST): string {
-  return withQuery(`${campaignBase(campaignId)}/companies/${encodeURIComponent(candidate)}`, list);
+/** Href of a company page (default overview tab) under its campaign, keeping the companies list state for Back/Previous/Next. */
+export function companyHref(
+  campaignId: string, candidate: string, list: ListState = EMPTY_LIST, tab: CompanyTab = "overview",
+): string {
+  const base = `${campaignBase(campaignId)}/companies/${encodeURIComponent(candidate)}`;
+  return withQuery(tab === "overview" ? base : `${base}/${tab}`, list);
 }
 
 /** Href of a run's summary with list state. */

@@ -128,6 +128,12 @@ def test_accepted_company_all_sections_ok(build: Build) -> None:
 
     assert view.price.status.state == "ok" and len(view.price.charts) == 2
     assert {"momentum.total_return", "drawdown.max_drawdown"} <= {f.key for f in view.price.facts}
+    labels = {f.key: f.label for f in (*view.price.facts, *view.price.valuation_facts)}
+    assert labels["volatility.annualised"] == "Realised volatility"  # a glossary name
+    assert labels["trend.ma"] == "200-bar moving average"
+    assert labels["valuation.pe"] == "P/E"  # fallback: the field name with its abbreviation
+    assert labels["drawdown.peak_date"] == "Peak date"  # the entry covers two fields, so no entry name
+    assert view.financials.notes == []  # currency and scale are on the section, not a note
     assert view.price.valuation_status.state == "ok"
     assert {"valuation.pe", "valuation.earnings_yield"} <= {f.key for f in view.price.valuation_facts}
     assert len(view.price.valuation_charts) == 2

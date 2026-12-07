@@ -15,3 +15,12 @@ def field_terms(export: GlossaryExport) -> dict[str, str]:
     precedence to decide.
     """
     return {claim: entry.id for entry in export.entries for claim in entry.fields}
+
+
+def field_names(export: GlossaryExport) -> dict[str, str]:
+    """`"<Model>.<field>"` mapped to the entry's name, for entries that claim exactly one field.
+
+    An entry that covers several fields (a peak and a trough date) names none of them, so callers
+    keep their own label for those; this is the label counterpart of `field_terms`.
+    """
+    return {claim: entry.name for entry in export.entries if len(entry.fields) == 1 for claim in entry.fields}

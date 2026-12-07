@@ -5,11 +5,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
 from alpha_nodes.web.views import (
     SourceNote,
     build_run_view,
     candidate_view,
     cited_view,
+    field_names,
     field_terms,
     run_list_item,
 )
@@ -104,6 +106,12 @@ def test_field_terms_maps_entry_fields() -> None:
     assert terms["GrowthResult.rate"] == "growth-rate"
     assert terms["GrowthResult.doubling_hours"] == "doubling-time"
     assert "GrowthResult.unclaimed" not in terms
+
+
+def test_field_names_maps_single_field_entries_only() -> None:
+    names = field_names(Glossary.load(FINANCE_GLOSSARY_DIR).export())
+    assert names["VolatilityResult.annualised"] == "Realised volatility"
+    assert "DrawdownResult.peak_date" not in names  # its entry covers peak and trough dates
 
 
 def test_cited_terms_from_toy_glossary() -> None:

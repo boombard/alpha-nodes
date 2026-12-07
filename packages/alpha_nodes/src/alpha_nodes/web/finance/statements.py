@@ -129,7 +129,7 @@ def financials_section(
     currencies = list(dict.fromkeys(annual["currency"].dropna()))
     currency = currencies[0] if currencies else None
     providers = list(dict.fromkeys(fetched["provider"])) if fetched is not None and "provider" in fetched else []
-    notes = [f"amounts in {SCALE} of {currency}" if currency else f"amounts in {SCALE}"]
+    notes: list[str] = []  # currency and scale are on the section, not repeated as a note
     if len(currencies) > 1:
         notes.append(f"reporting currency changed across periods: {', '.join(currencies)}")
     if not periods:

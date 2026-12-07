@@ -26,7 +26,7 @@ from lensgraph.verdict import Dossier
 from ...datasets import DATASETS
 from ...metrics import PeriodWindow, ValuationResult
 from ..views.cited import json_safe
-from ..views.glossary import field_terms
+from ..views.glossary import field_names, field_terms
 from ..views.models import CitedView, SourceNote
 from ..views.run import candidate_view
 from .models import (
@@ -58,6 +58,8 @@ VALUATION_SOURCES = ("prices", "fundamentals", "fx")
 """The fetch nodes the valuation history is recomputed from; the valuation section needs them too."""
 PROFILE_FACTS = ("exchange", "country", "trading_currency", "reporting_currency", "sector", "industry")
 """Profile columns shown as header facts (the name and business summary have their own places)."""
+PROFILE_LABELS = {"country": "Company country"}
+"""Header labels that differ from the humanised column name: the profile's country is the company's, not the listing's."""
 
 _CITE = re.compile(r"^(?P<name>[^.\[\]]+)(?:\.(?P<field>.+))?")
 _STAGE = re.compile(r"^stage\[(\d+)\]$")
@@ -269,6 +271,7 @@ def build_company_view(
         status_of(*PRICE_NODES),
         status_of("valuation", *VALUATION_SOURCES),
         terms,
+        field_names(glossary) if glossary else {},
     )
 
     # header
@@ -304,7 +307,7 @@ def build_company_view(
         attrs={k: json_safe(v) for k, v in attrs.items()},
         profile=[
             Fact(
-                key=f"profile.{c}", label=c.replace("_", " ").capitalize(),
+                key=f"profile.{c}", label=PROFILE_LABELS.get(c, c.replace("_", " ").capitalize()),
                 term=terms.get(f"ProfileSchema.{c}"), raw=profile[c],
                 display=None if profile[c] is None else str(profile[c]), status=profile_status,
             )

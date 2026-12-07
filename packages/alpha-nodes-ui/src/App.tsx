@@ -1,5 +1,5 @@
 /**
- * The app shell: hash routing to home, the campaign page, and the run route (one live fetch of
+ * The app shell: hash routing to home, the campaign and company pages, and the run route (one live fetch of
  * the `RunView`, shared by the summary, plan graph and candidate pages). See documentation/design/frontend.md, App.
  */
 import ErrorOutlined from "@mui/icons-material/ErrorOutlined";
@@ -25,6 +25,7 @@ import type { RunView } from "./generic/types/contracts";
 import { RunCandidatePage } from "./pages/RunCandidate";
 import { RunPlanGraphPage } from "./pages/RunPlanGraph";
 import { RunSummaryPage } from "./pages/RunSummary";
+import { CompanyPage } from "./pages/company/CompanyPage";
 import { CampaignPage } from "./pages/campaign/CampaignPage";
 import { HomePage } from "./pages/Home";
 import { hasFailures, reviewFlagCount } from "./pages/presets";
@@ -99,6 +100,9 @@ export function App() {
   const route = useRoute();
   if (route.page === "campaign") {
     return <CampaignPage key={route.campaignId} campaignId={route.campaignId} tab={route.tab} list={route.list} />;
+  }
+  if (route.page === "company") {
+    return <CompanyPage key={`${route.campaignId}/${route.candidate}`} campaignId={route.campaignId} candidate={route.candidate} tab={route.tab} list={route.list} />;
   }
   if (route.page !== "home") return <RunRoute key={route.runId} runId={route.runId} route={route} />;
   return (

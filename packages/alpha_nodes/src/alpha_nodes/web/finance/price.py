@@ -27,13 +27,31 @@ VALUATION_FACT_NODES = ("valuation", "valuation_change")
 OK = SectionStatus(state="ok")
 
 
+_ACRONYMS = {"ma": "MA", "pe": "P/E", "fx": "FX", "pct": "%"}
+"""Words of a field name that are abbreviations, for the fallback label."""
+
+
+def field_label(field: str, claim: str, labels: Mapping[str, str]) -> str:
+    """A fact's label: the glossary name for `claim` ("<Model>.<field>") when it has one, else the field name humanised."""
+    if claim in labels:
+        return labels[claim]
+    words = [_ACRONYMS.get(w, w) for w in field.split("_")]
+    text = " ".join(words)
+    return text[:1].upper() + text[1:]
+
+
 def result_facts(
-    node: str, result: BaseModel, skip: set[str], terms: Mapping[str, str]
+    node: str,
+    result: BaseModel,
+    skip: set[str],
+    terms: Mapping[str, str],
+    labels: Mapping[str, str] | None = None,
 ) -> list[Fact]:
     """One `Fact` per scalar field of `result` outside `skip`, keyed `<node>.<field>`.
 
     `display` formats numbers by the field's unit (`format_value`, the sibling field giving a
-    currency prefix) and dates as ISO text; `term` is `terms["<Model>.<field>"]` when there is one.
+    currency prefix) and dates as ISO text; `term` is `terms["<Model>.<field>"]` when there is one and
+    `label` is `labels["<Model>.<field>"]` (a glossary name) when there is one, else the field humanised.
     Fields that hold a dict or list (window notes, depths) are not facts.
     """
     model, row = type(result), result.model_dump()
@@ -50,7 +68,7 @@ def result_facts(
         facts.append(
             Fact(
                 key=f"{node}.{field}",
-                label=field.replace("_", " ").capitalize(),
+                label=field_label(field, f"{model.__name__}.{field}", labels or {}),
                 term=terms.get(f"{model.__name__}.{field}"),
                 raw=json_safe(value),
                 display=display,
@@ -109,6 +127,7 @@ def price_section(
     status: SectionStatus,
     valuation_status: SectionStatus,
     terms: Mapping[str, str],
+    labels: Mapping[str, str] | None = None,
 ) -> PriceSection:
     """The price charts and facts, and (own status) the valuation facts and history.
 
@@ -120,19 +139,20 @@ def price_section(
         status: price section status; not `ok` leaves the charts and facts empty.
         valuation_status: valuation status; not `ok` leaves the valuation charts and facts empty.
         terms: `<Model>.<field>` -> glossary term id.
+        labels: `<Model>.<field>` -> glossary name, for fields whose entry covers only that field.
     """
     charts: list[LineChart] = []
     facts: list[Fact] = []
     if status.state == "ok":
         charts = [outputs["price_chart"], _total_return_chart(outputs["total_return"])]
         for node in FACT_NODES:
-            facts += result_facts(node, outputs[node], set(PriceWindow.model_fields), terms)
+            facts += result_facts(node, outputs[node], set(PriceWindow.model_fields), terms, labels)
     valuation_charts: list[LineChart] = []
     valuation_facts: list[Fact] = []
     if valuation_status.state == "ok":
         for node in VALUATION_FACT_NODES:
             if node in outputs:
-                valuation_facts += result_facts(node, outputs[node], set(PeriodWindow.model_fields), terms)
+                valuation_facts += result_facts(node, outputs[node], set(PeriodWindow.model_fields), terms, labels)
         valuation_charts = valuation_history(outputs["prices"], outputs["fundamentals"], outputs["fx"])
     return PriceSection(
         status=status,

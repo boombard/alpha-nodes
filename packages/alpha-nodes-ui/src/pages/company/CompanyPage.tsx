@@ -1,0 +1,130 @@
+/**
+ * A company's page (`#/campaigns/<id>/companies/<candidate>/<tab>`): header with verdict strip,
+ * Back / Previous / Next along the campaign table's current order ("k of n"), and the tabs. The
+ * company view is live (a change notice refetches it, so a company whose run finishes fills in);
+ * the campaign table is fetched once and kept live for the order. A claim's "show in <tab>" action
+ * switches tab and highlights the anchor. See documentation/design/frontend.md, App and Views
+ * (`CompanyView`).
+ */
+import Alert from "@mui/material/Alert";
+import AppBar from "@mui/material/AppBar";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Container from "@mui/material/Container";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
+import Toolbar from "@mui/material/Toolbar";
+import Typography from "@mui/material/Typography";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { routePath } from "../../generic/data/client";
+import { CAMPAIGN, CAMPAIGN_EVENTS, CAMPAIGN_TABLE, COMPANY } from "../../generic/data/routes";
+import { listNeighbours } from "../../generic/listOrder";
+import type { ListState } from "../../generic/listState";
+import { useJson, useLiveView } from "../../generic/live/useLiveView";
+import { SourceChip } from "../../generic/SourceChip";
+import type { CampaignTable, CampaignView, CompanyView } from "../../generic/types/contracts";
+import { campaignHref, COMPANY_TABS, companyHref, homeHref, type CompanyTab } from "../../router";
+import { finalStageOf, orderedCompanyIds } from "../campaign/columns";
+import { Data } from "./Data";
+import { Financials } from "./Financials";
+import { Header } from "./Header";
+import { Overview } from "./Overview";
+import { Price } from "./Price";
+import { Review } from "./Review";
+import { Verdicts, COMPANY_TAB_LABELS } from "./Verdicts";
+import { anchorId } from "./shared";
+
+/** How long a claim's target stays highlighted once its tab is showing. */
+export const HIGHLIGHT_MS = 4000;
+
+/** A claim's target: the DOM id to scroll to and mark, and the tab that shows it. */
+interface Highlight { id: string; tab: CompanyTab }
+
+/** Back to the campaign's companies tab and Previous / Next / "k of n" over the table's order. */
+function CompanyNav({ campaignId, candidate, tab, list, table, view }: {
+  campaignId: string; candidate: string; tab: CompanyTab; list: ListState; table: CampaignTable | null; view: CampaignView | null;
+}) {
+  const pos = table && view ? listNeighbours(orderedCompanyIds(table, list, finalStageOf(view)), candidate) : null;
+  const step = (label: string, target: string | null | undefined) =>
+    target ? <Button size="small" href={companyHref(campaignId, target, list, tab)}>{label}</Button> : <Button size="small" disabled>{label}</Button>;
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+      <Button size="small" href={campaignHref(campaignId, "companies", list)}>Back to campaign</Button>
+      {step("Previous", pos?.prev)}
+      {step("Next", pos?.next)}
+      <Typography variant="body2" color="text.secondary" data-testid="position">
+        {pos ? (pos.index >= 0 ? `${pos.index + 1} of ${pos.total}` : "not in the current list") : "…"}
+      </Typography>
+    </Stack>
+  );
+}
+
+/** The company page. `list` is the campaign table's list state carried in the hash. */
+export function CompanyPage({ campaignId, candidate, tab, list }: {
+  campaignId: string; candidate: string; tab: CompanyTab; list: ListState;
+}) {
+  const params = { campaign_id: campaignId };
+  const events = routePath(CAMPAIGN_EVENTS, params);
+  const { view, error, busy } = useLiveView<CompanyView>(routePath(COMPANY, { ...params, candidate }), events);
+  const { view: table } = useLiveView<CampaignTable>(routePath(CAMPAIGN_TABLE, params), events);
+  const { data: campaign } = useJson<CampaignView>(routePath(CAMPAIGN, params));
+  const [highlight, setHighlight] = useState<Highlight | null>(null);
+  const arrived = useRef(false);
+
+  const onShow = useCallback((to: CompanyTab, anchor: string) => {
+    arrived.current = false;
+    setHighlight({ id: anchorId(to, anchor), tab: to });
+    window.location.hash = companyHref(campaignId, candidate, list, to);
+  }, [campaignId, candidate, list]);
+
+  // Scroll once the target's tab is showing (the tab renders after the hash changes), keep the mark
+  // for a few seconds, and drop it when the user leaves that tab. A refetched `view` does neither.
+  useEffect(() => {
+    if (!highlight) return;
+    if (highlight.tab !== tab) {
+      if (arrived.current) setHighlight(null);
+      return;
+    }
+    arrived.current = true;
+    document.getElementById(highlight.id)?.scrollIntoView?.({ block: "center" });
+    const timer = setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlight, tab]);
+
+  if (!view && error) return <Alert severity="error">Could not load the company: {error}</Alert>;
+  if (!view) return <Typography sx={{ p: 2 }}>{busy ? "Store busy, retrying…" : "Loading…"}</Typography>;
+  return (
+    <>
+      <AppBar position="static" color="default" enableColorOnDark>
+        <Toolbar variant="dense" sx={{ gap: 1 }}>
+          <Link href={homeHref()} color="inherit" underline="hover">alpha-nodes</Link>
+          <Link href={campaignHref(campaignId, "companies", list)} color="inherit" underline="hover">Campaign {campaignId}</Link>
+          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>{candidate}</Typography>
+          <SourceChip source={view.source} />
+        </Toolbar>
+        <Tabs value={tab} variant="scrollable" scrollButtons="auto" aria-label="Company pages">
+          {COMPANY_TABS.map((t) => (
+            <Tab key={t} value={t} label={COMPANY_TAB_LABELS[t]} component="a" href={companyHref(campaignId, candidate, list, t)} />
+          ))}
+        </Tabs>
+      </AppBar>
+      <Container maxWidth="xl" component="main">
+        <Stack spacing={2} sx={{ py: 2 }}>
+          {error && <Alert severity="warning">Could not refresh the company: {error}</Alert>}
+          <CompanyNav campaignId={campaignId} candidate={candidate} tab={tab} list={list} table={table} view={campaign} />
+          <Header view={view} highlight={highlight?.id ?? null} full={tab === "overview"} />
+          <Box>
+            {tab === "overview" && <Overview view={view} />}
+            {tab === "financials" && <Financials view={view} highlight={highlight?.id ?? null} />}
+            {tab === "price" && <Price view={view} highlight={highlight?.id ?? null} />}
+            {tab === "verdicts" && <Verdicts view={view} onShow={onShow} />}
+            {tab === "review" && <Review view={view} />}
+            {tab === "data" && <Data view={view} />}
+          </Box>
+        </Stack>
+      </Container>
+    </>
+  );
+}

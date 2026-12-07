@@ -400,7 +400,7 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   `data/{client,routes}.ts`, `live/useLiveView.ts`, generated `types/contracts.ts`) and the finance
   pages in `src/pages/` (`Home`, `campaign/`, `RunSummary`, `RunPlanGraph`, `RunCandidate`). `orderedIds(rows, columns,
   state, id)` is generic over the row type; the run's presets are applied by the page before it
-  (`pages/runColumns.ts`), and `ListState.presets` is a plain string list. Hash routes: `#/` (home), `#/campaigns/<id>[/overview|companies|runs|cost]`, `#/runs/<run_id>`, `#/runs/<run_id>/graph`, `#/runs/<run_id>/candidate/<id>`. `useLiveView`
+  (`pages/runColumns.ts`), and `ListState.presets` is a plain string list. Hash routes: `#/` (home), `#/campaigns/<id>[/overview|companies|runs|cost]`, `#/campaigns/<id>/companies/<candidate>[/financials|price|verdicts|review|data]` (company, TASK-104), `#/runs/<run_id>`, `#/runs/<run_id>/graph`, `#/runs/<run_id>/candidate/<id>`. `useLiveView`
   refetches once per notice burst (one second throttle), closes the stream when the refetched view is not
   live and reconnects with doubling backoff; `useJson` is its no-stream sibling for list pages; a 503 is
   `StoreBusy` ("store busy, retrying"). The generic boundary is an ESLint `no-restricted-imports` rule
@@ -446,3 +446,31 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   parsed by TASK-104. Quick search matches the shown text (the carried `display`, or the status text such as "not fetched"; plain
   columns their text) through `ColumnSpec.text`; sort and filters stay on raw values, and the grid and
   Previous/Next share `orderedRows`. The cost tab shows per-run cost only: `CampaignRunView` carries no token counts.
+- **As built** (TASK-104): `pages/company/` holds `CompanyPage` (live `CompanyView`, the campaign table kept
+  live for the order, the campaign view fetched once for `finalStageOf`), `Header` (attrs, profile facts or the
+  profile's status text, key metrics, data date, business summary as plain text), `VerdictStrip` (also the shared
+  `Gate`, which shows a section's `statusText` instead of an empty table or chart, and `Anchored`), `status.ts`
+  (`statusText`), and one component per tab. The route is `#/campaigns/<id>/companies/<candidate>[/<tab>]?<list
+  state>`; overview is the default tab and has no path segment (`companyHref(campaignId, candidate, list, tab)`).
+  Back / Previous / Next / "k of n" use `orderedCompanyIds(table, list, finalStageOf(view))`. Anchors
+  (`<tab>#<anchor>`) become DOM ids `<tab>-<anchor>`: a claim's "show in <tab>" action sets the highlight id, switches
+  tab through the hash and scrolls to it; key metrics are in the header, so `overview#` anchors highlight there. A
+  `not_fetched` section whose company is not rejected yet says "Not fetched yet (<lenses or stage> at <stage>)".
+  The statement is a plain MUI table (rows need ids), not a DataGrid.
+  Round 4: a chart with no series of two or more values is replaced by a note ("not enough values to draw a line"),
+  never axes alone; price and valuation fact labels are the glossary entry's name when the entry covers only that
+  field, else the field humanised with abbreviations (P/E, MA, FX); the header shows each attribute once (snapshot
+  attributes a profile fact already shows are dropped); `FinancialsSection.notes` no longer repeats the currency and scale.
+  Round 7: the full header (attributes, profile facts, key metrics, data date, business summary) is shown on the
+  Overview tab only; every other tab has a compact header (name, ticker and one line of exchange and trading /
+  reporting currencies), so its content starts near the top. The Back / Previous / Next bar and the verdict strip
+  stay on every tab. Key metrics exist only in the full header, so an `overview#<key>` cite's "show in Overview"
+  action switches to Overview and highlights the metric there.
+  Round 7 addendum: key metrics that no stage of the campaign uses (`not_fetched` with no stage) are not shown;
+  those that explain a rejection ("Not fetched at this stage ...") stay. The business summary is clamped to three
+  lines with a Show more / Show less toggle (plain text). The verdict strip is a headline (outcome chip and one
+  sentence, "Passed at review: ..." / "Rejected at stage[1] by metric_gate: ...", a rule equal to its stage said
+  once), one row per lens (stance and confidence, or "not run (stage[k])"; lens ids, as the view carries no
+  display names) and two facts (overall stance, review flag count). The Overview tab lists section statuses only.
+  The scripted reviewer in `tests/m7_replay.py` returns a two-sentence summary with one cited fit and one cited gap
+  point, so the Review tab fixture is realistic.
