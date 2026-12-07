@@ -4,7 +4,7 @@ title: quality_value always states the share-count reading (required cites)
 status: In Review
 assignee: []
 created_date: '2026-12-07T03:13:51Z'
-updated_date: '2026-12-07T03:34:20Z'
+updated_date: '2026-12-07T03:46:44Z'
 labels:
   - finance
   - lensgraph
@@ -66,6 +66,8 @@ Out of scope: showing evidence values to the reviewer; other brief priorities; c
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_f13321f7b495, worktree task-119
+
+dropped by user: replaced by TASK-120 (reviewer reads evidence directly); worktree task-119 kept
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
