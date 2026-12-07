@@ -1,7 +1,7 @@
 ---
 id: TASK-106
 title: M8.13 Remove lensgraph-ui, lensgraph.view and report writing
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:25Z'
 updated_date: '2026-12-07T01:30:56Z'
@@ -84,3 +84,21 @@ round 1 sent: 6 findings (head 862e9af)
 
 round 2 (0ed1776): 6 fixed, no findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-106 review summary
+
+Worker summary: deleted packages/lensgraph-ui, lensgraph.view (models, schema, build, app bundle), the view tests and toy_view.py. Report writing is gone from the lensgraph CLI, config and campaign CLI, and from alpha_nodes cli.py. The M5/M6 e2e report tests now use alpha_nodes.web.views.build_run_view. Design docs are updated: core.md, overview.md (D10 superseded by D26), frontend.md (Status: built), README, workflow.md and CLAUDE.md. New guard tests are in test_no_frontend.py. Checks: pytest 1959 passed, ruff and pyright clean, and the alpha-nodes-ui tests pass (164).
+
+Rounds: 2.
+- Round 1 (862e9af): the reviewer accepted the edits outside Files (alpha_nodes web/views docstrings, two web tests that imported the deleted module, test_m7_e2e --no-report, the runs/*.yaml comments, the lensgraph/run.py docstring). It sent 6 findings about stale lensgraph-ui references. The important one: scripts/orca-setup.sh still installed packages/lensgraph-ui, which would have broken setup for new worktrees. The other five were .vscode/settings.json, .gitignore, the alpha-nodes-ui README and RunCandidate comment, the charts.py and campaign/report.py docstrings, and frontend.md:90.
+- Round 2 (0ed1776): all 6 fixed. The coordinator read the small delta directly. The lensgraph-ui references that remain are design history in frontend.md and overview.md D26, plus "former/removed" notes. The test_no_frontend.py FORBIDDEN list is deliberate.
+
+Verdict: approve.
+
+Open points:
+- The coordinator must apply this edit on landing (it is in backlog/, which the worker doesn't touch): doc-1 Global Constraints line 46 becomes "UI tasks (`packages/alpha-nodes-ui`, pnpm) also pass `pnpm -C packages/alpha-nodes-ui test` and `typecheck`. The built bundle is committed into `alpha_nodes/web/app`; Python tests check it is up to date, so Python-only work never needs Node."
+- In round 2 the worker ran only the lensgraph pytest suite (the delta was docstring, comment and config edits only). Run the full pytest on landing.
+<!-- SECTION:FINAL_SUMMARY:END -->
