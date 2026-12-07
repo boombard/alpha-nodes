@@ -4,7 +4,7 @@ title: Post-panel reviewer reads configured evidence nodes
 status: In Review
 assignee: []
 created_date: '2026-12-07T03:46:40Z'
-updated_date: '2026-12-07T04:01:16Z'
+updated_date: '2026-12-07T04:05:21Z'
 labels:
   - lensgraph
   - finance
@@ -84,5 +84,5 @@ Worker: dispatch ctx_fb566ecc19e7, worktree task-120
 Worker: the post-panel reviewer now reads configured evidence nodes (Panel.reviewer_evidence / ReviewRule.evidence). They are wired as optional inputs of the review node. Each block is rendered with its ids and can be cited; unknown cites are retried. Absent or failed evidence is marked unavailable and cannot be cited. Evidence values are part of the memo key. A shared glossary.bind_dictionary helper, also used by AINode, binds the evidence glossary terms. The run configs (m8_demo, debug_review) give the reviewer cash_generation and balance_sheet. FinanceReviewer has glossary=FINANCE_GLOSSARY_DIR. core.md and finance.md are updated. Commits 874856b, a5a7f6a. pytest 1981 passed; ruff and pyright clean.
 Review: 1 round, no findings. packages/alpha_nodes/src/alpha_nodes/review.py is outside Files but needed (FinanceReviewer glossary); the coordinator accepted it.
 Verdict: approve.
-Open points: (a) Ruling: balance_sheet added as evidence beyond the task's cash_generation (for the resilience priority). (b) With a glossary set, the dictionary now follows REVIEW_CITE_RULE, so the finance test was adjusted. (c) Units are optional on evidence (formatted only when declared). (d) No live LLM check was run; it needs the user's go.
+Open points: (a) Ruling: balance_sheet added as evidence beyond the task's cash_generation (for the resilience priority). (b) With a glossary set, the dictionary now follows REVIEW_CITE_RULE, so the finance test was adjusted. (c) Units are optional on evidence (formatted only when declared). (d) Live check (coordinator, user's go): runs/debug_review.yaml on dev/Haiku, run 20261207T040428-fa0931, 37 nodes ok. Both reviews cite evidence ids: AAPL cites cash_generation.share_count_cagr (-3.88%/yr, buybacks) and balance_sheet.*. BP.L flags share_count_cagr null as an evidence_gap. (e) The evidence blocks also carry bookkeeping fields (skipped_periods, field_depth {}, field_periods {}, periods, suspect_periods, first/last_period_end), which add prompt noise.
 <!-- SECTION:FINAL_SUMMARY:END -->
