@@ -1,9 +1,10 @@
 ---
 id: TASK-106
 title: M8.13 Remove lensgraph-ui, lensgraph.view and report writing
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:25Z'
+updated_date: '2026-12-07T01:21:59Z'
 labels:
   - core
 milestone: m-8
@@ -73,3 +74,9 @@ Out of scope: any new feature; editing other backlog tasks' text.
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_bb90914a6b2f, worktree task-106
+<!-- SECTION:NOTES:END -->
