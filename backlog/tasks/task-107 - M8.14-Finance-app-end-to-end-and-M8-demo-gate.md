@@ -4,7 +4,7 @@ title: M8.14 Finance app end-to-end and M8 demo gate
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:27Z'
-updated_date: '2026-12-07T03:11:02Z'
+updated_date: '2026-12-07T03:18:01Z'
 labels:
   - finance
 milestone: m-8
@@ -87,14 +87,14 @@ round 2 sent: 1 findings (user-requested: fail fast on missing LLM key, previous
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Worker summary: Playwright e2e added for the finance app (5 tests in packages/alpha-nodes-ui/tests/e2e/app.spec.ts, seeded by make_e2e_store.py via global setup/teardown; each test fails on page or console errors). The M8 demo gate was run on the real store: campaign-ab681f633571 (runs/m8_demo.yaml, seed 8, max_evaluated 40, dev profile) finished budget_evaluated with 8 accepted of 40 evaluated at about $0.05. The pre-milestone campaign-d78ff0933b03 is untouched and opens. Checks: pytest 1960, ruff clean, pyright 0, vitest 164, pnpm e2e 5.
 
-Commits: 8a50606 e2e; c1f7123 legacy 'report' key fix (user-approved, outside Files); e2f09e3 runs/m8_demo.yaml.
+Commits: 8a50606 e2e; c1f7123 legacy 'report' key fix (user-approved, outside Files); e2f09e3 runs/m8_demo.yaml; 683c471 fail fast on a missing LLM provider key + .env loading (round 2, user-requested, outside Files).
 
-Rounds: 1. Verdict: NO FINDINGS (OUTSIDE on app.spec.ts is a path-prefix artifact; campaign.py and its test were approved).
+Rounds: 2. Round 1 NO FINDINGS (OUTSIDE on app.spec.ts is a path-prefix artifact; campaign.py and its test were approved). Round 2 (user-requested scope): ProfileRegistry.require_credentials in lensgraph/llm.py; lensgraph and alpha-nodes run/campaign exit 2 naming the profile and variable before any store work, for the profiles the plan actually uses (--profile, nodes.<n>.profile, class default; reviewer included); both CLIs load ./.env without overriding. Checks: pytest 1967, ruff clean, pyright 0. Verdict: NO FINDINGS.
 
 Open points:
 - Legacy fix: web/views/campaign.py drops the stored 'report' key before CampaignConfig.model_validate (campaigns recorded before TASK-106 gave 500 and broke the home list). CampaignConfig stays strict.
 - The chart selector is the MUI class svg.MuiChartsSvgLayer-root; a MUI X Charts upgrade could break it.
-- The worktree's .env is not auto-loaded: the first live run had no ANTHROPIC_API_KEY, so every AI lens failed silently with 0 accepted. The worker reran with `uv run --env-file .env`. A clearer CLI error or .env loading is worth a follow-up.
+- Fixed in round 2 (missing key fail-fast, .env loading). python-dotenv is now declared explicitly in packages/lensgraph/pyproject.toml (already a transitive dep of pydantic-settings; uv.lock +2 lines). CLI tests run from an empty cwd (autouse fixture) so a worktree .env can't leak a real key. A fully memo-cached rerun without a key now fails fast too. The campaign CLI test shares one profile between the lens and the reviewer, so the reviewer path isn't tested separately.
 - The Financials tab of a stage[0] reject says "rejected at stage[0], capital_returns" (the node that would have fetched financials). The reviewer found frontend.md accurate as-is.
-- Reviewer evidence_gap for "avoid heavy dilution" fires on almost every dossier (structural: no citable dilution evidence unless the flag fires). Raised with the user separately; not part of this task.
+- Reviewer evidence_gap for "avoid heavy dilution" fires on almost every dossier (structural: no citable dilution evidence unless the flag fires). Filed as TASK-119.
 <!-- SECTION:FINAL_SUMMARY:END -->
