@@ -4,7 +4,7 @@ title: 'M8.11 Company page: header, verdict strip and tabs'
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:23Z'
-updated_date: '2026-12-07T00:26:18Z'
+updated_date: '2026-12-07T00:27:12Z'
 labels:
   - finance
 milestone: m-8
@@ -118,9 +118,9 @@ TASK-104 review summary
 
 Worker summary: company page (CompanyPage, Header, VerdictStrip, six tabs: Overview, Financials, Price, Verdicts, Review, Data) with status text for every non-ok section, anchored cites that switch tab and highlight the value, and Back/Previous/Next following the campaign table's sorted, filtered order ("k of n"). LLM text rendered as text only. Three fixtures from the real builder: company-accepted (BP.L), company-price-reject (ASML.AS), company-metric-reject (VOD.L). Bundle rebuilt. frontend.md has an "As built (TASK-104)" note.
 
-Commits: b5f00e1 (feature), e1c240b (round 1), 407ee9f (round 2), 92df9c0 (round 3), cf40d26 (round 4), f833002 (round 5), 9b200ce (round 6), dcb05a8 + 572c035 (round 7 + user annotations). Checks: pytest 1981 passed, ruff and pyright clean, vitest 138 passed, typecheck and eslint clean.
+Commits: b5f00e1 (feature), e1c240b (round 1), 407ee9f (round 2), 92df9c0 (round 3), cf40d26 (round 4), f833002 (round 5), 9b200ce (round 6), dcb05a8 + 572c035 (round 7 + user annotations), 10d795c (round 8). Checks: pytest 1981 passed, ruff and pyright clean, vitest 138 passed, typecheck and eslint clean.
 
-Rounds: 7.
+Rounds: 8.
 - Round 1 (4): duplicated/drifted cards -> shared src/pages/shared/cards.tsx; highlight never cleared; missing tests; detached "show in" buttons. Fixed.
 - Round 2 (1): duplicated doc comment. Fixed.
 - Round 3 (user): real metric-gate reject fixture (VOD.L) replaces the hand-edited case. The real shape differed (price_behaviour not run at stage[0]); test fixed to match, UI unchanged.
@@ -128,6 +128,7 @@ Rounds: 7.
 - Round 5 (2): listing_country wrongly dropped (kept now; profile country labelled "Company country"); glossary label mapping moved to field_names() in web/views/glossary.py. Fixed.
 - Round 6 (1): trailing blank line. Fixed.
 - Round 7 (user): full header on Overview only, compact header (name, ticker, exchange, currencies) on other tabs; key metrics no stage uses are hidden; business summary clamped with Show more/less (over 240 chars); verdict strip reorganised into headline (outcome chip + sentence, rule named once), one row per lens, and two facts (overall stance, review flags); scripted reviewer in tests/m7_replay.py returns a realistic cited summary/fit/gap. Review: NO FINDINGS. Browser re-checked (BP.L overview and review, ASML.AS financials), no console errors.
+- Round 8 (user): lens-row divider spans the full row; stray blank line in frontend.md removed. Browser-checked.
 
 Verdict: approve. Browser-checked BP.L (overview, financials, price, verdicts) and ASML.AS (overview, financials); no console errors.
 
@@ -140,7 +141,7 @@ Open points / rulings:
 4. Highlight clears after 4 s (HIGHLIGHT_MS) or on leaving the tab.
 5. Fact labels: glossary entry name when the entry covers exactly one field, else the field humanised with P/E, MA, FX abbreviations.
 6. Layout: resolved in round 7 (compact header off Overview).
-9. Lens rows in the verdict strip show lens ids (price_behaviour), since the view carries no display names; the row divider only spans the lens-name column (cosmetic).
+9. Lens rows in the verdict strip show lens ids (price_behaviour), since the view carries no display names.
 10. Summary toggle uses a 240-char threshold, so a long summary that fits in 3 lines on a wide screen shows a no-op "Show more" (harmless).
 11. Follow-up TASK-118 covers the thin P/E and earnings-yield series.
 7. BP.L's P/E is null for all 4 fiscal years and earnings yield has 1 of 4 points; the page now says so instead of drawing empty charts. Whether the valuation data itself should have more points is outside this task.
