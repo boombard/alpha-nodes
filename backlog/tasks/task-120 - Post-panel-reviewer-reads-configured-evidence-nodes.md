@@ -1,9 +1,10 @@
 ---
 id: TASK-120
 title: Post-panel reviewer reads configured evidence nodes
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-07T03:46:40Z'
+updated_date: '2026-12-07T03:53:25Z'
 labels:
   - lensgraph
   - finance
@@ -70,3 +71,9 @@ Out of scope: changing any lens rubric or `quality_value`; showing stances; new 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_fb566ecc19e7, worktree task-120
+<!-- SECTION:NOTES:END -->
