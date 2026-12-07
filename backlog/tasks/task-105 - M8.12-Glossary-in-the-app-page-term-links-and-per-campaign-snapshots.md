@@ -1,9 +1,10 @@
 ---
 id: TASK-105
 title: 'M8.12 Glossary in the app: page, term links and per-campaign snapshots'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:24Z'
+updated_date: '2026-12-07T00:30:12Z'
 labels:
   - finance
 milestone: m-8
@@ -84,3 +85,9 @@ Out of scope: editing glossary entries in the app; term links inside free claim 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_9259d9ece3fa, worktree task-105
+<!-- SECTION:NOTES:END -->
