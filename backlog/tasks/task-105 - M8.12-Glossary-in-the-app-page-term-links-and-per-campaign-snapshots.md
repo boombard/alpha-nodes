@@ -4,7 +4,7 @@ title: 'M8.12 Glossary in the app: page, term links and per-campaign snapshots'
 status: In Progress
 assignee: []
 created_date: '2026-12-05T14:30:24Z'
-updated_date: '2026-12-07T00:30:12Z'
+updated_date: '2026-12-07T00:37:20Z'
 labels:
   - finance
 milestone: m-8
@@ -90,4 +90,6 @@ Out of scope: editing glossary entries in the app; term links inside free claim 
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_9259d9ece3fa, worktree task-105
+
+round 1 sent: 4 findings (head 1850050)
 <!-- SECTION:NOTES:END -->
