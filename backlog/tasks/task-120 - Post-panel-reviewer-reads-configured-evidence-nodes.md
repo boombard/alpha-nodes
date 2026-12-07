@@ -1,10 +1,10 @@
 ---
 id: TASK-120
 title: Post-panel reviewer reads configured evidence nodes
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07T03:46:40Z'
-updated_date: '2026-12-07T03:53:25Z'
+updated_date: '2026-12-07T04:01:16Z'
 labels:
   - lensgraph
   - finance
@@ -77,3 +77,12 @@ Out of scope: changing any lens rubric or `quality_value`; showing stances; new 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_fb566ecc19e7, worktree task-120
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker: the post-panel reviewer now reads configured evidence nodes (Panel.reviewer_evidence / ReviewRule.evidence). They are wired as optional inputs of the review node. Each block is rendered with its ids and can be cited; unknown cites are retried. Absent or failed evidence is marked unavailable and cannot be cited. Evidence values are part of the memo key. A shared glossary.bind_dictionary helper, also used by AINode, binds the evidence glossary terms. The run configs (m8_demo, debug_review) give the reviewer cash_generation and balance_sheet. FinanceReviewer has glossary=FINANCE_GLOSSARY_DIR. core.md and finance.md are updated. Commits 874856b, a5a7f6a. pytest 1981 passed; ruff and pyright clean.
+Review: 1 round, no findings. packages/alpha_nodes/src/alpha_nodes/review.py is outside Files but needed (FinanceReviewer glossary); the coordinator accepted it.
+Verdict: approve.
+Open points: (a) Ruling: balance_sheet added as evidence beyond the task's cash_generation (for the resilience priority). (b) With a glossary set, the dictionary now follows REVIEW_CITE_RULE, so the finance test was adjusted. (c) Units are optional on evidence (formatted only when declared). (d) No live LLM check was run; it needs the user's go.
+<!-- SECTION:FINAL_SUMMARY:END -->
