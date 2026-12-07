@@ -1,10 +1,10 @@
 ---
 id: TASK-107
 title: M8.14 Finance app end-to-end and M8 demo gate
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-05T14:30:27Z'
-updated_date: '2026-12-07T03:18:01Z'
+updated_date: '2026-12-07T03:24:43Z'
 labels:
   - finance
 milestone: m-8
@@ -60,16 +60,16 @@ Out of scope: fixing issues the demo finds beyond small ones (file follow-up tas
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A Playwright e2e against a served replayed campaign store covers home, campaign, an accepted company, a price-gate reject, a cite jump and a glossary link
-- [ ] #2 The demo gate runs on the real store with campaigns confirmed with the user, without overwriting the pre-milestone campaign
+- [x] #1 A Playwright e2e against a served replayed campaign store covers home, campaign, an accepted company, a price-gate reject, a cite jump and a glossary link
+- [x] #2 The demo gate runs on the real store with campaigns confirmed with the user, without overwriting the pre-milestone campaign
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -97,4 +97,6 @@ Open points:
 - Fixed in round 2 (missing key fail-fast, .env loading). python-dotenv is now declared explicitly in packages/lensgraph/pyproject.toml (already a transitive dep of pydantic-settings; uv.lock +2 lines). CLI tests run from an empty cwd (autouse fixture) so a worktree .env can't leak a real key. A fully memo-cached rerun without a key now fails fast too. The campaign CLI test shares one profile between the lens and the reviewer, so the reviewer path isn't tested separately.
 - The Financials tab of a stage[0] reject says "rejected at stage[0], capital_returns" (the node that would have fetched financials). The reviewer found frontend.md accurate as-is.
 - Reviewer evidence_gap for "avoid heavy dilution" fires on almost every dossier (structural: no citable dilution evidence unless the flag fires). Filed as TASK-119.
+
+Landed 4a04d7e..4a04d7e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
