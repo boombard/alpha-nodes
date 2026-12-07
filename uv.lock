@@ -19,6 +19,7 @@ name = "alpha-nodes"
 version = "0.1.0"
 source = { editable = "packages/alpha_nodes" }
 dependencies = [
+    { name = "click" },
     { name = "curl-cffi" },
     { name = "exchange-calendars" },
     { name = "fastapi" },
@@ -31,6 +32,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "click" },
     { name = "curl-cffi", specifier = "==0.17.0" },
     { name = "exchange-calendars", specifier = ">=4.11" },
     { name = "fastapi", specifier = ">=0.165.2" },

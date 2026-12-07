@@ -11,7 +11,11 @@ dependencies = [
     "pyyaml",
     "fastapi>=0.165.2",
     "uvicorn>=0.55.0",
+    "click",
 ]
+
+[project.scripts]
+alpha-nodes = "alpha_nodes.cli:main"
 
 [tool.uv.sources]
 lensgraph = { workspace = true }

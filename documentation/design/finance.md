@@ -1150,7 +1150,8 @@ share-dealing broker list, a brief, `finance_reviewer` rejecting on `brief_confl
 for every dataset); `alpha_nodes.campaigns.build_campaign_registry` registers `listing_screen` next
 to the generic policies. The yaml above is the shape of the full demo gate; the shipped file holds pilot values (10 accepted,
 $0.10 LLM cost cap, 60 evaluated, batches of 5), with the full-run values in its header comment. Run it with
-`uv run lensgraph campaign runs/m7_universe.yaml --store .lensgraph`.
+`uv run alpha-nodes campaign runs/m7_universe.yaml --store .lensgraph` and watch it live in
+`uv run alpha-nodes serve --store .lensgraph` (`lensgraph campaign` runs it too, without live progress).
 
 The shipped quotas are `mode: proportional` (user ruling after pilot 4): equal quotas asked Real Estate (30
 members), Utilities (14) and Energy (19) for as many accepted as Industrials (118), and they fell short. For

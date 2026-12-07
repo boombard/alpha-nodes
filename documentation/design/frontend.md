@@ -192,12 +192,25 @@ parity with today's run view (summary, plan graph, candidate pages, cite drill-d
 
 ### How campaigns get run with events
 
-`lensgraph campaign` writes no events (no observer). The finance entry point is an `alpha-nodes`
-CLI (click, as lensgraph's) with `serve`, `campaign` and `run` commands (F17); `campaign` and
-`run` call `acampaign` / `arun` with the events observer, then do what the lensgraph commands do. `runs/*.yaml` work
-unchanged with either CLI; only campaigns started through `alpha-nodes` show live progress.
-A campaign started through `lensgraph campaign` still appears (built from the index once it
-finishes, and as "running, no live data" while it runs).
+`lensgraph campaign` writes no events (no observer). The finance entry point is the `alpha-nodes`
+CLI (click, as lensgraph's; F17, F18):
+
+- `alpha-nodes run CONFIG` and `alpha-nodes campaign CONFIG` take the same arguments and options
+  as the lensgraph commands except `--no-report`. Both call the one implementation, extracted
+  into public `lensgraph.cli.execute_run` / `execute_campaign` (optional `observer`; the
+  lensgraph commands call them with none, so their output and exit codes are unchanged), with a
+  `FinanceObserver` (the `EventSink` that also writes a glossary snapshot on `run_started` /
+  `campaign_started`, F12). Output and exit codes (0, 2 config error, 3 aborted) are the
+  lensgraph commands'; no static report is written (F5); the last line is
+  `view: alpha-nodes serve --store <root>`.
+- `alpha-nodes serve [--store DIR] [--host 127.0.0.1] [--port 8765] [--no-open]` runs
+  `uvicorn.run(create_app(root), ...)` and opens the browser at the app URL once the server
+  accepts connections, unless `--no-open`. The store root (`lensgraph.cli.store_root`, shared by
+  both CLIs) is `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`.
+
+`runs/*.yaml` work unchanged with either CLI; only campaigns started through `alpha-nodes` show
+live progress. A campaign started through `lensgraph campaign` still appears (built from the
+index once it finishes, and as "running, no live data" while it runs).
 
 ### Events log (live progress)
 

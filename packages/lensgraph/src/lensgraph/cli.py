@@ -32,6 +32,7 @@ from .config import RunConfig, RunWiring, Settings, load_object
 from .executor.base import RunAborted
 from .glossary import Glossary, GlossaryError
 from .graph import GraphError, ParamsError
+from .observe import Observer
 from .plan import RunResult
 from .registry import NodeRegistry
 from .run import arun
@@ -101,14 +102,39 @@ def run_command(
     paths: tuple[Path, ...],
 ) -> None:
     """Run the YAML run config CONFIG and write its report."""
+    sys.exit(execute_run(
+        config, store=store, invalidate=invalidate, no_cache=no_cache, profile=profile, offline=offline,
+        dump_prompts=dump_prompts, paths=paths, write_report=not no_report,
+    ))
+
+
+def execute_run(
+    config: Path,
+    *,
+    store: Path | None,
+    invalidate: Sequence[str] = (),
+    no_cache: bool = False,
+    profile: str | None = None,
+    offline: bool = False,
+    dump_prompts: Path | None = None,
+    paths: Sequence[Path] = (),
+    write_report: bool = True,
+    observer: Observer | None = None,
+) -> int:
+    """The body of `run`: load, run, print the summary; returns the exit code (0 ok, 3 aborted).
+
+    Raises `CliError` (exit 2) on a config or graph error. `observer` is passed to `arun`; the
+    `lensgraph` command passes none, `alpha-nodes run` passes its events observer. See
+    documentation/design/frontend.md, How campaigns get run with events.
+    """
     cfg = _load_config(config, invalidate, no_cache, profile, offline)
     registry, services = _load_wiring(cfg, paths)
     if dump_prompts is not None:
         services = {**(services or {}), PROMPT_DUMP_SERVICE: dump_prompts}
-    root = _store_root(store)
+    root = store_root(store)
     code = EXIT_OK
     try:
-        result = asyncio.run(arun(cfg, registry, store_root=root, services=services))
+        result = asyncio.run(arun(cfg, registry, store_root=root, services=services, observer=observer))
     except RunAborted as exc:
         click.echo(f"Error: {exc}", err=True)
         result, code = exc.result, EXIT_ABORTED
@@ -119,10 +145,10 @@ def run_command(
     click.echo(f"store: {root}")
     for line in _node_status_lines(result):
         click.echo(line)
-    if cfg.report.enabled and not no_report:
+    if cfg.report.enabled and write_report:
         out_dir = cfg.report.out_dir or root / "reports" / run_id
         click.echo(f"report: {_write_report(root, run_id, out_dir, cfg.report.max_rows)}")
-    sys.exit(code)
+    return code
 
 
 def _node_status_lines(result: RunResult) -> list[str]:
@@ -151,7 +177,7 @@ def _node_status_lines(result: RunResult) -> list[str]:
 @click.option("--out", type=click.Path(path_type=Path), help="Report directory (default: <store>/reports/<run_id>).")
 def report_command(run_id: str, store: Path | None, out: Path | None) -> None:
     """Rebuild the report of RUN_ID from the index and blobs alone."""
-    root = _store_root(store)
+    root = store_root(store)
     if not (root / "index.duckdb").exists():
         raise CliError(f"no run index in {root}")
     click.echo(f"report: {_write_report(root, run_id, out or root / 'reports' / run_id, None)}")
@@ -175,30 +201,51 @@ def campaign_command(
 
     A shortfall is a result, not an error (exit 0); an aborted run exits 3 (core.md, Campaigns).
     """
+    sys.exit(execute_campaign(
+        config, store=store, profile=profile, offline=offline, paths=paths, write_report=not no_report,
+    ))
+
+
+def execute_campaign(
+    config: Path,
+    *,
+    store: Path | None,
+    profile: str | None = None,
+    offline: bool = False,
+    paths: Sequence[Path] = (),
+    write_report: bool = True,
+    observer: Observer | None = None,
+) -> int:
+    """The body of `campaign`: run, print progress, the text report and campaign.json; returns the exit code.
+
+    0 on a finished campaign (a shortfall included), 3 on an aborted run; `CliError` (exit 2) on a
+    config or graph error. `observer` is passed to `acampaign`, as for `execute_run`.
+    """
     cfg = _read_yaml_config(CampaignConfig.from_yaml, config)
     cfg = cfg.model_copy(update=_wiring_overrides(cfg, profile, offline))
     registry, services = _load_wiring(cfg, paths)
     campaigns = _load_campaign_registry(cfg)
-    root = _store_root(store)
+    root = store_root(store)
     try:
         result = asyncio.run(acampaign(
             cfg, registry, campaigns, store_root=root, services=services,
-            on_batch=lambda p: click.echo(progress_line(p)),
+            on_batch=lambda p: click.echo(progress_line(p)), observer=observer,
         ))
     except RunAborted as exc:
         click.echo(f"Error: {exc}", err=True)
         for line in _node_status_lines(exc.result):
             click.echo(line)
-        sys.exit(EXIT_ABORTED)
+        return EXIT_ABORTED
     except GraphError as exc:
         raise CliError(str(exc)) from exc
     click.echo(f"store: {root}")
     click.echo(render_campaign_text(result))
     click.echo(f"campaign.json: {write_campaign_json(result, root / 'campaigns' / result.campaign_id)}")
-    if cfg.report.enabled and not no_report:
+    if cfg.report.enabled and write_report:
         for run_id in _reported_run_ids(result, last_stage=len(cfg.campaign.stages) - 1):
             out_dir = cfg.report.out_dir / run_id if cfg.report.out_dir else root / "reports" / run_id
             click.echo(f"report: {_write_report(root, run_id, out_dir, cfg.report.max_rows)}")
+    return EXIT_OK
 
 
 def _load_campaign_registry(config: CampaignConfig) -> CampaignRegistry:
@@ -225,7 +272,7 @@ def _reported_run_ids(result: CampaignResult, last_stage: int) -> list[str]:
 @_STORE
 def campaign_report_command(campaign_id: str, store: Path | None) -> None:
     """Re-render the text report of CAMPAIGN_ID from its stored result blob."""
-    root = _store_root(store)
+    root = store_root(store)
     if not (root / "index.duckdb").exists():
         raise CliError(f"no run index in {root}")
     index = DuckDBRunIndex(root / "index.duckdb")
@@ -273,7 +320,7 @@ def sources_status_command(store: Path | None, dataset: str | None, suspect: boo
     just the latest, and the rows are also counted per `normaliser_version`. With `--config`
     the providers' current versions are loaded from its catalog and stale counts are flagged.
     """
-    root = _store_root(store)
+    root = store_root(store)
     path = root / "sources.duckdb"
     if not path.exists():
         raise CliError(f"no source store in {root}")
@@ -422,7 +469,7 @@ def sources_renormalise_command(dataset: str, provider: str, store: Path | None,
     Stamps the provider's current normaliser version on the rewritten rows; see core.md, Source
     store. Needs `--config` (a run YAML with a `sources:` section) to build the providers.
     """
-    root = _store_root(store)
+    root = store_root(store)
     if not (root / "sources.duckdb").exists():
         raise CliError(f"no source store in {root}")
     if config is None:
@@ -467,7 +514,7 @@ def sources_expire_command(
         names += [line.strip() for line in entities_file.read_text().splitlines() if line.strip()]
     if not names:
         raise CliError("sources expire needs at least one ENTITY (arguments or --entities-file)")
-    root = _store_root(store)
+    root = store_root(store)
     if not (root / "sources.duckdb").exists():
         raise CliError(f"no source store in {root}")
     if config is None:
@@ -491,8 +538,8 @@ def _plain(value: Any) -> str:
     return text.removesuffix(" 00:00:00")
 
 
-def _store_root(arg: Path | None) -> Path:
-    """`--store`, else `LENSGRAPH_STORE_ROOT`, else the `Settings` default."""
+def store_root(arg: Path | None) -> Path:
+    """`--store`, else `LENSGRAPH_STORE_ROOT`, else the `Settings` default; shared with `alpha-nodes`."""
     return arg if arg is not None else Settings().store_root
 
 
