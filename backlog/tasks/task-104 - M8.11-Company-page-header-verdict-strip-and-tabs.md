@@ -4,7 +4,7 @@ title: 'M8.11 Company page: header, verdict strip and tabs'
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:23Z'
-updated_date: '2026-12-07T00:09:06Z'
+updated_date: '2026-12-07T00:11:47Z'
 labels:
   - finance
 milestone: m-8
@@ -101,6 +101,8 @@ round 3 sent (user feedback): real metric-gate reject fixture (head 407ee9f); co
 round 4 sent (user feedback after browser check): empty P/E and EY charts, duplicate header attrs, raw fact labels, double caption (head 92df9c0)
 
 round 5 sent: 2 findings (head cf40d26; listing_country dropped, glossary label helper)
+
+round 6 sent: 1 nit (head f833002; trailing blank line)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
