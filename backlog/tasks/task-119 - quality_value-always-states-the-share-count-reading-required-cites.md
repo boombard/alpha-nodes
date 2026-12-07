@@ -1,9 +1,10 @@
 ---
 id: TASK-119
 title: quality_value always states the share-count reading (required cites)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-07T03:13:51Z'
+updated_date: '2026-12-07T03:25:32Z'
 labels:
   - finance
   - lensgraph
@@ -60,3 +61,9 @@ Out of scope: showing evidence values to the reviewer; other brief priorities; c
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_f13321f7b495, worktree task-119
+<!-- SECTION:NOTES:END -->
