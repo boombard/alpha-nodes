@@ -4,7 +4,7 @@ title: M8.14 Finance app end-to-end and M8 demo gate
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:27Z'
-updated_date: '2026-12-07T03:09:27Z'
+updated_date: '2026-12-07T03:11:02Z'
 labels:
   - finance
 milestone: m-8
@@ -78,6 +78,8 @@ Out of scope: fixing issues the demo finds beyond small ones (file follow-up tas
 M7 signed off 2026-12-06 on pilot 7, campaign-d78ff0933b03: use it as the pre-milestone campaign. runs/m7_universe.yaml now equals its config, so do not rerun that file before the demo (same id, records discarded); the live campaign needs runs/m8_demo.yaml with another seed. See the m-8 milestone notes.
 
 Worker: dispatch ctx_3dbffd471521, worktree task-107
+
+round 2 sent: 1 findings (user-requested: fail fast on missing LLM key, previous head e2f09e3)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
