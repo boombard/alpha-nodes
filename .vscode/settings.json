@@ -21,10 +21,10 @@
     }
   },
 
-  // TypeScript UI (packages/lensgraph-ui): use the workspace TS (v7), vitest for tests
-  "typescript.tsdk": "packages/lensgraph-ui/node_modules/typescript/lib",
+  // TypeScript UI (packages/alpha-nodes-ui): use the workspace TS (v7), vitest for tests
+  "typescript.tsdk": "packages/alpha-nodes-ui/node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
-  "vitest.rootConfig": "packages/lensgraph-ui/vite.config.ts",
+  "vitest.rootConfig": "packages/alpha-nodes-ui/vite.config.ts",
   "[typescript][typescriptreact]": {
     "editor.tabSize": 2
   },
@@ -40,6 +40,6 @@
     "**/node_modules": true,
     "uv.lock": true,
     "**/pnpm-lock.yaml": true,
-    "packages/lensgraph-ui/dist": true
+    "packages/alpha-nodes-ui/dist": true
   }
 }

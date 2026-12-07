@@ -77,38 +77,24 @@ def test_campaign_cli_toy_end_to_end(tmp_path: Path, write_config) -> None:
     assert len(parsed.accepted) >= 4
 
 
-def test_campaign_cli_writes_reports_for_last_stage_and_review_runs_only(tmp_path: Path, write_config) -> None:
+def test_campaign_cli_writes_no_run_reports(tmp_path: Path, write_config) -> None:
     store = tmp_path / "store"
     result = _campaign(write_config(), store)
     assert result.exit_code == 0, result.output
-    parsed = CampaignResult.model_validate_json(
-        next((store / "campaigns").iterdir()).joinpath("campaign.json").read_text())
-    wanted = {d.run_id for d in parsed.decisions if d.stage in ("stage[1]", "review")}
-    gate_only = set(parsed.run_ids) - wanted
-    assert gate_only  # stage[0] runs exist and must not get a report
-    written = {p.parent.name for p in (store / "reports").glob("*/index.html")}
-    assert written == wanted
-    for run_id in wanted:
-        assert f"report: {store / 'reports' / run_id / 'index.html'}" in result.stdout
-
-
-def test_campaign_cli_no_report_skips_run_views(tmp_path: Path, write_config) -> None:
-    result = _campaign(write_config(), tmp_path / "store", "--no-report")
-    assert result.exit_code == 0, result.output
-    assert not (tmp_path / "store" / "reports").exists()
+    assert not (store / "reports").exists()
     assert "report:" not in result.stdout
 
 
 def test_campaign_cli_shortfall_exits_zero(tmp_path: Path, write_config) -> None:
     raw = _raw(quotas={"total_min": 9})  # equal split: archaeon has only two members
-    result = _campaign(write_config(raw), tmp_path / "store", "--no-report")
+    result = _campaign(write_config(raw), tmp_path / "store")
     assert result.exit_code == 0, result.output
     assert "Shortfall" in result.stdout and "archaeon" in result.stdout
 
 
 def test_campaign_report_command_rerenders(tmp_path: Path, write_config) -> None:
     store = tmp_path / "store"
-    first = _campaign(write_config(), store, "--no-report")
+    first = _campaign(write_config(), store)
     campaign_id = next((store / "campaigns").iterdir()).name
     again = _invoke("campaign-report", campaign_id, "--store", str(store))
     assert again.exit_code == 0, again.output

@@ -25,7 +25,7 @@ the first line of `contracts.ts`).
 - `src/generic/`: finance-free pieces (theme, format, `CitedValue`, `Cites`, `Facts`, `DataTable`,
   `LineChartView`, the plan graph in `graph/`, `FlowCanvas`, `CandidateGraph`, `listState`/`listOrder`,
   `SourceChip`, the data client in `data/`, the live hook in `live/`, generated `types/contracts.ts`).
-  Carried over from `packages/lensgraph-ui` (which stays until its removal task). It may never import
+  Carried over from the former `packages/lensgraph-ui` (since removed). It may never import
   `src/pages`, `App`, `router` or `main` (`eslint.config.js`; `tests/unit/boundaries.test.ts` runs it).
 - `src/pages/`: the finance app's pages. Home (`Home`), the campaign page
   (`campaign/`) and the run pages (`RunSummary`, `RunPlanGraph`, `RunCandidate`); company and glossary come in later tasks.

@@ -2,7 +2,7 @@
 
 See documentation/design/core.md, Campaigns (output and CLI) and Reporting. Pure functions over
 `BatchProgress` and `CampaignResult`; the CLI prints them and `lensgraph campaign-report`
-re-renders a stored result with the same code. Each batch's run-view reports are separate.
+re-renders a stored result with the same code.
 """
 
 import re

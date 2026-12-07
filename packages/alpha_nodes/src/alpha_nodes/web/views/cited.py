@@ -1,6 +1,6 @@
 """Cited values as JSON-safe views: `json_safe`, `frame_table` and `cited_view`.
 
-Moved from `lensgraph.view.build` (which stays until the old view is removed; see
+Moved from the former `lensgraph.view.build` (removed; see
 documentation/design/frontend.md, Removal from lensgraph) with one addition: `cited_view` fills
 `CitedView.terms` from the glossary's field-to-term map (Views, `RunView`). Generic: no finance
 imports.

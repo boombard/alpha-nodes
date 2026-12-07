@@ -1,7 +1,6 @@
 """The generic run view builder and the runs-list row; see documentation/design/frontend.md, Views.
 
-`build_run_view` is `lensgraph.view.build.build_run_view` moved over (lensgraph's copy stays until
-the removal task) with three changes: it reads through a `RunReader` (the index or an events
+`build_run_view` is the former `lensgraph.view.build.build_run_view` (removed) moved over with three changes: it reads through a `RunReader` (the index or an events
 log, F20) instead of a `RunIndex`, it fills `CitedView.terms` from the glossary's field-to-term
 map, and it sets `RunView.source`. It never opens a database; the caller supplies the reader,
 the blob store and the `SourceNote`. Generic: no finance imports.

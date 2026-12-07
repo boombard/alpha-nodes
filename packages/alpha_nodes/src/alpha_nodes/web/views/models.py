@@ -1,7 +1,7 @@
 """Generic view models for the web app: the run view contract, list items and `CampaignView`.
 
-See documentation/design/frontend.md, Views (contracts). The run view models are a copy of
-`lensgraph.view.models` (which stays until the old view is removed) with two changes:
+See documentation/design/frontend.md, Views (contracts). The run view models began as a copy of
+the former `lensgraph.view.models` (removed) with two changes:
 `CitedView.terms` and `RunView.source`. Python owns these models; the app's TypeScript types are
 generated from them (`alpha_nodes.web.schema`). All values are JSON-safe; values the UI shows come
 as `raw` plus a formatted `display`. Generic: no finance imports.

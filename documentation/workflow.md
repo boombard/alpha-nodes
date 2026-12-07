@@ -7,7 +7,7 @@ worktrees. The backlog lives in the repo (Backlog.md). There is no Linear.
 
 A new Orca worktree starts with none of the gitignored files. `orca.yaml` runs
 `scripts/orca-setup.sh` when the worktree is created. The script runs `uv sync --frozen`
-to build a per-worktree `.venv`, runs `pnpm install` for `packages/lensgraph-ui`, and
+to build a per-worktree `.venv`, runs `pnpm install` for `packages/alpha-nodes-ui`, and
 symlinks `.env` to the main checkout's copy. Together these give VS Code the interpreter
 and workspace TypeScript its settings point at. Agents launched with the worktree wait for
 setup to finish (`setupAgentStartupPolicy: wait-for-setup`). Orca reads `orca.yaml` from

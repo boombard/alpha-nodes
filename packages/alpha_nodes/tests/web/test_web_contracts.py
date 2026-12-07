@@ -1,6 +1,5 @@
 """M8.2 contracts: view/event/finance models, schema and hash, routes, toy stores."""
 
-import copy
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -56,7 +55,6 @@ from lensgraph.plan import NodeKey, NodeResult
 from lensgraph.plangraph import PlanGraph
 from lensgraph.records import LLMCall, RunInfo
 from lensgraph.store.duckdb_index import DuckDBRunIndex
-from lensgraph.view import run_view_schema
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 if TYPE_CHECKING:
@@ -113,22 +111,6 @@ MINIMAL: dict[type[BaseModel], Callable[[], BaseModel]] = {
     ChangeNotice: lambda: ChangeNotice(log="run", id="r1", seq=3),
     GlossaryExport: lambda: GlossaryExport(schema_version=1, content_hash="h", entries=[]),
 }
-
-
-def test_run_view_copy_matches_lensgraph() -> None:
-    mine = copy.deepcopy(RunView.model_json_schema(mode="serialization"))
-    mine["$defs"].pop("SourceNote")
-    mine.pop("description")  # docstrings differ
-    mine["$defs"]["CitedView"].pop("description")
-    mine["properties"].pop("source")
-    mine["required"].remove("source")
-    cited = mine["$defs"]["CitedView"]
-    cited["properties"].pop("terms")
-    cited["required"].remove("terms")
-    theirs = run_view_schema()
-    theirs.pop("description")
-    theirs["$defs"]["CitedView"].pop("description")
-    assert mine == theirs
 
 
 def test_cited_view_terms_default_empty() -> None:

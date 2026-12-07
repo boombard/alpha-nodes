@@ -15,7 +15,7 @@ def test_run_config_from_yaml_roundtrip():
     assert cfg.panel is not None and cfg.panel.lenses == ["growth_lens", "safety_lens"]
     assert [c.id for c in cfg.candidates] == ["S1", "S2", "S3"]
     assert cfg.nodes["safety_lens"]["profile"] == "test"
-    assert cfg.brief is not None and cfg.report.enabled
+    assert cfg.brief is not None
     assert RunConfig.model_validate(cfg.model_dump(mode="json")) == cfg
 
 
@@ -37,10 +37,10 @@ def test_unknown_key_rejected_top_level(tmp_path, extra, key):
         RunConfig.from_yaml(path)
 
 
-def test_unknown_report_key_rejected(tmp_path):
+def test_report_key_rejected(tmp_path):
     path = tmp_path / "run.yaml"
-    path.write_text(TOY_YAML.read_text() + "report:\n  max_rowz: 3\n")
-    with pytest.raises(ValidationError, match="max_rowz"):
+    path.write_text(TOY_YAML.read_text() + "report:\n  max_rows: 3\n")
+    with pytest.raises(ValidationError, match="report"):
         RunConfig.from_yaml(path)
 
 

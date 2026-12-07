@@ -2,7 +2,7 @@
 # Needs ALPHA_NODES_SEC_USER_AGENT (SEC requires a contact User-Agent, e.g. "Name name@example.com")
 # and ANTHROPIC_API_KEY (the AI lenses run on the default `dev` profile).
 #   uv run lensgraph run runs/m6_fundamentals.yaml            # live; prints the run id
-#   (the run prints the report path; `uv run lensgraph report <run id>` rebuilds it)
+#   (view it with `uv run alpha-nodes serve`)
 # UK/European names have yfinance fundamentals only (~4 annual periods); US names come from EDGAR
 # (8+). Expect lower quality_value coverage and dossier confidence for the former.
 # Persona copy: same config with the quality_value variant switched, then rerun offline

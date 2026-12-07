@@ -3,7 +3,7 @@
 # Needs ANTHROPIC_API_KEY (and ALPHA_NODES_SEC_USER_AGENT for EDGAR). Sources are fetched live, which
 # is free; do not use --offline: the price window moves with today's date, so a store filled a few
 # days ago no longer covers it and the run fails. --invalidate forces fresh calls past the cache:
-#   uv run lensgraph run runs/debug_ai.yaml --no-report \
+#   uv run lensgraph run runs/debug_ai.yaml \
 #     --invalidate price_vs_fundamentals --invalidate quality_value
 # Add `--dump-prompts .lensgraph/prompts` to keep each call's exact prompt, output schema and answer
 # (one file set per lens and ticker), e.g. to send the same prompt to other models.

@@ -1,7 +1,7 @@
 # Finance frontend (milestone 8)
 
-Status: designed 2026-12-05 (brainstorm with the user); planned the same day (TASK-93: F19-F23
-and the M8 tasks). Partly built (see the "As built" notes). Supersedes core.md
+Status: built (M8; designed 2026-12-05 with the user, planned the same day in TASK-93: F19-F23
+and the M8 tasks). `lensgraph-ui`, `lensgraph.view` and report writing were removed in TASK-106. Supersedes core.md
 "Reporting: run view" and the parked sketches TASK-23 (live run view) and TASK-65 (glossary in
 the browser). Today's M8 (as-of runs and lens backtests) becomes M9.
 
@@ -87,7 +87,7 @@ of building a generic layout/renderer registry. That keeps the code simpler.
   expected state the views report, not an error.
 - Old campaigns and runs (recorded before this milestone, with no events log) must still open,
   built from the index and blobs alone.
-- MUI (and MUI X community edition only), React, TypeScript, Vite, pnpm: as `lensgraph-ui` today.
+- MUI (and MUI X community edition only), React, TypeScript, Vite, pnpm: as the former `lensgraph-ui` used.
 
 ## Approaches considered
 

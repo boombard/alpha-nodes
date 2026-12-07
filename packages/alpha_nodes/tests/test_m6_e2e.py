@@ -14,6 +14,7 @@ import duckdb
 import pydantic_ai.models
 import pytest
 from alpha_nodes.registry import build_registry
+from alpha_nodes.web.views import RunView, SourceNote, build_run_view
 from lensgraph import RunConfig, arun
 from lensgraph.graph import build_plan
 from lensgraph.llm import LLMProfile, ProfileRegistry
@@ -23,8 +24,6 @@ from lensgraph.sources import FakeClock, build_source_store
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
 from lensgraph.types import CandidateRef
-from lensgraph.view.build import build_run_view
-from lensgraph.view.models import RunView
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -206,13 +205,18 @@ async def test_variant_change_reruns_only_quality_value_and_dossier(
             assert result.output_hash == first.results[key].output_hash, key
 
 
+RUN_SOURCE = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)
+
+
 @pytest.fixture
 async def run_view(run_once: Runner, tmp_path: Path) -> RunView:
     """The `RunView` of a run over AAPL."""
     result = await run_once(["AAPL"])
     index = DuckDBRunIndex(tmp_path / "index.duckdb")
     try:
-        return build_run_view(result.run_id, index, FileBlobStore(tmp_path / "blobs"))
+        return build_run_view(
+            result.run_id, index, FileBlobStore(tmp_path / "blobs"), source=RUN_SOURCE
+        )
     finally:
         index.close()
 

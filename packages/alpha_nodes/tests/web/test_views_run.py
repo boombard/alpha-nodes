@@ -22,7 +22,6 @@ from lensgraph.plangraph import PlanGraph
 from lensgraph.records import LLMCall, RunInfo
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
-from lensgraph.view.build import build_run_view as lensgraph_build_run_view
 from pydantic import BaseModel
 
 TOY_GLOSSARY = Path(__file__).parents[3] / "lensgraph" / "tests" / "toy" / "glossary"
@@ -71,26 +70,6 @@ def index(toy_run_store: "ToyStore") -> Iterator[DuckDBRunIndex]:
 @pytest.fixture
 def blobs(toy_run_store: "ToyStore") -> FileBlobStore:
     return FileBlobStore(toy_run_store.root / "blobs")
-
-
-def _strip(dump: dict[str, Any]) -> dict[str, Any]:
-    """A run view dump without the two fields the moved builder adds."""
-    dump = {k: v for k, v in dump.items() if k != "source"}
-    dump["cited"] = {
-        k: {f: v for f, v in c.items() if f != "terms"} for k, c in dump["cited"].items()
-    }
-    return dump
-
-
-def test_run_view_matches_lensgraph_builder(
-    toy_run_store: "ToyStore", index: DuckDBRunIndex, blobs: FileBlobStore
-) -> None:
-    assert toy_run_store.run_id is not None
-    ours = build_run_view(toy_run_store.run_id, index, blobs, source=SOURCE)
-    theirs = lensgraph_build_run_view(toy_run_store.run_id, index, blobs)
-    assert ours.candidates
-    assert _strip(ours.model_dump(mode="json")) == theirs.model_dump(mode="json")
-    assert ours.source == SOURCE
 
 
 def test_run_view_reads_only_through_reader(

@@ -1,7 +1,7 @@
 /**
  * Run candidate page (`#/runs/<run_id>/candidate/<id>`): dossier headline, per-lens verdicts with
  * claim drill-down into the cited values, and the review; Back/Previous/Next follow the list order.
- * See documentation/design/frontend.md, App (carried over from lensgraph-ui, F9).
+ * See documentation/design/frontend.md, App (carried over from the removed lensgraph-ui, F9).
  */
 import Alert from "@mui/material/Alert";
 import Stack from "@mui/material/Stack";

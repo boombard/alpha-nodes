@@ -124,7 +124,7 @@ provider-agnostic, test models). The spike's `custom/core` is a *reference*, not
 | D7 | Failure taxonomy: global → abort; contract → fail + skip dependents; absent → abstain/lower coverage; AI invalid → retry then fail | Claude, user didn't object |
 | D8 | Two cache layers: point-in-time source store + content-addressed node memoization. Code edits never refetch | user (central), design by Claude |
 | D9 | As-of runs required for deterministic lenses; AI backtesting out of scope | user |
-| D10 | HTML report per run now; frontend later; all node outputs stored and addressable for drill-down | user |
+| D10 | HTML report per run now; frontend later; all node outputs stored and addressable for drill-down (superseded by D26: the report writing is removed) | user |
 | D11 | Own thin core on asyncio; pydantic-ai for AI nodes; executor swappable (after spike) | user, after spike |
 | D12 | No OpenBB. Provider adapters + canonical dataset schemas; provider switchable per dataset | user |
 | D13 | v1 lenses: price behaviour (deterministic: momentum, trend, risk), quality & value (AI, rubric from Buffett's principles; persona prompt as a switchable variant), price vs fundamentals (AI, divergence-framed) | user + Claude |

@@ -139,7 +139,7 @@ def test_m7_shortfall_honest(campaign_env: Campaign, tmp_path: Path) -> None:
     path = tmp_path / "shortfall.yaml"
     path.write_text(yaml.safe_dump(raw))
     store = tmp_path / "cli_store"
-    out = CliRunner().invoke(main, ["campaign", str(path), "--store", str(store), "--no-report"])
+    out = CliRunner().invoke(main, ["campaign", str(path), "--store", str(store)])
     assert out.exit_code == 0, out.output
     assert "stop reason: exhausted" in out.stdout
     (campaign_dir,) = (store / "campaigns").iterdir()

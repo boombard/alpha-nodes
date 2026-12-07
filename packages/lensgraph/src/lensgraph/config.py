@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     """Process-wide settings read from `LENSGRAPH_*` environment variables.
 
     Args:
-        store_root: where blobs, the run index and reports live.
+        store_root: where blobs and the run index live.
         local_model: model string for the `local` LLM profile (`LENSGRAPH_LOCAL_MODEL`).
     """
 
@@ -30,23 +30,8 @@ class Settings(BaseSettings):
     local_model: str | None = None
 
 
-class ReportOptions(BaseModel):
-    """How the end-of-run report is written.
-
-    Args:
-        enabled: write a report at all.
-        out_dir: report directory; defaults to `<store_root>/reports/<run_id>`.
-        max_rows: cap on rows per table in the report.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-    enabled: bool = True
-    out_dir: Path | None = None
-    max_rows: int = 200
-
-
 class RunWiring(BaseModel):
-    """The file-level wiring shared by `RunConfig` and `CampaignConfig`: registry, services, brief, report.
+    """The file-level wiring shared by `RunConfig` and `CampaignConfig`: registry, services, brief, sources.
 
     Args:
         registry: "module:attr" of a `NodeRegistry` or a zero-arg factory returning one.
@@ -59,7 +44,6 @@ class RunWiring(BaseModel):
     registry: str
     services: str | None = None
     brief: AssessmentBrief | None = None
-    report: ReportOptions = ReportOptions()
     sources: SourcesConfig | None = None
 
 

@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from alpha_nodes.providers.yfinance.history import YFHistoryPayload
 from alpha_nodes.registry import build_registry
+from alpha_nodes.web.views import RunView, SourceNote, build_run_view
 from lensgraph import RunConfig, arun
 from lensgraph.graph import build_plan
 from lensgraph.panel import panel_registry
@@ -15,8 +16,6 @@ from lensgraph.sources import FakeClock, build_source_store
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
 from lensgraph.types import CandidateRef
-from lensgraph.view.build import build_run_view
-from lensgraph.view.models import RunView
 
 from .conftest import YF_FIXTURES
 from .yf_replay import YFReplay
@@ -141,13 +140,18 @@ async def test_threshold_change_recomputes_only_lens_and_aggregator(
     )
 
 
+RUN_SOURCE = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)
+
+
 @pytest.fixture
 async def run_view(run_once: Runner, tmp_path: Path) -> RunView:
     """The `RunView` of a run over the 2-year fixtures."""
     result = await run_once(["BP.L", "SAP.DE"])
     index = DuckDBRunIndex(tmp_path / "index.duckdb")
     try:
-        return build_run_view(result.run_id, index, FileBlobStore(tmp_path / "blobs"))
+        return build_run_view(
+            result.run_id, index, FileBlobStore(tmp_path / "blobs"), source=RUN_SOURCE
+        )
     finally:
         index.close()
 

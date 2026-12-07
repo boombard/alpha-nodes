@@ -19,7 +19,7 @@ Read in this order:
    datasets, providers, the point-in-time source store, the v1 lenses, the finance glossary
    ([entries](../packages/alpha_nodes/src/alpha_nodes/glossary/)), universe campaigns.
 4. [design/frontend.md](design/frontend.md): the finance app (M8): campaign-first viewer with
-   company pages, glossary and live progress; replaces the lensgraph run view.
+   company pages, glossary and live progress; it replaced the lensgraph run view, which is gone. Run it with `uv run alpha-nodes serve`.
 5. [design/lessons.md](design/lessons.md): what we learned from alpha-capture and from
    the engine-comparison spike. It explains *why* several decisions were made.
 

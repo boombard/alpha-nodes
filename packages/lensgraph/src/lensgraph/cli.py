@@ -1,8 +1,7 @@
-"""The `lensgraph` command line (click): run a YAML run config or campaign, (re)build reports, inspect the source store.
+"""The `lensgraph` command line (click): run a YAML run config or campaign, inspect the source store.
 
-See documentation/design/core.md, Run configuration (CLI usage), Campaigns and Reporting: run view.
-A report is the prebuilt app plus the run's data (`install_app` + `write_run_view`), written
-from the run index and blobs alone, so `lensgraph report` can rebuild it any time later.
+See documentation/design/core.md, Run configuration (CLI usage) and Campaigns. Runs write no
+report; the finance app serves run views (documentation/design/frontend.md).
 
 Exit codes: 0 ok (failed nodes are data, not errors), 2 config or params error, 3 aborted run.
 """
@@ -23,7 +22,6 @@ from .ai import PROMPT_DUMP_SERVICE
 from .campaign import (
     CampaignConfig,
     CampaignRegistry,
-    CampaignResult,
     acampaign,
     default_campaign_registry,
 )
@@ -41,10 +39,8 @@ from .sources.coverage import CoverageState
 from .sources.duckdb_store import DuckDBSourceStore
 from .store.duckdb_index import DuckDBRunIndex
 from .store.files import FileBlobStore
-from .view import build_run_view, install_app, write_run_view
 
 EXIT_OK, EXIT_CONFIG, EXIT_ABORTED = 0, 2, 3
-DEFAULT_MAX_ROWS = 200
 MAX_FAILED_LINES = 20
 _STATUS_ORDER = ("ok", "recovered", "failed", "skipped")
 
@@ -70,7 +66,7 @@ _SOURCES_CONFIG = click.option(
 
 @click.group()
 def main() -> None:
-    """Run lens panels from YAML run configs and build their reports."""
+    """Run lens panels from YAML run configs and campaigns."""
 
 
 @main.command("run")
@@ -79,7 +75,6 @@ def main() -> None:
 @click.option("--invalidate", "invalidate", multiple=True, metavar="NODE", help="Also invalidate NODE (repeatable).")
 @click.option("--no-cache", is_flag=True, help="Ignore every cached output.")
 @click.option("--profile", help="Force this model profile on every AI node.")
-@click.option("--no-report", is_flag=True, help="Skip writing the report.")
 @click.option("--offline", is_flag=True, help="Never call a provider: serve the sources from the store only.")
 @click.option(
     "--dump-prompts", type=click.Path(path_type=Path), metavar="DIR",
@@ -96,15 +91,14 @@ def run_command(
     invalidate: tuple[str, ...],
     no_cache: bool,
     profile: str | None,
-    no_report: bool,
     offline: bool,
     dump_prompts: Path | None,
     paths: tuple[Path, ...],
 ) -> None:
-    """Run the YAML run config CONFIG and write its report."""
+    """Run the YAML run config CONFIG."""
     sys.exit(execute_run(
         config, store=store, invalidate=invalidate, no_cache=no_cache, profile=profile, offline=offline,
-        dump_prompts=dump_prompts, paths=paths, write_report=not no_report,
+        dump_prompts=dump_prompts, paths=paths, 
     ))
 
 
@@ -118,7 +112,6 @@ def execute_run(
     offline: bool = False,
     dump_prompts: Path | None = None,
     paths: Sequence[Path] = (),
-    write_report: bool = True,
     observer: Observer | None = None,
 ) -> int:
     """The body of `run`: load, run, print the summary; returns the exit code (0 ok, 3 aborted).
@@ -145,9 +138,6 @@ def execute_run(
     click.echo(f"store: {root}")
     for line in _node_status_lines(result):
         click.echo(line)
-    if cfg.report.enabled and write_report:
-        out_dir = cfg.report.out_dir or root / "reports" / run_id
-        click.echo(f"report: {_write_report(root, run_id, out_dir, cfg.report.max_rows)}")
     return code
 
 
@@ -171,30 +161,17 @@ def _node_status_lines(result: RunResult) -> list[str]:
     return lines
 
 
-@main.command("report")
-@click.argument("run_id")
-@_STORE
-@click.option("--out", type=click.Path(path_type=Path), help="Report directory (default: <store>/reports/<run_id>).")
-def report_command(run_id: str, store: Path | None, out: Path | None) -> None:
-    """Rebuild the report of RUN_ID from the index and blobs alone."""
-    root = store_root(store)
-    if not (root / "index.duckdb").exists():
-        raise CliError(f"no run index in {root}")
-    click.echo(f"report: {_write_report(root, run_id, out or root / 'reports' / run_id, None)}")
-
-
 @main.command("campaign")
 @click.argument("config", type=click.Path(path_type=Path))
 @_STORE
 @click.option("--profile", help="Force this model profile on every AI node.")
-@click.option("--no-report", is_flag=True, help="Skip the run-view reports of the final-stage and review runs.")
 @click.option("--offline", is_flag=True, help="Never call a provider: serve the sources from the store only.")
 @click.option(
     "--path", "paths", multiple=True, type=click.Path(path_type=Path), metavar="DIR",
     help="Prepend DIR to sys.path before importing the registry/services refs (repeatable).",
 )
 def campaign_command(
-    config: Path, store: Path | None, profile: str | None, no_report: bool, offline: bool,
+    config: Path, store: Path | None, profile: str | None, offline: bool,
     paths: tuple[Path, ...],
 ) -> None:
     """Run the YAML campaign CONFIG: progress per batch, then the text report and campaign.json.
@@ -202,7 +179,7 @@ def campaign_command(
     A shortfall is a result, not an error (exit 0); an aborted run exits 3 (core.md, Campaigns).
     """
     sys.exit(execute_campaign(
-        config, store=store, profile=profile, offline=offline, paths=paths, write_report=not no_report,
+        config, store=store, profile=profile, offline=offline, paths=paths, 
     ))
 
 
@@ -213,7 +190,6 @@ def execute_campaign(
     profile: str | None = None,
     offline: bool = False,
     paths: Sequence[Path] = (),
-    write_report: bool = True,
     observer: Observer | None = None,
 ) -> int:
     """The body of `campaign`: run, print progress, the text report and campaign.json; returns the exit code.
@@ -241,10 +217,6 @@ def execute_campaign(
     click.echo(f"store: {root}")
     click.echo(render_campaign_text(result))
     click.echo(f"campaign.json: {write_campaign_json(result, root / 'campaigns' / result.campaign_id)}")
-    if cfg.report.enabled and write_report:
-        for run_id in _reported_run_ids(result, last_stage=len(cfg.campaign.stages) - 1):
-            out_dir = cfg.report.out_dir / run_id if cfg.report.out_dir else root / "reports" / run_id
-            click.echo(f"report: {_write_report(root, run_id, out_dir, cfg.report.max_rows)}")
     return EXIT_OK
 
 
@@ -259,12 +231,6 @@ def _load_campaign_registry(config: CampaignConfig) -> CampaignRegistry:
     if not isinstance(registry, CampaignRegistry):
         raise CliError(f"campaign_registry {config.campaign_registry!r} is not a CampaignRegistry")
     return registry
-
-
-def _reported_run_ids(result: CampaignResult, last_stage: int) -> list[str]:
-    """Runs worth a run-view report: each batch's last-stage and review runs, not the gate stages."""
-    wanted = {f"stage[{last_stage}]", "review"}
-    return list(dict.fromkeys(d.run_id for d in result.decisions if d.stage in wanted))
 
 
 @main.command("campaign-report")
@@ -596,27 +562,6 @@ def _load_wiring(config: RunWiring, paths: Sequence[Path]) -> tuple[NodeRegistry
     if not isinstance(registry, NodeRegistry):
         raise CliError(f"registry {config.registry!r} is not a NodeRegistry")
     return registry, services
-
-
-def _write_report(store: Path, run_id: str, out_dir: Path, max_rows: int | None) -> Path:
-    """Write the app and the run's data into `out_dir`; returns its `index.html`.
-
-    `max_rows` defaults to the stored run config's `report.max_rows`.
-    """
-    index = DuckDBRunIndex(store / "index.duckdb")
-    try:
-        try:
-            if max_rows is None:
-                stored = index.run_config(run_id).get("report") or {}
-                max_rows = int(stored.get("max_rows", DEFAULT_MAX_ROWS))
-            view = build_run_view(run_id, index, FileBlobStore(store / "blobs"), max_rows=max_rows)
-        except KeyError as exc:
-            raise CliError(f"unknown run {run_id!r} in {store}") from exc
-    finally:
-        index.close()
-    page = install_app(out_dir)
-    write_run_view(view, out_dir)
-    return page
 
 
 if __name__ == "__main__":

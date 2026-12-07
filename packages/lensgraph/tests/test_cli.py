@@ -9,7 +9,6 @@ from lensgraph.cli import main
 from lensgraph.config import RunConfig
 from lensgraph.llm import ProfileRegistry
 from lensgraph.store.duckdb_index import DuckDBRunIndex
-from lensgraph.view import RunView
 from toy.sources import FakeAssaySource
 
 TESTS_DIR = Path(__file__).parent
@@ -41,18 +40,14 @@ def _hits(results, names: set[str]) -> set[bool]:
     return {r.cache_hit for k, r in results.items() if k.name in names and r.status == "ok"}
 
 
-def test_cli_run_toy_writes_report(tmp_path, capsys):
+def test_cli_run_toy_prints_run_id_and_store_but_no_report(tmp_path, capsys):
     code, out, _ = _run(capsys, tmp_path)
     assert code == 0
-    report = Path(out["report"])
-    assert report == tmp_path / "reports" / out["run id"] / "index.html"
+    assert "report" not in out
+    assert not (tmp_path / "reports").exists()
     assert out["store"] == str(tmp_path)
-    for name in ("index.html", "run.json", "data/run.js"):
-        assert (report.parent / name).is_file()
-    view = RunView.model_validate_json((report.parent / "run.json").read_text())
-    assert view.summary.run_id == out["run id"]
-    assert [c.id for c in view.candidates] == ["S1", "S2", "S3"]
-    assert all(c.record.review is not None for c in view.candidates)  # brief reached the review
+    results = _results(tmp_path, out["run id"])
+    assert results and AI_NODES & {k.name for k in results}
 
 
 def test_cli_rerun_all_cache_hits(tmp_path, capsys):
@@ -142,21 +137,16 @@ def test_cli_missing_config_exit_2(tmp_path, capsys):
     assert "missing.yaml" in err
 
 
-def test_cli_no_report(tmp_path, capsys):
-    code, out, _ = _run(capsys, tmp_path, "--no-report")
-    assert code == 0
-    assert "report" not in out
-    assert not (tmp_path / "reports").exists()
+def test_report_command_gone(tmp_path, capsys):
+    code, _, err = _cli(capsys, "report", "any-run", "--store", str(tmp_path))
+    assert code == 2
+    assert "No such command" in err
 
 
-def test_cli_report_out_dir_from_config(tmp_path, capsys):
-    raw = yaml.safe_load(TOY_YAML.read_text())
-    raw["report"] = {"out_dir": str(tmp_path / "custom")}
-    cfg = tmp_path / "custom.yaml"
-    cfg.write_text(yaml.safe_dump(raw))
-    _, out, _ = _run(capsys, tmp_path / "store", config=cfg)
-    assert Path(out["report"]) == tmp_path / "custom" / "index.html"
-    assert (tmp_path / "custom" / "run.json").is_file()
+def test_no_report_option_gone(tmp_path, capsys):
+    code, _, err = _run(capsys, tmp_path, "--no-report")
+    assert code == 2
+    assert "no-report" in err
 
 
 def test_cli_store_from_environment(tmp_path, capsys, monkeypatch):
@@ -166,7 +156,7 @@ def test_cli_store_from_environment(tmp_path, capsys, monkeypatch):
     assert out["store"] == str(tmp_path / "env-store")
 
 
-def test_cli_aborted_run_exit_3_and_report(tmp_path, capsys, monkeypatch):
+def test_cli_aborted_run_exit_3(tmp_path, capsys, monkeypatch):
     from lensgraph.types import GlobalFailure
 
     def boom(self, strain: str):
@@ -176,30 +166,7 @@ def test_cli_aborted_run_exit_3_and_report(tmp_path, capsys, monkeypatch):
     code, out, err = _run(capsys, tmp_path)
     assert code == 3
     assert "aborted" in err
-    assert (Path(out["report"]).parent / "run.json").is_file()
-
-
-def test_cli_report_rebuilds(tmp_path, capsys):
-    _, out, _ = _run(capsys, tmp_path)
-    original = Path(out["report"]).parent
-    rebuilt = tmp_path / "rebuilt"
-    code, rout, _ = _cli(
-        capsys, "report", out["run id"], "--store", str(tmp_path), "--out", str(rebuilt)
-    )
-    assert code == 0
-    assert Path(rout["report"]) == rebuilt / "index.html"
-    assert (rebuilt / "index.html").is_file() and (rebuilt / "data" / "run.js").is_file()
-    assert (rebuilt / "run.json").read_text() == (original / "run.json").read_text()
-
-
-def test_cli_report_default_out_and_unknown_run(tmp_path, capsys):
-    _, out, _ = _run(capsys, tmp_path, "--no-report")
-    code, rout, _ = _cli(capsys, "report", out["run id"], "--store", str(tmp_path))
-    assert code == 0
-    assert Path(rout["report"]) == tmp_path / "reports" / out["run id"] / "index.html"
-    code, _, err = _cli(capsys, "report", "no-such-run", "--store", str(tmp_path))
-    assert code == 2
-    assert "no-such-run" in err
+    assert out["run id"]
 
 
 def test_local_model_via_settings(monkeypatch):
@@ -221,7 +188,8 @@ def test_run_config_roundtrip_is_stored(tmp_path, capsys):
         index.close()
     assert stored["registry"] == "toy.registry:build_registry"
     assert stored["nodes"]["review"]["brief"]["horizon"] == "6 months"
-    RunConfig.model_validate({**stored, "report": stored["report"]})
+    RunConfig.model_validate(stored)
+    assert "report" not in stored
 
 
 SOURCES_YAML = TESTS_DIR / "toy" / "sources_run.yaml"
@@ -234,7 +202,6 @@ def test_cli_offline_flag(tmp_path, capsys):
     sources_nodes.CREATED.clear()
     code, out, _ = _run(capsys, tmp_path, config=SOURCES_YAML)
     assert code == 0
-    assert Path(out["report"]).is_file()  # targets without a panel still build a report
     assert sources_nodes.CREATED["fake"].calls  # type: ignore[attr-defined]
 
     sources_nodes.CREATED.clear()
@@ -247,7 +214,7 @@ def test_cli_offline_flag(tmp_path, capsys):
     cfg["candidates"] = [{"id": "NEW"}]  # never fetched: a gap
     gap = tmp_path / "gap.yaml"
     gap.write_text(yaml.safe_dump(cfg))
-    code, out, _ = _run(capsys, tmp_path, "--offline", "--no-report", config=gap)
+    code, out, _ = _run(capsys, tmp_path, "--offline", config=gap)
     assert code == 0
     statuses = {r.status for r in _results(tmp_path, out["run id"]).values()}
     assert "failed" in statuses
@@ -269,7 +236,7 @@ def test_cli_run_reports_node_counts_and_failed_nodes(tmp_path):
     sources_nodes.CREATED.clear()
     gap = _gap_config(tmp_path)
     result = CliRunner().invoke(
-        main, ["run", str(gap), "--path", str(TESTS_DIR), "--store", str(tmp_path), "--offline", "--no-report"]
+        main, ["run", str(gap), "--path", str(TESTS_DIR), "--store", str(tmp_path), "--offline"]
     )
     assert result.exit_code == 0
     lines = result.stdout.splitlines()
@@ -282,7 +249,7 @@ def test_cli_run_reports_node_counts_and_failed_nodes(tmp_path):
 def test_cli_run_toy_reports_its_failed_candidate(tmp_path):
     """The toy config's S3 has a bad assay; the run still exits 0 but now says so."""
     result = CliRunner().invoke(
-        main, ["run", str(TOY_YAML), "--path", str(TESTS_DIR), "--store", str(tmp_path), "--no-report"]
+        main, ["run", str(TOY_YAML), "--path", str(TESTS_DIR), "--store", str(tmp_path)]
     )
     lines = result.stdout.splitlines()
     assert result.exit_code == 0

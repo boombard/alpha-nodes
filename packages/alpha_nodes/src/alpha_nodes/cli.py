@@ -88,7 +88,7 @@ def run_command(
     root, observer = _observer(store)
     code = execute_run(
         config, store=store, invalidate=invalidate, no_cache=no_cache, profile=profile, offline=offline,
-        dump_prompts=dump_prompts, paths=paths, write_report=False, observer=observer,
+        dump_prompts=dump_prompts, paths=paths, observer=observer,
     )
     _finish(code, root)
 
@@ -100,7 +100,7 @@ def campaign_command(
     """Run the YAML campaign CONFIG with live progress (no static report)."""
     root, observer = _observer(store)
     code = execute_campaign(
-        config, store=store, profile=profile, offline=offline, paths=paths, write_report=False,
+        config, store=store, profile=profile, offline=offline, paths=paths,
         observer=observer,
     )
     _finish(code, root)

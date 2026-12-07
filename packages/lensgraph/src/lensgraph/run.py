@@ -73,7 +73,7 @@ async def arun(
       `sources` service unless `services` already has one (which wins) and closed when the run ends;
     - its `brief` is wired into the reviewer's `brief` param;
     - its resolved dump (with that wiring and `profile_override` applied to `nodes`) is stored as the
-      run config, which is what `lensgraph report` rebuilds from.
+      run config, which viewers rebuild the run from.
     Targets default to `spec.panel.targets()` (the aggregator, plus the review when set).
 
     Raises `ParamsError` if `spec.invalidate` names a node not in the plan, or if `brief`

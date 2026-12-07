@@ -681,7 +681,6 @@ Recorded 2026-11-23 after a research pass; see TASK-16 for the related aggregati
   - `brief`: the run-level `AssessmentBrief`. `arun` copies it into the reviewer's `brief` node param (so it is
     in the memo key and changing it reruns only the review); an explicit, different `nodes.review.brief` is a
     `ParamsError`.
-  - `report`: `enabled`, `out_dir` (default `<store>/reports/<run_id>`), `max_rows`.
   - `profile_override`: a model profile forced on every AI node (`AINode` subclasses and the reviewer),
     replacing any `profile` in `nodes` (flags beat the config).
   - `sources`: the source-store wiring (optional). `catalog` is `"module:attr"` of a `SourceCatalog` (a domain's
@@ -698,9 +697,9 @@ Recorded 2026-11-23 after a research pass; see TASK-16 for the related aggregati
     dependents skip. List-valued cells (`repairs`, `quality_reasons`) hash by their canonical JSON, the same
     whether they are lists or the arrays a Parquet round trip gives back.
 - The stored run config is the resolved dump: `nodes` includes the brief and the profile override.
-  `lensgraph report` relies on it.
+  The finance app's run view reads it.
 - **CLI** (`lensgraph`, click):
-  - `lensgraph run CONFIG.yaml [--store PATH] [--invalidate NODE]... [--no-cache] [--profile NAME] [--no-report] [--offline] [--dump-prompts DIR] [--path DIR]...`
+  - `lensgraph run CONFIG.yaml [--store PATH] [--invalidate NODE]... [--no-cache] [--profile NAME] [--offline] [--dump-prompts DIR] [--path DIR]...`
   - `--offline` overrides `sources.offline` for the run (an error when the config has no `sources`).
   - `--dump-prompts DIR` writes each AI call's prompt, schema and answer (AI nodes, Prompt dump).
   - `lensgraph sources status [--store PATH] [--dataset NAME] [--suspect] [--config RUN.yaml]` reads
@@ -718,15 +717,13 @@ Recorded 2026-11-23 after a research pass; see TASK-16 for the related aggregati
     entities. `--entities-file` takes one entity per line and adds to the arguments; with none at all it exits 2,
     so nothing expires by accident. Exit 2 too for a date-axis dataset, an unknown dataset or provider, or a
     DuckDB file another process holds (DuckDB's lock message is shown): close the viewer first.
-  - `lensgraph report RUN_ID [--store PATH] [--out DIR]` rebuilds the report from the index and blobs alone.
   - `lensgraph campaign CONFIG.yaml` and `lensgraph campaign-report CAMPAIGN_ID`: see Campaigns, Output and CLI.
   - Store root: `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`.
   - Prints `run id:`, `store:`, a `nodes:` line (counts by status, zero counts omitted, e.g.
     `nodes: 21 ok, 2 failed, 3 skipped`), one `failed: <node>[<candidate>]: <first line of the error>` line per
-    failed node (capped at 20, then `… and N more`; skipped nodes are counted, not listed), and `report:` (a report is `install_app` + `write_run_view`: `index.html`,
-    `run.json`, `data/run.js`). An aborted run prints the same status lines (from `RunAborted.result`).
+    failed node (capped at 20, then `… and N more`; skipped nodes are counted, not listed). An aborted run prints the same status lines (from `RunAborted.result`).
   - Exit codes: 0 ok (failed nodes are data), 2 config or params error (one line on stderr), 3 aborted run
-    (the report is still built from what finished).
+    (what finished is stored and shown by the finance app).
 
 ## Source store (layer 1 cache): generic mechanics
 
@@ -945,93 +942,17 @@ Decided 2026-11-24 (design only; built in M3, used by campaigns in M7).
 - **Caching:** anything the brief is rendered into must include the brief's hash in its memo key
   and provenance. A template-only prompt hash would serve stale results under a new brief.
 
-## Reporting: run view (one app, one contract)
+## Reporting: run view
 
-Decided 2026-11-24. The end-of-run report and the future live view are **the same React app**
-reading **the same data contract**.
+`lensgraph` writes no report and ships no viewer. The run view (`RunView`), its builder over the
+run index and blobs, and the app that shows it live in the finance app: see
+[frontend.md](frontend.md) (Views, App). Core keeps what the view builds on: `resolve_citation`
+(`lensgraph.lineage`), `lensgraph.citations`, `lensgraph.units` (`format_value`) and
+`lensgraph.glossary` (`Glossary.export`).
 
-- **Contract:** `RunView`, a pydantic model (run summary, plan graph, per-candidate `DossierRecord`
-  and review, claim-to-citation refs, deduplicated cited values with frames as capped tables,
-  LLM calls). Python owns it. A JSON Schema and **generated TypeScript types** come from it, with a
-  drift test, so the UI can never silently disagree with the data.
-- **Source of truth:** `run.json` (`RunView`), built from the run index and blobs alone, deterministic
-  and diffable. A database or API later serves the same shape; nothing else is a second model.
-- **Implementation (`lensgraph.view`):** `build_run_view(run_id, index, blobs, max_rows=200)`
-  builds the `RunView` from the panel and aggregator named in `run_config`, dossiers and reviews
-  via `node_result` and then blobs, and each verdict's cites via `resolve_citation`. A cite that
-  cannot be resolved maps to `None`; it never raises. `write_run_view` writes `run.json` and
-  `data/run.js` (`window.__RUN__ = <same JSON>;`).
-  - Cited values are deduplicated under `CitedView.id` (`<source_hash[:16]>:<cite>`). Frames and
-    lists of models become `TableData` (the last `max_rows` rows, `truncated` set); everything
-    else is `json_value`. Non-finite floats become null and datetimes ISO strings.
-  - `run.json` is byte-deterministic (sorted keys). `RunSummary.llm_cost_usd` is `None` if any
-    call's cost is unknown. `RunSummary` status and UTC times come from `RunIndex.run_info`
-    (`RunInfo`); each `DossierRecord.created_at` is the run's `finished_at`, else `started_at`,
-    and a run with neither is an error (times are never invented). Wall-clock times are the only
-    volatile fields, so tests pin them in the index before comparing views.
-  - **Units:** the builder formats cited values from each verdict's `Provenance.cite_units` with
-    `format_value` (no domain import): `CitedView.display` (field -> string, model/field/item
-    cites) and `TableData.units` (column -> unit id) with `display_rows` (formatted cells, a row
-    giving `prefix_field` its sibling). Raw values stay in `rows`/`json_value`; the UI shows the
-    display strings, sorts on the raw values and adds unit ids to headers, so there is no second
-    formatter in TypeScript. A cite without `cite_units` has no display (old runs render as before).
-  - Claim and flag cites are resolved into `cited` (`ClaimRef`, `FlagRef`); a review's cites name
-    verdicts, claims and flags rather than stored values, so they are left unresolved.
-  - Types: `scripts/gen-types.mjs` (Node, `pnpm dlx json-schema-to-typescript`) writes
-    `src/types/run-view.ts` with the schema hash on its first line; `test_view_schema.py`
-    compares that hash with `lensgraph.view.schema.schema_hash()` and checks the committed
-    `fixtures/toy-run.json` (`LENSGRAPH_REGEN_FIXTURES=1` rewrites it), so Python tests need no Node.
 - **`LineChart`** (`lensgraph.charts`) is a core value type (title, shared `x` dates, named
   `series` of floats or null, optional `y_label`) that a node may output and a claim may cite.
-  Its view rendering arrives in M5.5.
-- **App:** `packages/lensgraph-ui` (React + TypeScript, Vite). UI components are **MUI** (Material UI)
-  with **MUI X DataGrid, community edition** (MIT; no Pro features) for tables, and one theme
-  (`src/theme.ts`) with light and dark palettes that follow `prefers-color-scheme`; status colours
-  (verdict chips, plan nodes) are defined once there. Pages: run summary with a sortable, filterable
-  candidate table, the plan graph (React Flow with a dagre layout, coloured by node status), and
-  candidate pages (verdict and review cards) with claim-to-cited-data drill-down; cited tables are
-  read-only DataGrids and JSON is a monospace block. LLM text is always rendered as text.
-  - **List-first navigation (scales to hundreds of candidates):** the summary's candidate grid is the main
-    list: quick search, column filters, sorting, and preset chips ("Failures", "Review flags",
-    "Contested", "Thin evidence"; thresholds are named constants in `src/presets.ts`; chips combine with
-    AND). Rows are virtualised; the community grid pages at 100 rows and the footer shows the row count.
-    The list state is kept in the hash query (`#/?sort=share:desc&q=S1&preset=flags&f=field|op|value`),
-    so it survives navigation and can be shared. One pure function, `orderedCandidateIds(view, listState)`
-    (`src/listOrder.ts`), defines the order; the grid runs in server sort/filter mode and shows exactly
-    that order. A candidate page has "Back to list" and Previous/Next (with "12 of 87") that walk the
-    same order and carry the list state. The app-bar Autocomplete is a secondary "jump to id" (id,
-    overall stance, failure/flag icons).
-  - **Two-level plan graph:** the Plan graph tab is the *run level*: one node per node name (edges
-    deduplicated by name), each showing its kind and status mix ("97 ok · 3 failed") with a thin stacked
-    bar in theme status colours; shared nodes are marked; clicking a node opens a panel listing the
-    candidates per status, linking to their pages. Each candidate page has a collapsible *candidate
-    level* "Graph" section with only that candidate's node instances plus the shared nodes, coloured by
-    status. Node cards carry React Flow Handles (without them no edge is drawn).
-  Hash routing (works on `file://`); one store (`src/store.tsx`) fed by the `DataSource`; the plan
-  graph is described below. Cited
-  values render by `kind` through a hook (`renderers`) that domains extend. Built with
-  `pnpm bundle` (Vite single file; emotion injects the styles at runtime); `lensgraph.view.install_app(out_dir)`
-  copies the committed bundle (`view/app/index.html`) into a report folder. `BUILD_INFO.json` holds a
-  hash of the UI sources (`src/**` plus the build config files, not tests), which `test_view_app.py`
-  recomputes, so a UI change without a rebuild fails pytest.
-  - **Layout:** `src/` is app code only. Tests live in `tests/unit/` (vitest, mirroring `src/`'s
-    folders, with `setup.ts` and `helpers/`); `tests/e2e/` (Playwright) arrives with TASK-22.
-    `pnpm typecheck` covers app, build config and tests (`tsconfig.json`, `.node.json`, `.test.json`).
-- **Data sources:** the app reads through a `DataSource` interface. `EmbeddedSource` reads
-  `window.__RUN__` from `data/run.js` (so the report opens from `file://`, where browsers block
-  `fetch`). `FetchSource` reads `run.json` over HTTP. A later `LiveSource` subscribes to run events.
-- **Static report:** a folder with the single-file app `index.html`, `run.json` and `data/run.js`;
-  no server, works offline, archivable.
-- **Live view (later):** run events folded over an empty `RunView` give exactly the final `run.json`,
-  so the live view is the report watched as it fills in. See the live-view sketch task.
-- **Python users never need Node:** the built bundle is committed into the Python package, with an
-  up-to-date check in the Python tests. Only UI development needs Node (pnpm).
-- **Cited value renderers:** cited values carry a `kind` and table/JSON payloads, rendered through
-  the `renderers` hook by kind. A cited `LineChart` (a whole input or a model field) resolves to kind
-  `chart`; `CitedView.chart` holds it (dates as ISO strings, missing y values as null) and the app draws
-  it with MUI X Charts: one line per series, date axis, legend, tooltip. A cited model whose fields are
-  all scalars (kind `model`, `json_value`) is drawn as a field/value table; nested models stay a JSON
-  block. Both are generic: domains only output `LineChart`s and models, and need no app code.
+  Viewers draw a cited `LineChart` as a chart; domains only output `LineChart`s and need no app code.
 
 ## Campaigns
 
@@ -1080,7 +1001,7 @@ class CampaignSpec(BaseModel):
   output, a missing (None) value passes, and its node and field are checked at setup. It is generic
   (any calc node's output model), so finance metrics live in config, not in `lensgraph`.
 - **`CampaignConfig`** is the YAML file: the `RunWiring` it shares with `RunConfig` (`registry`,
-  `services`, `sources`, `brief`, `report`), `nodes`, `limits`, `profile_override`, an optional
+  `services`, `sources`, `brief`), `nodes`, `limits`, `profile_override`, an optional
   `campaign_registry` ("module:attr"; default registry otherwise) and the `campaign:` spec.
   Unknown keys are rejected.
 
@@ -1142,7 +1063,7 @@ Loop (`acampaign`):
    All records are read back from the index (see Execution, observer hook).
 
 **Output and CLI** (`lensgraph.campaign.report`, `lensgraph.cli`):
-`lensgraph campaign CONFIG [--store DIR] [--profile NAME] [--offline] [--no-report] [--path DIR]...`
+`lensgraph campaign CONFIG [--store DIR] [--profile NAME] [--offline] [--path DIR]...`
 loads the `CampaignConfig` and registries (`campaign_registry`, else the default) and runs
 `acampaign`, printing `progress_line` after each batch
 (`batch 3: drew 20 (Energy 4, ...) | accepted 17/50 | evaluated 60/400 | cost $1.20/$20.00`). At the
@@ -1150,14 +1071,11 @@ end it prints the store, then `render_campaign_text`: a header (campaign id, sna
 hash, stop reason, evaluated, accepted, cost), a fixed-width per-stratum table (target, available,
 drawn, rejections per stage / acceptance / review, accepted, pass rate), a `Shortfall` section
 (stratum, accepted/target, reason) or `Quotas met`, and the review rejections with their reasons. It
-writes `<store>/campaigns/<campaign_id>/campaign.json` (the `CampaignResult`). Unless `--no-report` or
-`report.enabled: false`, it also writes the normal run-view report (`<store>/reports/<run_id>`, or
-`report.out_dir/<run_id>`) for each batch's last-stage and review runs only, never the gate stages,
-and prints their paths. `--profile` and `--offline` act as in `lensgraph run`. Exit 0 for every stop
+writes `<store>/campaigns/<campaign_id>/campaign.json` (the `CampaignResult`); it writes no run
+reports (the finance app shows the runs). `--profile` and `--offline` act as in `lensgraph run`. Exit 0 for every stop
 reason, a shortfall included (a shortfall is a result); a `RunAborted` prints what finished and exits 3;
 a config, registry or params error is a one-line exit-2 error. `lensgraph campaign-report CAMPAIGN_ID
-[--store DIR]` re-renders the text from the stored result blob. A campaign page in the run view and
-live events stay parked.
+[--store DIR]` re-renders the text from the stored result blob. The campaign page and live events are in the finance app (frontend.md).
 
 **Acceptance is deterministic; review only demotes** (decided 2026-11-24). The acceptance
 policy decides. The post-panel reviewer (see Assessment brief and post-panel review) runs only
