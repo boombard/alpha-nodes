@@ -1,10 +1,10 @@
 ---
 id: TASK-120
 title: Post-panel reviewer reads configured evidence nodes
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07T03:46:40Z'
-updated_date: '2026-12-07T04:05:21Z'
+updated_date: '2026-12-07T06:42:58Z'
 labels:
   - lensgraph
   - finance
@@ -59,17 +59,17 @@ Out of scope: changing any lens rubric or `quality_value`; showing stances; new 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The review node takes configured evidence nodes as optional inputs (Panel and campaign ReviewRule); their fields are citable as <input>.<field> under the existing cite guard rail, rendered with units via the shared lens rendering
-- [ ] #2 The reviewer prompt carries the glossary dictionary for evidence fields via a helper shared with AINode; evidence values are in the review memo key; an unknown evidence node fails at setup
-- [ ] #3 M8 demo and debug_review configs give the reviewer cash_generation; a FunctionModel test shows a dilution fit point citing cash_generation.share_count_cagr; core.md and finance.md describe it
+- [x] #1 The review node takes configured evidence nodes as optional inputs (Panel and campaign ReviewRule); their fields are citable as <input>.<field> under the existing cite guard rail, rendered with units via the shared lens rendering
+- [x] #2 The reviewer prompt carries the glossary dictionary for evidence fields via a helper shared with AINode; evidence values are in the review memo key; an unknown evidence node fails at setup
+- [x] #3 M8 demo and debug_review configs give the reviewer cash_generation; a FunctionModel test shows a dilution fit point citing cash_generation.share_count_cagr; core.md and finance.md describe it
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -85,4 +85,6 @@ Worker: the post-panel reviewer now reads configured evidence nodes (Panel.revie
 Review: 1 round, no findings. packages/alpha_nodes/src/alpha_nodes/review.py is outside Files but needed (FinanceReviewer glossary); the coordinator accepted it.
 Verdict: approve.
 Open points: (a) Ruling: balance_sheet added as evidence beyond the task's cash_generation (for the resilience priority). (b) With a glossary set, the dictionary now follows REVIEW_CITE_RULE, so the finance test was adjusted. (c) Units are optional on evidence (formatted only when declared). (d) Live check (coordinator, user's go): runs/debug_review.yaml on dev/Haiku, run 20261207T040428-fa0931, 37 nodes ok. Both reviews cite evidence ids: AAPL cites cash_generation.share_count_cagr (-3.88%/yr, buybacks) and balance_sheet.*. BP.L flags share_count_cagr null as an evidence_gap. (e) The evidence blocks also carry bookkeeping fields (skipped_periods, field_depth {}, field_periods {}, periods, suspect_periods, first/last_period_end), which add prompt noise.
+
+Landed a269b47..a269b47 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
