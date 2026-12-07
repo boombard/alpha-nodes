@@ -4,7 +4,7 @@ title: 'M8.11 Company page: header, verdict strip and tabs'
 status: In Review
 assignee: []
 created_date: '2026-12-05T14:30:23Z'
-updated_date: '2026-12-07T00:24:07Z'
+updated_date: '2026-12-07T00:26:18Z'
 labels:
   - finance
 milestone: m-8
@@ -107,6 +107,8 @@ round 6 sent: 1 nit (head f833002; trailing blank line)
 round 7 sent (user feedback): compact header on non-Overview tabs (head 9b200ce)
 
 round 7 addendum sent (user annotations): hide unused metrics, expandable summary, verdict strip reorganised, realistic fake review in m7_replay
+
+round 8 sent (user): lens row divider nit (head 572c035); user approved landing after it
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
