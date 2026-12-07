@@ -2,7 +2,7 @@
  "schema_version": 1,
  "campaign_id": "m7",
  "candidate": "BP.L",
- "run_id": "20261207T002115-20d1a2",
+ "run_id": "20261207T003558-71d7ec",
  "header": {
   "candidate": "BP.L",
   "name": "BP p.l.c.",
@@ -2248,8 +2248,8 @@
   "candidate": {
    "id": "BP.L",
    "record": {
-    "run_id": "20261207T002115-20d1a2",
-    "created_at": "2026-12-07T00:21:15.834454Z",
+    "run_id": "20261207T003558-71d7ec",
+    "created_at": "2026-12-07T00:35:58.974068Z",
     "dossier": {
      "candidate": {
       "id": "BP.L",
@@ -2431,7 +2431,7 @@
          "cash_generation": "ee75a891d047864e74bf35d59ae4efc541918d20c0dd437ab77cfe082bc701fe",
          "capital_returns": "bc1e02a1756c437283acf69cba666a1bb3d346bbb77d06665b7aa6aead085961",
          "valuation": "f92fb4169a9828f0b6ee614c72fc68718bc4bd0b553117d7bfd690939aeb3142",
-         "profile": "d902ad50dda9c976a34d1a577c59b4edff727e25252f457ef9a8fb0db0aa900a"
+         "profile": "09346910aed7f14486e88bc8e63bfdab3e568dcaf4589e859106fccf24032ee4"
         },
         "model": "anthropic:claude-haiku-5-5",
         "model_settings": {},
@@ -2538,7 +2538,7 @@
      "provenance": {
       "lens_version": "6600005e547c0843",
       "input_hashes": {
-       "dossier": "034b5b6a7f39e026c510d1338fab71dc60f543b01d2488346ee157d08ed6da16"
+       "dossier": "e545ae2b4191c483c6970969fbc57e1f1ae510b2ba9a2a4893b7d9c079b2cd07"
       },
       "model": "anthropic:claude-haiku-5-5",
       "model_settings": {},
@@ -2611,10 +2611,10 @@
     "annual_fundamentals": "ok",
     "total_return": "ok",
     "profitability": "ok",
-    "balance_sheet": "ok",
     "capital_returns": "ok",
-    "valuation": "ok",
+    "balance_sheet": "ok",
     "cash_generation": "ok",
+    "valuation": "ok",
     "quality_value": "ok",
     "drawdown": "ok",
     "trend": "ok",
@@ -3084,7 +3084,7 @@
    "provenance": {
     "lens_version": "6600005e547c0843",
     "input_hashes": {
-     "dossier": "034b5b6a7f39e026c510d1338fab71dc60f543b01d2488346ee157d08ed6da16"
+     "dossier": "e545ae2b4191c483c6970969fbc57e1f1ae510b2ba9a2a4893b7d9c079b2cd07"
     },
     "model": "anthropic:claude-haiku-5-5",
     "model_settings": {},

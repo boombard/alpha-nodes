@@ -10,5 +10,6 @@
  "RUN_EVENTS": "/api/runs/{run_id}/events",
  "GLOSSARY": "/api/glossary",
  "GLOSSARY_SNAPSHOT": "/api/glossary/{content_hash}",
- "CAMPAIGN_GLOSSARY": "/api/campaigns/{campaign_id}/glossary"
+ "CAMPAIGN_GLOSSARY": "/api/campaigns/{campaign_id}/glossary",
+ "RUN_GLOSSARY": "/api/runs/{run_id}/glossary"
 }

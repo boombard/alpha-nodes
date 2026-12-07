@@ -500,9 +500,10 @@ reformatting entries):
   types are generated like RunView's when the UI work happens.
 - Field linking needs nothing new: the run-view builder knows each cited output's model, so
   `Glossary.term_for` gives the term id to attach to a field cite.
-- Later (not now): a standalone glossary page in the run view app, term links and tooltips on
-  cited fields, and `run.json` embedding the subset of entries a run cited (with the
-  `content_hash`), so an old report shows the definitions as they were when it ran.
+- The browser view lives in the finance app (`alpha-nodes-ui`, TASK-105; frontend.md, Views
+  (Glossary)): a Glossary page, term links and tooltips on labelled metrics and cited fields, and
+  per-campaign and per-run snapshots (stored as a blob plus a sidecar by the web server, not
+  embedded in `run.json`), so an old report shows the definitions as they were when it ran.
 
 **Data dictionary in AI prompts (lensgraph, domain-free):**
 

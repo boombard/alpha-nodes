@@ -20,6 +20,7 @@ import { RUN, RUN_EVENTS } from "./generic/data/routes";
 import { routePath } from "./generic/data/client";
 import { fmt } from "./generic/format";
 import { useLiveView } from "./generic/live/useLiveView";
+import { GlossaryProvider, glossaryHref } from "./generic/glossary/GlossaryProvider";
 import { SourceChip } from "./generic/SourceChip";
 import type { RunView } from "./generic/types/contracts";
 import { RunCandidatePage } from "./pages/RunCandidate";
@@ -27,6 +28,7 @@ import { RunPlanGraphPage } from "./pages/RunPlanGraph";
 import { RunSummaryPage } from "./pages/RunSummary";
 import { CompanyPage } from "./pages/company/CompanyPage";
 import { CampaignPage } from "./pages/campaign/CampaignPage";
+import { GlossaryPage } from "./pages/Glossary";
 import { HomePage } from "./pages/Home";
 import { hasFailures, reviewFlagCount } from "./pages/presets";
 import { candidateHref, graphHref, homeHref, routeList, summaryHref, useRoute, type Route } from "./router";
@@ -71,11 +73,12 @@ function RunRoute({ runId, route }: { runId: string; route: Extract<Route, { run
   if (!run && error) return <Alert severity="error">Could not load the run: {error}</Alert>;
   if (!run) return <Typography sx={{ p: 2 }}>{busy ? "Store busy, retrying…" : "Loading…"}</Typography>;
   return (
-    <>
+    <GlossaryProvider scope={{ runId }}>
       <AppBar position="static" color="default" enableColorOnDark>
         <Toolbar variant="dense" sx={{ gap: 1 }}>
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>Run {run.summary.run_id}</Typography>
           <SourceChip source={run.source} />
+          <Link href={glossaryHref(undefined, undefined, runId)} color="inherit" underline="hover">Glossary</Link>
           <CandidateJump route={route} run={run} />
         </Toolbar>
         <Tabs value={route.page === "graph" ? "graph" : route.page === "summary" ? "summary" : false} variant="scrollable" scrollButtons="auto" aria-label="Pages">
@@ -91,18 +94,33 @@ function RunRoute({ runId, route }: { runId: string; route: Extract<Route, { run
           {route.page === "candidate" && <RunCandidatePage id={route.id} run={run} list={route.list} />}
         </Box>
       </Container>
-    </>
+    </GlossaryProvider>
   );
 }
 
 /** Root component; the theme must already be provided. */
 export function App() {
   const route = useRoute();
+  if (route.page === "glossary") {
+    return (
+      <GlossaryProvider key={`${route.campaignId ?? ""}/${route.runId ?? ""}`} scope={{ campaignId: route.campaignId, runId: route.runId }}>
+        <GlossaryPage campaignId={route.campaignId} runId={route.runId} term={route.term} />
+      </GlossaryProvider>
+    );
+  }
   if (route.page === "campaign") {
-    return <CampaignPage key={route.campaignId} campaignId={route.campaignId} tab={route.tab} list={route.list} />;
+    return (
+      <GlossaryProvider key={route.campaignId} scope={{ campaignId: route.campaignId }}>
+        <CampaignPage campaignId={route.campaignId} tab={route.tab} list={route.list} />
+      </GlossaryProvider>
+    );
   }
   if (route.page === "company") {
-    return <CompanyPage key={`${route.campaignId}/${route.candidate}`} campaignId={route.campaignId} candidate={route.candidate} tab={route.tab} list={route.list} />;
+    return (
+      <GlossaryProvider key={route.campaignId} scope={{ campaignId: route.campaignId }}>
+        <CompanyPage key={route.candidate} campaignId={route.campaignId} candidate={route.candidate} tab={route.tab} list={route.list} />
+      </GlossaryProvider>
+    );
   }
   if (route.page !== "home") return <RunRoute key={route.runId} runId={route.runId} route={route} />;
   return (
@@ -112,6 +130,7 @@ export function App() {
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
             <Link href={homeHref()} color="inherit" underline="none">alpha-nodes</Link>
           </Typography>
+          <Link href={glossaryHref()} color="inherit" underline="hover">Glossary</Link>
         </Toolbar>
       </AppBar>
       <Container maxWidth="xl" component="main">

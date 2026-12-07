@@ -10,6 +10,7 @@ import Stack from "@mui/material/Stack";
 import type { GridColDef, GridFilterModel, GridSortModel } from "@mui/x-data-grid";
 import { useMemo } from "react";
 import { DataTable } from "../../generic/DataTable";
+import { TermLabel } from "../../generic/glossary/TermLabel";
 import { cellText } from "../../generic/listOrder";
 import type { ListState } from "../../generic/listState";
 import type { CampaignRow, CampaignTable } from "../../generic/types/contracts";
@@ -26,6 +27,7 @@ export function Companies({
   campaignId, table, finalStage, list,
 }: { campaignId: string; table: CampaignTable; finalStage: FinalStage; list: ListState }) {
   const specs = useMemo(() => campaignColumnSpecs(table), [table]);
+  const termByField = useMemo(() => new Map(table.columns.map((c) => [c.key, c.term])), [table]);
   const rows = useMemo(() => orderedCompanies(table, list, finalStage), [table, list, finalStage]);
 
   const update = (next: Partial<ListState>) => replaceHash(campaignHref(campaignId, "companies", { ...list, ...next }));
@@ -35,6 +37,7 @@ export function Companies({
   const columns: GridColDef<CampaignRow>[] = specs.map((spec) => ({
     field: spec.field,
     headerName: spec.headerName,
+    renderHeader: () => <TermLabel label={spec.headerName} term={termByField.get(spec.field)} />,
     type: spec.type,
     flex: 1,
     minWidth: spec.field === "candidate" ? 110 : 120,

@@ -362,6 +362,20 @@ alongside raw values for sorting.
   campaigns show the definitions they ran with. The
   Glossary page shows the current glossary; links from a campaign resolve to its snapshot.
   Old campaigns without a snapshot use the current glossary, marked as such.
+  - **As built** (TASK-105): routes `#/glossary[/<term>]` and `#/campaigns/<id>/glossary[/<term>]`
+    (`GET /api/glossary`, `/api/campaigns/<id>/glossary`, `/api/runs/<run_id>/glossary`; the last two
+    send `X-Glossary-Origin: snapshot|current`, and the campaign page notes "current glossary (this
+    campaign has no snapshot)"). `src/generic/glossary/` holds `GlossaryProvider` (fetch + context by
+    scope: campaign page, company page and run pages each wrap theirs; a failed load leaves it empty),
+    `TermLabel` (label linked to its entry with the summary as tooltip; plain text when the term is
+    null or unknown), `EntryView` and `markdown.tsx` (`react-markdown` + `remark-math` +
+    `rehype-katex`, `skipHtml`, relative `<id>.md` links rewritten to glossary routes). Term links
+    are on campaign table headers, facts, statement lines and cited fields/columns.
+    Run pages have their own glossary page, `#/runs/<run_id>/glossary[/<term>]` (`GET
+    /api/runs/<run_id>/glossary`: the run's sidecar snapshot, else the current glossary with the same
+    "current glossary (this run has no snapshot)" note, 404 for an unknown run), so a term link on a
+    run page opens the same snapshot its tooltip came from. A failed glossary load leaves labels as
+    plain text (logged to the console); the Glossary page shows the error.
 
 ### Server
 

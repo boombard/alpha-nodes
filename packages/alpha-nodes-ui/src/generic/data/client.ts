@@ -15,15 +15,24 @@ export class StoreBusy extends Error {
 /** Retry delay when a 503 carries no usable `Retry-After` header. */
 export const DEFAULT_RETRY_AFTER_S = 2;
 
-/** `GET path` as JSON typed as `T` (the caller names the contract model). Throws `StoreBusy` on 503, `Error` on any other failure. */
-export async function getJson<T>(path: string): Promise<T> {
+/**
+ * `GET path` as JSON typed as `T` (the caller names the contract model), with the response headers
+ * (for routes that report metadata there, such as `X-Glossary-Origin`). Throws `StoreBusy` on 503,
+ * `Error` on any other failure.
+ */
+export async function getJsonWithHeaders<T>(path: string): Promise<{ data: T; headers: Headers }> {
   const response = await fetch(path, { headers: { Accept: "application/json" } });
   if (response.status === 503) {
     const wait = Number(response.headers.get("Retry-After"));
     throw new StoreBusy(Number.isFinite(wait) && wait > 0 ? wait : DEFAULT_RETRY_AFTER_S);
   }
   if (!response.ok) throw new Error(`GET ${path} failed: ${response.status}`);
-  return (await response.json()) as T;
+  return { data: (await response.json()) as T, headers: response.headers };
+}
+
+/** `GET path` as JSON typed as `T` (the caller names the contract model). Throws `StoreBusy` on 503, `Error` on any other failure. */
+export async function getJson<T>(path: string): Promise<T> {
+  return (await getJsonWithHeaders<T>(path)).data;
 }
 
 /** Fill a route template's `{name}` parameters, URL-encoding each value; a missing parameter throws. */

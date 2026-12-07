@@ -13,6 +13,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import { TermLabel } from "../../generic/glossary/TermLabel";
 import type { CompanyView } from "../../generic/types/contracts";
 import { anchorId, Gate } from "./shared";
 
@@ -40,7 +41,7 @@ export function Financials({ view, highlight }: { view: CompanyView; highlight: 
                 return (
                   <TableRow key={line.key} id={id} data-testid={id} data-highlighted={highlight === id ? "true" : undefined}
                     sx={{ "&[data-highlighted='true']": { outline: 2, outlineStyle: "solid", outlineColor: "warning.main", bgcolor: "action.hover" } }}>
-                    <TableCell component="th" scope="row">{line.label}</TableCell>
+                    <TableCell component="th" scope="row"><TermLabel label={line.label} term={line.term} /></TableCell>
                     {f.periods.map((p, i) => {
                       const caveats = line.caveats[i] ?? [];
                       return (

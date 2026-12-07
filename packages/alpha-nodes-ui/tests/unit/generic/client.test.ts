@@ -1,4 +1,4 @@
-import { DEFAULT_RETRY_AFTER_S, StoreBusy, getJson, routePath } from "@/generic/data/client";
+import { DEFAULT_RETRY_AFTER_S, StoreBusy, getJson, getJsonWithHeaders, routePath } from "@/generic/data/client";
 import { RUN, RUN_EVENTS } from "@/generic/data/routes";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -40,4 +40,14 @@ test("routePath fills and encodes parameters", () => {
 
 test("routePath rejects a missing parameter", () => {
   expect(() => routePath(RUN, {})).toThrow(/run_id/);
+});
+
+test("getJsonWithHeaders returns the body with the response headers and fails like getJson", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response('{"a":1}', { headers: { "X-Test": "yes" } })));
+  const { data, headers } = await getJsonWithHeaders<{ a: number }>("/api/x");
+  expect(data).toEqual({ a: 1 });
+  expect(headers.get("X-Test")).toBe("yes");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503, headers: { "Retry-After": "3" } })));
+  expect(await getJsonWithHeaders("/api/x").catch((e: unknown) => e)).toBeInstanceOf(StoreBusy);
+  vi.unstubAllGlobals();
 });

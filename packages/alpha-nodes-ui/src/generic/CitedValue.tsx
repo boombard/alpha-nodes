@@ -12,6 +12,7 @@ import Typography from "@mui/material/Typography";
 import type { GridColDef } from "@mui/x-data-grid";
 import type { ReactNode } from "react";
 import { DataTable } from "./DataTable";
+import { TermLabel } from "./glossary/TermLabel";
 import { LineChartView } from "./LineChartView";
 import type { CitedView } from "./types/contracts";
 
@@ -28,6 +29,7 @@ function TableView({ cited }: { cited: CitedView }) {
   const columns: GridColDef[] = table.columns.map((name, j) => ({
     field: `c${j}`,
     headerName: table.units?.[name] ? `${name} (${table.units[name]})` : name,
+    renderHeader: () => <TermLabel label={table.units?.[name] ? `${name} (${table.units[name]})` : name} term={cited.terms?.[name]} />,
     flex: 1,
     minWidth: 90,
     valueFormatter: (value: unknown, row: { id: number }) =>
@@ -74,7 +76,7 @@ function FieldTable({ cited, fields }: { cited: CitedView; fields: Record<string
         {Object.entries(fields).map(([k, v]) => (
           <TableRow key={k}>
             <TableCell component="th" scope="row">
-              {k}
+              <TermLabel label={k} term={cited.terms?.[k]} />
             </TableCell>
             <TableCell>{cited.display?.[k] ?? (v == null ? "—" : String(v))}</TableCell>
           </TableRow>

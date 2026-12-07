@@ -11,6 +11,7 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
+import { TermLabel } from "../../generic/glossary/TermLabel";
 import { Facts, type Fact } from "../../generic/Facts";
 import type { CompanyView, Fact as CompanyFact } from "../../generic/types/contracts";
 import { statusText } from "./status";
@@ -94,13 +95,13 @@ export function Header({ view, highlight, full }: { view: CompanyView; highlight
         <>
           {profileText && <Alert severity="info" icon={false} data-testid="profile-status">Profile: {profileText}</Alert>}
           <Facts facts={[
-            ...(profileText ? [] : h.profile.map((f) => ({ label: f.label, value: shown(f, view), testId: `profile-${f.key}` }))),
+            ...(profileText ? [] : h.profile.map((f) => ({ label: f.label, term: f.term, value: shown(f, view), testId: `profile-${f.key}` }))),
             ...attrFacts(h.attrs, new Set(profileText ? [] : h.profile.map((f) => f.key))),
           ]} />
           <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap" }} aria-label="Key metrics">
             {h.key_metrics.filter((m) => !(m.status.state === "not_fetched" && m.status.stage == null)).map((m) => (
               <Anchored key={m.key} id={anchorId("overview", m.key)} highlight={highlight}>
-                <Typography variant="caption" color="text.secondary" component="div">{m.label}</Typography>
+                <Typography variant="caption" color="text.secondary" component="div"><TermLabel label={m.label} term={m.term} /></Typography>
                 <Typography variant="body2" data-testid={`metric-${m.key}`}>{shown(m, view)}</Typography>
               </Anchored>
             ))}

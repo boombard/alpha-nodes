@@ -23,6 +23,7 @@ import { CAMPAIGN, CAMPAIGN_EVENTS, CAMPAIGN_TABLE, COMPANY } from "../../generi
 import { listNeighbours } from "../../generic/listOrder";
 import type { ListState } from "../../generic/listState";
 import { useJson, useLiveView } from "../../generic/live/useLiveView";
+import { glossaryHref } from "../../generic/glossary/GlossaryProvider";
 import { SourceChip } from "../../generic/SourceChip";
 import type { CampaignTable, CampaignView, CompanyView } from "../../generic/types/contracts";
 import { campaignHref, COMPANY_TABS, companyHref, homeHref, type CompanyTab } from "../../router";
@@ -103,6 +104,7 @@ export function CompanyPage({ campaignId, candidate, tab, list }: {
           <Link href={campaignHref(campaignId, "companies", list)} color="inherit" underline="hover">Campaign {campaignId}</Link>
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>{candidate}</Typography>
           <SourceChip source={view.source} />
+          <Link href={glossaryHref(undefined, campaignId)} color="inherit" underline="hover">Glossary</Link>
         </Toolbar>
         <Tabs value={tab} variant="scrollable" scrollButtons="auto" aria-label="Company pages">
           {COMPANY_TABS.map((t) => (

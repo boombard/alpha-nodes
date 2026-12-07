@@ -15,6 +15,7 @@ import Typography from "@mui/material/Typography";
 import { routePath } from "../../generic/data/client";
 import { CAMPAIGN, CAMPAIGN_EVENTS, CAMPAIGN_TABLE } from "../../generic/data/routes";
 import { useLiveView } from "../../generic/live/useLiveView";
+import { glossaryHref } from "../../generic/glossary/GlossaryProvider";
 import { SourceChip } from "../../generic/SourceChip";
 import type { ListState } from "../../generic/listState";
 import type { CampaignTable, CampaignView } from "../../generic/types/contracts";
@@ -45,6 +46,7 @@ export function CampaignPage({ campaignId, tab, list }: { campaignId: string; ta
           <Link href={homeHref()} color="inherit" underline="hover">alpha-nodes</Link>
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>Campaign {view.campaign_id}</Typography>
           <SourceChip source={view.source} />
+          <Link href={glossaryHref(undefined, campaignId)} color="inherit" underline="hover">Glossary</Link>
         </Toolbar>
         <Tabs value={tab} variant="scrollable" scrollButtons="auto" aria-label="Campaign pages">
           {CAMPAIGN_TABS.map((t) => (

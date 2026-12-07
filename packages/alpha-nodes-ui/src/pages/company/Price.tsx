@@ -33,6 +33,7 @@ function FactBlock({ facts, view, highlight }: { facts: CompanyFact[]; view: Com
     <Facts
       facts={facts.map((f) => ({
         label: f.label,
+        term: f.term,
         testId: `fact-${f.key}`,
         value: (
           <Anchored id={anchorId("price", f.key)} highlight={highlight}>

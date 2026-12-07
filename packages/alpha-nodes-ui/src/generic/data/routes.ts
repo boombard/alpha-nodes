@@ -16,9 +16,10 @@ export const RUN_EVENTS = "/api/runs/{run_id}/events";
 export const GLOSSARY = "/api/glossary";
 export const GLOSSARY_SNAPSHOT = "/api/glossary/{content_hash}";
 export const CAMPAIGN_GLOSSARY = "/api/campaigns/{campaign_id}/glossary";
+export const RUN_GLOSSARY = "/api/runs/{run_id}/glossary";
 
 /** Every route constant by name, in the shape of `fixtures/routes.json`. */
 export const ROUTES: Record<string, string> = {
   API, CAMPAIGNS, CAMPAIGN, CAMPAIGN_TABLE, COMPANY, CAMPAIGN_EVENTS, RUNS, RUN, RUN_EVENTS,
-  GLOSSARY, GLOSSARY_SNAPSHOT, CAMPAIGN_GLOSSARY,
+  GLOSSARY, GLOSSARY_SNAPSHOT, CAMPAIGN_GLOSSARY, RUN_GLOSSARY,
 };

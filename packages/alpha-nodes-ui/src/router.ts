@@ -1,7 +1,8 @@
 /**
  * Hash routing (works without server fallbacks): `#/` (home: campaigns, and runs outside
  * campaigns), `#/campaigns/<id>[/overview|companies|runs|cost]` (a campaign), `#/runs/<run_id>`
- * (summary and candidate list), `#/runs/<run_id>/graph` and `#/runs/<run_id>/candidate/<id>`. The
+ * (summary and candidate list), `#/runs/<run_id>/graph` and `#/runs/<run_id>/candidate/<id>`, and the glossary: `#/glossary[/<term>]` `#/campaigns/<id>/glossary[/<term>]` and
+ * `#/runs/<run_id>/glossary[/<term>]` (hrefs are built by `generic/glossary`'s `glossaryHref`). The
  * summary, candidate and campaign routes carry a list's state in the hash query
  * (`generic/listState.ts`); the campaign's list state is its companies table's. The company page
  * is `#/campaigns/<id>/companies/<candidate>[/financials|price|verdicts|review|data]?<companies
@@ -25,16 +26,25 @@ export type CompanyTab = (typeof COMPANY_TABS)[number];
 /** A parsed location. */
 export type Route =
   | { page: "home" }
+  | { page: "glossary"; campaignId?: string; runId?: string; term?: string }
   | { page: "campaign"; campaignId: string; tab: CampaignTab; list: ListState }
   | { page: "company"; campaignId: string; candidate: string; tab: CompanyTab; list: ListState }
   | { page: "summary"; runId: string; list: ListState }
   | { page: "graph"; runId: string }
   | { page: "candidate"; runId: string; id: string; list: ListState };
 
+function glossaryRoute(scope: { campaignId?: string; runId?: string }, term?: string): Route {
+  return { page: "glossary", ...scope, ...(term ? { term } : {}) };
+}
+
 /** Parse a `location.hash` into a route (unknown hashes mean home; an unknown campaign tab means overview). */
 export function parseHash(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?", 2);
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === "glossary" && parts.length <= 2) return glossaryRoute({}, parts[1]);
+  if (parts[0] === "campaigns" && parts[1] && parts[2] === "glossary" && parts.length <= 4) {
+    return glossaryRoute({ campaignId: parts[1] }, parts[3]);
+  }
   if (parts[0] === "campaigns" && parts[1] && parts[2] === "companies" && parts[3] && !parts[5]) {
     const tab = COMPANY_TABS.find((t) => t === parts[4]) ?? "overview";
     return { page: "company", campaignId: parts[1], candidate: parts[3], tab, list: listFromQuery(query) };
@@ -42,6 +52,9 @@ export function parseHash(hash: string): Route {
   if (parts[0] === "campaigns" && parts[1] && !parts[3]) {
     const tab = CAMPAIGN_TABS.find((t) => t === parts[2]) ?? "overview";
     return { page: "campaign", campaignId: parts[1], tab, list: listFromQuery(query) };
+  }
+  if (parts[0] === "runs" && parts[1] && parts[2] === "glossary" && parts.length <= 4) {
+    return glossaryRoute({ runId: parts[1] }, parts[3]);
   }
   if (parts[0] !== "runs" || !parts[1]) return { page: "home" };
   const runId = parts[1];

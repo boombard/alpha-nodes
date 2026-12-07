@@ -147,4 +147,11 @@ def generic_router(access: StoreAccess, glossary: Callable[[], GlossaryExport]) 
         export, origin = glossary_for(root, "campaigns", campaign_id, access.blobs, glossary())
         return JSONResponse(export.model_dump(mode="json"), headers={ORIGIN_HEADER: origin})
 
+    @router.get(routes.RUN_GLOSSARY)
+    def run_glossary(run_id: str) -> JSONResponse:
+        if run_id not in {rid for rid, _ in access.run_ids()}:
+            raise UnknownId(run_id)
+        export, origin = glossary_for(root, "runs", run_id, access.blobs, glossary())
+        return JSONResponse(export.model_dump(mode="json"), headers={ORIGIN_HEADER: origin})
+
     return router

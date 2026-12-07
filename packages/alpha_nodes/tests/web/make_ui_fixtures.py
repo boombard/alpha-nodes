@@ -6,7 +6,7 @@
 the replayed finance campaign's runs, `campaign-view.json` / `campaign-table.json` that campaign's
 `CampaignView` and `CampaignTable`, `campaigns.json` its `CampaignListItem` (the list page's
 fixture, with a stalled copy added), `company-accepted.json` / `company-price-reject.json` / `company-metric-reject.json` the
-`CompanyView`s of BP.L (accepted), ASML.AS (rejected at the price gate) and VOD.L (metric gate), `routes.json` the API path table. Python checks each fixture
+`CompanyView`s of BP.L (accepted), ASML.AS (rejected at the price gate) and VOD.L (metric gate), `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
 validates against its model (`test_ui_fixtures.py`), not byte equality: timestamps differ per build.
 """
 
@@ -115,11 +115,14 @@ def _company_fixtures(root: Path, campaign_id: str):
 
 def main(out: Path = OUT) -> None:
     """Build the toy and finance stores in temp dirs and write the three fixture files."""
+    from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
     from alpha_nodes.web import routes
     from alpha_nodes.web.views import SourceNote, build_run_view
+    from lensgraph.glossary import Glossary
     from lensgraph.store.duckdb_index import DuckDBRunIndex
     from lensgraph.store.files import FileBlobStore
 
+    glossary = Glossary.load(FINANCE_GLOSSARY_DIR).export()
     builders = _builders()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -145,6 +148,7 @@ def main(out: Path = OUT) -> None:
     write("campaign-table", campaign_table.model_dump_json(indent=1))
     for name, company in companies.items():
         write(name, company.model_dump_json(indent=1))
+    write("glossary", glossary.model_dump_json(indent=1))
     write("campaigns", json.dumps([c.model_dump(mode="json") for c in campaigns], indent=1))
     write(
         "routes",

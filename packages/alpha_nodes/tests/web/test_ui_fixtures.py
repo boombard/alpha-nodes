@@ -7,6 +7,7 @@ import pytest
 from alpha_nodes.web import routes
 from alpha_nodes.web.finance.models import CampaignTable, CompanyView
 from alpha_nodes.web.views import CampaignListItem, CampaignView, RunListItem, RunView
+from lensgraph.glossary import GlossaryExport
 from pydantic import BaseModel, TypeAdapter
 
 FIXTURES = Path(__file__).resolve().parents[3] / "alpha-nodes-ui" / "fixtures"
@@ -16,6 +17,7 @@ MODELS: dict[str, type[BaseModel] | TypeAdapter] = {
     "runs": TypeAdapter(list[RunListItem]),
     "campaign-view": CampaignView,
     "campaign-table": CampaignTable,
+    "glossary": GlossaryExport,
     "company-accepted": CompanyView,
     "company-price-reject": CompanyView,
     "company-metric-reject": CompanyView,

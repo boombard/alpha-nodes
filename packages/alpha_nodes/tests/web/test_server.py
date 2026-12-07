@@ -322,6 +322,27 @@ def test_glossary_routes(observed_toy: ToyStore, tmp_path: Path) -> None:
     assert missing.status_code == 404
 
 
+def test_run_glossary_route(observed_toy: ToyStore, tmp_path: Path) -> None:
+    root = copy_store(observed_toy.root, tmp_path / "s")
+    rid = observed_toy.run_id or ""
+    current = Glossary.load(FINANCE_GLOSSARY_DIR).export()
+    snapshot = GlossaryExport(
+        schema_version=current.schema_version, content_hash="run-snapshot", entries=current.entries[:2]
+    )
+    client = client_for(root)
+
+    before = client.get(route(routes.RUN_GLOSSARY, run_id=rid))
+    write_glossary_snapshot(root, "runs", rid, snapshot, FileBlobStore(root / "blobs"))
+    after = client.get(route(routes.RUN_GLOSSARY, run_id=rid))
+    unknown = client.get(route(routes.RUN_GLOSSARY, run_id="nope"))
+
+    assert before.headers["X-Glossary-Origin"] == "current"
+    assert GlossaryExport.model_validate(before.json()) == current
+    assert after.headers["X-Glossary-Origin"] == "snapshot"
+    assert GlossaryExport.model_validate(after.json()) == snapshot
+    assert unknown.status_code == 404
+
+
 def test_root_serves_bundle_or_503(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     bundle = tmp_path / "index.html"
     monkeypatch.setattr(app_module, "BUNDLE", bundle)

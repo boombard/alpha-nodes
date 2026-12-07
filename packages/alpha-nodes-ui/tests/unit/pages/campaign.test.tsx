@@ -28,7 +28,7 @@ function stubApi(view: CampaignView = loadCampaignView(), table: CampaignTable =
   const calls: Record<string, number> = {};
   vi.stubGlobal("EventSource", FakeEventSource);
   vi.stubGlobal("fetch", vi.fn(async (path: string) => {
-    calls[path] = (calls[path] ?? 0) + 1;
+    if (!path.endsWith("/glossary")) calls[path] = (calls[path] ?? 0) + 1; // the glossary is fetched once, not live
     if (path === VIEW_PATH) return new Response(JSON.stringify(view));
     if (path === TABLE_PATH) return new Response(JSON.stringify(table));
     return new Response("{}", { status: 404 });

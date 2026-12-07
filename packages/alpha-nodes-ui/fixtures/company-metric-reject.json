@@ -2,7 +2,7 @@
  "schema_version": 1,
  "campaign_id": "m7",
  "candidate": "VOD.L",
- "run_id": "20261207T002115-201d0b",
+ "run_id": "20261207T003558-835883",
  "header": {
   "candidate": "VOD.L",
   "name": "Vodafone Group Public Limited Company",
@@ -2122,7 +2122,7 @@
     },
     "provider": "yfinance",
     "rows": 5,
-    "known_at_max": "2026-11-25T10:00:07Z",
+    "known_at_max": "2026-11-25T10:00:06.500000Z",
     "suspect_rows": []
    }
   ],

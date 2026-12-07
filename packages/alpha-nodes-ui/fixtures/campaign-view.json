@@ -2,8 +2,8 @@
  "schema_version": 1,
  "campaign_id": "m7",
  "status": "ok",
- "started_at": "2026-12-06T10:14:24.357080Z",
- "finished_at": "2026-12-06T10:14:25.578502Z",
+ "started_at": "2026-12-07T00:35:57.780609Z",
+ "finished_at": "2026-12-07T00:35:59.011134Z",
  "config": {
   "registry": "alpha_nodes.registry:build_registry",
   "services": null,
@@ -295,7 +295,7 @@
    "outcome": "pass",
    "rule": "lens_gate",
    "reason": "price_behaviour not rejected",
-   "run_id": "20261206T101424-e648c8"
+   "run_id": "20261207T003557-6ffe4c"
   },
   {
    "candidate": "BP.L",
@@ -305,7 +305,7 @@
    "outcome": "pass",
    "rule": "lens_gate",
    "reason": "price_behaviour not rejected",
-   "run_id": "20261206T101424-e648c8"
+   "run_id": "20261207T003557-6ffe4c"
   },
   {
    "candidate": "HSBA.L",
@@ -315,7 +315,7 @@
    "outcome": "pass",
    "rule": "lens_gate",
    "reason": "price_behaviour not rejected",
-   "run_id": "20261206T101424-e648c8"
+   "run_id": "20261207T003557-6ffe4c"
   },
   {
    "candidate": "ASML.AS",
@@ -325,7 +325,7 @@
    "outcome": "reject",
    "rule": "lens_gate",
    "reason": "price_behaviour stance 0 <= 0",
-   "run_id": "20261206T101424-e648c8"
+   "run_id": "20261207T003557-6ffe4c"
   },
   {
    "candidate": "SAP.DE",
@@ -335,7 +335,7 @@
    "outcome": "reject",
    "rule": "lens_gate",
    "reason": "price_behaviour stance 0 <= 0",
-   "run_id": "20261206T101424-e648c8"
+   "run_id": "20261207T003557-6ffe4c"
   },
   {
    "candidate": "VOD.L",
@@ -345,7 +345,7 @@
    "outcome": "reject",
    "rule": "metric_gate",
    "reason": "capital_returns.roic_pretax_mean 0.03929 < 0.05",
-   "run_id": "20261206T101424-250202"
+   "run_id": "20261207T003558-835883"
   },
   {
    "candidate": "BP.L",
@@ -355,7 +355,7 @@
    "outcome": "pass",
    "rule": "metric_gate",
    "reason": "capital_returns.roic_pretax_mean not rejected",
-   "run_id": "20261206T101424-250202"
+   "run_id": "20261207T003558-835883"
   },
   {
    "candidate": "HSBA.L",
@@ -365,7 +365,7 @@
    "outcome": "pass",
    "rule": "metric_gate",
    "reason": "capital_returns.roic_pretax_mean missing; passes",
-   "run_id": "20261206T101424-250202"
+   "run_id": "20261207T003558-835883"
   },
   {
    "candidate": "BP.L",
@@ -375,7 +375,7 @@
    "outcome": "pass",
    "rule": "lens_gate",
    "reason": "quality_value not rejected",
-   "run_id": "20261206T101425-06691f"
+   "run_id": "20261207T003558-225681"
   },
   {
    "candidate": "HSBA.L",
@@ -385,7 +385,7 @@
    "outcome": "reject",
    "rule": "lens_gate",
    "reason": "quality_value abstained",
-   "run_id": "20261206T101425-06691f"
+   "run_id": "20261207T003558-225681"
   },
   {
    "candidate": "BP.L",
@@ -395,7 +395,7 @@
    "outcome": "pass",
    "rule": "evidence_floor",
    "reason": "direction and evidence share clear their floors",
-   "run_id": "20261206T101425-06691f"
+   "run_id": "20261207T003558-225681"
   },
   {
    "candidate": "BP.L",
@@ -405,44 +405,44 @@
    "outcome": "pass",
    "rule": "review",
    "reason": "no rejecting flags",
-   "run_id": "20261206T101425-536f90"
+   "run_id": "20261207T003558-71d7ec"
   }
  ],
  "runs": [
   {
-   "run_id": "20261206T101424-e648c8",
+   "run_id": "20261207T003557-6ffe4c",
    "batch": 0,
    "stage": "stage[0]",
    "status": "ok",
    "llm_cost_usd": 0.0
   },
   {
-   "run_id": "20261206T101424-250202",
+   "run_id": "20261207T003558-835883",
    "batch": 0,
    "stage": "stage[1]",
    "status": "ok",
    "llm_cost_usd": 0.0
   },
   {
-   "run_id": "20261206T101425-06691f",
+   "run_id": "20261207T003558-225681",
    "batch": 0,
    "stage": "stage[2]",
    "status": "ok",
    "llm_cost_usd": 0.0003405
   },
   {
-   "run_id": "20261206T101425-536f90",
+   "run_id": "20261207T003558-71d7ec",
    "batch": 0,
    "stage": "review",
    "status": "ok",
-   "llm_cost_usd": 0.0000556
+   "llm_cost_usd": 0.0000851
   }
  ],
  "evaluated": 5,
  "accepted": [
   "BP.L"
  ],
- "llm_cost_usd": 0.0003961,
+ "llm_cost_usd": 0.0004256,
  "source": {
   "origin": "index",
   "live": false,

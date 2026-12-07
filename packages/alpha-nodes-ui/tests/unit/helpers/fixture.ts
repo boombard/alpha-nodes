@@ -3,7 +3,8 @@ import runs from "../../../fixtures/runs.json";
 import campaigns from "../../../fixtures/campaigns.json";
 import campaignView from "../../../fixtures/campaign-view.json";
 import campaignTable from "../../../fixtures/campaign-table.json";
-import type { CampaignListItem, CampaignTable, CampaignView, RunListItem, RunView } from "@/generic/types/contracts";
+import glossary from "../../../fixtures/glossary.json";
+import type { GlossaryExport, CampaignListItem, CampaignTable, CampaignView, RunListItem, RunView } from "@/generic/types/contracts";
 
 /** A fresh deep copy of the generated toy run (`fixtures/run-view.json`), safe for tests to mutate. */
 export function loadToyRun(): RunView {
@@ -41,3 +42,8 @@ export const CAMPAIGN_ID = loadCampaignView().campaign_id;
 
 /** `#/campaigns/<finance campaign id>` plus `path` (e.g. "/companies?preset=accepted"). */
 export const campaignHash = (path = "") => `#/campaigns/${CAMPAIGN_ID}${path}`;
+
+/** A fresh copy of the finance glossary export fixture (`fixtures/glossary.json`; every entry is a draft). */
+export function loadGlossary(): GlossaryExport {
+  return structuredClone(glossary) as unknown as GlossaryExport;
+}
