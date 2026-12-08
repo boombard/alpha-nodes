@@ -1,10 +1,10 @@
 ---
 id: TASK-130
 title: M9.5 Cross-section and inference kernels
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T04:49:47Z'
-updated_date: '2026-12-08T07:01:43Z'
+updated_date: '2026-12-08T07:08:53Z'
 labels:
   - finance
   - kernels
@@ -86,19 +86,19 @@ Out of scope: frame adapters and metric assembly (the metrics task); signal kern
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 kernels.cross_section provides peer_percentile, forward_returns, rank_ic, bucket_of, bucket_means, present_mean and bucket_turnover on 2-D arrays with NaN as absent and inf rejected
-- [ ] #2 rank_ic equals scipy.stats.spearmanr per date to 1e-12 on a random panel with missing values
-- [ ] #3 kernels.inference provides nw_lag, naive_t and newey_west_t; newey_west_t equals statsmodels HAC to 1e-10 and applies the n/(n-1) factor when small_sample
-- [ ] #4 No per-date Python loop: a 400 x 3000 panel with 11 groups runs through the cross-section kernels in under 5 s
-- [ ] #5 scipy is a declared alpha-nodes dependency and statsmodels==0.15.0 is in the dev group only; uv.lock updated
+- [x] #1 kernels.cross_section provides peer_percentile, forward_returns, rank_ic, bucket_of, bucket_means, present_mean and bucket_turnover on 2-D arrays with NaN as absent and inf rejected
+- [x] #2 rank_ic equals scipy.stats.spearmanr per date to 1e-12 on a random panel with missing values
+- [x] #3 kernels.inference provides nw_lag, naive_t and newey_west_t; newey_west_t equals statsmodels HAC to 1e-10 and applies the n/(n-1) factor when small_sample
+- [x] #4 No per-date Python loop: a 400 x 3000 panel with 11 groups runs through the cross-section kernels in under 5 s
+- [x] #5 scipy is a declared alpha-nodes dependency and statsmodels==0.15.0 is in the dev group only; uv.lock updated
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -127,4 +127,6 @@ Open points (worker rulings, accepted by review):
 - bucket_turnover: a name absent at t-lag counts as not in the bucket.
 - finance.md unchanged (implementation matches it).
 - uv.lock adds statsmodels' transitive packages; branch is behind main, rebase on land.
+
+Landed 54c08cb..54c08cb on main
 <!-- SECTION:FINAL_SUMMARY:END -->
