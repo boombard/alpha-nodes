@@ -1,10 +1,10 @@
 ---
 id: TASK-135
 title: M9.10 alpha-nodes lab command, text report and demo config
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
-updated_date: '2026-12-08T09:07:19Z'
+updated_date: '2026-12-08T09:08:14Z'
 labels:
   - finance
   - cli
@@ -93,3 +93,23 @@ Worker: dispatch ctx_d42cf115fe9a, worktree task-135
 
 round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-135 review summary
+
+Worker summary: added the `alpha-nodes lab` command (cli.py), a text report renderer and lab-config loader (evaluation/report.py), the runs/m9_lab.yaml demo config (GB, DE, US with 99 symbols) and a "Running it" bullet in finance.md Signal lab. All 4 ACs met with tests. Full suite 2127 passed; ruff and pyright clean.
+
+Rounds: 2.
+- Round 1: 2 findings. (1) cli.py docstring line over 100 chars; (2) the report header lacked the config name. Fixed by re-wrapping, and lab_command now prints "config: <path>" before the report (asserted in test_cli_lab_offline_on_fake_store).
+- Round 2: both findings resolved. The delta is 4 lines.
+
+Verdict: approve.
+
+Open points (worker rulings for the human):
+- post_2009 period ends 2100-01-01, because PeriodSpec requires an end date. The YAML needs changing if PeriodSpec later gets an optional end.
+- Top excess prints gross and net as two columns. Turnover prints as a 2-decimal fraction, not a percent.
+- The US list is the spike's full _ALL (99 symbols), as the task says, and includes the NO_HISTORY symbols.
+- Tests were written after the code, not TDD.
+<!-- SECTION:FINAL_SUMMARY:END -->
