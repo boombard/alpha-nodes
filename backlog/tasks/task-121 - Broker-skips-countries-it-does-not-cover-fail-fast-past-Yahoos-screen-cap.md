@@ -1,10 +1,10 @@
 ---
 id: TASK-121
 title: Broker skips countries it does not cover; fail fast past Yahoo's screen cap
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07T09:37:04Z'
-updated_date: '2026-12-08T08:53:20Z'
+updated_date: '2026-12-08T08:55:47Z'
 labels:
   - finance
 dependencies: []
@@ -67,3 +67,18 @@ Out of scope: splitting a large whole-country screen by exchange to get under th
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_550a3463ab8a, worktree task-121
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: the broker now skips a country where it offers no venue and records a note ("broker ig_uk_share_dealing offers no venue in PT"); the whole-country fallback from TASK-88 is gone. The yfinance screen fails after the first page when `total` is above Yahoo's cap, naming the entity, total, cap and CC:MIC. finance.md updated (Brokers; yfinance Page size and caps; Universe campaign step 1b). Single commit 50fbfbf. Worker ran the full suite (2116 passed), ruff and pyright, all clean.
+
+Rounds: 1. The reviewer returned NO FINDINGS.
+
+Verdict: ready to land.
+
+Open points (rulings the reviewer accepted):
+- Note order in snapshot.notes: broker-skip notes, then not-covered, then fetch notes. The order is deterministic but changes the snapshot hash.
+- Two existing tests changed to match the new behaviour: test_tolerance_scales_with_total (now total 10,000) and test_listing_screen_broker_excludes_with_reason (XLIS row moved into the GB:XLON screen).
+- The cap check runs on the first page only; the existing drift check catches a total that changes on later pages.
+<!-- SECTION:FINAL_SUMMARY:END -->
