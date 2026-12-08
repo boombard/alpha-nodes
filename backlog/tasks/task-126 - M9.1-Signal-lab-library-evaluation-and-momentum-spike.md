@@ -4,7 +4,7 @@ title: M9.1 Signal-lab library evaluation and momentum spike
 status: In Review
 assignee: []
 created_date: '2026-12-08T03:34:57Z'
-updated_date: '2026-12-08T04:34:53Z'
+updated_date: '2026-12-08T04:37:47Z'
 labels:
   - finance
   - research
@@ -91,7 +91,7 @@ User approved the recommendation (own signal lab) 2026-12-08; round 4 sent: reco
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-126 review summary
 
-Worker summary: research report documentation/research/library-evaluation-signal-lab.md, the research README section "Library evaluations", and a throwaway spike in spikes/m9-signal-lab/ (fetch, universe, lab, run_spike, bench). Commits af790dc, 8a131b8, 9939eb8, 5b42450. No change to packages/, pyproject.toml or uv.lock. Checks: pytest 1983 passed, ruff clean, pyright 0 errors.
+Worker summary: research report documentation/research/library-evaluation-signal-lab.md, the research README section "Library evaluations", and a throwaway spike in spikes/m9-signal-lab/ (fetch, universe, lab, run_spike, bench). Commits af790dc, 8a131b8, 9939eb8, 5b42450, b1b727a. spikes/m9-signal-lab/french.py downloads the Ken French data directly (no skill dependency). No change to packages/, pyproject.toml or uv.lock. Checks: pytest 1983 passed, ruff clean, pyright 0 errors.
 
 Recommendation: write the signal lab ourselves in alpha_nodes (numpy kernels plus an evaluation/ subpackage), with no new runtime dependency. statsmodels goes in the dev group as a Newey-West test oracle. alphalens-reloaded (maintenance mode) and ml4t-diagnostic 0.2.1 are spike-only cross-checks. ml4t-diagnostic adds 36 packages and 520 MB (polars and pyarrow mandatory), has one maintainer, reports a naive IC t-stat in analyze_signal, and has no sector ranking. Its compute_ic_hac_stats equals our Newey-West t exactly with use_correction=False. ml4t-backtest and vectorbt are noted for M12.
 
@@ -99,12 +99,12 @@ Spike: 12-1 momentum on 89 current US large caps, 1995-2008. 1m rank IC 0.031 (N
 
 Speed (synthetic data, monthly formation): 3000 tickers x 30y 12.8 s / 1.6 GB; 500 tickers 6.1 s / 0.4 GB. Daily formation: 281 s / 3.1 GB at 3000 tickers. Quartile spreads (per-date qcut) dominate; the fix (derive them from percentile ranks) is proposed, not built. ml4t is no faster (23.5 s / 2.1 GB). Proposed M9.2 budget: under 30 s and 3 GB at 3000 tickers monthly, under 15 s at 500.
 
-Rounds: 3. Round 1 had 6 review findings plus 3 from the user (add ml4t-diagnostic, note ml4t-backtest/vectorbt for M12, speed benchmark). Round 2 had 3 (memory figure, typo, vol_63 mask). Round 3 had no findings.
+Rounds: 4. Round 1 had 6 review findings plus 3 from the user (add ml4t-diagnostic, note ml4t-backtest/vectorbt for M12, speed benchmark). Round 2 had 3 (memory figure, typo, vol_63 mask). Round 3 had no findings. Round 4 (user feedback): record the approval, make the French fetch self-contained; reviewed with no findings.
 
 Verdict: meets the acceptance criteria. Started despite the m-8 milestone wait (TASK-118 open), on the user's instruction.
 
 Open points:
-- The user must approve the recommendation (section 6) before M9.2 (TASK-127) details the build tasks.
+- The user approved the recommendation on 2026-12-08 (recorded in the report). The spike lands; TASK-127 has a note to delete it in M9's final cleanup.
 - Rulings: HAC small-sample correction on by default in our future kernel (the spike headline is off, to match statsmodels); NW lag rule clamped to [1, n//2]; universe trimmed to 89 tickers; file-level pyright directives on spike files; the speed budget comes from synthetic data and should be re-checked on real UK/European data.
 - Findings for M9 to plan: the store calendar starts 2006-12-08, so it can't serve earlier history (patched in the spike only); a ticker with no bars in a batch trips the circuit breaker and aborts ensure; renamed tickers lose their history.
 - Nits not worth a round: the bench.py load_panel docstring says .npy but the file is .npz; the cached panel goes stale if make_panel changes (delete .spike_state/).
