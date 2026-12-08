@@ -4,7 +4,7 @@ title: M9.6 Lab signals and rolling price kernels
 status: In Progress
 assignee: []
 created_date: '2026-12-08T04:49:57Z'
-updated_date: '2026-12-08T08:22:51Z'
+updated_date: '2026-12-08T08:30:43Z'
 labels:
   - finance
   - kernels
@@ -111,4 +111,6 @@ Out of scope: forward returns and metrics; changing any calc node or `price_beha
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_7135909f50b7, worktree task-131
+
+round 1 sent: 1 findings
 <!-- SECTION:NOTES:END -->
