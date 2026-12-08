@@ -1,10 +1,10 @@
 ---
 id: TASK-129
 title: M9.4 Exchange calendars start in 1990
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T04:49:46Z'
-updated_date: '2026-12-08T04:58:06Z'
+updated_date: '2026-12-08T05:01:51Z'
 labels:
   - finance
 milestone: m-9
@@ -79,3 +79,16 @@ Worker: dispatch ctx_dc53aa8e99e5, worktree task-129
 
 force-started despite m-8 wait (TASK-118 open), user approved 2026-12-08; no file overlap with TASK-118
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: exchange calendars now start in 1990 (CALENDAR_START); `sessions` clamps requests before the first session and returns empty for wholly out-of-range windows; settled_through unchanged. finance.md Prices and point-in-time gained a bullet. One commit (fe74d60). pytest 2006 passed, ruff and pyright clean.
+
+Rounds: 1. Verdict: NO FINDINGS from review.
+
+Open points:
+- Ruling (a): no MIC has its own lower bound (bound_min() is None for all), so `_calendar` builds with start=CALENDAR_START directly, not max(CALENDAR_START, bound). A future calendar with a later bound would need that max.
+- Ruling (b): building all calendars costs 0.528s (was 0.515s).
+- Branch is 4 commits behind main (backlog commits only); rebase on land.
+<!-- SECTION:FINAL_SUMMARY:END -->
