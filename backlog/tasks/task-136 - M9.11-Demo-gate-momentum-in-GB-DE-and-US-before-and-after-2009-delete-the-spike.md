@@ -3,10 +3,10 @@ id: TASK-136
 title: >-
   M9.11 Demo gate: momentum in GB, DE and US before and after 2009; delete the
   spike
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
-updated_date: '2026-12-08T10:12:42Z'
+updated_date: '2026-12-08T10:47:50Z'
 labels:
   - finance
   - research
@@ -75,3 +75,9 @@ Out of scope: changing `price_behaviour` thresholds, weights or scoring (M10 and
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_1ab3e8bc54c6, worktree task-136
+<!-- SECTION:NOTES:END -->
