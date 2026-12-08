@@ -3,10 +3,10 @@ id: TASK-137
 title: >-
   Faster test suite: e2e marker, shared campaign runs, duplicate removal,
   pytest-xdist
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T07:18:43Z'
-updated_date: '2026-12-08T08:19:52Z'
+updated_date: '2026-12-08T08:20:59Z'
 labels:
   - tooling
 dependencies: []
@@ -78,19 +78,19 @@ Out of scope: production speed-ups (batching `duckdb_index.record_node` writes, 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 uv run pytest skips tests marked e2e; uv run pytest -m e2e runs only them; uv run pytest -m "" runs the whole suite
-- [ ] #2 backlog-ops checks, CLAUDE.md and documentation/workflow.md require the full run before a worker reports and on landing
-- [ ] #3 Audit MERGE groups share one campaign run per group; DUPLICATE and DEMOTE tests are removed only with the covering or replacement test named in the commit
-- [ ] #4 The suite passes repeatedly under pytest-xdist, including the DuckDB lock and cross-process hashing tests
-- [ ] #5 Quiet-machine wall times before and after (quick and full run) are recorded in the task notes
+- [x] #1 uv run pytest skips tests marked e2e; uv run pytest -m e2e runs only them; uv run pytest -m "" runs the whole suite
+- [x] #2 backlog-ops checks, CLAUDE.md and documentation/workflow.md require the full run before a worker reports and on landing
+- [x] #3 Audit MERGE groups share one campaign run per group; DUPLICATE and DEMOTE tests are removed only with the covering or replacement test named in the commit
+- [x] #4 The suite passes repeatedly under pytest-xdist, including the DuckDB lock and cross-process hashing tests
+- [x] #5 Quiet-machine wall times before and after (quick and full run) are recorded in the task notes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -130,4 +130,6 @@ Open points for the human:
 - Files outside the list: m7_replay.py (the shared-run helpers) and one-line import changes in the web tests. web/conftest.py re-exports the toy builders for make_ui_fixtures.py and make_e2e_store.py.
 - The commits carry a Sonnet 5.5 Co-Authored-By trailer. Converge appends the configured trailer.
 - The branch is behind main (bichir was finished); converge rebases it.
+
+Landed a13699c..a13699c on main
 <!-- SECTION:FINAL_SUMMARY:END -->
