@@ -100,5 +100,5 @@ Open points:
 - Round 2 ran a partial check (tests/web, vitest). Two untouched UI tests (glossaryPage search, campaign filter chips) hit 5-6s timeouts under load in the full vitest run. They are probably flaky and need confirming.
 - The work is split into 2+1 commits (python, UI+docs, round-1 fix). Converge squashes them.
 
-Landed b58a1d8..b58a1d8 on boom/task-118-backlog-flow
+Landed a963fbd..a963fbd on main
 <!-- SECTION:FINAL_SUMMARY:END -->
