@@ -38,8 +38,32 @@ How this fits with the rest of the docs:
 7. **Proposed tasks**: one per gap worth acting on, with the files involved.
 8. **Sources**: full citations with links.
 
+## Library evaluations
+
+Besides method notes, this folder holds **library evaluations**: reports that survey the Python
+tooling for a part of the system against writing our own, test the leading option with a spike
+on real data, and end with a recommendation the user approves before anything is built
+(finance.md, Evaluation: "Libraries before code"). Each is `library-evaluation-<topic>.md`,
+the spike code lives under `spikes/<milestone>-<topic>/` with a README of commands (state in
+its gitignored `.spike_state/`), and the report follows this outline:
+
+1. Header: date, question, scope.
+2. Requirements, from the design docs and the milestone.
+3. Candidates table: one row per library (release, activity, licence, Python and pandas support
+   actually tried, install weight, statistical correctness read in the code, grouping, fit),
+   plus what was searched and dropped.
+4. Component verdicts: use X, write our own, or wrap X.
+5. Spike results and cross-checks, with the commands to reproduce them.
+6. Recommendation: choice per component, package placement, what is reused by other milestones.
+7. Risks and what would change the choice.
+8. Proposed task list for the rest of the milestone.
+9. Sources.
+
+M13 (portfolio backtest) will add a second one for the portfolio libraries.
+
 ## Index
 
 | Note | Method | Covers | Date | Verdict |
 |---|---|---|---|---|
 | [price-behaviour.md](price-behaviour.md) | price_behaviour lens: 12-1 momentum, price vs 200-day average and slope, volatility, max drawdown, absolute scoring | `momentum-12-1`, `moving-average`, `volatility`, `max-drawdown`, `drawdown-dates` verified; 5 price entries left draft | 2026-12-08 | Definitions standard, no wrong gaps. Momentum real but flat since 2009; 2/3 of weight on one factor; thresholds uncalibrated; absolute scoring where evidence is relative |
+| [library-evaluation-signal-lab.md](library-evaluation-signal-lab.md) | Signal-lab tooling (library evaluation, M9.1) with a 12-1 momentum spike on US large caps 1995-2008 | alphalens-reloaded, ml4t-diagnostic, pyfolio/empyrical-reloaded, statsmodels, linearmodels, qlib vs own; speed benchmark | 2026-12-08 | Approved 2026-12-08: write the lab ourselves on numpy/scipy in `alpha_nodes` (no new runtime dependency); statsmodels as test oracle only. Spike: IC 0.031 (t_NW 1.95), 3-month t drops 2.58 to 1.78 under Newey-West; matches scipy, alphalens and Ken French (corr 0.86) |
