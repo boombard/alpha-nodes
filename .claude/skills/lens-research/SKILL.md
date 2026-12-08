@@ -41,9 +41,13 @@ cadence. Say "not specified" where the code leaves something open; don't guess.
 
 ## 2. Research it
 
-Invoke the `quant-research` skill with the spec as the question: "How well supported is
-this exact method, and are its parameter choices the evidence-backed ones?" Pass along
-two pieces of context:
+Invoke the `quant-research` skill in two passes, so our method doesn't anchor the
+answer. First ask the open question about the problem the method solves ("What is the
+evidence-backed way to measure X, and how well does it work?"), without our spec or a
+list of candidate methods. Then give it the spec: "How well supported is this exact
+method, and are its parameter choices the evidence-backed ones?" (see
+`documentation/research/README.md`, Writing a research task). Pass along two pieces of
+context:
 
 - **The use case.** By default: a long-only personal account (UK share dealing), liquid
   listed equities across the ~24 countries the broker covers, not only the US; no

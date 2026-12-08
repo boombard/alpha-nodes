@@ -18,6 +18,20 @@ How this fits with the rest of the docs:
 - **Names stay here.** Papers, authors and investors are cited in notes and glossary
   Sources sections, never in prompt notes or lens prompts (no priming).
 
+## Writing a research task
+
+A research task states the problem and asks open questions. It doesn't propose answers.
+Listing candidate methods ("A vs B vs C?"), thresholds or rules in a question steers the
+research toward picking one of them, and that defeats the evidence review.
+
+- Phrase each question as the problem to solve ("How should significance be tested for
+  overlapping returns?"), not a choice between named options.
+- Say that any approach is in scope, including changing what is measured.
+- Keep our implementation (code paths, current method) in a separate step that comes
+  after the evidence: first what best practice is, then how we compare with it.
+- Context the research needs (data size, frequency, use case, related tasks) is fine.
+  Candidate answers are not.
+
 ## Note template
 
 `<slug>.md`, named after the method (e.g. `momentum-12-1.md`, `roic-pre-gate.md`):

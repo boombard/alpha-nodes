@@ -39,6 +39,8 @@ worktree, re-run the script by hand: it is safe to run more than once.
   The rest of the milestone fans out against it.
 - Split a task that needs more than one design decision. Merge a task that only makes sense alongside a sibling.
 - Plan in rolling waves: only the next one or two milestones are detailed (see the `plan` tasks).
+- Research tasks ask open questions and don't list candidate answers: see
+  `research/README.md`, Writing a research task.
 
 ## Coordinator loop (Opus on `main`, `/orchestration`)
 
