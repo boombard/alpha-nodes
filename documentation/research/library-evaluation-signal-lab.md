@@ -7,6 +7,7 @@
   milestone m-9) use, against writing our own on numpy/scipy? A spike reproduces a known result to test the leading option.
 - **Scope:** per-market price-based signal evaluation. Out of scope: portfolio libraries (M13), UK/European demo markets
   (M9 build tasks), a full tear sheet, any change in `packages/`. Reproduce with `spikes/m9-signal-lab/README.md`.
+- **Spike deleted:** `spikes/m9-signal-lab/` was deleted in TASK-136 (M9.11); the last commit that has it is `4351d94` (`git show 4351d94:spikes/m9-signal-lab/README.md`). The paths below refer to that commit. The demo-gate results are in `signal-lab-momentum.md`.
 - **Status:** the recommendation (write our own signal lab; statsmodels in `dev` as the test oracle) was **approved by the user on 2026-12-08**.
 - **Recommendation in one line:** write the lab ourselves on numpy/scipy, inside `alpha_nodes`, with no new runtime
   dependency; statsmodels goes in the workspace `dev` group as a test oracle for the Newey-West kernel; alphalens-reloaded (maintenance mode) and its successor ml4t-diagnostic stay spike-only (section 6).

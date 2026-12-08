@@ -1,12 +1,14 @@
-# M9 demo: the signal lab over GB, DE and a pinned US set (finance.md, Evaluation, Signal lab).
-#   uv run alpha-nodes lab runs/m9_lab.yaml
+# M9 demo: the signal lab over GB and a pinned US set (DE is runs/m9_lab_de.yaml, on its own store) (finance.md, Evaluation, Signal lab).
+#   uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph
+#   uv run alpha-nodes lab runs/m9_lab_de.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph-m9-de
+# DE has its own store: the shared one holds holiday filler bars from before TASK-138 (finance.md, Data quality).
 # Expected fetch time: the first run downloads about 30 years of daily prices for every screened
-# GB and DE listing at yfinance's rate limit (tens of minutes); later runs read the source store.
+# GB listing at yfinance's rate limit (tens of minutes); later runs read the source store.
 # Add --offline to use only what the store already holds.
 # The universes are survivorship-biased: current listings only, so delisted names are missing and a
 # momentum spread is overstated. Every report says so.
-# GB and DE screen one venue each (GB:XLON, DE:XETR), which the store already holds from the M7/M8 runs; a
-# whole-country DE screen is about 77k quotes. Only the broker field restricts a ListingScreen to venues, so
+# GB screens one venue (XLON), which the store already holds from the M7/M8 runs; a
+# whole-country screen is about 77k quotes. Only the broker field restricts a ListingScreen to venues, so
 # the broker filter (ig_uk_share_dealing) is used, and it also drops listings IG UK does not offer.
 sources:
   catalog: alpha_nodes.catalog:CATALOG
@@ -27,22 +29,12 @@ lab:
       cost:  # assumption: 50 bps stamp duty on buys plus about 10 bps spread each way
         buy_bps: 60
         sell_bps: 10
-    - name: DE
-      calendar_mic: XETR
-      population:
-        countries: [DE]
-        broker: ig_uk_share_dealing  # restricts the screen to the venue entity (below), not the whole country
-        min_mcap_usd: 3.0e8
-        min_adv_usd: 1.0e6
-      cost:  # assumption: no stamp duty (a financial transaction tax applies to few names); spread and fees only
-        buy_bps: 15
-        sell_bps: 15
     - name: US
       calendar_mic: XNYS
       cost:  # assumption: large caps, tight spreads, no transaction tax
         buy_bps: 10
         sell_bps: 10
-      symbols:  # the spike's 99 large caps (spikes/m9-signal-lab/universe.py), for the cross-check
+      symbols:  # the spike's 99 large caps (universe.py in the deleted spike, last at commit 4351d94), for the cross-check
         - AAPL
         - ABBV
         - ABT

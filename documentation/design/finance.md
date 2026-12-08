@@ -880,7 +880,12 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   mean with Newey-West t, naive t, lag, top excess gross and net, turnover; percentages per horizon, `-`
   for undefined), then timings and notes. Coverage reports suspect bars as a total and by reason (`PanelCoverage.suspect_reasons`, printed as `suspect reasons: <reason> x<n>; ...`). The `LabReport` JSON is written to `--out`, default
   `<store>/lab/<config stem>-<created_at as YYYYmmddTHHMMSSZ>.json`, and its path is printed last.
-  `runs/m9_lab.yaml` is the demo config (GB and DE screens, 99 pinned US large caps).
+  The M9 demo is split over two configs and two stores: `runs/m9_lab.yaml` (GB screen and the 99 pinned US
+  large caps) on the shared store, `uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`,
+  and `runs/m9_lab_de.yaml` (DE screen, same settings) on its own store,
+  `uv run alpha-nodes lab runs/m9_lab_de.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph-m9-de`.
+  DE has its own store because the shared one holds holiday filler bars fetched before TASK-138 (see Data
+  quality), which a store that only appends versions cannot drop.
 
 ### 2. `quality_value` (AI)
 
