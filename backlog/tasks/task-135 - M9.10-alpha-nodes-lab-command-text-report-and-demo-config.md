@@ -4,6 +4,7 @@ title: M9.10 alpha-nodes lab command, text report and demo config
 status: To Do
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
+updated_date: '2026-12-08T09:02:54Z'
 labels:
   - finance
   - cli
@@ -34,7 +35,7 @@ ordinal: 131000
   - `packages/alpha_nodes/tests/evaluation/test_report.py`
   - `runs/m9_lab.yaml`
 - Modify:
-  - `packages/alpha_nodes/src/alpha_nodes/cli.py` (`lab` command; the module docstring lists it). Import `alpha_nodes.evaluation` inside the command function, so `alpha_nodes.cli`'s import does not pull the lab in for `serve`.
+  - `packages/alpha_nodes/src/alpha_nodes/cli.py` (`lab` command; the module docstring lists it). Import the evaluation package inside the command function, so importing the CLI module does not pull the lab in for `serve`.
   - `packages/alpha_nodes/tests/test_cli.py`
   - `documentation/design/finance.md` (Evaluation, Signal lab: a short "Running it" paragraph with the command)
 
