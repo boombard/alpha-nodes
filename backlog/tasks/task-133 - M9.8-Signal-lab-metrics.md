@@ -1,10 +1,10 @@
 ---
 id: TASK-133
 title: M9.8 Signal-lab metrics
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T04:49:58Z'
-updated_date: '2026-12-08T08:29:37Z'
+updated_date: '2026-12-08T08:52:22Z'
 labels:
   - finance
 milestone: m-9
@@ -67,17 +67,17 @@ Out of scope: loading panels, computing signals, the runner and report; a block 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 evaluate_signal returns one MetricRow per ranking x horizon x period (all first) with IC, spread and top-excess TStats, turnover and net figures
-- [ ] #2 TStats use nw_lag(n, h) and the small-sample Newey-West t, with the naive t beside it; fewer than 2 dates gives None
-- [ ] #3 Sector ranking removes sector-level return differences (pinned test) and net figures subtract turnover times the round-trip cost
+- [x] #1 evaluate_signal returns one MetricRow per ranking x horizon x period (all first) with IC, spread and top-excess TStats, turnover and net figures
+- [x] #2 TStats use nw_lag(n, h) and the small-sample Newey-West t, with the naive t beside it; fewer than 2 dates gives None
+- [x] #3 Sector ranking removes sector-level return differences (pinned test) and net figures subtract turnover times the round-trip cost
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -96,4 +96,6 @@ Rounds: 1. Verdict: NO FINDINGS (OPS check clean, nothing outside Files).
 Rulings reviewed: market ranking uses min_group=1 (min_names governs), sector ranking uses spec.min_group: correct. names_median over dates with signal and forward return: correct. Turnover means over non-NaN dates (trailing dates already NaN via forward-return mask): acceptable. Sector codes by sorted label, -1 for unknown/missing: correct.
 
 Open points: TDD red step not observed separately (worker wrote tests with code); the reviewer did not rerun the suite, so test results are the worker's report until converge runs the full suite.
+
+Landed 6ea1a47..6ea1a47 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
