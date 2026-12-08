@@ -4,7 +4,7 @@ title: M9.2 Plan the rest of M9 after the library decision
 status: To Do
 assignee: []
 created_date: '2026-12-08T03:35:02Z'
-updated_date: '2026-12-08T04:30:08Z'
+updated_date: '2026-12-08T04:34:53Z'
 labels:
   - plan
   - sketch
@@ -49,4 +49,6 @@ Design refs: finance.md (Evaluation, Calculation layers, Prices and point-in-tim
 
 <!-- SECTION:NOTES:BEGIN -->
 From TASK-126's spike (report: documentation/research/library-evaluation-signal-lab.md): plan fixes for three source-store gaps: (1) store calendar starts 2006-12-08 (markets._calendar), so it can't serve earlier history; (2) a ticker with no bars in a batch trips the circuit breaker and aborts ensure; (3) renamed tickers lose their history.
+
+TASK-126's recommendation was approved 2026-12-08: build our own signal lab in alpha_nodes, with statsmodels in dev as the oracle. spikes/m9-signal-lab/ lands with it; plan a final M9 cleanup step that deletes it once the real lab and its oracle and speed tests exist (record the last commit that had it in the report).
 <!-- SECTION:NOTES:END -->
