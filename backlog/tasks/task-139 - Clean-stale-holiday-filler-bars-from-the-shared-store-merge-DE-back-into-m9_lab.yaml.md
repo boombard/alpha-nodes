@@ -6,17 +6,83 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-08T12:25:13Z'
-labels: []
+updated_date: '2026-12-08T13:41:53Z'
+labels:
+  - lensgraph
+  - finance
+  - signal-lab
 dependencies:
   - TASK-136
+type: feature
 ordinal: 135000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The shared store /Users/guy/projects/alpha-nodes/.lensgraph still holds yfinance price rows fetched before TASK-138 with holiday filler bars: XETR 182 bars in 47 symbols, XWBO 72 in 6 of 6, XPAR 1 in 1 (GB and US clean). The store is append-only, so renormalising can't drop them. Decide between deleting those rows and rebuilding, do it, then move DE back onto the shared store and fold runs/m9_lab_de.yaml into runs/m9_lab.yaml. Campaigns share the store, so the cleanup needs the user's sign-off. Source: documentation/research/signal-lab-momentum.md section 7 (TASK-136).
+The shared store `/Users/guy/projects/alpha-nodes/.lensgraph` still holds yfinance price rows fetched before TASK-138 that are holiday filler bars: XETR 182 rows in 47 symbols, XWBO 72 in 6, XPAR 1 in 1. GB and US are clean. `renormalise` only appends versions for keys the normaliser still produces, so it can't drop them (finance.md, Data quality: holiday filler row). That is why the M9 DE leg ran on its own store (`runs/m9_lab_de.yaml`, `.lensgraph-m9-de`). Source: documentation/research/signal-lab-momentum.md sections 1 and 7 (TASK-136).
+
+**Decision (user, 2026-12-08):** `renormalise` gets an opt-in **retract** mode. It deletes every version of a fact key that no stored raw response produces under the current normaliser. Nothing is re-downloaded, and the change is generic lensgraph code. The user approved running it on the shared store as part of this task, after a backup.
+
+**Design rules:**
+- lensgraph only. No finance concepts. `lensgraph` never imports `alpha_nodes`.
+- Retract scope matches renormalise: per (dataset, provider), grouped by (entity, params). A key is retracted when it is in the facts table for that group, and the current normaliser does not produce it from any of that group's raw responses (after the settled-only cut). All of its versions are deleted.
+- A group with no stored raw responses is left alone (nothing to compare against). So is a raw response whose blob is missing: the whole run raises before deleting anything.
+- One transaction: appends, deletions and the log row commit together.
+- Logged: the `renormalisations` row gains `rows_retracted` (a new column; old rows read 0). `RenormalisationRecord` gains `rows_retracted: int = 0`.
+- Coverage is not changed. The retracted keys are dates the provider says are not data, so the requested ranges stay covered.
+- Read-only stores raise as `renormalise` does now.
+- core.md, Source store: the "Facts are append-only" bullet names this as the one exception, why it exists, and that it is opt-in and logged.
+- finance.md, Data quality: the holiday filler row says to run `sources renormalise prices yfinance --retract` on an older store, instead of "delete those rows or rebuild the store".
+
+**Running it on the shared store (after the code and tests pass):**
+1. `ask` the coordinator for the store turn. Other workers may be running the lab on the same DuckDB file, and DuckDB allows one writer and no readers alongside it. Wait for the reply.
+2. Copy `/Users/guy/projects/alpha-nodes/.lensgraph/sources.duckdb` to `sources.duckdb.bak-task139` in the same folder (local backup; it isn't committed).
+3. `uv run lensgraph sources renormalise prices yfinance --retract --config runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`. Expect about 255 rows retracted (182 + 72 + 1). If the count is far off (say outside 200 to 300) or touches GB or US entities, stop and `ask` before going further. The backup is the undo.
+4. Re-run TASK-136's filler check: for each filler day that `filler_bar_days` finds in the stored raw payloads, no `facts_prices` row remains, in every venue. A short throwaway script is fine; record only the result table.
+5. Fold `runs/m9_lab_de.yaml` into `runs/m9_lab.yaml` (DE market added, same settings, header comments updated) and delete `runs/m9_lab_de.yaml`.
+6. `uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`. This fetches the DE names the shared store lacks, which takes tens of minutes. Then rerun with `--offline`.
+7. Compare DE rows with the TASK-136 DE report (`/Users/guy/projects/alpha-nodes/.lensgraph-m9-de/lab/m9_lab_de-20261208T110811Z.json`) and GB and US rows with `/Users/guy/projects/alpha-nodes/.lensgraph/lab/m9_lab-20261208T110237Z.json`. GB and US should be identical. Report DE differences larger than 0.003 in IC or 0.1 % in spread, with their cause if known (e.g. later bars, a different fetch date).
+8. Tell the coordinator the store is free again. Don't delete `.lensgraph-m9-de`; the user decides.
+
+## Interfaces
+- `SourceStore.renormalise(self, dataset: str, provider: str, *, retract: bool = False) -> int` in `lensgraph/sources/base.py` (Protocol) and `DuckDBSourceStore`. It still returns the rows written; the retracted count is in the log record.
+- `RenormalisationRecord.rows_retracted: int = 0` (`lensgraph/sources/duckdb_store.py`).
+- CLI: `lensgraph sources renormalise DATASET PROVIDER [--retract] --config RUN.yaml [--store PATH]`. With `--retract` it also prints `rows retracted: <n>`.
+
+## Files
+- Modify:
+  - `packages/lensgraph/src/lensgraph/sources/base.py`
+  - `packages/lensgraph/src/lensgraph/sources/duckdb_store.py`
+  - `packages/lensgraph/src/lensgraph/cli.py` (`sources renormalise --retract`)
+  - `packages/lensgraph/tests/test_source_store.py`, `packages/lensgraph/tests/test_cli.py`, `packages/lensgraph/tests/test_source_store_read_only.py`
+  - `packages/alpha_nodes/tests/evaluation/test_report.py`: replace `test_m9_lab_yaml_loads` with `test_lab_configs_load`, parametrized over every `runs/*lab*.yaml`, so later lab configs are covered without editing the test
+  - `documentation/design/core.md` (Source store: append-only exception; CLI line for `sources renormalise`)
+  - `documentation/design/finance.md` (Data quality holiday filler row; Signal lab "Running it": one config on the shared store)
+  - `runs/m9_lab.yaml` (add DE)
+  - `documentation/research/signal-lab-momentum.md` (section 1: the cleanup, the new filler-check table, and DE now on the shared store; section 7 item 1 marked done with a pointer to TASK-139; a short DE comparison)
+- Delete: `runs/m9_lab_de.yaml`
+
+## Steps
+- [ ] Write the failing tests (toy provider whose normaliser version changes and stops producing some keys): `test_renormalise_retract_deletes_unproduced_keys` (all versions gone; other keys and entities untouched); `test_renormalise_without_retract_keeps_unproduced_keys` (today's behaviour pinned); `test_renormalise_retract_logs_count`; `test_renormalise_retract_keeps_group_without_raw`; `test_renormalise_retract_is_atomic` (a normalise error deletes nothing); `test_renormalise_retract_respects_settled_cut`; read-only store raises; a CLI test for `--retract` output.
+- [ ] Implement the retract mode, the log column (`ALTER TABLE ... ADD COLUMN`, plain SQL, no DuckDB-only syntax: Postgres comes later) and the CLI flag.
+- [ ] Update core.md and finance.md.
+- [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright` (full run: this touches stores).
+- [ ] Commit the code: `feat(lensgraph): renormalise --retract drops facts the normaliser no longer produces (TASK-139)`.
+- [ ] Do "Running it on the shared store" steps 1 to 8 above.
+- [ ] Commit the config and notes: `chore(runs): DE back on the shared store, one M9 lab config (TASK-139)`.
+- [ ] `worker_done` with the full-run test output, the retract count, the filler-check table and the DE comparison.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 sources renormalise --retract deletes every version of a key no stored raw response produces under the current normaliser; without --retract behaviour is unchanged
+- [ ] #2 Retract is atomic, logged (rows_retracted), leaves groups without raw responses alone and raises on a read-only store
+- [ ] #3 core.md states the append-only exception; finance.md filler row points to --retract
+- [ ] #4 Shared store backed up, retracted, and the filler check shows no filler rows stored in any venue
+- [ ] #5 runs/m9_lab_de.yaml is folded into runs/m9_lab.yaml; the lab runs DE on the shared store and DE/GB/US results are compared with TASK-136
+- [ ] #6 test_lab_configs_load covers every runs/*lab*.yaml
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->

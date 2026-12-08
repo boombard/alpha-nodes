@@ -4,17 +4,76 @@ title: Total-return basis for pct_above_ma_200 and ma_slope_200_20
 status: To Do
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-labels: []
+updated_date: '2026-12-08T13:42:03Z'
+labels:
+  - finance
+  - signal-lab
 dependencies:
-  - TASK-136
+  - TASK-139
+type: feature
 ordinal: 137000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-These two are the strongest technical components in GB and DE in the M9 lab. Compute them on a total-return basis (price-behaviour.md section 7, task 2) and compare with the price-only results. Follow-up 4. Source: documentation/research/signal-lab-momentum.md section 7 (TASK-136).
+`pct_above_ma_200` and `ma_slope_200_20` are the strongest technical components in GB and DE in the M9 lab (documentation/research/signal-lab-momentum.md section 5). They use the split-adjusted close, as the `Trend` node does. Every other price signal uses the total-return index, so a dividend payer's trend reads lower than its momentum (price-behaviour.md, section 4, the dividend bias). This task measures whether a total-return basis changes their evidence: follow-up 4 in signal-lab-momentum.md section 7, and the evidence half of price-behaviour.md section 7 task 2.
+
+**Scope:** lab only. Add total-return variants beside the price ones, run both, compare. Changing the `Trend` node, the lens and the glossary is a follow-up the coordinator proposes from this result. Don't touch `nodes/`, `lenses/` or `glossary/`.
+
+**Design rules:**
+- Two new lab signals with the same kernels and windows as their price twins, reading `tr_index`:
+  - `pct_above_ma_200_tr`: `pct_above_ma(tr, 200)`
+  - `ma_slope_200_20_tr`: `ma_log_slope(tr, 200, 20, BARS_PER_YEAR)`
+  - `bars_needed` as their twins
+  - descriptions saying "total-return basis (lab only; the Trend node uses the close)"
+- The existing signal names and their results must not change. A test pins that the price twins still read `close`.
+- New config `runs/lab_trend_tr.yaml`: GB and DE (screens) and the US pinned 99, with settings and costs as in `runs/m9_lab.yaml` (after TASK-139 it holds all three). Signals: `pct_above_ma_200`, `pct_above_ma_200_tr`, `ma_slope_200_20`, `ma_slope_200_20_tr`, plus `mom_12_1` as the reference.
+- Run it `--offline` on the shared store. Every name is already stored after TASK-139, and offline runs only read. If an offline run reports `not stored (offline)` exclusions, `ask` before running online.
+- Results go in a new note `documentation/research/signal-lab-trend-total-return.md`:
+  - header: date, command, config, report path
+  - per market and period, a table of the 3m and 12m IC and spread (NW t) for price vs TR, and the rank correlation between the two bases (median over formation dates, from a small throwaway computation; say how it was computed)
+  - how much the dividend bias shifts which names land in the top quartile
+  - a verdict: does the basis matter for these two components, and in which markets
+  - a recommendation for the `Trend` node (switch, keep and document why, or both), marked as a proposal
+
+**Store turn:** before any lab run on the shared store, `ask` the coordinator for the store turn, even for `--offline` runs. DuckDB allows one writer and no readers alongside it, and other workers may be fetching into the same file. Tell the coordinator when you're done.
+
+## Interfaces
+- `SignalName` gains `"pct_above_ma_200_tr"` and `"ma_slope_200_20_tr"` (`evaluation/models.py`).
+- `SIGNALS` and `_KERNELS` gain the matching entries (`evaluation/signals.py`).
+
+## Files
+- Modify:
+  - `packages/alpha_nodes/src/alpha_nodes/evaluation/models.py` (`SignalName` only)
+  - `packages/alpha_nodes/src/alpha_nodes/evaluation/signals.py`
+  - `packages/alpha_nodes/tests/evaluation/test_signals.py`
+  - `documentation/design/finance.md` (Signal lab conventions, *Signals* bullet: the TR variants exist for the basis comparison; the `Trend` node is unchanged)
+- Create: `runs/lab_trend_tr.yaml`, `documentation/research/signal-lab-trend-total-return.md`
+
+## Steps
+- [ ] Write the failing tests:
+  - `test_trend_tr_signals_read_tr_index`
+  - `test_trend_price_signals_still_read_close`
+  - `test_pct_above_ma_tr_differs_with_dividends`: on a toy series with a dividend, the TR variant is higher than the price one after the ex-date
+  - `test_trend_tr_equals_price_without_dividends`
+  - the existing test pinning `SIGNALS` keys to `SignalName` still passes
+- [ ] Implement the two signals.
+- [ ] Write the config. TASK-139's `test_lab_configs_load` covers it.
+- [ ] `uv run alpha-nodes lab runs/lab_trend_tr.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph --offline`.
+- [ ] Write the note and the finance.md line.
+- [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
+- [ ] Commit: `feat(alpha_nodes): total-return trend signals in the lab, basis comparison (TASK-141)`.
+- [ ] `worker_done` with the test output and the note's verdict and recommendation.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Lab signals pct_above_ma_200_tr and ma_slope_200_20_tr use the price twins' kernels and windows on the TR index; the price twins are unchanged
+- [ ] #2 runs/lab_trend_tr.yaml ran offline on the shared store for GB, DE and US
+- [ ] #3 documentation/research/signal-lab-trend-total-return.md compares the bases per market and period and proposes what to do with the Trend node
+- [ ] #4 nodes/, lenses/ and glossary/ are untouched
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
