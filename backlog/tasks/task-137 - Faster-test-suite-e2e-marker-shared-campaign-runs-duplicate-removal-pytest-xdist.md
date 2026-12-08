@@ -3,9 +3,10 @@ id: TASK-137
 title: >-
   Faster test suite: e2e marker, shared campaign runs, duplicate removal,
   pytest-xdist
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T07:18:43Z'
+updated_date: '2026-12-08T07:24:02Z'
 labels:
   - tooling
 dependencies: []
@@ -91,3 +92,9 @@ Out of scope: production speed-ups (batching `duckdb_index.record_node` writes, 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_a4c0129630df, worktree task-137 (reused pytest-profile workspace, terminal term_562210cd-031e-49d1-84f6-f7f28b98f56d)
+<!-- SECTION:NOTES:END -->
