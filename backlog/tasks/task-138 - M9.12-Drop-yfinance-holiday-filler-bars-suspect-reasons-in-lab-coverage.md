@@ -4,7 +4,7 @@ title: M9.12 Drop yfinance holiday filler bars; suspect reasons in lab coverage
 status: In Progress
 assignee: []
 created_date: '2026-12-08T10:01:41Z'
-updated_date: '2026-12-08T10:04:17Z'
+updated_date: '2026-12-08T10:09:09Z'
 labels:
   - finance
   - data-quality
@@ -80,4 +80,6 @@ Impact today: a filler bar's total-return factor is 1, so returns are unchanged.
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_e551db08c7a7, worktree task-138
+
+round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
