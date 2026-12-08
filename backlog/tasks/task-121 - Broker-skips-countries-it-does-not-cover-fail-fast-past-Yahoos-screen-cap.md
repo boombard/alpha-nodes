@@ -1,10 +1,10 @@
 ---
 id: TASK-121
 title: Broker skips countries it does not cover; fail fast past Yahoo's screen cap
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07T09:37:04Z'
-updated_date: '2026-12-08T08:55:47Z'
+updated_date: '2026-12-08T08:56:17Z'
 labels:
   - finance
 dependencies: []
@@ -49,17 +49,17 @@ Out of scope: splitting a large whole-country screen by exchange to get under th
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With a broker, a selected country where the broker lists no MIC is not fetched and adds the snapshot note 'broker <name> offers no venue in <CC>'; without a broker the whole country is still fetched
-- [ ] #2 fetch_screen raises ScreenError after the first page when Yahoo's total exceeds YAHOO_SCREEN_MAX_RESULTS (10,000), naming the entity, total and cap; a total at the cap walks normally
-- [ ] #3 finance.md describes both and records that the TASK-88 whole-country fallback for brokers is reversed
+- [x] #1 With a broker, a selected country where the broker lists no MIC is not fetched and adds the snapshot note 'broker <name> offers no venue in <CC>'; without a broker the whole country is still fetched
+- [x] #2 fetch_screen raises ScreenError after the first page when Yahoo's total exceeds YAHOO_SCREEN_MAX_RESULTS (10,000), naming the entity, total and cap; a total at the cap walks normally
+- [x] #3 finance.md describes both and records that the TASK-88 whole-country fallback for brokers is reversed
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -81,4 +81,6 @@ Open points (rulings the reviewer accepted):
 - Note order in snapshot.notes: broker-skip notes, then not-covered, then fetch notes. The order is deterministic but changes the snapshot hash.
 - Two existing tests changed to match the new behaviour: test_tolerance_scales_with_total (now total 10,000) and test_listing_screen_broker_excludes_with_reason (XLIS row moved into the GB:XLON screen).
 - The cap check runs on the first page only; the existing drift check catches a total that changes on later pages.
+
+Landed 7e876a4..7e876a4 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
