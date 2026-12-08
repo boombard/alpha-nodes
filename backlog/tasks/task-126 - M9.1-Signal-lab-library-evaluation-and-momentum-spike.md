@@ -4,7 +4,7 @@ title: M9.1 Signal-lab library evaluation and momentum spike
 status: In Progress
 assignee: []
 created_date: '2026-12-08T03:34:57Z'
-updated_date: '2026-12-08T03:56:03Z'
+updated_date: '2026-12-08T03:56:24Z'
 labels:
   - finance
   - research
@@ -78,4 +78,6 @@ Worker: dispatch ctx_58d5aa0d88d8, worktree task-126
 round 1 sent: 6 findings (head af790dc)
 
 round 1 addendum: +2 findings (ml4t-diagnostic candidate, ml4t-backtest for M12)
+
+round 1 addendum: +1 finding (speed benchmark, vectorbt for M12)
 <!-- SECTION:NOTES:END -->
