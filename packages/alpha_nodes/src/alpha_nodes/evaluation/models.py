@@ -152,7 +152,8 @@ class PanelCoverage(BaseModel):
     with_prices: int
     exclusions: list[PanelExclusion]
     late_start: list[str]  # first bar after formation_start + bar_tolerance_days
-    suspect_bars: int
+    suspect_bars: int  # total; `suspect_reasons` splits it by reason
+    suspect_reasons: dict[str, int] = {}  # suspect bars per quality reason (a bar can have several)
     notes: list[str] = []  # population notes (e.g. listings not covered)
 
 

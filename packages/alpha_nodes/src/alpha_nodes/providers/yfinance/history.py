@@ -16,7 +16,7 @@ from alpha_nodes import markets
 from alpha_nodes.kernels import split_factor
 from alpha_nodes.units import to_major
 
-PRICES_NORMALISER_VERSION = "2"
+PRICES_NORMALISER_VERSION = "3"
 """Bump when `normalise_prices` changes behaviour; the store then renormalises."""
 FX_NORMALISER_VERSION = "2"
 """Bump when `normalise_fx` changes behaviour; the store then renormalises."""
@@ -124,6 +124,61 @@ def _dedupe(payload: YFHistoryPayload) -> tuple[YFHistoryPayload, set[date]]:
     return payload.model_copy(update={"index": index, "data": data}), duplicated
 
 
+def _filler_positions(payload: YFHistoryPayload, mic: str) -> list[int]:
+    """Row positions of holiday filler bars in a deduplicated payload.
+
+    A filler bar is on a non-session day, has zero or missing volume, no dividend or split,
+    and open = high = low = close = the previous kept bar's close (finance.md, Data quality:
+    holiday filler bars). Padding rows count as context.
+    """
+    col = {name: i for i, name in enumerate(payload.columns)}
+    if "Close" not in col:
+        return []
+
+    def value(row: list[float | None], name: str) -> float | None:
+        return row[col[name]] if name in col else None
+
+    fillers: list[int] = []
+    prev_close: float | None = None
+    for i, (stamp, row) in enumerate(zip(payload.index, payload.data, strict=True)):
+        close = value(row, "Close")
+        flat = close is not None and all(value(row, n) == close for n in ("Open", "High", "Low"))
+        if (
+            prev_close is not None
+            and flat
+            and close == prev_close
+            and not markets.is_session(mic, date.fromisoformat(stamp[:10]))
+            and not value(row, "Volume")
+            and not value(row, "Dividends")
+            and not value(row, "Stock Splits")
+        ):
+            fillers.append(i)
+        elif close is not None and not math.isnan(close) and close > 0:
+            prev_close = close
+    return fillers
+
+
+def filler_bar_days(payload: YFHistoryPayload, mic: str) -> list[date]:
+    """Local dates of the holiday filler bars `normalise_prices` drops from `payload`.
+
+    The adapter's record of the drop (the provider puts the count in the attempt message).
+    """
+    payload, _ = _dedupe(payload)
+    days = _local_dates(payload)
+    return [days[i] for i in _filler_positions(payload, mic)]
+
+
+def _without_filler(payload: YFHistoryPayload, mic: str) -> YFHistoryPayload:
+    """`payload` minus its holiday filler bars (itself when it has none)."""
+    drop = set(_filler_positions(payload, mic))
+    if not drop:
+        return payload
+    keep = [i for i in range(len(payload.index)) if i not in drop]
+    return payload.model_copy(
+        update={"index": [payload.index[i] for i in keep], "data": [payload.data[i] for i in keep]}
+    )
+
+
 def _meta_columns(
     repairs: list[list[str]], reasons: list[list[str]], rejected: list[bool], known_at: list[Any]
 ) -> dict[str, Any]:
@@ -218,13 +273,15 @@ def normalise_prices(payload: YFHistoryPayload, mic: str) -> pd.DataFrame:
 
     Repairs: minor-unit currencies (GBp) are divided to major units; yfinance's own
     `Repaired?` flag is carried as `yf_price_repair`. Checks mark rows suspect or rejected
-    but never change values (finance.md, Data quality). `known_at` is the session close;
-    bars on non-session days get NaT. Checks run over the whole padded payload, but only rows
-    within the requested interval are returned (coverage never recorded the padding).
+    but never change values (finance.md, Data quality). Holiday filler bars are dropped first.
+    `known_at` is the session close; bars on non-session days get NaT. Checks run over the
+    whole padded payload, but only rows within the requested interval are returned (coverage
+    never recorded the padding).
     """
     # An empty interval carries no metadata; with no rows there is nothing to label.
     major, divisor = to_major(str(payload.metadata["currency"])) if payload.index else ("USD", 1)
     payload, duplicates = _dedupe(payload)
+    payload = _without_filler(payload, mic)
     days = _local_dates(payload)
     close = _column(payload, "Close")
     dividends = _column(payload, "Dividends", 0.0).fillna(0.0)

@@ -65,6 +65,8 @@ def _coverage_lines(cov: PanelCoverage) -> list[str]:
         lines.append("  exclusions: none")
     lines.append(f"  late starts: {len(cov.late_start)}")
     lines.append(f"  suspect bars: {cov.suspect_bars}")
+    if cov.suspect_reasons:
+        lines.append("  suspect reasons: " + "; ".join(f"{r} x{n}" for r, n in sorted(cov.suspect_reasons.items())))
     lines += [f"  note: {n}" for n in cov.notes]
     return lines
 

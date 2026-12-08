@@ -41,6 +41,7 @@ from alpha_nodes.providers.yfinance.history import (
     FX_NORMALISER_VERSION,
     PRICES_NORMALISER_VERSION,
     YFHistoryPayload,
+    filler_bar_days,
     normalise_fx,
     normalise_prices,
     payload_from_history,
@@ -435,7 +436,14 @@ class YFinanceProvider:
             payload=payload,
             settled_through=settled,
             restated_before=_restated_before(payload),
+            message=_filler_message(payload, mic),
         )
+
+
+def _filler_message(payload: YFHistoryPayload, mic: str | None) -> str:
+    """Attempt message recording the holiday filler bars the normaliser will drop ("" if none)."""
+    n = len(filler_bar_days(payload, mic)) if mic is not None else 0
+    return f"dropped {n} holiday filler bars" if n else ""
 
 
 _AUTH_MARKERS = ("Invalid Crumb", "Unauthorized")

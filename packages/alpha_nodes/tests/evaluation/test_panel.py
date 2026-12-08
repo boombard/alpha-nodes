@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import date
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -200,3 +201,22 @@ async def test_all_excluded_market_gives_empty_panel(price_feed: Feed) -> None:
     assert len(panel.formation) == 0
     assert (panel.coverage.members, panel.coverage.with_prices) == (1, 0)
     assert _exclusions(panel) == {"CCC.L": "no bars"}
+
+
+async def test_panel_counts_suspect_reasons(price_feed: Feed, monkeypatch: pytest.MonkeyPatch) -> None:
+    store, feed = price_feed
+    plain = feed.normalise
+    reasons = [["non_session_bar"], ["non_session_bar", "missing_sessions:1"], ["stale"]]
+
+    def labelled(dataset: Any, raw: Any, payload: Any) -> pd.DataFrame:
+        frame = plain(dataset, raw, payload)
+        if dataset.name == "prices":
+            frame["quality"] = ["suspect" if i < 3 else "ok" for i in range(len(frame))]
+            frame["quality_reasons"] = [reasons[i] if i < 3 else [] for i in range(len(frame))]
+        return frame
+
+    monkeypatch.setattr(feed, "normalise", labelled)
+    spec, market = _spec(_market(["AAA.L"]))
+    cov = (await load_panel(spec, market, store)).coverage
+    assert cov.suspect_bars == 3
+    assert cov.suspect_reasons == {"non_session_bar": 2, "missing_sessions:1": 1, "stale": 1}

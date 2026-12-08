@@ -70,5 +70,6 @@ def synthetic_panel(
             exclusions=[],
             late_start=[],
             suspect_bars=0,
+            suspect_reasons={},
         ),
     )

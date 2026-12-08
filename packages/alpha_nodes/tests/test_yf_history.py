@@ -12,6 +12,7 @@ from alpha_nodes.providers.yfinance.history import (
     FX_NORMALISER_VERSION,
     PRICES_NORMALISER_VERSION,
     YFHistoryPayload,
+    filler_bar_days,
     normalise_fx,
     normalise_prices,
 )
@@ -192,7 +193,7 @@ def _reasons(frame: pd.DataFrame, i: int) -> list[str]:
 
 
 def test_normaliser_versions_bumped() -> None:
-    assert PRICES_NORMALISER_VERSION == FX_NORMALISER_VERSION == "2"
+    assert PRICES_NORMALISER_VERSION == "3" and FX_NORMALISER_VERSION == "2"
 
 
 def test_duplicate_bar_collapsed_and_marked(yf_payload: Loader) -> None:
@@ -353,3 +354,114 @@ async def test_ten_year_history_with_only_its_newest_bar_repaired_is_stored(
     assert len(stored) > 2500
     assert set(stored["currency"]) == {"EUR"}
     assert 10 < stored["close"].iloc[-1] < 1000
+
+
+GOOD_FRIDAY = date(2025, 4, 18)  # an XLON holiday inside the BP.L fixture
+
+
+def _with_holiday_bar(yf_payload: Loader, **overrides: float | None) -> tuple[YFHistoryPayload, int]:
+    """BP.L with a bar inserted on Good Friday: a flat, zero-volume copy of the previous close.
+
+    `overrides` replace columns of the inserted bar (e.g. `Volume=5000`, `Close=...`).
+    """
+    payload = yf_payload("prices_BP.L")
+    pos = next(i for i, ts in enumerate(payload.index) if ts[:10] > GOOD_FRIDAY.isoformat())
+    prev_close = payload.data[pos - 1][_col(payload, "Close")]
+    bar: list[float | None] = [0.0] * len(payload.columns)
+    for name in ("Open", "High", "Low", "Close", "Adj Close"):
+        bar[_col(payload, name)] = prev_close
+    bar[_col(payload, "Volume")] = 0.0
+    for name, value in overrides.items():
+        bar[_col(payload, name)] = value
+    payload.index.insert(pos, f"{GOOD_FRIDAY.isoformat()}T00:00:00+01:00")
+    payload.data.insert(pos, bar)
+    return payload, pos
+
+
+def _days(frame: pd.DataFrame) -> set[date]:
+    return {d.date() for d in frame["date"]}
+
+
+def test_holiday_filler_bar_dropped(yf_payload: Loader) -> None:
+    payload, _ = _with_holiday_bar(yf_payload)
+    frame = normalise_prices(payload, "XLON")
+    assert GOOD_FRIDAY not in _days(frame)
+    assert filler_bar_days(payload, "XLON") == [GOOD_FRIDAY]
+    clean = normalise_prices(yf_payload("prices_BP.L"), "XLON")
+    assert len(frame) == len(clean)  # nothing else changed
+
+
+def test_filler_bar_with_missing_volume_dropped(yf_payload: Loader) -> None:
+    payload, _ = _with_holiday_bar(yf_payload, Volume=None)
+    assert GOOD_FRIDAY not in _days(normalise_prices(payload, "XLON"))
+
+
+def _kept_quality(frame: pd.DataFrame) -> str:
+    row = frame[frame["date"] == pd.Timestamp(GOOD_FRIDAY)]
+    assert len(row) == 1
+    assert "non_session_bar" in row.iloc[0]["quality_reasons"]
+    return str(row.iloc[0]["quality"])
+
+
+def test_non_session_bar_with_volume_kept_suspect(yf_payload: Loader) -> None:
+    payload, _ = _with_holiday_bar(yf_payload, Volume=5000.0)
+    frame = normalise_prices(payload, "XLON")
+    assert _kept_quality(frame) == "suspect"
+    assert filler_bar_days(payload, "XLON") == []
+
+
+def test_non_session_bar_with_price_change_kept_suspect(yf_payload: Loader) -> None:
+    payload, pos = _with_holiday_bar(yf_payload)
+    payload.data[pos][_col(payload, "High")] *= 1.01  # type: ignore[operator]
+    assert _kept_quality(normalise_prices(payload, "XLON")) == "suspect"
+
+
+@pytest.mark.parametrize("column", ["Dividends", "Stock Splits"])
+def test_non_session_bar_with_action_kept_suspect(yf_payload: Loader, column: str) -> None:
+    payload, _ = _with_holiday_bar(yf_payload, **{column: 2.0})
+    assert _kept_quality(normalise_prices(payload, "XLON")) == "suspect"
+
+
+def test_filler_rule_needs_previous_close(yf_payload: Loader) -> None:
+    """A flat zero-volume holiday bar whose close is not the previous close is a real print."""
+    payload, pos = _with_holiday_bar(yf_payload)
+    other = payload.data[pos - 1][_col(payload, "Close")] * 1.02  # type: ignore[operator]
+    for name in ("Open", "High", "Low", "Close"):
+        payload.data[pos][_col(payload, name)] = other
+    assert _kept_quality(normalise_prices(payload, "XLON")) == "suspect"
+
+
+def test_consecutive_filler_bars_all_dropped(yf_payload: Loader) -> None:
+    """Easter Monday follows Good Friday: the previous kept bar is the one before both."""
+    payload, pos = _with_holiday_bar(yf_payload)
+    monday = list(payload.data[pos])
+    payload.index.insert(pos + 1, "2025-04-21T00:00:00+01:00")
+    payload.data.insert(pos + 1, monday)
+    frame = normalise_prices(payload, "XLON")
+    assert {GOOD_FRIDAY, date(2025, 4, 21)}.isdisjoint(_days(frame))
+    assert filler_bar_days(payload, "XLON") == [GOOD_FRIDAY, date(2025, 4, 21)]
+
+
+def test_filler_bar_does_not_add_a_missing_session(yf_payload: Loader) -> None:
+    payload, _ = _with_holiday_bar(yf_payload)
+    frame = normalise_prices(payload, "XLON")
+    assert not any(r.startswith("missing_sessions") for rs in frame["quality_reasons"] for r in rs)
+
+
+
+def test_renormalise_path_drops_filler_from_stored_payload(yf_payload: Loader, tmp_path: Path) -> None:
+    """`provider.normalise` (what `renormalise` calls) on a stored JSON payload drops the filler bar.
+
+    `renormalise` only appends versions for keys still produced, so rows already stored are not
+    removed (finance.md, holiday filler bars).
+    """
+    from types import SimpleNamespace
+
+    from alpha_nodes.datasets import PRICES
+    from alpha_nodes.providers.yfinance.provider import YFinanceProvider
+
+    payload, _ = _with_holiday_bar(yf_payload)
+    provider = YFinanceProvider(tmp_path)
+    assert provider.normaliser_version("prices") == PRICES_NORMALISER_VERSION
+    frame = provider.normalise(PRICES, SimpleNamespace(), payload.model_dump(mode="json"))  # type: ignore[arg-type]
+    assert GOOD_FRIDAY not in _days(frame)

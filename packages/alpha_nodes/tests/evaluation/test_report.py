@@ -70,7 +70,8 @@ def _row(signal: str, **extra: object) -> MetricRow:
 def report(lab_spec: LabSpec) -> LabReport:
     coverage = PanelCoverage(
         market="TOY", members=6, with_prices=5, exclusions=[PanelExclusion(symbol="X", reason="no bars")],
-        late_start=["E"], suspect_bars=2, notes=["a population note"],
+        late_start=["E"], suspect_bars=2,
+        suspect_reasons={"non_session_bar": 2, "missing_sessions:1": 1}, notes=["a population note"],
     )  # fmt: skip
     undefined = _stats(None)
     rows = [
@@ -96,6 +97,13 @@ def test_render_text_sections(report: LabReport) -> None:
     assert "Survivorship bias" in text
     undefined_row = next(ln for ln in text.splitlines() if ln.startswith("market ") and ln.split()[3] == "-")
     assert undefined_row.split()[3:] == ["-"] * 8
+
+
+def test_render_text_prints_suspect_reasons(report: LabReport) -> None:
+    text = render_text(report)
+    assert "suspect reasons: missing_sessions:1 x1; non_session_bar x2" in text
+    empty = report.model_copy(update={"coverage": [report.coverage[0].model_copy(update={"suspect_reasons": {}})]})
+    assert "suspect reasons" not in render_text(empty)
 
 
 def test_render_text_numbers(report: LabReport) -> None:

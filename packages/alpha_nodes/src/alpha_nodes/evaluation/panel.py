@@ -7,6 +7,7 @@ starts at the symbol's listing date, and a failing chunk falls back to one reque
 and late starts are counted in the coverage, never silent.
 """
 
+from collections import Counter
 from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import cast
@@ -153,6 +154,7 @@ async def load_panel(
     tr_cols: dict[str, pd.Series] = {}
     close_cols: dict[str, pd.Series] = {}
     suspect_bars = 0
+    suspect_reasons: Counter[str] = Counter()
     for symbol, start in starts.items():
         if symbol in failures:
             exclusions.append(PanelExclusion(symbol=symbol, reason=failures[symbol]))
@@ -167,6 +169,8 @@ async def load_panel(
         tr_cols[symbol] = pd.Series(tr["tr_index"].to_numpy(float), index=dates)
         close_cols[symbol] = pd.Series(tr["close"].to_numpy(float), index=dates)
         suspect_bars += int(np.count_nonzero(tr["suspect"].to_numpy(bool)))
+        if "quality" in frame and "quality_reasons" in frame:
+            suspect_reasons.update(r for rs in frame.loc[frame["quality"] == "suspect", "quality_reasons"] for r in rs)
 
     bar_dates = sorted({d for col in tr_cols.values() for d in col.index})
     index = pd.DatetimeIndex(bar_dates, dtype="datetime64[ns]")
@@ -206,6 +210,7 @@ async def load_panel(
             exclusions=exclusions,
             late_start=late_start,
             suspect_bars=suspect_bars,
+            suspect_reasons=dict(suspect_reasons),
             notes=notes,
         ),
     )
