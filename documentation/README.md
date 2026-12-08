@@ -28,6 +28,9 @@ Read in this order:
 - [reference/ta-lib/README.md](reference/ta-lib/README.md): verbatim snapshot of TA-Lib's
   per-function docs (formulas, inputs, params, defaults) with an index. Read it when choosing
   or specifying technical indicators.
+- [research/README.md](research/README.md): evidence reviews of the methods we implement
+  (written with the `/lens-research` project skill), what they found against our code, and
+  how they move glossary entries from `draft` to `verified`.
 
 ## Workflow and plan
 
