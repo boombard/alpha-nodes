@@ -655,6 +655,10 @@ when `period_ending` is missing; first-writer-wins alias collisions.
 
 ### Prices and point-in-time (Claude's call)
 
+- Exchange calendars start in 1990 (`markets.CALENDAR_START`, 1990-01-02), so the source
+  store can serve price history from the early 1990s. No supported MIC has a later own
+  bound. `sessions()` clamps to the calendar's range (empty if wholly outside) rather
+  than raising.
 - `known_at` for a price row = that trading date's close. A price is public when it prints,
   so historical backfills are point-in-time for as-of purposes.
 - Store the provider's close, dividends and split ratio. **No adjusted close**: Yahoo's

@@ -72,3 +72,26 @@ def test_vienna_has_a_calendar() -> None:
 def test_every_broker_mic_has_a_calendar() -> None:
     for name, broker in brokers().items():
         assert set(broker.mics) <= MICS, name
+
+
+@pytest.mark.parametrize("mic", sorted(MICS))
+def test_calendars_reach_1990(mic: str) -> None:
+    assert sessions(mic, date(1995, 1, 1), date(1995, 1, 31))
+
+
+def test_xnys_first_session_is_1990_01_02() -> None:
+    assert sessions("XNYS", date(1990, 1, 1), date(1990, 1, 5))[0] == date(1990, 1, 2)
+
+
+def test_sessions_clamps_before_first_session() -> None:
+    assert sessions("XNYS", date(1980, 1, 1), date(1990, 1, 5))[0] == date(1990, 1, 2)
+
+
+def test_sessions_wholly_out_of_range_is_empty() -> None:
+    assert sessions("XNYS", date(1980, 1, 1), date(1985, 1, 1)) == []
+    assert sessions("XNYS", date(2200, 1, 1), date(2200, 2, 1)) == []
+
+
+def test_settled_through_unchanged() -> None:
+    assert settled_through("XLON", utc(2026, 1, 7, 17, 1)) == date(2026, 1, 7)
+    assert settled_through("XLON", utc(1980, 1, 1)) is None

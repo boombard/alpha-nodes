@@ -12,6 +12,15 @@ from typing import cast
 import exchange_calendars as xcals
 import pandas as pd
 
+CALENDAR_START = date(1990, 1, 2)
+"""First date any calendar is built to cover.
+
+No supported MIC has a lower bound later than this (`bound_min()` is None for all of them).
+
+Gives the source store price history from the early 1990s, enough warm-up before a 1995
+formation start; see documentation/design/finance.md, Prices and point-in-time.
+"""
+
 SETTLE_DELAY = timedelta(minutes=30)
 """Grace after the close before that session's data is considered final."""
 
@@ -46,7 +55,7 @@ def _calendar(mic: str) -> xcals.ExchangeCalendar:
         name = _CALENDARS[mic]
     except KeyError:
         raise ValueError(f"unknown MIC: {mic!r}") from None
-    return xcals.get_calendar(name)
+    return xcals.get_calendar(name, start=_ts(CALENDAR_START))
 
 
 def _ts(day: date) -> pd.Timestamp:
@@ -64,9 +73,16 @@ def _in_range(cal: xcals.ExchangeCalendar, day: date) -> bool:
 
 
 def sessions(mic: str, start: date, end: date) -> list[date]:
-    """Trading dates in [start, end], inclusive."""
+    """Trading dates in [start, end], inclusive, clamped to the calendar's range.
+
+    Never raises `DateOutOfBounds`: a range wholly outside the calendar gives `[]`.
+    """
     cal = _calendar(mic)
-    return [s.date() for s in cal.sessions_in_range(_ts(start), _ts(end))]
+    lo = max(_ts(start), cal.first_session)
+    hi = min(_ts(end), cal.last_session)
+    if lo > hi:
+        return []
+    return [s.date() for s in cal.sessions_in_range(lo, hi)]
 
 
 def session_close(mic: str, day: date) -> datetime:
