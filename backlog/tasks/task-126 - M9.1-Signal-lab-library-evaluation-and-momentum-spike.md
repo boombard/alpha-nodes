@@ -4,7 +4,7 @@ title: M9.1 Signal-lab library evaluation and momentum spike
 status: In Progress
 assignee: []
 created_date: '2026-12-08T03:34:57Z'
-updated_date: '2026-12-08T03:42:39Z'
+updated_date: '2026-12-08T03:54:54Z'
 labels:
   - finance
   - research
@@ -74,4 +74,6 @@ Out of scope: any code in `packages/`; adding a dependency to the workspace; the
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_58d5aa0d88d8, worktree task-126
+
+round 1 sent: 6 findings (head af790dc)
 <!-- SECTION:NOTES:END -->
