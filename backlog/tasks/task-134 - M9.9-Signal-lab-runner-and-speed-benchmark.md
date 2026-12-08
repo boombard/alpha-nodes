@@ -4,7 +4,7 @@ title: M9.9 Signal-lab runner and speed benchmark
 status: In Progress
 assignee: []
 created_date: '2026-12-08T04:50:11Z'
-updated_date: '2026-12-08T08:53:20Z'
+updated_date: '2026-12-08T08:58:32Z'
 labels:
   - finance
 milestone: m-9
@@ -96,4 +96,6 @@ Out of scope: the CLI, text report and run config (next task); daily formation d
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_800d8da43494, worktree task-134
+
+round 1 sent: 1 findings (head f5958db)
 <!-- SECTION:NOTES:END -->
