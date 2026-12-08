@@ -1,10 +1,10 @@
 ---
 id: TASK-132
 title: M9.7 Signal-lab panel loader
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T04:49:57Z'
-updated_date: '2026-12-08T08:35:16Z'
+updated_date: '2026-12-08T08:51:35Z'
 labels:
   - finance
 milestone: m-9
@@ -69,19 +69,19 @@ Out of scope: changing the yfinance provider or the store's circuit breakers (if
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 load_panel builds a PricePanel from a listing_screen population (top_n_by_mcap) or a pinned symbol list, passing PANEL_SCHEMA
-- [ ] #2 A symbol listed after the window is never fetched; each request starts no earlier than the profile listing date
-- [ ] #3 A symbol with no bars or a failed fetch is a counted PanelExclusion with its reason and the other symbols load
-- [ ] #4 Coverage counts late starts and suspect bars; offline loads serve stored symbols and report unstored ones
-- [ ] #5 month_end_sessions returns the last session of each month on the market calendar
+- [x] #1 load_panel builds a PricePanel from a listing_screen population (top_n_by_mcap) or a pinned symbol list, passing PANEL_SCHEMA
+- [x] #2 A symbol listed after the window is never fetched; each request starts no earlier than the profile listing date
+- [x] #3 A symbol with no bars or a failed fetch is a counted PanelExclusion with its reason and the other symbols load
+- [x] #4 Coverage counts late starts and suspect bars; offline loads serve stored symbols and report unstored ones
+- [x] #5 month_end_sessions returns the last session of each month on the market calendar
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -106,4 +106,6 @@ Rulings reviewed (all accepted): profiles ensured for population members, sector
 Behaviour note: panels are ragged, not truncated: each symbol is fetched from max(history_start, its listing date), the index is the union of bar dates, and late listings are NaN before listing and counted in late_start.
 
 Open points: none.
+
+Landed 4d4a3fb..4d4a3fb on main
 <!-- SECTION:FINAL_SUMMARY:END -->
