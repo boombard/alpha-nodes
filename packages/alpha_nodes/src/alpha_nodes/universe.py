@@ -173,21 +173,23 @@ class ListingScreen(Population):
     def listing_entities(self, country: str) -> list[str]:
         """The `listings` entities to fetch for one selected country, sorted.
 
-        Without a broker, or when the broker offers no venue in `country`, the whole country (`CC`).
-        Otherwise one `CC:MIC` per MIC the broker lists literally in that country, so only listings a
-        campaign can draw from are fetched (finance.md, Universe campaign). A broker list must name
-        every venue segment it wants fetched; the operating-MIC match in `broker_allows` is only the
-        backstop on fetched rows.
+        Without a broker, the whole country (`CC`). With one, a `CC:MIC` per MIC the broker lists
+        literally in that country, so only listings a campaign can draw from are fetched
+        (finance.md, Universe campaign). A country where the broker lists no MIC gives `[]`: nothing
+        there could pass the broker check, so it is not fetched (the snapshot notes it). A broker
+        list must name every venue segment it wants fetched; the operating-MIC match in
+        `broker_allows` is only the backstop on fetched rows.
         """
         if self.broker is None:
             return [country]
         mics = sorted(m for m in brokers()[self.broker].mics if mic_country(m) == country)
-        return [f"{country}:{mic}" for mic in mics] or [country]
+        return [f"{country}:{mic}" for mic in mics]
 
     async def snapshot(self, services: Mapping[str, Any]) -> PopulationSnapshot:
         """Screen, filter in USD, drop secondary lines, attach profile sector and countries, de-duplicate; sorted by symbol.
 
-        A selected country (or broker venue, `CC:MIC`) whose listings the provider cannot serve (an
+        With a broker, a selected country where it lists no MIC is not fetched and adds the note
+        `broker <name> offers no venue in <CC>` (one per country, sorted, first). A selected country (or broker venue, `CC:MIC`) whose listings the provider cannot serve (an
         empty result) adds the note `listings not covered: <entity>`; a screen whose count drifted
         while it was fetched adds `listings fetch note: <entity>: <provider message>`; a listing whose exchange country is not selected is
         excluded (`listing country <CC> not selected`, or `unknown listing country (exchange <MIC>)`).
@@ -198,6 +200,11 @@ class ListingScreen(Population):
         store = services["sources"]
         today = store.clock.now().date()
         selected = set(self.selected_countries())
+        broker_notes = [
+            f"broker {self.broker} offers no venue in {country}"
+            for country in sorted(selected)
+            if self.broker is not None and not self.listing_entities(country)
+        ]
         listings, uncovered, fetch_notes = await self._load_listings(store, sorted(selected))
         excluded: list[Exclusion] = []
         in_selection = listings["listing_country"].isin(sorted(selected))
@@ -270,7 +277,9 @@ class ListingScreen(Population):
         return PopulationSnapshot(
             members=members,
             excluded=sorted(excluded, key=lambda e: (e.id, e.reason)),
-            notes=[f"listings not covered: {entity}" for entity in uncovered] + fetch_notes,
+            notes=broker_notes
+            + [f"listings not covered: {entity}" for entity in uncovered]
+            + fetch_notes,
         )
 
     async def _load_listings(

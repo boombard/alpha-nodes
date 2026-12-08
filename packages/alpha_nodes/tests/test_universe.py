@@ -464,8 +464,11 @@ async def test_replay_gb_large_caps_have_realistic_usd_magnitude(
 
 async def test_listing_screen_broker_excludes_with_reason(feed_store) -> None:
     store, feed = feed_store
-    feed.listings["GB:XLON"] = [_quote("BP.L"), _quote("ODD.L", exchange="XLON")]
-    feed.listings["PT"] = [_quote("X.L", exchange="XLIS")]  # the broker offers no venue in PT
+    feed.listings["GB:XLON"] = [
+        _quote("BP.L"),
+        _quote("ODD.L", exchange="XLON"),
+        _quote("X.L", exchange="XLIS"),  # a stray line on an exchange the broker does not offer
+    ]
     feed.profiles.update({"BP.L": {}, "ODD.L": {}, "X.L": {}})
     snap = await _run(store, countries=["GB", "PT"], broker="ig_uk_share_dealing")
     assert sorted(m.id for m in snap.members) == ["BP.L", "ODD.L"]
@@ -514,8 +517,17 @@ def test_listing_entities_request_only_the_mics_the_broker_lists(
     assert entities == ["US:XNYS"]
 
 
-def test_listing_entities_falls_back_to_country_when_broker_offers_none() -> None:
-    assert _screen(broker="ig_uk_share_dealing").listing_entities("PT") == ["PT"]
+def test_listing_entities_is_empty_when_broker_offers_no_venue_in_country() -> None:
+    assert _screen(broker="ig_uk_share_dealing").listing_entities("PT") == []
+
+
+async def test_broker_skips_uncovered_country_with_a_note(feed_store) -> None:
+    store, feed = feed_store
+    feed.listings["GB:XLON"] = [_quote("BP.L")]
+    feed.profiles["BP.L"] = {}
+    snap = await _run(store, countries=["GB", "PT"], broker="ig_uk_share_dealing")
+    assert [e for d, e in feed.fetched if d == "listings"] == ["GB:XLON"]
+    assert snap.notes == ["broker ig_uk_share_dealing offers no venue in PT"]
 
 
 async def test_broker_snapshot_requests_only_venue_entities(feed_store) -> None:

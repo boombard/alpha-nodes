@@ -95,7 +95,11 @@ unknown broker name raises at validation.
 exactly the listed MICs, one `listings` entity each; a list naming only XNYS fetches only
 `US:XNYS`, not its segment XASE. The operating-MIC match above is only the backstop on fetched rows,
 never a way to widen the fetch (it would add dozens of segment MICs that the provider mostly
-cannot screen). `ig_uk_share_dealing` already names XNYS, XASE and XNAS explicitly.
+cannot screen). A selected country where the broker lists **no** MIC is not fetched at all:
+`listing_entities` returns `[]` and the snapshot notes `broker <name> offers no venue in <CC>`.
+(TASK-121 reverses the TASK-88 fallback that fetched such a country whole: every row was then
+excluded by the broker check, so it only cost time and failed outright on a large country.)
+`ig_uk_share_dealing` already names XNYS, XASE and XNAS explicitly.
 
 **`ig_uk_share_dealing`** (IG UK share dealing; the IG public API does not support share dealing,
 "Stockbroking not supported for Public API users", so the list is the platform's share-dealing
@@ -226,8 +230,12 @@ of this task):
   for minor-unit currencies in the minor unit: with `gt 1e9` on `GB`, AFP.L (quoted in GBp, `marketCap`
   10.0m GBP = 1.0e9 pence) and BCG.L (EUR 1.0e9) both pass. A single USD floor therefore cannot be
   expressed server-side, and the screen's `marketCap` field itself is in the major unit.
-- **Page size and caps.** 250 per page. No total-result cap seen: `GB` paged to its full 5,795 with
-  offsets up to 5,750 (a page at offset 10,000 was empty with `total` unchanged). Paging by `ticker`
+- **Page size and caps.** 250 per page. **Yahoo serves at most 10,000 results per screen**
+  (`YAHOO_SCREEN_MAX_RESULTS`, observed live on `FR`, 2026-12-07: the walk stopped at offset 10,000
+  while `total` stayed 27,606; a page at offset 10,000 was empty on `GB` too). `fetch_screen` reads
+  `total` from the first page and, when it exceeds the cap, raises `ScreenError` at once (naming the
+  entity, total and cap, and suggesting a broker or a venue entity `CC:MIC`); it is an `error`, never
+  a partial `ok`. A total at the cap walks normally. `GB` (5,795) paged in full, with offsets up to 5,750. Paging by `ticker`
   gave no duplicate symbols and no missing ones (collected equals `total` in both countries).
 - **Country sizes.** `GB`: 5,795 listings (24 pages); `CH`: 601 (3 pages). `GB` includes foreign
   lines quoted on London venues (JPY, USD, EUR, CHF, SEK...): 2,129 GBp, 1,486 EUR, 1,191 USD of 5,795.
@@ -1279,8 +1287,10 @@ Snapshot steps:
    (`listing country <CC> not selected`), which removes foreign lines from a country's screen.
 1b. **Broker (optional).** With `broker` set, the population requests one `listings` entity per MIC
    the broker lists in each selected country (`CC:MIC`, `ListingScreen.listing_entities`; the list
-   must name every venue segment it wants fetched, see Brokers), and the
-   whole country (`CC`) only when there is no broker or it allows no MIC there. So only venues a
+   must name every venue segment it wants fetched, see Brokers). The whole country (`CC`) is
+   requested only when there is no broker. A selected country where the broker lists no MIC is not
+   fetched and adds the note `broker <name> offers no venue in <CC>` (one per country, sorted, part
+   of the hash); this reverses TASK-88's whole-country fallback. So only venues a
    campaign can draw from are fetched (whole-country `DE` is about 77k quotes and 10 minutes;
    `DE:XETR` is 2.4k and 7 s), and the exclusions for broker-excluded venues no longer appear in the
    snapshot (those venues are not fetched). The exact check stays as a backstop: a fetched listing

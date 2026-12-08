@@ -383,9 +383,9 @@ def test_drift_beyond_tolerance_raises(fake_screen: Any) -> None:
 def test_tolerance_scales_with_total(fake_screen: Any) -> None:
     assert screen_mod.drift_tolerance(100) == 5
     assert screen_mod.drift_tolerance(10_000) == 50
-    symbols = [f"S{i:05}.L" for i in range(10_000)]
-    fake_screen(_paged(symbols, 250), 10_045)
-    assert fetch_screen("GB").drift == 45  # the TASK-80 pilot's drift now passes
+    symbols = [f"S{i:05}.L" for i in range(9_955)]
+    fake_screen(_paged(symbols, 250), 10_000)
+    assert fetch_screen("GB").drift == 45  # a drift of 45 on a 10k screen passes
 
 
 def test_early_empty_page_beyond_tolerance_raises(fake_screen: Any) -> None:
@@ -428,3 +428,18 @@ def test_symbol_less_quotes_are_skipped_and_do_not_skew_drift(fake_screen: Any) 
     payload = fetch_screen("GB", page_size=2)
     assert [q["symbol"] for q in payload.quotes] == ["A.L", "B.L"]
     assert payload.drift == 2
+
+
+def test_total_above_the_cap_fails_after_one_page(fake_screen: Any) -> None:
+    fake = fake_screen([[_quote("A.L")]], 27_606)
+    with pytest.raises(screen_mod.ScreenError) as err:
+        fetch_screen("GB", page_size=1)
+    assert fake.offsets == [0]
+    message = str(err.value)
+    assert "GB" in message and "27606" in message and "10000" in message and "CC:MIC" in message
+
+
+def test_total_at_the_cap_walks_normally(fake_screen: Any) -> None:
+    fake = fake_screen(_paged([f"S{i:05}.L" for i in range(10_000)], 250), screen_mod.YAHOO_SCREEN_MAX_RESULTS)
+    assert len(fetch_screen("GB").quotes) == 10_000
+    assert len(fake.offsets) == 40

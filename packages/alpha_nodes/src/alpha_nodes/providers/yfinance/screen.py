@@ -36,6 +36,10 @@ row `rejected` (`unknown_exchange:missing`): US listings stored before v3 must b
 PAGE_SIZE = 250
 """Yahoo's maximum `size` per screen request (`yf.screen` refuses more)."""
 
+YAHOO_SCREEN_MAX_RESULTS = 10_000
+"""Most results Yahoo's screen serves for one query, whatever `total` it reports. Observed live on
+FR (2026-12-07): the walk ended at offset 10,000 with `total` 27,606; GB showed an empty page there too."""
+
 _YAHOO_REGION_CODES = (
     "ae ar at au be br ca ch cl cn co cz de dk ee eg es fi fr gb gr hk hu id ie il in is it jp "
     "kr kw lk lt lv mx my nl no nz pe ph pk pl pt qa ro ru sa se sg sr th tr tw us ve vn za"
@@ -178,7 +182,8 @@ def fetch_screen(
     up to `drift_tolerance` it is accepted, beyond it (a short count, an early empty page) this
     raises `ScreenError`. A known country, or a MIC with no Yahoo exchange code, that Yahoo cannot
     screen gives an empty payload (no request is made; the provider reports `empty`, which the
-    population turns into a "not covered" note); a malformed entity raises `ValueError` naming it.
+    population turns into a "not covered" note); a first-page `total` above `YAHOO_SCREEN_MAX_RESULTS`
+    raises `ScreenError` at once, without walking; a malformed entity raises `ValueError` naming it.
     """
     country, mic = parse_listings_entity(entity)
     empty = YFScreenPayload(country=country, total=0, quotes=[], mic=mic)
@@ -195,6 +200,11 @@ def fetch_screen(
             query, offset=offset, size=page_size, sortField="ticker", sortAsc=True, session=session
         )
         total = int(page["total"])
+        if offset == 0 and total > YAHOO_SCREEN_MAX_RESULTS:
+            raise ScreenError(
+                f"screen {entity!r}: Yahoo reports {total} results, above its cap of "
+                f"{YAHOO_SCREEN_MAX_RESULTS}; use a broker or a venue entity (CC:MIC) to narrow it"
+            )
         batch = page.get("quotes") or []
         for q in batch:
             symbol = q.get("symbol")
