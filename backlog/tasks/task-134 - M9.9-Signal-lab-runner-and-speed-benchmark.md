@@ -1,10 +1,10 @@
 ---
 id: TASK-134
 title: M9.9 Signal-lab runner and speed benchmark
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T04:50:11Z'
-updated_date: '2026-12-08T08:59:26Z'
+updated_date: '2026-12-08T09:00:52Z'
 labels:
   - finance
 milestone: m-9
@@ -78,18 +78,18 @@ Out of scope: the CLI, text report and run config (next task); daily formation d
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 run_lab returns a LabReport covering every market x signal x ranking x horizon x period, with coverage and per-stage timings
-- [ ] #2 Report notes always state survivorship, late starts, assumed costs and the Newey-West lag rule; created_at comes from the store clock
-- [ ] #3 synthetic_panel with planted drift gives a positive 12-1 momentum IC with NW t above 2, and none without it
-- [ ] #4 scripts/lab_bench.py reports per-stage time and peak RSS and meets the budget: 3000 symbols x 30 years under 30 s and 3 GB, 500 symbols under 15 s (output in the worker report)
+- [x] #1 run_lab returns a LabReport covering every market x signal x ranking x horizon x period, with coverage and per-stage timings
+- [x] #2 Report notes always state survivorship, late starts, assumed costs and the Newey-West lag rule; created_at comes from the store clock
+- [x] #3 synthetic_panel with planted drift gives a positive 12-1 momentum IC with NW t above 2, and none without it
+- [x] #4 scripts/lab_bench.py reports per-stage time and peak RSS and meets the budget: 3000 symbols x 30 years under 30 s and 3 GB, 500 symbols under 15 s (output in the worker report)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -115,4 +115,6 @@ Open points:
 - StageTimer sums repeated entries of one stage name, giving three stages per market.
 - Synthetic panel assumptions: 30% annual volatility, ends 2024-12-31, sectors named sector_i, close = tr. These affect only how realistic the benchmark is.
 - The finance.md Runner bullet is outside the Files list (the CLAUDE.md doc rule). It is in a different section from TASK-121's edits.
+
+Landed f1865bf..f1865bf on main
 <!-- SECTION:FINAL_SUMMARY:END -->
