@@ -4,7 +4,7 @@ title: 'Per-fiscal-year valuation series: missing P/E and earnings-yield points'
 status: In Progress
 assignee: []
 created_date: '2026-12-07T00:18:09Z'
-updated_date: '2026-12-08T04:57:44Z'
+updated_date: '2026-12-08T05:09:44Z'
 labels:
   - finance
   - follow-up
@@ -78,4 +78,6 @@ Out of scope: changing the price or fx `lookback_days` (already ten years); fetc
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_d191284117a0, worktree task-118
+
+round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
