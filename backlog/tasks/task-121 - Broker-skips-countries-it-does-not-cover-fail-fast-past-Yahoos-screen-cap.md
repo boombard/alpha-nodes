@@ -1,9 +1,10 @@
 ---
 id: TASK-121
 title: Broker skips countries it does not cover; fail fast past Yahoo's screen cap
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-07T09:37:04Z'
+updated_date: '2026-12-08T08:53:20Z'
 labels:
   - finance
 dependencies: []
@@ -60,3 +61,9 @@ Out of scope: splitting a large whole-country screen by exchange to get under th
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_550a3463ab8a, worktree task-121
+<!-- SECTION:NOTES:END -->

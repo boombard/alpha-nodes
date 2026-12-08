@@ -1,9 +1,10 @@
 ---
 id: TASK-134
 title: M9.9 Signal-lab runner and speed benchmark
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T04:50:11Z'
+updated_date: '2026-12-08T08:53:20Z'
 labels:
   - finance
 milestone: m-9
@@ -90,3 +91,9 @@ Out of scope: the CLI, text report and run config (next task); daily formation d
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_800d8da43494, worktree task-134
+<!-- SECTION:NOTES:END -->
