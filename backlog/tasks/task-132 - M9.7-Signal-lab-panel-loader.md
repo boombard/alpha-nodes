@@ -1,10 +1,10 @@
 ---
 id: TASK-132
 title: M9.7 Signal-lab panel loader
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T04:49:57Z'
-updated_date: '2026-12-08T08:33:06Z'
+updated_date: '2026-12-08T08:35:16Z'
 labels:
   - finance
 milestone: m-9
@@ -93,3 +93,17 @@ round 1 sent: 1 findings
 
 round 2 sent: 1 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: signal-lab panel loader evaluation/panel.py (load_panel, month_end_sessions, default formation end) with 12 tests, plus a Panel loader bullet in documentation/design/finance.md (outside Files, accepted: CLAUDE.md requires doc updates in the same change). Commits fda21fb, 949ddcc, e0ffffd, 0f832ec, 699a92d (e0ffffd alone has a failing test, fixed by 0f832ec; squashed on landing). All ACs met per worker; worker reports pytest -m '' 2071 passed, ruff and pyright clean; reviewer reran test_panel.py (12 passed).
+
+Rounds: 3. Round 1: a failing single-symbol chunk was retried per symbol (duplicate request, extra circuit-breaker hit); fixed. The worker also fixed a crash when every symbol in a market is excluded (schema validation needs a column). Round 2: that empty-panel path had no assertions; added test_all_excluded_market_gives_empty_panel. Round 3: NO FINDINGS.
+
+Rulings reviewed (all accepted): profiles ensured for population members, sector falls back to the population attribute; 'no profile' exclusion for pinned symbols online only, offline reports 'not stored (offline)'; month_end_sessions is literal (an explicit mid-month formation_end gives a non-true month-end for that month), the default end uses complete months only; a read-only store with offline=False raises the store's own RuntimeError.
+
+Behaviour note: panels are ragged, not truncated: each symbol is fetched from max(history_start, its listing date), the index is the union of bar dates, and late listings are NaN before listing and counted in late_start.
+
+Open points: none.
+<!-- SECTION:FINAL_SUMMARY:END -->
