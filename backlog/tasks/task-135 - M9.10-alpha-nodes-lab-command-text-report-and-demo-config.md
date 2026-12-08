@@ -4,7 +4,7 @@ title: M9.10 alpha-nodes lab command, text report and demo config
 status: In Review
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
-updated_date: '2026-12-08T09:08:14Z'
+updated_date: '2026-12-08T09:57:53Z'
 labels:
   - finance
   - cli
@@ -92,6 +92,8 @@ Out of scope: running the demo against Yahoo (next task); HTML or charts; showin
 Worker: dispatch ctx_d42cf115fe9a, worktree task-135
 
 round 1 sent: 2 findings
+
+round 3 sent (user feedback): venue screens GB:XLON, DE:XETR; previous head f56c88b
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
