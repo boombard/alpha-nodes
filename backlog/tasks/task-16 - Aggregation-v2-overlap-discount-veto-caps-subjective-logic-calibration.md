@@ -4,11 +4,11 @@ title: 'Aggregation v2: overlap discount, veto caps, subjective logic, calibrati
 status: To Do
 assignee: []
 created_date: '2026-11-23T09:36:17Z'
-updated_date: '2026-12-06T08:19:23Z'
+updated_date: '2026-12-08T03:02:37Z'
 labels:
   - core
   - sketch
-milestone: m-9
+milestone: m-12
 dependencies:
   - TASK-9
   - TASK-14

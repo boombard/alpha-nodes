@@ -52,7 +52,7 @@ of building a generic layout/renderer registry. That keeps the code simpler.
 - **Standalone report folders** (open from `file://`, no server). Removed (user).
 - A cross-campaign company index. Campaign first: a company is reached through a campaign. A
   "where else did this company appear" search is a cheap later addition.
-- Comparing campaigns side by side; backtest views (M9 has its own report).
+- Comparing campaigns side by side; backtest views (M9 and M12 have their own reports).
 - Multi-user hosting or authentication. It is a local app on localhost.
 
 ## Anti-goals (failure even if it works)

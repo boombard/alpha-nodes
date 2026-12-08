@@ -525,7 +525,7 @@ Source store).
   with a known timezone, `ok` with an empty payload only if the exchange calendar has no
   session in the interval (weekend, holiday), else `error` ("no bars for a range with N
   sessions"). Accepted cost: a delisted ticker topped up past its last bar raises
-  `SourceUnavailable` every run (delisting is M7/M9 work). HTTP 404 is `empty` only for a
+  `SourceUnavailable` every run (delisting is M12 work, TASK-39). HTTP 404 is `empty` only for a
   symbol with no known timezone (first sight), `error` for a known one. An unknown
   exchange suffix is `empty`, never raised. A 404 may cost 2–3 requests (crumb refresh;
   *unverified*).
@@ -730,7 +730,9 @@ Components (each a calc node output, scored and weighted; weights and thresholds
 | risk | realised volatility (e.g. 1y daily, annualised) and max drawdown (e.g. 3y) | penalty |
 
 Claims are templated per component and cite calc fields. This is the lens used for
-as-of backtests first.
+as-of backtests first. Its evidence review ([research/price-behaviour.md](../research/price-behaviour.md),
+2026-12-08) found the definitions standard but the scoring uncalibrated; M10 plans to replace it with a
+ranked momentum lens (see Evaluation).
 
 Default thresholds and weights are left to the builder. They are absolute (no
 cross-candidate ranking in v1) and exposed as params. The backtest is how they get calibrated.
@@ -760,16 +762,32 @@ cross-candidate ranking in v1) and exposed as params. The backtest is how they g
 - Too little history means the field is None and its component is skipped. The lens's
   coverage does not drop yet; that is TASK-25 (critical inputs and minimum coverage).
 
-### Lens backtests (Claude's call; milestone 9)
+### Evaluation (user, 2026-12-08; milestones 9-13, planned)
 
-- This is a separate **evaluation module** outside the lens graph. Forward returns
-  necessarily use post-`as_of` data, which no run may see.
-- Procedure: run the panel (deterministic lenses only) at monthly `as_of` dates over N
-  years, for a fixed universe (survivorship-biased, documented). Then compute forward
-  returns (1m / 3m / 12m, vs. a benchmark index) from the source store.
-- Metrics: rank IC of score vs. forward return, mean forward return by stance bucket, hit
-  rate. A small HTML report.
-- Not in scope: transaction costs, portfolio simulation.
+Evaluation answers three questions, each with its own milestone. All three sit outside the
+lens graph: forward returns use post-`as_of` data, which no run may see (D20).
+
+| Layer | Question | Milestone |
+|---|---|---|
+| Signal lab | Does a signal, computed with our kernels, predict returns in a market: by horizon, period and peer group, after costs? | M9 |
+| Lens backtest | Do as-of panel runs reproduce the lab, with no look-ahead, and do lens and panel stances rank candidates? | M12 |
+| Portfolio backtest | From accepted universes to a long-only optimised portfolio: return, risk, turnover and costs against a benchmark? | M13 |
+
+- **Shared foundations**, built once: a point-in-time price panel from the source store,
+  forward returns, a peer-rank kernel, and metrics (rank IC with overlap-robust t-stats,
+  quantile spreads, decay). The lens backtest evaluates stances with the lab's metrics,
+  not a second evaluation module.
+- **Libraries before code.** M9 and M13 each start with a library evaluation (maintenance,
+  licence, versions, dependency weight, correctness, fit with our conventions) that the
+  user approves before anything is built. Research-only dependencies stay out of the app.
+- **Peer ranking** (M10) brings the lab's per-market percentiles into the lens path, so a
+  signal is judged against comparable stocks, not absolute bands. The evidence for this is
+  in [research/price-behaviour.md](../research/price-behaviour.md).
+- **AI lenses** stay out of as-of backtests (D9). M11 proposes a narrow exception for a
+  blinded, price-only AI lens; it needs a user ruling.
+- **Optimiser inputs are deterministic** (ranked scores and measured IC), never AI output.
+- **Known bias:** universes are survivorship-biased (yfinance lists only live tickers);
+  every report says so. Delisting handling is TASK-39, planned in M12.
 
 ### 2. `quality_value` (AI)
 
@@ -1230,7 +1248,7 @@ Members are `CandidateRef(id=symbol, attrs={sector, listing_country, company_cou
 sorted by id. Every listing left out is an `Exclusion` with one counted reason: `no market cap`,
 `below min_mcap_usd`, `below min_adv_usd`, `no fx rate for <ccy>`, `no profile`, `secondary_of <symbol>`, `no sector`,
 `duplicate_of <symbol>`, `excluded sector`, `listing country <CC> not selected`. `company_country` (from the profile) may be null. A provider `GlobalFailure` propagates; delisted-symbol
-detection is out of scope (parked for M9).
+detection is out of scope (parked for M12, TASK-39).
 
 Requirements carried over from alpha-capture's failures:
 - The population is the **full screened set** (paginated), not the top-N by volume.

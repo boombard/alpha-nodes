@@ -1,0 +1,43 @@
+---
+id: TASK-125
+title: 'Plan M13 in detail: portfolio construction and backtest'
+status: To Do
+assignee: []
+created_date: '2026-12-08T03:02:39Z'
+labels:
+  - plan
+  - sketch
+milestone: m-13
+dependencies:
+  - TASK-124
+references:
+  - documentation/design/finance.md
+type: task
+ordinal: 121000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Plan M13 (portfolio construction and backtest) in detail. Scope and demo gate are in the milestone file. The first task to create is the **library evaluation** (research, not code): optimisation and portfolio-backtest libraries (e.g. skfolio, riskfolio-lib, PyPortfolioOpt, bt, and others the survey finds) against writing our own, on maintenance and activity, licence, Python and pandas versions, dependency weight, correctness and fit; ends with a recommendation the user approves. Expected-return inputs are deterministic (ranked scores x measured IC), never AI output.
+
+Design refs: finance.md (Evaluation), overview.md (goals).
+
+## How to do this task (coordinator/Opus, not a worker)
+1. Re-read the milestone file, the design sections listed, the research notes in documentation/research/, and the code as it now stands.
+2. Create this milestone's tasks with `backlog task create` in the format of task-1 to task-9:
+   - Description sections: Files, Interfaces (Consumes/Produces with exact signatures), Steps (TDD, with test names and assertions), Out of scope.
+   - Single-line ACs, `--dep` edges, the milestone, and labels.
+   - The first task is a `contracts` task when the milestone introduces new shared interfaces.
+   - Tasks that run concurrently touch disjoint files.
+3. Re-point the next "Plan M…" task's dependency at this milestone's final task.
+4. Get the human's approval of the new tasks before starting any of them.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
