@@ -17,14 +17,41 @@ function mostPoints(chart: LineChart): number {
   return Math.max(0, ...Object.values(chart.series).map((ys) => ys.filter((y) => y != null).length));
 }
 
-/** The chart, or, when no series has two values to join, a note saying how few there are (never axes alone). */
+/** `<date>: <note>` for each point of the chart that has a note, in x order. */
+function noteLines(chart: LineChart): string[] {
+  return Object.values(chart.notes ?? {}).flatMap((notes) =>
+    notes.flatMap((note, i) => (note ? [`${chart.x[i]}: ${note}`] : [])),
+  );
+}
+
+/** The noted points listed under a chart, so reasons show even when no line is drawn. */
+function PointNotes({ chart }: { chart: LineChart }) {
+  const lines = noteLines(chart);
+  if (lines.length === 0) return null;
+  return (
+    <Stack component="ul" data-testid="point-notes" sx={{ m: 0, pl: 3 }}>
+      {lines.map((line) => <Typography key={line} component="li" variant="body2">{line}</Typography>)}
+    </Stack>
+  );
+}
+
+/**
+ * The chart, or, when no series has two values to join, a note saying how few there are (never axes
+ * alone); either way followed by the list of noted points.
+ */
 function ChartOrNote({ chart }: { chart: LineChart }) {
   const n = mostPoints(chart);
-  if (n >= 2) return <LineChartView chart={chart} />;
   return (
-    <Alert severity="info" icon={false} data-testid="chart-note">
-      {chart.title}: not enough values to draw a line ({n} of {chart.x.length} periods have one).
-    </Alert>
+    <Stack spacing={1}>
+      {n >= 2 ? (
+        <LineChartView chart={chart} />
+      ) : (
+        <Alert severity="info" icon={false} data-testid="chart-note">
+          {chart.title}: not enough values to draw a line ({n} of {chart.x.length} periods have one).
+        </Alert>
+      )}
+      <PointNotes chart={chart} />
+    </Stack>
   );
 }
 

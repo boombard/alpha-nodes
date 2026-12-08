@@ -1,7 +1,7 @@
 """Tests for the fundamentals frame adapters (`alpha_nodes.statements`)."""
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 import pytest
@@ -12,6 +12,7 @@ from alpha_nodes.statements import (
     annual_periods,
     known_on,
     latest_complete,
+    period_known_dates,
     period_window,
     values,
 )
@@ -251,3 +252,28 @@ def test_split_rescale_applies_to_count_from_older_filing(fundamentals_rows: Row
     out = annual_periods(frame, date(2022, 1, 1))
     assert out["shares_diluted"].tolist() == pytest.approx([160.0, 152.0])
     assert out["revenue"].tolist()[0] == 2.0
+
+
+def test_period_known_dates_uses_earliest_non_rejected_filing(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows(
+        {"period_end": "2022-12-31", "filed_at": "2023-03-01"},
+        {"period_end": "2022-12-31", "filed_at": "2023-02-01"},
+        {"period_end": "2022-12-31", "filed_at": "2023-01-01", "quality": "rejected"},
+        {"period_end": "2023-12-31"},  # no filing date: period_end + 90 days
+    )
+    assert period_known_dates(frame) == [
+        (date(2022, 12, 31), date(2023, 2, 1)),
+        (date(2023, 12, 31), date(2024, 3, 30)),
+    ]
+
+
+def test_period_known_dates_agree_with_known_on(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows({"period_end": "2022-12-31", "filed_at": "2023-03-01"}, {"period_end": "2023-12-31"})
+    for end, known in period_known_dates(frame):
+        assert pd.Timestamp(end) in known_on(frame, known)["period_end"].tolist()
+        assert pd.Timestamp(end) not in known_on(frame, known - timedelta(days=1))["period_end"].tolist()
+
+
+def test_period_known_dates_skips_non_annual_rows(fundamentals_rows: Rows) -> None:
+    frame = fundamentals_rows({"period_end": "2023-06-30", "period_type": "quarterly"})
+    assert period_known_dates(frame) == []

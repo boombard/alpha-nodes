@@ -982,7 +982,10 @@ run index and blobs, and the app that shows it live in the finance app: see
 
 - **`LineChart`** (`lensgraph.charts`) is a core value type (title, shared `x` dates, named
   `series` of floats or null, optional `y_label`) that a node may output and a claim may cite.
-  Viewers draw a cited `LineChart` as a chart; domains only output `LineChart`s and need no app code.
+  Optional `notes` maps a series name to one free-text note per `x` point (`None` = no note), e.g.
+  why a point is missing; every key must be a series and every list as long as `x`. A chart stored
+  without `notes` still loads. Viewers draw a cited `LineChart` as a chart and show a point's note
+  in its tooltip and as a list under the chart; domains only output `LineChart`s and need no app code.
 
 ## Campaigns
 

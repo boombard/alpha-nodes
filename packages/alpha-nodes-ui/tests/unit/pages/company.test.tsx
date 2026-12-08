@@ -190,7 +190,7 @@ test("price tab renders the charts and facts; valuation shown", async () => {
   expect(screen.getByTestId(`fact-${fact.key}`).textContent).toBe(fact.display);
 });
 
-test("valuation charts with no line to draw show a note instead of an empty chart (BP.L)", async () => {
+test("valuation charts with no line to draw show a note and every point reason (BP.L)", async () => {
   const view = loadAccepted();
   const [pe, ey] = view.price.valuation_charts;
   expect(Object.values(pe.series).flat().filter((y) => y != null)).toHaveLength(0);
@@ -201,7 +201,27 @@ test("valuation charts with no line to draw show a note instead of an empty char
     `${pe.title}: not enough values to draw a line (0 of ${pe.x.length} periods have one).`,
     `${ey.title}: not enough values to draw a line (1 of ${ey.x.length} periods have one).`,
   ]);
+  for (const chart of [pe, ey]) {
+    for (const [i, note] of Object.values(chart.notes ?? {})[0].entries()) {
+      if (note) expect(screen.getAllByText(`${chart.x[i]}: ${note}`).length).toBeGreaterThan(0);
+    }
+  }
   expect(screen.getByText(view.price.charts[0].title)).toBeInTheDocument();
+});
+
+test("a drawn valuation chart lists its noted points under the line", async () => {
+  const view = loadAccepted();
+  const drawn = {
+    title: "Drawn",
+    x: ["2023-03-31", "2024-03-30", "2025-03-31"],
+    series: { pe: [10, null, 12] },
+    notes: { pe: [null, "no price on or before 2024-03-30", null] },
+  };
+  view.price.valuation_charts = [drawn];
+  await openCompany(view, "/price");
+  expect(screen.getByText("Drawn")).toBeInTheDocument();
+  expect(screen.queryByTestId("chart-note")).toBeNull();
+  expect(screen.getByText("2024-03-30: no price on or before 2024-03-30")).toBeInTheDocument();
 });
 
 test("fact labels use glossary names, not humanised field names", async () => {

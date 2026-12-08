@@ -9,6 +9,23 @@ import { useTheme } from "@mui/material/styles";
 import { LineChart as MuiLineChart } from "@mui/x-charts/LineChart";
 import type { LineChart } from "./types/contracts";
 
+/**
+ * Tooltip text for one series' points: the value, or "no value", followed by the point's note in
+ * brackets when the chart has one (`chart.notes[series][dataIndex]`).
+ *
+ * Null points need the formatter to run for them too, and it does in @mui/x-charts 9.18.1: the axis
+ * tooltip passes `seriesToAdd.data[dataIndex] ?? null` to `valueFormatter`
+ * (ChartsTooltip/useAxesTooltip.js:149-180) and shows the row for any string result
+ * (ChartsTooltip/ChartsAxisTooltipContent.js:78). Recheck on a library upgrade.
+ */
+export function pointFormatter(chart: LineChart, name: string) {
+  return (value: number | null, { dataIndex }: { dataIndex: number }): string => {
+    const text = value == null ? "no value" : String(value);
+    const note = chart.notes?.[name]?.[dataIndex];
+    return note ? `${text} (${note})` : text;
+  };
+}
+
 /** Draw `chart`: gaps (null y values) break the line; colours come from the MUI theme palette. */
 export function LineChartView({ chart }: { chart: LineChart }) {
   const theme = useTheme();
@@ -34,6 +51,7 @@ export function LineChartView({ chart }: { chart: LineChart }) {
           data,
           showMark: false,
           connectNulls: false,
+          valueFormatter: pointFormatter(chart, name),
         }))}
       />
     </Box>

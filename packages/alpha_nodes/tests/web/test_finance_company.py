@@ -7,10 +7,11 @@ The store (`web/conftest.py`): ASML.AS and SAP.DE rejected at the price gate (st
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import pytest
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
 from alpha_nodes.registry import build_registry
@@ -18,6 +19,7 @@ from alpha_nodes.valuation import valuation_on
 from alpha_nodes.web.finance import COLUMNS, build_company_view, read_profile
 from alpha_nodes.web.finance.company import cite_anchors
 from alpha_nodes.web.finance.models import CompanyView
+from alpha_nodes.web.finance.price import valuation_history
 from alpha_nodes.web.finance.sections import merged_results, stage_needing
 from alpha_nodes.web.views.models import CitedView, SourceNote
 from lensgraph.campaign import CampaignConfig
@@ -303,9 +305,79 @@ def test_valuation_history_uses_valuation_on(build: Build, index: DuckDBRunIndex
     expected = [valuation_on(frames["prices"], frames["fundamentals"], frames["fx"], day) for day in pe_chart.x]
     assert pe_chart.series["pe"] == [r.pe for r in expected]
     assert yield_chart.series["earnings_yield"] == [r.earnings_yield for r in expected]
-    # BP's 2024 net income is below 1% of revenue, so its P/E is None by design; the last period end
-    # (2025-12-31, priced with the latest bar) still has an earnings yield, so the history is not vacuous.
+    # BP's 2024 net income is below 1% of revenue, so that year's P/E is None by design (with a note);
+    # its earnings yield stays, so the history is not vacuous.
     assert any(v is not None for v in yield_chart.series["earnings_yield"])
+
+
+def _history_inputs(fundamentals_rows: Callable[..., pd.DataFrame], first_bar: str = "2016-12-05") -> tuple:
+    """Weekly GBP prices from `first_bar` to 2026-12-04, no fx rows, and annual fundamentals 2022-2025.
+
+    Net income is 100 on revenue 1000 except 2024 (5, below 1% of revenue); no filing dates.
+    """
+    days = pd.date_range(first_bar, "2026-12-04", freq="7D")
+    prices = pd.DataFrame({"date": days, "close": [10.0 + i / 100 for i in range(len(days))], "currency": "GBP"})
+    fx = pd.DataFrame({"entity": [], "date": pd.to_datetime([]), "usd_per_unit": []})
+    rows = [
+        {"period_end": f"{y}-12-31", "revenue": 1000.0, "net_income": 5.0 if y == 2024 else 100.0 + y - 2022,
+         "shares_outstanding": 10.0}
+        for y in range(2022, 2026)
+    ]  # fmt: skip
+    return prices, fundamentals_rows(*rows), fx
+
+
+def test_valuation_history_values_each_year_on_its_known_date(fundamentals_rows: Callable[..., pd.DataFrame]) -> None:
+    prices, fundamentals, fx = _history_inputs(fundamentals_rows)
+    pe_chart, yield_chart = valuation_history(prices, fundamentals, fx)
+    expected_days = [date(y, 12, 31) + timedelta(days=90) for y in range(2022, 2026)]
+    assert pe_chart.x == yield_chart.x == expected_days
+    assert "became known" in pe_chart.title and "became known" in yield_chart.title
+    expected = [valuation_on(prices, fundamentals, fx, d) for d in expected_days]
+    assert pe_chart.series["pe"] == [r.pe for r in expected]
+    assert yield_chart.series["earnings_yield"] == [r.earnings_yield for r in expected]
+    # 2022's point uses 2022's own earnings (net income 100, 10 shares)
+    first = expected[0]
+    assert first.market_cap is not None and first.earnings_yield == pytest.approx(100.0 / first.market_cap)
+
+
+def test_valuation_history_notes_explain_a_missing_pe(fundamentals_rows: Callable[..., pd.DataFrame]) -> None:
+    prices, fundamentals, fx = _history_inputs(fundamentals_rows)
+    pe_chart, yield_chart = valuation_history(prices, fundamentals, fx)
+    i = pe_chart.x.index(date(2025, 3, 31))  # the 2024 report
+    assert pe_chart.series["pe"][i] is None and yield_chart.series["earnings_yield"][i] is not None
+    result = valuation_on(prices, fundamentals, fx, date(2025, 3, 31))
+    assert pe_chart.notes["pe"][i] == result.field_notes["pe"]
+    assert yield_chart.notes["earnings_yield"][i] is None
+    assert pe_chart.notes["pe"][0] is None  # nothing to say about a clean point
+
+
+def test_valuation_history_notes_a_missing_price(fundamentals_rows: Callable[..., pd.DataFrame]) -> None:
+    prices, fundamentals, fx = _history_inputs(fundamentals_rows, first_bar="2023-06-01")
+    pe_chart, yield_chart = valuation_history(prices, fundamentals, fx)
+    assert pe_chart.series["pe"][0] is None
+    assert pe_chart.notes["pe"][0] == "no price on or before 2023-03-31"
+    assert yield_chart.notes["earnings_yield"][0] == "no price on or before 2023-03-31"
+
+
+def test_valuation_history_notes_a_missing_fx_rate(fundamentals_rows: Callable[..., pd.DataFrame]) -> None:
+    prices, fundamentals, fx = _history_inputs(fundamentals_rows)
+    usd = prices.assign(currency="USD")
+    pe_chart, _ = valuation_history(usd, fundamentals, fx)
+    assert pe_chart.series["pe"][0] is None
+    assert pe_chart.notes["pe"][0] == "no FX rate USD->GBP on 2023-03-31"
+
+
+def test_valuation_history_notes_an_older_period(fundamentals_rows: Callable[..., pd.DataFrame]) -> None:
+    prices, fundamentals, fx = _history_inputs(fundamentals_rows)
+    fundamentals.loc[fundamentals["period_end"] == "2025-12-31", "shares_outstanding"] = float("nan")
+    _, yield_chart = valuation_history(prices, fundamentals, fx)
+    note = yield_chart.notes["earnings_yield"][-1]
+    assert note is not None and "2024-12-31" in note
+
+
+def test_valuation_history_empty_without_periods(fundamentals_rows: Callable[..., pd.DataFrame]) -> None:
+    prices, _, fx = _history_inputs(fundamentals_rows)
+    assert valuation_history(prices, fundamentals_rows(), fx) == []
 
 
 def test_company_view_never_fetches(build: Build, index: DuckDBRunIndex, finance_campaign_store: ToyStore) -> None:

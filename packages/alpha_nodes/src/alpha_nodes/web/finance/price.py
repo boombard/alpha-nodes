@@ -14,7 +14,8 @@ from lensgraph.charts import LineChart
 from lensgraph.units import NUMBER, Unit, format_value, unit_of
 from pydantic import BaseModel
 
-from ...metrics import PeriodWindow, PriceWindow
+from ...metrics import PeriodWindow, PriceWindow, ValuationResult
+from ...statements import period_known_dates
 from ...valuation import valuation_on
 from ..views.cited import json_safe
 from .models import Fact, PriceSection, SectionStatus
@@ -88,38 +89,61 @@ def _total_return_chart(total_return: pd.DataFrame) -> LineChart:
     )
 
 
-def _period_ends(fundamentals: pd.DataFrame) -> list[date]:
-    """The distinct fiscal period ends of the annual fundamentals, ascending, rejected rows left out."""
-    rows = fundamentals
-    if "quality" in rows:
-        rows = rows[rows["quality"] != "rejected"]
-    if "period_type" in rows:
-        rows = rows[rows["period_type"] == "annual"]
-    return sorted({p.date() for p in rows["period_end"]})
+def _point_note(result: ValuationResult, field: str, day: date) -> str | None:
+    """Why a valuation point for `field` on `day` is missing or caveated; None when there is nothing to say.
 
-
-def valuation_history(
-    prices: pd.DataFrame, fundamentals: pd.DataFrame, fx: pd.DataFrame
-) -> list[LineChart]:
-    """P/E and earnings yield at each fiscal period end, each point `valuation_on` on that day.
-
-    Two charts (a multiple and a percentage do not share an axis) over the same dates. A point is
-    None where `valuation_on` cannot value that day (no price yet, no usable period). Empty when
-    the company has no fiscal period.
+    The result's own `field_notes` text wins; otherwise a missing value gets the plain reason
+    (no price, no usable period, no FX rate) and a value from an older period says so.
     """
-    days = _period_ends(fundamentals)
+    if field in result.field_notes:
+        return result.field_notes[field]
+    if getattr(result, field) is None:
+        if result.price_date is None:
+            return f"no price on or before {day}"
+        if result.periods == 0:
+            return f"no usable period known on {day}"
+        if result.fx_rate is None:
+            return f"no FX rate {result.trading_currency}->{result.currency} on {day}"
+        return f"no usable {field.replace('_', ' ')} on {day}"
+    if field in result.field_periods:
+        return f"uses the older period ending {result.field_periods[field]}"
+    return None
+
+
+def _history_chart(title: str, field: str, y_label: str, days: list[date], results: list[ValuationResult]) -> LineChart:
+    """One valuation-history chart: `field` of each result, with a note for each missing or caveated point."""
+    return LineChart(
+        title=title,
+        x=days,
+        series={field: [getattr(r, field) for r in results]},
+        y_label=y_label,
+        notes={field: [_point_note(r, field, d) for r, d in zip(results, days, strict=True)]},
+    )
+
+
+def valuation_history(prices: pd.DataFrame, fundamentals: pd.DataFrame, fx: pd.DataFrame) -> list[LineChart]:
+    """P/E and earnings yield on the day each annual report became known, each point `valuation_on` that day.
+
+    The x axis is `period_known_dates` (earliest filing date, else period end + `FILING_LAG_DAYS`), so
+    each point uses its own year's earnings and stays point-in-time. Two charts (a multiple and a
+    percentage do not share an axis) over the same dates. A point is None where `valuation_on`
+    cannot value that day; its `notes` entry says why (see `_point_note`). Empty when the company
+    has no fiscal period. See documentation/design/frontend.md, Views (price).
+    """
+    days = sorted({known for _, known in period_known_dates(fundamentals)})
     if not days:
         return []
     results = [valuation_on(prices, fundamentals, fx, day) for day in days]
     return [
-        LineChart(title="P/E at each fiscal year end", x=days, series={"pe": [r.pe for r in results]}, y_label="P/E (x)"),
-        LineChart(
-            title="Earnings yield at each fiscal year end",
-            x=days,
-            series={"earnings_yield": [r.earnings_yield for r in results]},
-            y_label="earnings yield (fraction)",
+        _history_chart("P/E when each annual report became known", "pe", "P/E (x)", days, results),
+        _history_chart(
+            "Earnings yield when each annual report became known",
+            "earnings_yield",
+            "earnings yield (fraction)",
+            days,
+            results,
         ),
-    ]  # fmt: skip
+    ]
 
 
 def price_section(

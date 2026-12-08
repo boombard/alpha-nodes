@@ -6,7 +6,7 @@ filings field by field, and describe a window of periods. All maths lives in `al
 See documentation/design/finance.md, Calculation layers and Fundamentals: pinned conventions.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from typing import cast
 
 import numpy as np
@@ -43,6 +43,28 @@ def known_on(frame: pd.DataFrame, day: date) -> pd.DataFrame:
     lagged = frame["period_end"] + pd.Timedelta(days=FILING_LAG_DAYS)
     mask = (filed & (frame["filed_at"] <= cutoff)) | (~filed & (lagged <= cutoff))
     return cast(pd.DataFrame, frame[mask])
+
+
+def period_known_dates(frame: pd.DataFrame) -> list[tuple[date, date]]:
+    """(period_end, known date) per annual period, ascending: the first day `known_on` admits it.
+
+    The known date is the earliest `filed_at` among the period's non-rejected annual filings, else
+    `period_end + FILING_LAG_DAYS`. Defined here so the point-in-time rule lives beside `known_on`
+    (see documentation/design/finance.md, Fundamentals: pinned conventions).
+    """
+    rows = cast(pd.DataFrame, frame)
+    if "quality" in rows:
+        rows = cast(pd.DataFrame, rows[rows["quality"] != "rejected"])
+    if "period_type" in rows:
+        rows = cast(pd.DataFrame, rows[rows["period_type"] == "annual"])
+    filed: dict[date, date] = {}  # period_end -> earliest filing date
+    ends: set[date] = set()
+    for end, filed_at in zip(rows["period_end"].tolist(), rows["filed_at"].tolist(), strict=True):
+        ends.add(end.date())
+        if not pd.isna(filed_at):
+            filed[end.date()] = min(filed_at.date(), filed.get(end.date(), filed_at.date()))
+    lag = timedelta(days=FILING_LAG_DAYS)
+    return sorted((end, filed.get(end, end + lag)) for end in ends)
 
 
 _COUNT_COLUMNS = ("shares_diluted", "shares_outstanding")

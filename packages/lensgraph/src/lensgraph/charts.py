@@ -18,13 +18,20 @@ class LineChart(BaseModel):
     x: list[date]
     series: dict[str, list[float | None]]  # series name -> y values, each as long as `x`
     y_label: str | None = None
+    notes: dict[str, list[str | None]] = {}  # series name -> one free-text note per x point (None = no note)
 
     @model_validator(mode="after")
     def _check_series(self) -> Self:
-        """Require at least one series and every series to match `x` in length."""
+        """Require at least one series, every series and notes list to match `x` in length, and notes only for series."""
         if not self.series:
             raise ValueError("LineChart needs at least one series")
         bad = sorted(n for n, ys in self.series.items() if len(ys) != len(self.x))
         if bad:
             raise ValueError(f"series {bad} must have the same length as x ({len(self.x)})")
+        unknown = sorted(set(self.notes) - set(self.series))
+        if unknown:
+            raise ValueError(f"notes {unknown} are not series of this chart")
+        bad_notes = sorted(n for n, notes in self.notes.items() if len(notes) != len(self.x))
+        if bad_notes:
+            raise ValueError(f"notes {bad_notes} must have the same length as x ({len(self.x)})")
         return self

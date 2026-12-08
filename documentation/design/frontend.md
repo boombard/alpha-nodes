@@ -351,8 +351,14 @@ alongside raw values for sorting.
   - Price: the `price_chart` chart plus the cumulative total return (daily); facts are the scalar
     fields of `momentum`, `trend`, `volatility`, `drawdown` (and `valuation`, `valuation_change`
     when they ran), keyed `<node>.<field>`. The valuation history is two charts (P/E, earnings
-    yield) of `valuation_on` at each non-rejected fiscal period end over the run's `prices`,
-    `fundamentals` and `fx`. The valuation status needs those three fetch nodes as well.
+    yield) of `valuation_on` on the day each annual report became known (`period_known_dates`:
+    earliest non-rejected `filed_at`, else period end + `FILING_LAG_DAYS`), so each point uses that
+    year's own earnings and stays point-in-time; titles say "when each annual report became known".
+    Each missing or caveated point carries a `LineChart.notes` entry: the result's `field_notes`
+    text, else the plain reason (no price, no FX rate, no usable period), else a note that an older
+    period was used. `LineChartView` shows the note in the tooltip and `ChartOrNote` lists
+    `<date>: <note>` under the chart (also under "not enough values"). Computed over the run's
+    `prices`, `fundamentals` and `fx`; the valuation status needs those three fetch nodes as well.
   - `anchors` prefer `financials#<line>` (a `annual_fundamentals.<line>` cite), then `price#<fact
     key>`, then `overview#<key metric key>`, else `verdicts#<cited id>`.
   - Data lists the fetch nodes that ran (a failed one with its status); `fx_notes` say the rate

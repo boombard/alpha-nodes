@@ -2056,12 +2056,12 @@
   },
   "valuation_charts": [
    {
-    "title": "P/E at each fiscal year end",
+    "title": "P/E when each annual report became known",
     "x": [
-     "2022-12-31",
-     "2023-12-31",
-     "2024-12-31",
-     "2025-12-31"
+     "2023-03-31",
+     "2024-03-30",
+     "2025-03-31",
+     "2026-03-31"
     ],
     "series": {
      "pe": [
@@ -2071,25 +2071,41 @@
       null
      ]
     },
-    "y_label": "P/E (x)"
+    "y_label": "P/E (x)",
+    "notes": {
+     "pe": [
+      "no price on or before 2023-03-31",
+      "no price on or before 2024-03-30",
+      "no FX rate GBP->USD on 2025-03-31",
+      "net_income 5.4e+07 is non-positive or below 1% of revenue: P/E is not meaningful"
+     ]
+    }
    },
    {
-    "title": "Earnings yield at each fiscal year end",
+    "title": "Earnings yield when each annual report became known",
     "x": [
-     "2022-12-31",
-     "2023-12-31",
-     "2024-12-31",
-     "2025-12-31"
+     "2023-03-31",
+     "2024-03-30",
+     "2025-03-31",
+     "2026-03-31"
     ],
     "series": {
      "earnings_yield": [
       null,
       null,
       null,
-      0.004221411446900043
+      0.0004397078600227417
      ]
     },
-    "y_label": "earnings yield (fraction)"
+    "y_label": "earnings yield (fraction)",
+    "notes": {
+     "earnings_yield": [
+      "no price on or before 2023-03-31",
+      "no price on or before 2024-03-30",
+      "no FX rate GBP->USD on 2025-03-31",
+      null
+     ]
+    }
    }
   ],
   "valuation_facts": [
