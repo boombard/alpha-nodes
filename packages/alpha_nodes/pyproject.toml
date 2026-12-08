@@ -12,6 +12,7 @@ dependencies = [
     "fastapi>=0.165.2",
     "uvicorn>=0.55.0",
     "click",
+    "scipy>=1.18.1",
 ]
 
 [project.scripts]

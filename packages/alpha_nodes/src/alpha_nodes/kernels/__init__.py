@@ -1,9 +1,19 @@
 """Atomic numpy kernels for finance calculations (bottom calculation layer).
 
-Pure functions on 1-D float64 arrays: no pandas, dates or nodes. Frame adapters and calc
+Pure functions on 1-D float64 arrays (the cross-section kernels are the 2-D exception:
+`(dates, assets)` panels with NaN = absent): no pandas, dates or nodes. Frame adapters and calc
 nodes build on them; see documentation/design/finance.md, Calculation layers.
 """
 
+from alpha_nodes.kernels.cross_section import (
+    bucket_means,
+    bucket_of,
+    bucket_turnover,
+    forward_returns,
+    peer_percentile,
+    present_mean,
+    rank_ic,
+)
 from alpha_nodes.kernels.fundamentals import (
     cagr,
     capitalised_value,
@@ -19,17 +29,22 @@ from alpha_nodes.kernels.fundamentals import (
     safe_ratio,
     sum_ratio,
 )
+from alpha_nodes.kernels.inference import naive_t, newey_west_t, nw_lag
 from alpha_nodes.kernels.returns import log_returns, simple_returns, skip_return, total_return_index
 from alpha_nodes.kernels.risk import drawdown, drawdown_extent, max_drawdown, realised_volatility
 from alpha_nodes.kernels.rolling import linreg_slope, rolling_std, sma
 from alpha_nodes.kernels.splits import split_factor
 
 __all__ = [
+    "bucket_means",
+    "bucket_of",
+    "bucket_turnover",
     "cagr",
     "capitalised_value",
     "coefficient_of_variation",
     "drawdown",
     "drawdown_extent",
+    "forward_returns",
     "growth",
     "guarded_ratio",
     "guarded_sum_ratio",
@@ -40,7 +55,13 @@ __all__ = [
     "max_drawdown",
     "mean_std",
     "median_tail",
+    "naive_t",
+    "newey_west_t",
+    "nw_lag",
     "owner_earnings",
+    "peer_percentile",
+    "present_mean",
+    "rank_ic",
     "realised_volatility",
     "rolling_std",
     "safe_ratio",

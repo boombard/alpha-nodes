@@ -23,6 +23,20 @@ def as_series(x: np.ndarray, name: str = "x", *, positive: bool = False) -> np.n
     return arr
 
 
+def as_panel(x: np.ndarray, name: str = "x") -> np.ndarray:
+    """Return `x` as a 2-D float64 `(dates, assets)` array; NaN means absent, inf raises.
+
+    The 2-D exception to the 1-D kernel rule (documentation/design/finance.md, Calculation
+    layers): cross-section kernels take a whole panel so they can vectorise across dates.
+    """
+    arr = np.asarray(x, dtype=np.float64)
+    if arr.ndim != 2:
+        raise ValueError(f"{name} must be 2-D (dates, assets), got {arr.ndim}-D")
+    if np.isinf(arr).any():
+        raise ValueError(f"{name} must not contain inf (NaN marks an absent value)")
+    return arr
+
+
 def check_window(window: int, name: str = "window", *, minimum: int = 1) -> int:
     """Require an integer `window >= minimum`."""
     if int(window) != window or window < minimum:
