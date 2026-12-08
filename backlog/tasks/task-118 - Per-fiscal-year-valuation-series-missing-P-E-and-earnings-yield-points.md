@@ -4,7 +4,9 @@ title: 'Per-fiscal-year valuation series: missing P/E and earnings-yield points'
 status: To Do
 assignee: []
 created_date: '2026-12-07T00:18:09Z'
+updated_date: '2026-12-08T03:41:05Z'
 labels:
+  - finance
   - follow-up
 milestone: m-8
 dependencies: []
@@ -14,18 +16,55 @@ ordinal: 114000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Found while browser-checking TASK-104's company page. On the replayed m7 campaign, BP.L's Price tab has "P/E at each fiscal year end" with no value in any of the 4 fiscal years (2022 to 2025), and "Earnings yield at each fiscal year end" with 1 of 4. The page now says "not enough values to draw a line" instead of drawing an empty chart.
+Found while browser-checking TASK-104's company page. On the replayed m7 campaign, BP.L's Price tab has "P/E at each fiscal year end" with no value in any of the 4 fiscal years (2022 to 2025), and "Earnings yield at each fiscal year end" with 1 of 4. The page says "not enough values to draw a line" but not why.
 
-Known so far:
-- For 2025, P/E is null by design: valuation.py (around line 140) sets it to None when net income is non-positive or below 1% of revenue (BP.L: USD 54m net income on USD 189bn revenue), and records a note.
-- For 2022 to 2024, the likely cause is that the price history covers only about 2 years, so there is no close at those fiscal year ends. This is not confirmed.
+**Cause (confirmed 2026-12-08, coordinator):** the price window is not short. The run's `prices` frame covers 2016-12-05 to 2026-12-04 (`Prices.lookback_days` is 3653, ten years, since TASK-34), so no fetch change is needed. The gaps come from the day each point is valued on. `valuation_history` (web/finance/price.py) calls `valuation_on` on each fiscal period end. Under the point-in-time rule (`known_on`), a period is known only from its `filed_at`, or from `period_end + FILING_LAG_DAYS` (90) when yfinance gives no filing date. So on its own period end a year is never known: the 2022-12-31 point has no period at all, and every later point divides that year-end price by the previous year's earnings. BP.L's 2022 loss and its thin 2024 and 2025 earnings (below 1% of revenue) then null most P/E points.
 
-Investigate:
-- Should the price fetch window reach back to the first fiscal year end of the statements, so the per-year valuation series has a price for every period? Weigh the provider cost and the source-store size.
-- Should the per-year series carry the "not meaningful" note through to the chart, so the UI can say why a point is missing (e.g. "P/E not meaningful: earnings below 1% of revenue") instead of just counting the points?
+**User rulings (2026-12-08):**
+1. Value each year on the day its report became known, through the same `valuation_on` as the facts, so each point uses that year's own earnings and stays point-in-time. The x axis is that date and the chart titles say so.
+2. Carry the reason for each missing or caveated point through to the chart, so the UI can say why a point is missing (e.g. "P/E not meaningful: net income below 1% of revenue") instead of only counting points.
 
-Files: packages/alpha_nodes/src/alpha_nodes/valuation.py, nodes/valuation_calcs.py, web/finance/price.py, and the price-history fetch config.
+**Design:**
+- Known date of a period = the earliest `filed_at` among its non-rejected annual filings, else `period_end + FILING_LAG_DAYS`. This is the first day `known_on` admits it. Put it in `statements.py` next to `known_on` (one helper, e.g. `period_known_dates(frame) -> list[tuple[date, date]]` of (period_end, known_date)), so the rule is defined once. If `known_on` already has the pieces, reuse them; don't duplicate the lag arithmetic.
+- `LineChart` (lensgraph.charts, generic) gets an optional `notes: dict[str, list[str | None]] = {}`: series name -> one note per x point (None = no note). The validator requires every key to be a series and every list to match `x` in length. It stays domain-neutral: a note is free text about a point. An old stored chart has no `notes` key and still loads.
+- `valuation_history` values each period at its known date. Per point, the note is `field_notes[<field>]` when there is one. When the value is None with no field note, the note gives the plain reason (`no price on or before <day>`, `no FX rate <ccy>-><ccy> on <day>`, `no usable period known on <day>`). When the result used an older period for that field (`field_periods`), the note says so. Titles: "P/E when each annual report became known" and "Earnings yield when each annual report became known" (or equally plain).
+- UI: `LineChartView` shows a point's note in the tooltip when the chart has one. `ChartOrNote` (pages/company/Price.tsx) lists the noted points under the chart, or under the "not enough values" line, as `<date>: <note>`, so the reasons show even when no line is drawn.
+
+## Files
+- Modify:
+  - `packages/lensgraph/src/lensgraph/charts.py` (`LineChart.notes` + validation)
+  - `packages/lensgraph/tests/test_charts.py`
+  - `packages/alpha_nodes/src/alpha_nodes/statements.py` (known-date helper beside `known_on`)
+  - `packages/alpha_nodes/tests/test_statements.py`
+  - `packages/alpha_nodes/src/alpha_nodes/web/finance/price.py` (`valuation_history`: known dates, notes, titles; drop `_period_ends` if unused)
+  - `packages/alpha_nodes/tests/web/test_finance_company.py` (`test_valuation_history_uses_valuation_on` and new tests)
+  - `packages/alpha-nodes-ui/src/generic/types/contracts.ts` (regenerated by `pnpm -C packages/alpha-nodes-ui gen:types`, never by hand)
+  - `packages/alpha-nodes-ui/src/generic/LineChartView.tsx` (note in the tooltip)
+  - `packages/alpha-nodes-ui/src/pages/company/Price.tsx` (`ChartOrNote` lists noted points)
+  - `packages/alpha-nodes-ui/tests/unit/generic/lineChart.test.tsx`, `packages/alpha-nodes-ui/tests/unit/pages/company.test.tsx`
+  - `packages/alpha-nodes-ui/fixtures/company-accepted.json` (and any other fixture holding a valuation chart: new titles, x dates and `notes`)
+  - `documentation/design/core.md` (LineChart: `notes`), `documentation/design/frontend.md` (Price: valuation history on known dates with point notes)
+
+## Steps
+- [ ] Read frontend.md (Views, Price), core.md (`LineChart`), finance.md (Valuation; point-in-time / `FILING_LAG_DAYS`), and `valuation_on`, `known_on` and `valuation_history`.
+- [ ] Test first (lensgraph): a `LineChart` with `notes` for an unknown series, or a notes list of the wrong length, raises. A chart without `notes` validates and round-trips through the blob store as before.
+- [ ] Test first (statements): the known date is the earliest non-rejected `filed_at` of the period, or `period_end + 90 days` with no filing date. `known_on(frame, known_date)` includes the period and `known_on(frame, known_date - 1 day)` does not.
+- [ ] Test first (price.py): fundamentals for 2022 to 2025 with null `filed_at` and ten years of prices. Each point's x is `period_end + 90d`, and each value equals `valuation_on` on that day, using that year's own net income (e.g. 2022's point uses 2022's earnings). A year with net income below 1% of revenue has `pe` None and its `notes["pe"]` is the `field_notes` text, while the earnings yield is present. A point with no price on or before its date has a "no price" note. Points with nothing to say have None notes.
+- [ ] Implement lensgraph, then statements, then price.py. Expected: PASS.
+- [ ] UI: `pnpm -C packages/alpha-nodes-ui gen:types`. Tests first: the tooltip shows a point's note, and `ChartOrNote` lists `<date>: <note>` for noted points, both with a drawn line and with "not enough values". Implement; update the fixtures. `pnpm -C packages/alpha-nodes-ui test`, `typecheck`, `bundle`. Expected: PASS.
+- [ ] Update core.md and frontend.md. Run `uv run pytest -q`, `uv run ruff check`, `uv run pyright`. Expected: PASS.
+- [ ] Commit: `fix(alpha_nodes): valuation history on report-known dates with point notes (TASK-118)`.
+
+Out of scope: changing the price or fx `lookback_days` (already ten years); fetching yfinance filing dates; changing `valuation_on`, the P/E guard or the staleness rule; any live network or LLM call.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 valuation_history values each fiscal period on the day its report became known (earliest filed_at, else period_end + FILING_LAG_DAYS) through valuation_on, so each point uses that year's own earnings
+- [ ] #2 LineChart has an optional generic notes field (series -> one note per point), validated against series and x; charts stored without it still load
+- [ ] #3 Each missing or caveated P/E and earnings-yield point carries its reason (field_notes text, or no price / no FX / no period known), and the UI shows it in the tooltip and as a list under the chart, also when no line is drawn
+- [ ] #4 core.md and frontend.md describe the notes field and the report-known valuation history
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
