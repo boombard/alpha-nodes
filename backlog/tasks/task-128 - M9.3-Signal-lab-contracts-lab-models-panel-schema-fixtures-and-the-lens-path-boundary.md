@@ -3,9 +3,10 @@ id: TASK-128
 title: >-
   M9.3 Signal-lab contracts: lab models, panel schema, fixtures and the
   lens-path boundary
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T04:49:46Z'
+updated_date: '2026-12-08T04:58:02Z'
 labels:
   - finance
   - contracts
@@ -170,3 +171,9 @@ Out of scope: any computation (kernels, loader, metrics, runner); the CLI; chang
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_beb0febad69d, worktree task-128
+<!-- SECTION:NOTES:END -->

@@ -1,9 +1,10 @@
 ---
 id: TASK-130
 title: M9.5 Cross-section and inference kernels
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T04:49:47Z'
+updated_date: '2026-12-08T04:58:03Z'
 labels:
   - finance
   - kernels
@@ -99,3 +100,9 @@ Out of scope: frame adapters and metric assembly (the metrics task); signal kern
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_61f56fa7947d, worktree task-130
+<!-- SECTION:NOTES:END -->

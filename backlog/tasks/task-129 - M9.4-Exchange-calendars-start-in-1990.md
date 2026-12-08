@@ -1,9 +1,10 @@
 ---
 id: TASK-129
 title: M9.4 Exchange calendars start in 1990
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T04:49:46Z'
+updated_date: '2026-12-08T04:58:03Z'
 labels:
   - finance
 milestone: m-9
@@ -70,3 +71,9 @@ Out of scope: the panel loader and the "no bars" / renamed-ticker findings (the 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_dc53aa8e99e5, worktree task-129
+<!-- SECTION:NOTES:END -->
