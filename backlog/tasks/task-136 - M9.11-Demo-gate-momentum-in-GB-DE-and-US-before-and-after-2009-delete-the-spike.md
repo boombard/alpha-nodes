@@ -3,10 +3,10 @@ id: TASK-136
 title: >-
   M9.11 Demo gate: momentum in GB, DE and US before and after 2009; delete the
   spike
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
-updated_date: '2026-12-08T11:33:43Z'
+updated_date: '2026-12-08T11:35:27Z'
 labels:
   - finance
   - research
@@ -85,3 +85,23 @@ Stale fillers in shared store (XETR 182/47 payloads, XWBO 72, XPAR 1; GB/US clea
 
 round 1 sent: 6 findings (head 792bdf8)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-136 review summary
+
+Worker summary: M9 signal-lab demo run and written up in documentation/research/signal-lab-momentum.md; spikes/m9-signal-lab/ deleted; library-evaluation report names the last spike commit 4351d94. Holiday filler bars from before TASK-138 were found in the shared store (XETR 182 bars in 47 symbols, XWBO 72, XPAR 1; GB and US clean). By the user's decision DE ran against a fresh store .lensgraph-m9-de (0 fillers), GB+US on the shared store. Config split into runs/m9_lab.yaml (GB+US) and runs/m9_lab_de.yaml (DE); .gitignore gains .lensgraph-*/; test_m9_lab_yaml_loads updated; finance.md Signal lab section describes the split. Offline reruns identical. US pre-2009 cross-check agrees with the spike (1m IC 0.0310 vs 0.0309, spread 0.884 vs 0.842 %/mo, 3m IC 0.0420 vs 0.0418).
+Headline: 12-1 momentum IC positive pre-2009 in GB, DE and US, about halved or gone post-2009; quartile spreads weak, costs decide in GB; vol_252 flips sign post-2009 (survivorship caveat).
+
+Rounds: 2. Round 1: 6 findings (finance.md not updated, .gitignore broke scratch/ ignore, two wrong numbers in the note, unsupported speed claim, unexplained t-stat cross-check). Round 2: all resolved, no findings.
+
+Verdict: ready for human review.
+
+Open points:
+- The lab's NW t-stats are not lower than the spike's as the task predicted (1m spread t +0.10); cause unknown, recorded as follow-up 7 in the note.
+- Shared store still holds the stale DE/XWBO/XPAR filler rows; cleanup proposed as follow-up 1 in the note (no backlog task created yet).
+- Outside the Files list (authorised): .gitignore, runs/m9_lab_de.yaml, test_report.py, finance.md.
+- Branch is 3 commits behind main; converge rebases.
+- Demo reports: .lensgraph/lab/m9_lab-20261208T110237Z.json and .lensgraph-m9-de/lab/m9_lab_de-20261208T110811Z.json.
+<!-- SECTION:FINAL_SUMMARY:END -->
