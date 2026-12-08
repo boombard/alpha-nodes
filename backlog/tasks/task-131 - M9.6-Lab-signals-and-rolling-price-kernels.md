@@ -1,9 +1,10 @@
 ---
 id: TASK-131
 title: M9.6 Lab signals and rolling price kernels
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T04:49:57Z'
+updated_date: '2026-12-08T08:22:51Z'
 labels:
   - finance
   - kernels
@@ -105,3 +106,9 @@ Out of scope: forward returns and metrics; changing any calc node or `price_beha
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_7135909f50b7, worktree task-131
+<!-- SECTION:NOTES:END -->

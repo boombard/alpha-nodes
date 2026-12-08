@@ -1,9 +1,10 @@
 ---
 id: TASK-132
 title: M9.7 Signal-lab panel loader
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T04:49:57Z'
+updated_date: '2026-12-08T08:22:52Z'
 labels:
   - finance
 milestone: m-9
@@ -82,3 +83,9 @@ Out of scope: changing the yfinance provider or the store's circuit breakers (if
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_04490e1a5436, worktree task-132
+<!-- SECTION:NOTES:END -->
