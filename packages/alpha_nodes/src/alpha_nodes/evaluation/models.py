@@ -1,0 +1,237 @@
+"""Contracts of the signal lab: specs, the wide price panel, metric rows and the report.
+
+See documentation/design/finance.md, Evaluation, "Signal lab: library decision and design".
+Every model is frozen and rejects unknown keys, so a typo in a lab config fails at load time.
+Statistics that are undefined (too few dates, zero variance) are `None`, never NaN.
+"""
+
+from datetime import date, datetime
+from typing import Literal, Self
+
+import pandas as pd
+import pandera.pandas as pa
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from alpha_nodes.markets import MICS
+from alpha_nodes.universe import ListingScreen
+
+SignalName = Literal[
+    "mom_12_1", "mom_6_1", "rev_1m", "vol_252", "pct_above_ma_200", "ma_slope_200_20", "max_dd_756"
+]
+"""Signals the lab can evaluate (the numbers are trading-day windows or months)."""
+
+Ranking = Literal["market", "sector"]
+"""Cross-section a signal is ranked within: the whole market, or each sector separately."""
+
+_FROZEN = ConfigDict(frozen=True, extra="forbid")
+
+
+def _unique(values: list, what: str) -> None:
+    if len(set(values)) != len(values):
+        raise ValueError(f"duplicate {what}")
+
+
+class CostSpec(BaseModel):
+    """One-way trading costs of a market, in basis points of traded value."""
+
+    model_config = _FROZEN
+
+    buy_bps: float = Field(ge=0)  # includes taxes (UK stamp duty is 50 bps)
+    sell_bps: float = Field(ge=0)
+
+    def round_trip(self) -> float:
+        """Cost of buying then selling one unit, as a fraction (not bps)."""
+        return (self.buy_bps + self.sell_bps) / 1e4
+
+
+class PeriodSpec(BaseModel):
+    """A named sub-window of formation dates, reported beside the whole window (period "all")."""
+
+    model_config = _FROZEN
+
+    name: str
+    start: date
+    end: date  # formation dates in [start, end]
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.start > self.end:
+            raise ValueError(f"period {self.name!r}: start is after end")
+        return self
+
+
+class MarketSpec(BaseModel):
+    """One market to evaluate: its formation calendar, its universe and its costs.
+
+    The universe is exactly one of `population` (a `listing_screen`) or `symbols` (a pinned
+    list, e.g. US large caps for a cross-check).
+    """
+
+    model_config = _FROZEN
+
+    name: str  # report label, e.g. "GB"
+    calendar_mic: str  # formation calendar; must be in `markets.MICS`
+    population: ListingScreen | None = None
+    symbols: list[str] | None = None
+    top_n_by_mcap: int | None = Field(default=None, gt=0)  # population only: keep the largest n
+    cost: CostSpec
+
+    @field_validator("calendar_mic")
+    @classmethod
+    def _known_mic(cls, mic: str) -> str:
+        if mic not in MICS:
+            raise ValueError(f"unknown calendar MIC {mic!r}")
+        return mic
+
+    @model_validator(mode="after")
+    def _one_universe(self) -> Self:
+        if (self.population is None) == (self.symbols is None):
+            raise ValueError("give exactly one of population or symbols")
+        if self.symbols is not None:
+            if not self.symbols:
+                raise ValueError("symbols must not be empty")
+            _unique(self.symbols, "symbols")
+            if self.top_n_by_mcap is not None:
+                raise ValueError("top_n_by_mcap applies to a population only")
+        return self
+
+
+class LabSpec(BaseModel):
+    """A whole lab run: markets, signals, horizons and the formation window."""
+
+    model_config = _FROZEN
+
+    markets: list[MarketSpec] = Field(min_length=1)
+    signals: list[SignalName] = Field(min_length=1)
+    horizons: list[int] = [1, 3, 6, 12]  # forward-return horizons, months
+    rankings: list[Ranking] = ["market", "sector"]
+    quantiles: int = Field(default=4, ge=2)  # buckets per cross-section
+    history_start: date  # first bar requested
+    formation_start: date
+    formation_end: date | None = None  # None: last month-end with a 1-month forward return
+    periods: list[PeriodSpec] = []  # extra splits; the whole window is always period "all"
+    min_names: int = Field(default=20, ge=2)  # fewer names on a date: that date is absent
+    min_group: int = Field(default=5, ge=1)  # sector ranking: smaller sectors absent that date
+    bar_tolerance_days: int = Field(default=7, ge=0)  # slack when matching a date to a bar
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        _unique([m.name for m in self.markets], "market names")
+        _unique(self.signals, "signals")
+        _unique(self.horizons, "horizons")
+        _unique(self.rankings, "rankings")
+        if any(h <= 0 for h in self.horizons):
+            raise ValueError("horizons must be positive")
+        if self.history_start > self.formation_start:
+            raise ValueError("history_start is after formation_start")
+        if self.formation_end is not None and self.formation_start > self.formation_end:
+            raise ValueError("formation_start is after formation_end")
+        names = [p.name for p in self.periods]
+        _unique(names, "period names")
+        if "all" in names:
+            raise ValueError('period name "all" is reserved for the whole window')
+        return self
+
+
+class PanelExclusion(BaseModel):
+    """A symbol left out of a panel and why (e.g. "no bars", "fetch error: ...")."""
+
+    model_config = _FROZEN
+
+    symbol: str
+    reason: str
+
+
+class PanelCoverage(BaseModel):
+    """What a market's panel covers: members, priced members, exclusions and data-quality counts."""
+
+    model_config = _FROZEN
+
+    market: str
+    members: int  # after top_n_by_mcap
+    with_prices: int
+    exclusions: list[PanelExclusion]
+    late_start: list[str]  # first bar after formation_start + bar_tolerance_days
+    suspect_bars: int
+    notes: list[str] = []  # population notes (e.g. listings not covered)
+
+
+PANEL_SCHEMA = pa.DataFrameSchema(
+    columns={r"^.*$": pa.Column(float, pa.Check.gt(0), nullable=True, regex=True)},
+    index=pa.Index(
+        "datetime64[ns]",
+        unique=True,
+        checks=pa.Check(lambda s: s.is_monotonic_increasing, name="monotonic_increasing"),
+    ),
+    coerce=False,
+)
+"""Wide panel frame: ascending unique bar dates; one float64 column per symbol, NaN = no bar."""
+
+
+class PricePanel(BaseModel):
+    """A market's wide price panel plus what the signals need: sectors and formation dates.
+
+    Held in memory only, never serialised. `tr` and `close` share index and columns.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
+
+    market: str
+    tr: pd.DataFrame  # total-return index, PANEL_SCHEMA
+    close: pd.DataFrame  # unadjusted close, PANEL_SCHEMA
+    sectors: dict[str, str | None]  # symbol -> canonical sector; None when unknown
+    formation: pd.DatetimeIndex  # month-end sessions, ascending
+    coverage: PanelCoverage
+
+
+class TStats(BaseModel):
+    """Mean of a per-date series with naive and Newey-West t-statistics."""
+
+    model_config = _FROZEN
+
+    mean: float | None
+    t_naive: float | None
+    t_nw: float | None
+    nw_lag: int | None
+    n: int  # dates with a value
+
+
+class MetricRow(BaseModel):
+    """Evaluation of one signal in one market, ranking, horizon and period."""
+
+    model_config = _FROZEN
+
+    market: str
+    signal: SignalName
+    ranking: Ranking
+    horizon: int  # months
+    period: str  # a `PeriodSpec` name or "all"
+    names_median: float | None  # median names per date with signal and forward return
+    ic: TStats  # rank correlation of signal and forward return
+    spread: TStats  # top minus bottom bucket, per horizon
+    top_excess: TStats  # top bucket minus the cross-section mean, per horizon
+    top_turnover: float | None  # mean share of the top bucket new since t - h
+    spread_net: float | None  # spread.mean - (top + bottom turnover) * round_trip
+    top_excess_net: float | None  # top_excess.mean - top_turnover * round_trip
+
+
+class StageTiming(BaseModel):
+    """Wall time of one run stage, e.g. "panel:GB", "signals", "metrics"."""
+
+    model_config = _FROZEN
+
+    stage: str
+    seconds: float
+
+
+class LabReport(BaseModel):
+    """Result of a lab run; serialised to JSON for the report and the demo."""
+
+    model_config = _FROZEN
+
+    spec: LabSpec
+    created_at: datetime  # UTC-aware, from the store clock
+    coverage: list[PanelCoverage]
+    rows: list[MetricRow]
+    timings: list[StageTiming]
+    notes: list[str]  # always includes the survivorship note
