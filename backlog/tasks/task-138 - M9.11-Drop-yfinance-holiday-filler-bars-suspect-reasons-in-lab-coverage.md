@@ -1,0 +1,76 @@
+---
+id: TASK-138
+title: M9.11 Drop yfinance holiday filler bars; suspect reasons in lab coverage
+status: To Do
+assignee: []
+created_date: '2026-12-08T10:01:41Z'
+labels:
+  - finance
+  - data-quality
+milestone: m-9
+dependencies:
+  - TASK-135
+references:
+  - documentation/design/finance.md
+type: bug
+ordinal: 134000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Yahoo fills some exchange holidays with fake bars. A live signal-lab smoke run (30 FTSE large caps, 2003 onwards) reported 759 suspect GB bars against 0 for 30 US names. An investigation on 2026-12-08 found:
+- 726 `non_session_bar` bars: holiday filler before 2006, plus 2011-04-29 (royal wedding). 720 have zero volume and 657 are flat (open = high = low = close = previous close). Example: LLOY.L on 2003-04-18 and 2003-04-21 (Easter), volume 0, the previous day's prices.
+- 31 `missing_sessions:1`: genuine Yahoo gaps (2012-05-28 missing on all 30 symbols; IMB.L 2024-06-10). These are correct flags.
+- NWG.L 2009-01-19 (-66.6%, the RBS crash) flagged `split_like_jump`: a false positive. TSCO.L 2021-02-15 `dividend_yield_gt_25pct`: a real special dividend with a consolidation; the total-return index is right.
+- No `jump_x100` (no GBp/GBP glitches), no stale bars, no rejected bars.
+- The main store shows the same holiday pattern on `.DE` and `.VI` symbols (182 and 138 suspect bars), so it is not UK-only.
+
+Impact today: a filler bar's total-return factor is 1, so returns are unchanged. The bars still add zero-return rows that shift bar-count lookbacks (21 and 252 bars) by 1-2 bars and dilute volatility, and the inflated suspect count reads as a data failure in the lab report. Investigation notes and scripts: scratchpad only (not kept); the facts above are the record.
+
+**Design rules:**
+- Provider quirks are handled in the adapter; contracts stay provider-neutral (finance.md, Data quality: yfinance quirks; "Repair what's certain, flag what isn't").
+- A **filler bar** is a bar on a non-session day (per `markets.is_session`) with zero or missing volume and open = high = low = close = the previous kept bar's close, and no dividend or split. The adapter drops it (it is not a bar) and records the drop. A non-session bar with volume, a price change, a dividend or a split stays and is still `non_session_bar` suspect.
+- Recording a drop: dropped rows are not stored, so record them where the attempt or normalisation log already records adapter decisions. If no such place exists, keep it simple: the count of dropped filler bars goes in the attempt message, and the decision is stated in finance.md. Ask the coordinator before adding a schema field.
+- Bump `PRICES_NORMALISER_VERSION` so `renormalise` rewrites stored prices from the raw responses (no re-download).
+- `split_like_jump` is a label only; leave it unless a simple, tested rule clearly removes the NWG-style false positive (a ratio match with no split column and a volume spike is a crash, not a split). If unsure, leave it and say so.
+- Do not change `MISSING_SESSIONS_LIMIT`: the gaps it finds are real.
+- Lab coverage: report suspect bars by reason (`PanelCoverage.suspect_reasons: dict[str, int]`, keeping `suspect_bars` as the total), and the text report prints the reasons with counts.
+
+## Files
+- Modify:
+  - `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/history.py` (filler drop in `normalise_prices`/`_price_checks`; `PRICES_NORMALISER_VERSION`)
+  - `packages/alpha_nodes/tests/test_yf_history.py`
+  - `packages/alpha_nodes/src/alpha_nodes/evaluation/models.py` (`PanelCoverage.suspect_reasons`)
+  - `packages/alpha_nodes/src/alpha_nodes/evaluation/panel.py` (count reasons)
+  - `packages/alpha_nodes/src/alpha_nodes/evaluation/report.py` (print them)
+  - `packages/alpha_nodes/src/alpha_nodes/evaluation/synthetic.py` (empty reasons)
+  - `packages/alpha_nodes/tests/evaluation/test_panel.py`, `packages/alpha_nodes/tests/evaluation/test_report.py`
+  - `documentation/design/finance.md` (Data quality: yfinance quirks table, a "holiday filler bars" row; Signal lab coverage bullet)
+
+## Steps
+- [ ] Write the failing tests: `test_holiday_filler_bar_dropped` (a flat zero-volume bar on an XLON holiday is not returned and is counted as dropped); `test_non_session_bar_with_volume_kept_suspect`; `test_non_session_bar_with_price_change_kept_suspect`; `test_filler_rule_needs_previous_close` (a holiday bar whose close differs from the previous close is kept); a renormalise test showing the version bump rewrites stored rows; `test_panel_counts_suspect_reasons`; `test_render_text_prints_suspect_reasons`.
+- [ ] Implement the filler drop in the adapter and bump the normaliser version.
+- [ ] Add `suspect_reasons` to `PanelCoverage`, count it in the panel loader, print it in the text report.
+- [ ] Optional, only with a clear tested rule: the `split_like_jump` false positive.
+- [ ] Update finance.md.
+- [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright` (full run: this touches stores and normalisation).
+- [ ] Commit: `fix(alpha_nodes): drop yfinance holiday filler bars, suspect reasons in lab coverage (TASK-<n>)`.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A flat, zero-volume bar on a non-session day equal to the previous close is dropped by the yfinance price adapter and the drop is recorded
+- [ ] #2 Non-session bars with volume, a price change, a dividend or a split are kept and stay suspect
+- [ ] #3 PRICES_NORMALISER_VERSION is bumped and renormalise rewrites stored prices without a re-download
+- [ ] #4 Lab coverage reports suspect bars by reason and the text report prints them
+- [ ] #5 finance.md Data quality table has a holiday filler row
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
