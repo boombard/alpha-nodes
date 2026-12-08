@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-08T04:49:46Z'
-updated_date: '2026-12-08T07:01:44Z'
+updated_date: '2026-12-08T07:01:51Z'
 labels:
   - finance
   - contracts
@@ -194,7 +194,7 @@ Worker summary: signal-lab contracts in alpha_nodes.evaluation (models.py: lab s
 Rounds: 2. Round 1 found toy_panel's late-start symbol E was not late by the PanelCoverage rule (first bar 3 days after formation_start, tolerance 7); fixed in c98228e by moving TOY_LATE_START to 2021-03-01. Verdict: no open findings.
 
 Open points:
-- The worker hit Claude's 5-hour usage limit right after committing c98228e, so it never reported. The coordinator verified the fix: evaluation tests 17 passed and ruff clean in the worktree. The full suite was not rerun after c98228e (a one-line fixture change).
+- After c98228e the worker reported pytest 2000 passed, ruff and pyright clean (it had briefly hit a usage limit; the coordinator also checked evaluation tests 17 passed).
 - Rulings the worker added beyond the task (reviewer found no conflict with TASK-131..136): PeriodSpec start <= end; symbols non-empty and unique; top_n_by_mcap rejected together with symbols; rankings unique. PANEL_SCHEMA accepts any column name (regex column). Price-feed tests live in test_models.py.
 - Branch is behind main (backlog commits and TASK-129); rebase on land.
 <!-- SECTION:FINAL_SUMMARY:END -->
