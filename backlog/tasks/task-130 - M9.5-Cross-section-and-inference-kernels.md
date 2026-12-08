@@ -1,10 +1,10 @@
 ---
 id: TASK-130
 title: M9.5 Cross-section and inference kernels
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T04:49:47Z'
-updated_date: '2026-12-08T07:01:09Z'
+updated_date: '2026-12-08T07:01:43Z'
 labels:
   - finance
   - kernels
@@ -112,3 +112,19 @@ round 1 sent: 3 findings
 
 round 2 sent: 1 finding (round 1 resolved)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: cross-section kernels (kernels/cross_section.py: peer_percentile, forward_returns, rank_ic, bucket_of, bucket_means, present_mean, bucket_turnover) and inference kernels (kernels/inference.py: naive_t, newey_west_t, nw_lag) on 2-D arrays with NaN = absent and inf rejected (as_panel in _validate.py). rank_ic equals scipy spearmanr to 1e-12; Newey-West t equals statsmodels HAC to 1e-10 (statsmodels==0.15.0 in dev only, used only as a test oracle); scipy>=1.18.1 added to alpha-nodes. A vectorisation test (400x3000, 11 groups) runs under 5 s. Commits bad61e3, 015fdd0 and the round 2 commit. Full pytest 2010 passed after round 1; ruff and pyright clean.
+
+Rounds: 3. Round 1: validate lags/n/horizon in inference kernels, validate bucket in bucket_turnover, extract a shared _paired helper. Round 2: anchor the error-message match in test_nw_lag_rejects_bad_arguments. Verdict: no open findings.
+
+Open points (worker rulings, accepted by review):
+- Kernels validate more than the task listed: groups (1-D int, length N), int parameters, quantiles >= 2, forward_returns levels > 0 where present (ValueError).
+- rank_ic ranks only jointly-present names (needed to equal spearmanr); grouped rank_ic = pooled Pearson of within-group percentiles; min_n counts names that survive min_group.
+- naive_t / newey_west_t return NaN for a constant series (ptp == 0), because float rounding made std != 0.
+- bucket_turnover: a name absent at t-lag counts as not in the bucket.
+- finance.md unchanged (implementation matches it).
+- uv.lock adds statsmodels' transitive packages; branch is behind main, rebase on land.
+<!-- SECTION:FINAL_SUMMARY:END -->
