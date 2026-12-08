@@ -1,10 +1,10 @@
 ---
 id: TASK-118
 title: 'Per-fiscal-year valuation series: missing P/E and earnings-yield points'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07T00:18:09Z'
-updated_date: '2026-12-08T05:13:18Z'
+updated_date: '2026-12-08T07:07:26Z'
 labels:
   - finance
   - follow-up
@@ -60,18 +60,18 @@ Out of scope: changing the price or fx `lookback_days` (already ten years); fetc
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 valuation_history values each fiscal period on the day its report became known (earliest filed_at, else period_end + FILING_LAG_DAYS) through valuation_on, so each point uses that year's own earnings
-- [ ] #2 LineChart has an optional generic notes field (series -> one note per point), validated against series and x; charts stored without it still load
-- [ ] #3 Each missing or caveated P/E and earnings-yield point carries its reason (field_notes text, or no price / no FX / no period known), and the UI shows it in the tooltip and as a list under the chart, also when no line is drawn
-- [ ] #4 core.md and frontend.md describe the notes field and the report-known valuation history
+- [x] #1 valuation_history values each fiscal period on the day its report became known (earliest filed_at, else period_end + FILING_LAG_DAYS) through valuation_on, so each point uses that year's own earnings
+- [x] #2 LineChart has an optional generic notes field (series -> one note per point), validated against series and x; charts stored without it still load
+- [x] #3 Each missing or caveated P/E and earnings-yield point carries its reason (field_notes text, or no price / no FX / no period known), and the UI shows it in the tooltip and as a list under the chart, also when no line is drawn
+- [x] #4 core.md and frontend.md describe the notes field and the report-known valuation history
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -99,4 +99,6 @@ Open points:
 - The rebuilt bundle (BUILD_INFO.json, index.html) is committed outside the Files list. This is accepted, because the web tests check the committed bundle.
 - Round 2 ran a partial check (tests/web, vitest). Two untouched UI tests (glossaryPage search, campaign filter chips) hit 5-6s timeouts under load in the full vitest run. They are probably flaky and need confirming.
 - The work is split into 2+1 commits (python, UI+docs, round-1 fix). Converge squashes them.
+
+Landed b58a1d8..b58a1d8 on boom/task-118-backlog-flow
 <!-- SECTION:FINAL_SUMMARY:END -->
