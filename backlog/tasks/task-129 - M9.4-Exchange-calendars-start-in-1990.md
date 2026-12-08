@@ -1,10 +1,10 @@
 ---
 id: TASK-129
 title: M9.4 Exchange calendars start in 1990
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T04:49:46Z'
-updated_date: '2026-12-08T05:01:51Z'
+updated_date: '2026-12-08T05:03:13Z'
 labels:
   - finance
 milestone: m-9
@@ -59,17 +59,17 @@ Out of scope: the panel loader and the "no bars" / renamed-ticker findings (the 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every calendar in markets.MICS serves sessions from 1990-01-02 (or its own later bound, recorded in finance.md)
-- [ ] #2 sessions() clamps to the calendar range and never raises DateOutOfBounds
-- [ ] #3 settled_through and the yfinance provider behave as before; finance.md Prices and point-in-time states the calendar start
+- [x] #1 Every calendar in markets.MICS serves sessions from 1990-01-02 (or its own later bound, recorded in finance.md)
+- [x] #2 sessions() clamps to the calendar range and never raises DateOutOfBounds
+- [x] #3 settled_through and the yfinance provider behave as before; finance.md Prices and point-in-time states the calendar start
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -91,4 +91,6 @@ Open points:
 - Ruling (a): no MIC has its own lower bound (bound_min() is None for all), so `_calendar` builds with start=CALENDAR_START directly, not max(CALENDAR_START, bound). A future calendar with a later bound would need that max.
 - Ruling (b): building all calendars costs 0.528s (was 0.515s).
 - Branch is 4 commits behind main (backlog commits only); rebase on land.
+
+Landed 8055e8e..8055e8e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
