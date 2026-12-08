@@ -2,6 +2,8 @@
 
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import duckdb
@@ -40,23 +42,46 @@ def test_open_read_only_missing_file_raises(tmp_path: Path) -> None:
     assert not (tmp_path / "nope.duckdb").exists()
 
 
-def test_open_read_only_locked_raises_index_locked(tmp_path: Path) -> None:
-    path = tmp_path / "index.duckdb"
-    DuckDBRunIndex(path).close()
+@contextmanager
+def _held(path: Path, *, read_only: bool = False, for_s: float = 60) -> Iterator[None]:
+    """Another process holds `path` (as a viewer would with `read_only`) for `for_s` seconds."""
     holder = subprocess.Popen(
         [sys.executable, "-c",
-         "import duckdb, sys, time; c = duckdb.connect(sys.argv[1]); print('ready', flush=True); time.sleep(60)",
-         str(path)],
+         ("import duckdb, sys, time; c = duckdb.connect(sys.argv[1], read_only=sys.argv[2] == '1');"
+          " print('ready', flush=True); time.sleep(float(sys.argv[3])); c.close()"),
+         str(path), "1" if read_only else "0", str(for_s)],
         stdout=subprocess.PIPE, text=True,
     )
     try:
         assert holder.stdout is not None
         assert holder.stdout.readline().strip() == "ready"
-        with pytest.raises(StoreLocked):
-            DuckDBRunIndex.open_read_only(path)
+        yield
     finally:
         holder.kill()
         holder.wait()
+
+
+def test_open_read_only_locked_raises_index_locked(tmp_path: Path) -> None:
+    path = tmp_path / "index.duckdb"
+    DuckDBRunIndex(path).close()
+    with _held(path), pytest.raises(StoreLocked):
+        DuckDBRunIndex.open_read_only(path)
+
+
+def test_writer_open_waits_out_a_brief_viewer(tmp_path: Path) -> None:
+    """A viewer's short read-only open between runs must not break the campaign's next write open."""
+    path = tmp_path / "index.duckdb"
+    DuckDBRunIndex(path).close()
+    with _held(path, read_only=True, for_s=0.5):
+        index = DuckDBRunIndex(path)
+        index.close()
+
+
+def test_writer_open_gives_up_with_store_locked(tmp_path: Path) -> None:
+    path = tmp_path / "index.duckdb"
+    DuckDBRunIndex(path).close()
+    with _held(path, read_only=True), pytest.raises(StoreLocked, match="lock"):
+        DuckDBRunIndex(path, lock_wait_s=0.2)
 
 
 def test_read_only_old_index_without_campaign_tables(tmp_path: Path) -> None:

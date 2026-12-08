@@ -895,6 +895,10 @@ Everything a report or a future frontend needs:
     `campaign_decisions`, `campaign_runs`, all in seq order; `CampaignRecord` and `CampaignRunLink`
     are the models). On an index file written before the campaign tables existed these return
     `[]`, or `KeyError` for `campaign_record`, never a schema error.
+  - **Read-write opens wait out viewers.** A viewer's read-only open also blocks a writer, so
+    `DuckDBRunIndex(path, lock_wait_s=10.0)` retries a lock conflict every 50 ms until
+    `lock_wait_s` runs out, then raises `StoreLocked` (with DuckDB's message). This lets the
+    campaign loop reopen the index between runs while the web server is reading it.
 - Any citable id resolves to a stored output: `(run_id, candidate, node[, field/item])` → blob.
   That is the drill-down path for "show me the prices behind this claim". Implemented in
   `lineage.resolve_citation`: it needs no table, because a verdict's provenance `input_hashes`

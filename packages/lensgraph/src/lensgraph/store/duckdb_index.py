@@ -4,6 +4,7 @@ See documentation/design/core.md, Artifact store and run index.
 """
 
 import json
+import time
 from collections.abc import Mapping, Sequence
 from datetime import UTC
 from pathlib import Path
@@ -61,15 +62,45 @@ _SCHEMA = [
 _CAMPAIGN_CHILDREN = ("campaign_runs", "campaign_draws", "campaign_decisions")
 
 
+WRITE_LOCK_WAIT_S = 10.0
+"""Default time a read-write open waits for another process (normally a viewer) to let go."""
+_LOCK_POLL_S = 0.05
+
+
+def _is_lock_error(exc: duckdb.IOException) -> bool:
+    return "lock" in str(exc).lower()
+
+
+def _connect_waiting(path: Path, wait_s: float) -> duckdb.DuckDBPyConnection:
+    """A read-write connection to `path`, retrying lock conflicts for up to `wait_s` seconds."""
+    deadline = time.monotonic() + wait_s
+    while True:
+        try:
+            return duckdb.connect(str(path))
+        except duckdb.IOException as exc:
+            if not _is_lock_error(exc):
+                raise
+            if time.monotonic() >= deadline:
+                raise StoreLocked(f"{path}: {exc}") from exc
+            time.sleep(_LOCK_POLL_S)
+
+
 class DuckDBRunIndex(RunIndex, CampaignIndex):
     """RunIndex backed by a DuckDB file; also a `RunReader` and `CampaignReader`.
 
     Holds one connection, so call it from the event-loop thread only. Call `close()` to
     release the file lock before another instance opens the same path.
+
+    Args:
+        path: the index file, created with its schema if missing.
+        lock_wait_s: how long to keep retrying while another process holds the file. Viewers
+            (the web server) open it read-only for a moment between a campaign's runs; waiting
+            them out keeps a viewer from breaking a running campaign (frontend.md, Constraints).
+            `StoreLocked` once it runs out.
     """
 
-    def __init__(self, path: Path) -> None:
-        self._con = duckdb.connect(str(path))
+    def __init__(self, path: Path, *, lock_wait_s: float = WRITE_LOCK_WAIT_S) -> None:
+        self._con = _connect_waiting(Path(path), lock_wait_s)
         for stmt in _SCHEMA:
             self._con.execute(stmt)
         self._backfill_node_seq()
@@ -108,7 +139,7 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
         try:
             self._con = duckdb.connect(str(path), read_only=True)
         except duckdb.IOException as exc:
-            if "lock" in str(exc).lower():
+            if _is_lock_error(exc):
                 raise StoreLocked(str(path)) from exc
             raise
         return self

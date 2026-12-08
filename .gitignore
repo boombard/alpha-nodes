@@ -5,3 +5,4 @@ spikes/**/.spike_state/
 node_modules/
 .env
 packages/alpha-nodes-ui/dist/
+scratch/

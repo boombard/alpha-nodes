@@ -85,7 +85,8 @@ of building a generic layout/renderer registry. That keeps the code simpler.
   runs), and `acampaign` holds `sources.duckdb` for the whole campaign. The server must never block
   or break a running campaign. Live data comes only from append-only events logs and the blob
   store (F19); the index and source store are opened read-only, briefly, and `StoreLocked` is an
-  expected state the views report, not an error.
+  expected state the views report, not an error. A read-only open blocks writers too, so the
+  writer's index open waits out such brief holds (core.md, Artifact store and run index).
 - Old campaigns and runs (recorded before this milestone, with no events log) must still open,
   built from the index and blobs alone.
 - MUI (and MUI X community edition only), React, TypeScript, Vite, pnpm: as the former `lensgraph-ui` used.
