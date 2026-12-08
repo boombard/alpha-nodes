@@ -1,10 +1,10 @@
 ---
 id: TASK-135
 title: M9.10 alpha-nodes lab command, text report and demo config
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
-updated_date: '2026-12-08T09:58:53Z'
+updated_date: '2026-12-08T10:01:58Z'
 labels:
   - finance
   - cli
@@ -72,18 +72,18 @@ Out of scope: running the demo against Yahoo (next task); HTML or charts; showin
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 alpha-nodes lab CONFIG [--store] [--out] [--offline] prints the text report and writes the LabReport JSON, printing its path last
-- [ ] #2 The lab YAML (sources + lab blocks) rejects unknown keys; runs/m9_lab.yaml loads with GB, DE and the 99 pinned US symbols and commented cost assumptions
-- [ ] #3 render_text shows coverage, a table per signal, timings and notes; undefined values print as -
-- [ ] #4 Importing alpha_nodes.cli does not import alpha_nodes.evaluation; finance.md says how to run the lab
+- [x] #1 alpha-nodes lab CONFIG [--store] [--out] [--offline] prints the text report and writes the LabReport JSON, printing its path last
+- [x] #2 The lab YAML (sources + lab blocks) rejects unknown keys; runs/m9_lab.yaml loads with GB, DE and the 99 pinned US symbols and commented cost assumptions
+- [x] #3 render_text shows coverage, a table per signal, timings and notes; undefined values print as -
+- [x] #4 Importing alpha_nodes.cli does not import alpha_nodes.evaluation; finance.md says how to run the lab
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -118,4 +118,6 @@ Open points (worker rulings for the human):
 - Top excess prints gross and net as two columns. Turnover prints as a 2-decimal fraction, not a percent.
 - The US list is the spike's full _ALL (99 symbols), as the task says, and includes the NO_HISTORY symbols.
 - Tests were written after the code, not TDD.
+
+Landed 4fe2f60..4fe2f60 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
