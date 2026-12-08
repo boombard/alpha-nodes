@@ -1,10 +1,10 @@
 ---
 id: TASK-15
 title: 'Plan M9 in detail: signal lab'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-23T08:03:33Z'
-updated_date: '2026-12-08T03:02:45Z'
+updated_date: '2026-12-08T03:38:52Z'
 labels:
   - plan
   - sketch
@@ -43,10 +43,10 @@ Design refs: finance.md (Evaluation, Calculation layers, Prices and point-in-tim
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -58,3 +58,9 @@ TASK-14 planning (2026-11-30): plan TASK-39 (delisted detection) here; as-of bac
 
 2026-12-08: restructured. The old M9 (as-of runs and lens backtests) is now M12 (TASK-124, which carries its sketched tasks, TASK-39 and the reviewer check); TASK-16 moved to M12, TASK-17 to M11. This task now plans the signal lab.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Planned M9 up to the library decision: created TASK-126 (M9.1 library evaluation and momentum spike) and TASK-127 (plan, detail the rest of M9 after the user approves the recommendation); re-pointed TASK-122 at TASK-127; updated the plan doc's milestone table and graph. New tasks approved by the user (2026-12-08).
+<!-- SECTION:FINAL_SUMMARY:END -->
