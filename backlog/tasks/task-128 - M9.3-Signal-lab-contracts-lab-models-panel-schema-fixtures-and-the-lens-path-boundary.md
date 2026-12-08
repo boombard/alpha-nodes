@@ -3,10 +3,10 @@ id: TASK-128
 title: >-
   M9.3 Signal-lab contracts: lab models, panel schema, fixtures and the
   lens-path boundary
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T04:49:46Z'
-updated_date: '2026-12-08T07:00:46Z'
+updated_date: '2026-12-08T07:01:29Z'
 labels:
   - finance
   - contracts
@@ -183,3 +183,16 @@ round 1 sent: 1 finding
 
 round 1 fix interrupted: worker hit Claude 5-hour usage limit (resets 2026-12-08 07:00Z); worktree left as is
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: signal-lab contracts in alpha_nodes.evaluation (models.py: lab spec models + PANEL_SCHEMA, frozen, extra=forbid), a subprocess test that the lens path never imports alpha_nodes.evaluation, and test fixtures (toy_panel, lab_spec, price_feed with no_bars/errors switches). Commits 2d199e6 and c98228e. Round 1 worker run: pytest 2000 passed, ruff and pyright clean.
+
+Rounds: 2. Round 1 found toy_panel's late-start symbol E was not late by the PanelCoverage rule (first bar 3 days after formation_start, tolerance 7); fixed in c98228e by moving TOY_LATE_START to 2021-03-01. Verdict: no open findings.
+
+Open points:
+- The worker hit Claude's 5-hour usage limit right after committing c98228e, so it never reported. The coordinator verified the fix: evaluation tests 17 passed and ruff clean in the worktree. The full suite was not rerun after c98228e (a one-line fixture change).
+- Rulings the worker added beyond the task (reviewer found no conflict with TASK-131..136): PeriodSpec start <= end; symbols non-empty and unique; top_n_by_mcap rejected together with symbols; rankings unique. PANEL_SCHEMA accepts any column name (regex column). Price-feed tests live in test_models.py.
+- Branch is behind main (backlog commits and TASK-129); rebase on land.
+<!-- SECTION:FINAL_SUMMARY:END -->
