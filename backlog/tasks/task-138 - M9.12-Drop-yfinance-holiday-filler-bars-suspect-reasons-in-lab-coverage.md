@@ -1,9 +1,10 @@
 ---
 id: TASK-138
-title: M9.11 Drop yfinance holiday filler bars; suspect reasons in lab coverage
+title: M9.12 Drop yfinance holiday filler bars; suspect reasons in lab coverage
 status: To Do
 assignee: []
 created_date: '2026-12-08T10:01:41Z'
+updated_date: '2026-12-08T10:02:14Z'
 labels:
   - finance
   - data-quality
