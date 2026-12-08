@@ -7,8 +7,10 @@ kind: ratio
 fields: [VolatilityResult.annualised]
 implemented_by: [alpha_nodes.nodes.price_calcs.Volatility, alpha_nodes.kernels.risk.realised_volatility]
 related: [max-drawdown, total-return-index]
-status: draft
-sources: []
+status: verified
+sources:
+  - "Wikipedia, Volatility (finance): realised volatility as the standard deviation of logarithmic returns, annualised by the square root of 252 trading days, https://en.wikipedia.org/wiki/Volatility_(finance)"
+  - "TA-Lib, STDDEV (population standard deviation, divisor N); our sample (ddof=1) version differs by sqrt(N/(N-1)); reference copy in documentation/reference/ta-lib/functions/stddev.md"
 summary: The annualised standard deviation of daily returns over the last year.
 category: price
 ---
@@ -19,7 +21,7 @@ How much the price has swung day to day, scaled to a year.
 
 ## How we calculate it
 
-Standard deviation (sample, $ddof = 1$) of daily log total returns over the last 252 returns, times $\sqrt{252}$. Needs at least 63 returns, else null.
+Standard deviation (sample, $ddof = 1$) of daily log total returns over the last 252 returns, times $\sqrt{252}$. Needs at least 63 returns, else null. TA-Lib's `STDDEV` is the population version (divisor N); ours is the sample version, so a TA-Lib value is rescaled by $\sqrt{N/(N-1)}$ to match.
 
 ## Why it matters
 
@@ -36,7 +38,10 @@ Also [total-return index](total-return-index.md).
 
 ## Sources
 
-Draft, written from model knowledge; not yet researched.
+- Wikipedia, Volatility (finance): realised volatility as the standard deviation of logarithmic returns, annualised by the square root of 252 trading days, https://en.wikipedia.org/wiki/Volatility_(finance)
+- TA-Lib, STDDEV (population standard deviation, divisor N); our sample (ddof=1) version differs by sqrt(N/(N-1)); reference copy in documentation/reference/ta-lib/functions/stddev.md
+
+Research note, with the evidence on whether the signal works: `documentation/research/price-behaviour.md`.
 
 ## Prompt note
 

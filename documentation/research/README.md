@@ -42,4 +42,4 @@ How this fits with the rest of the docs:
 
 | Note | Method | Covers | Date | Verdict |
 |---|---|---|---|---|
-| *(none yet)* | | | | |
+| [price-behaviour.md](price-behaviour.md) | price_behaviour lens: 12-1 momentum, price vs 200-day average and slope, volatility, max drawdown, absolute scoring | `momentum-12-1`, `moving-average`, `volatility`, `max-drawdown`, `drawdown-dates` verified; 5 price entries left draft | 2026-12-08 | Definitions standard, no wrong gaps. Momentum real but flat since 2009; 2/3 of weight on one factor; thresholds uncalibrated; absolute scoring where evidence is relative |

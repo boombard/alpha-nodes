@@ -71,6 +71,12 @@ For each aspect of the spec, set what we do against what the evidence supports:
 | Aspect | Ours | Evidence | Gap | Severity |
 |---|---|---|---|---|
 
+If no tier 1-3 source supports a component as a predictor, say that plainly, rate it
+low trust, and keep any reference-grade definition apart from the absence of evidence
+that it works. When quant-research cannot check something with free data (e.g. a
+stock-level rule), list it under "couldn't check" together with the data a check would
+need.
+
 Severity: **wrong** (contradicts the evidence or a standard definition), **weak**
 (defensible but not the evidence-backed choice), **unguarded** (a known failure regime
 the lens does not flag), or **ok**. Prefix the Gap with **use case:** when it follows
@@ -84,9 +90,15 @@ from your own judgement, as quant-research requires.
    authors and investor names belong here.
 2. **Glossary**: for each entry whose definition and conventions the sources confirm,
    set `status: verified`, fill `sources` (one string per source: authors, year, title,
-   venue, link), replace the "## Sources" body with those sources plus a link to the
-   research note, and correct the definition or calculation text if research showed it
-   was wrong. `verified` means the *definition* is standard and sourced, not that the
+   venue, link), replace the "## Sources" body with those sources plus the research
+   note's path, and correct the definition or calculation text if research showed it
+   was wrong. Write the note's path as inline code
+   (`` `documentation/research/<slug>.md` ``), not a Markdown link: the glossary loader
+   rejects links to files outside the glossary. List only sources you could read, at
+   least in abstract; one known only from secondary summaries can go in the note, marked
+   as such, but cannot be the basis for `verified`. Where our name differs from the
+   literature's (e.g. our "12-1" is the "12-2" or "prior 2-12" of other sources), add the
+   equivalence to the entry's calculation text or aliases. `verified` means the *definition* is standard and sourced, not that the
    signal works; the tradability verdict stays in the note. Leave an entry as `draft`
    when the sources don't support our definition, and say why in the note.
    **Never put names, papers or years in the "## Prompt note" section**: it goes into AI

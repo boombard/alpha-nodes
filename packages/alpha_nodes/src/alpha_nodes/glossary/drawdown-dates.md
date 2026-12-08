@@ -7,8 +7,9 @@ kind: date
 fields: [DrawdownResult.peak_date, DrawdownResult.trough_date]
 implemented_by: [alpha_nodes.nodes.price_calcs.Drawdown, alpha_nodes.kernels.risk.drawdown_extent]
 related: [max-drawdown]
-status: draft
-sources: []
+status: verified
+sources:
+  - "Wikipedia, Drawdown (economics): the maximum drawdown is the worst peak-to-valley loss, so its peak and trough bars are the episode's dates, https://en.wikipedia.org/wiki/Drawdown_(economics)"
 summary: The dates of the peak and the trough of the maximum drawdown.
 category: price
 ---
@@ -35,7 +36,9 @@ See [maximum drawdown](max-drawdown.md).
 
 ## Sources
 
-Draft, written from model knowledge; not yet researched.
+- Wikipedia, Drawdown (economics): the maximum drawdown is the worst peak-to-valley loss, so its peak and trough bars are the episode's dates, https://en.wikipedia.org/wiki/Drawdown_(economics)
+
+Research note, with the evidence on whether the signal works: `documentation/research/price-behaviour.md`.
 
 ## Prompt note
 

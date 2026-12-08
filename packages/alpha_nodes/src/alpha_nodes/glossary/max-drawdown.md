@@ -7,8 +7,9 @@ kind: ratio
 fields: [DrawdownResult.max_drawdown]
 implemented_by: [alpha_nodes.nodes.price_calcs.Drawdown, alpha_nodes.kernels.risk.max_drawdown]
 related: [drawdown-dates, volatility, total-return-index]
-status: draft
-sources: []
+status: verified
+sources:
+  - "Wikipedia, Drawdown (economics): maximum drawdown is the largest peak-to-valley decline of a level series, scaled by the running peak, https://en.wikipedia.org/wiki/Drawdown_(economics)"
 summary: The largest peak-to-trough fall of the total-return index in the window.
 category: price
 ---
@@ -36,7 +37,9 @@ Also [total-return index](total-return-index.md).
 
 ## Sources
 
-Draft, written from model knowledge; not yet researched.
+- Wikipedia, Drawdown (economics): maximum drawdown is the largest peak-to-valley decline of a level series, scaled by the running peak, https://en.wikipedia.org/wiki/Drawdown_(economics)
+
+Research note, with the evidence on whether the signal works: `documentation/research/price-behaviour.md`.
 
 ## Prompt note
 
