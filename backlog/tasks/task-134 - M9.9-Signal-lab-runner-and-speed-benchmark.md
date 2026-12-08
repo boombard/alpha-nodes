@@ -1,10 +1,10 @@
 ---
 id: TASK-134
 title: M9.9 Signal-lab runner and speed benchmark
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T04:50:11Z'
-updated_date: '2026-12-08T08:58:32Z'
+updated_date: '2026-12-08T08:59:26Z'
 labels:
   - finance
 milestone: m-9
@@ -99,3 +99,20 @@ Worker: dispatch ctx_800d8da43494, worktree task-134
 
 round 1 sent: 1 findings (head f5958db)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: signal-lab runner (evaluation/run.py) that evaluates every market x signal x ranking x horizon x period, with coverage and per-stage timings (panel, signals, metrics). The report always notes survivorship, late starts, costs and the Newey-West rule, and created_at comes from the store clock. A synthetic panel generator (evaluation/synthetic.py) plants drift so that momentum IC is positive (NW t > 2 planted, |t| < 3 null). scripts/lab_bench.py benchmarks it. A Runner bullet was added to documentation/design/finance.md. Worker ran the full suite (2118 passed), ruff and pyright, all clean.
+
+Bench (after the fix): 500 symbols x 30y 1.95 s (budget 15 s), 0.36 GB; 3000 symbols x 30y 13.46 s (budget 30 s), 0.98 GB (budget 3 GB).
+
+Rounds: 2. Round 1 had one finding: synthetic delistings were half the late-listing count, not a tenth, and only late listings could delist. Fixed in round 2 (drawn independently, code and docs agree).
+
+Verdict: ready to land.
+
+Open points:
+- StageTimer sums repeated entries of one stage name, giving three stages per market.
+- Synthetic panel assumptions: 30% annual volatility, ends 2024-12-31, sectors named sector_i, close = tr. These affect only how realistic the benchmark is.
+- The finance.md Runner bullet is outside the Files list (the CLAUDE.md doc rule). It is in a different section from TASK-121's edits.
+<!-- SECTION:FINAL_SUMMARY:END -->
