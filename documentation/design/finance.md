@@ -849,6 +849,12 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   counted exclusion, never silently dropped. Renamed or relisted tickers lose their earlier
   history under the new symbol (Known data limitations); the report counts names whose first
   bar is after the formation start.
+- *Panel loader* (`evaluation.panel.load_panel`): requests are chunks of up to 50 symbols sharing
+  an interval start, from `max(history_start, listing_date)` to the store clock's today; a chunk
+  that raises `SourceUnavailable` is retried per symbol and each failure is the exclusion
+  `fetch error: ...`. `offline=True` never fetches; an unstored symbol is `not stored (offline)`.
+  With no `formation_end`, formation stops at the last month-end that still has a later
+  month-end on or before the last panel bar (every date has a 1-month forward return).
 - *Every report* states the survivorship bias, the late-start count, the assumed costs and the
   Newey-West lag per row.
 
