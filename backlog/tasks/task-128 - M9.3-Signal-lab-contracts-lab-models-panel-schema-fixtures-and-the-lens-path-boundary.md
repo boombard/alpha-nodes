@@ -3,10 +3,10 @@ id: TASK-128
 title: >-
   M9.3 Signal-lab contracts: lab models, panel schema, fixtures and the
   lens-path boundary
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T04:49:46Z'
-updated_date: '2026-12-08T07:01:51Z'
+updated_date: '2026-12-08T07:07:06Z'
 labels:
   - finance
   - contracts
@@ -158,18 +158,18 @@ Out of scope: any computation (kernels, loader, metrics, runner); the CLI; chang
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 alpha_nodes.evaluation.models defines LabSpec, MarketSpec, CostSpec, PeriodSpec, PricePanel, PanelCoverage, PanelExclusion, TStats, MetricRow, StageTiming, LabReport and PANEL_SCHEMA as in Interfaces
-- [ ] #2 Lab models are frozen with extra=forbid; invalid specs (unknown key, both or neither universe, unknown MIC, duplicates, misordered dates, period named all) raise
-- [ ] #3 A subprocess test shows the lens path (registry, campaigns, lenses, nodes, web) never imports alpha_nodes.evaluation
-- [ ] #4 tests/evaluation/conftest.py provides toy_panel, lab_spec and a price_feed fake provider with no-bars and error switches
+- [x] #1 alpha_nodes.evaluation.models defines LabSpec, MarketSpec, CostSpec, PeriodSpec, PricePanel, PanelCoverage, PanelExclusion, TStats, MetricRow, StageTiming, LabReport and PANEL_SCHEMA as in Interfaces
+- [x] #2 Lab models are frozen with extra=forbid; invalid specs (unknown key, both or neither universe, unknown MIC, duplicates, misordered dates, period named all) raise
+- [x] #3 A subprocess test shows the lens path (registry, campaigns, lenses, nodes, web) never imports alpha_nodes.evaluation
+- [x] #4 tests/evaluation/conftest.py provides toy_panel, lab_spec and a price_feed fake provider with no-bars and error switches
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -197,4 +197,6 @@ Open points:
 - After c98228e the worker reported pytest 2000 passed, ruff and pyright clean (it had briefly hit a usage limit; the coordinator also checked evaluation tests 17 passed).
 - Rulings the worker added beyond the task (reviewer found no conflict with TASK-131..136): PeriodSpec start <= end; symbols non-empty and unique; top_n_by_mcap rejected together with symbols; rankings unique. PANEL_SCHEMA accepts any column name (regex column). Price-feed tests live in test_models.py.
 - Branch is behind main (backlog commits and TASK-129); rebase on land.
+
+Landed b4c4bd4..b4c4bd4 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
