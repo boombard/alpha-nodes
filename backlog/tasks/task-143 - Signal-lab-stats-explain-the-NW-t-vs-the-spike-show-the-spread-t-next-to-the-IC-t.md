@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-08T13:50:54Z'
+updated_date: '2026-12-08T13:52:18Z'
 labels:
   - finance
   - signal-lab
@@ -92,4 +92,6 @@ Two follow-ups on signal-lab statistics (signal-lab-momentum.md section 7, items
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_79b82fc89447, worktree task-143
+
+store turn granted to TASK-143 (offline run)
 <!-- SECTION:NOTES:END -->
