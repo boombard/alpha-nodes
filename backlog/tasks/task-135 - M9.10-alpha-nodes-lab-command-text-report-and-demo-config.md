@@ -1,10 +1,10 @@
 ---
 id: TASK-135
 title: M9.10 alpha-nodes lab command, text report and demo config
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
-updated_date: '2026-12-08T09:02:54Z'
+updated_date: '2026-12-08T09:03:45Z'
 labels:
   - finance
   - cli
@@ -85,3 +85,9 @@ Out of scope: running the demo against Yahoo (next task); HTML or charts; showin
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_d42cf115fe9a, worktree task-135
+<!-- SECTION:NOTES:END -->
