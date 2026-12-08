@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-08T12:25:13Z'
-updated_date: '2026-12-08T23:37:36Z'
+updated_date: '2026-12-08T23:38:52Z'
 labels:
   - lensgraph
   - finance
@@ -127,11 +127,12 @@ Lab reruns (.lensgraph/lab/m9_lab-20261208T141133Z.json and T141152Z.json):
 - GB and US: all 168 rows identical to TASK-136.
 - DE: 50 IC rows differ by more than 0.003 and 81 spread rows by more than 0.1 % (max 0.032 IC, 1.9 % spread), with the same signs and story. The likely cause, not isolated, is that the screen now gives 203 members instead of 205, because the snapshots differ.
 Commits: 4fb967e feat; c16a0b6 fix (a bug with unfetched results, found on the real store); eb4274e chore; a test commit (round 1).
-Checks (worker): pytest -m "" 2151 passed; ruff and pyright clean.
-Rounds: 2. Round 1 had 1 finding: no test for the case where the normaliser produces nothing. It was added and the reviewer confirmed the test reaches that case.
+Round 3 (user ruling): `lensgraph sources` commands (status, renormalise, expire) now load only the `sources:` section of --config, through config.load_sources_config, which still validates that section strictly. So lab configs work: `sources renormalise prices yfinance --retract --config runs/m9_lab.yaml`. RunConfig and CampaignConfig loading are unchanged, and 6 tests were added. Docs say "--config YAML". Round 4 fixed the wording.
+Checks (worker): pytest -m "" 2157 passed; ruff and pyright clean.
+Rounds: 4. Round 1 had 1 finding, a missing test for when the normaliser produces nothing; it was added. Round 2: no findings. Round 3: the lab-config change, plus 3 wording findings. Round 4: no findings.
 Verdict: ready to land.
 Open points:
-- (a) The task's step 3 used --config runs/m9_lab.yaml, but `lensgraph sources renormalise` rejects lab configs, so the worker used runs/m4_prices.yaml (same sources section). Lab configs still can't be used with lensgraph CLI commands.
+- The retract on the shared store was run before round 3, with --config runs/m4_prices.yaml (same sources section). It was not rerun.
 - The DE result differences are attributed to screen membership but not isolated.
-- `.lensgraph-m9-de` and the backup file are left for the user to delete or keep.
+- User approved: after landing, and once the full test run passes on main, the coordinator deletes `.lensgraph-m9-de` and `.lensgraph/sources.duckdb.bak-task139`.
 <!-- SECTION:FINAL_SUMMARY:END -->
