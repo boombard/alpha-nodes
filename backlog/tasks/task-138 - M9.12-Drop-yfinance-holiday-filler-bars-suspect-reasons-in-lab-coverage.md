@@ -1,10 +1,10 @@
 ---
 id: TASK-138
 title: M9.12 Drop yfinance holiday filler bars; suspect reasons in lab coverage
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T10:01:41Z'
-updated_date: '2026-12-08T10:09:09Z'
+updated_date: '2026-12-08T10:10:49Z'
 labels:
   - finance
   - data-quality
@@ -83,3 +83,24 @@ Worker: dispatch ctx_e551db08c7a7, worktree task-138
 
 round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: the yfinance adapter drops holiday filler bars. A filler bar has no volume, OHLC flat at the previous kept close, and no corporate action. PRICES_NORMALISER_VERSION is now 3. Non-session bars that have volume, a price change or a corporate action are kept and marked suspect. The fetch attempt message records "dropped n holiday filler bars" through a shared helper, filler_bar_days. Lab coverage counts suspect reasons, and the text report prints them sorted with counts. finance.md is updated.
+
+Rounds: 2.
+- Round 1: the AC #4 tests (panel and report suspect reasons) were missing even though the worker had reported them, and one docstring line ran too long.
+- Round 2: both fixed. The reviewer read the new tests and judged they would fail without the panel and report change, but did not run that check. The worker reports both fail when panel.py and report.py are reverted to main. The worker's checks: pytest -m '' 2139 passed, ruff clean, pyright 0 errors.
+
+Verdict: accepted.
+
+Open points:
+- Decided with the user, option (a): existing stores keep filler rows they already hold, because renormalise and fetches only append versions and settled coverage is never re-fetched. The demo DB needs those rows deleted, or a rebuild, before the TASK-136 demo gate. finance.md documents this.
+- providers/yfinance/provider.py is outside the Files list. The +8 lines are needed: it is the only place that builds the price-fetch attempt message.
+- Worker rulings, judged sound in review:
+  - a filler's previous close is the last kept positive close, padding rows included;
+  - the filler scan runs twice per fetch, once in the provider and once in normalise;
+  - the NWG split_like_jump false positive is left unchanged;
+  - the test_panel suspect reasons are injected by monkeypatching feed.normalise, because the conftest is not in Files.
+<!-- SECTION:FINAL_SUMMARY:END -->
