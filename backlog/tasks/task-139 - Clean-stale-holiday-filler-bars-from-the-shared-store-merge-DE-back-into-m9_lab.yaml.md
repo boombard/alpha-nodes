@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-08T12:25:13Z'
-updated_date: '2026-12-08T13:56:24Z'
+updated_date: '2026-12-08T14:13:30Z'
 labels:
   - lensgraph
   - finance
@@ -98,4 +98,6 @@ The shared store `/Users/guy/projects/alpha-nodes/.lensgraph` still holds yfinan
 Worker: dispatch ctx_c4e5dd972159, worktree task-139
 
 store turn granted to TASK-139
+
+store turn released by TASK-139
 <!-- SECTION:NOTES:END -->
