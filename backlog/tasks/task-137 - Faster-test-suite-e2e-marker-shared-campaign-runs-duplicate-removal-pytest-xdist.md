@@ -3,10 +3,10 @@ id: TASK-137
 title: >-
   Faster test suite: e2e marker, shared campaign runs, duplicate removal,
   pytest-xdist
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T07:18:43Z'
-updated_date: '2026-12-08T08:16:07Z'
+updated_date: '2026-12-08T08:19:52Z'
 labels:
   - tooling
 dependencies: []
@@ -102,3 +102,32 @@ Times: baseline 85.9s serial (2050 tests, 10 cores). After: full run 25s (-n 4),
 
 round 1 sent: 4 findings. Accepted deviation: packages/alpha_nodes/tests/m7_replay.py (shared-run helpers) is outside the Files list.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-137 review summary
+
+Worker: the reused pytest-profile Sonnet agent, in worktree task-137 (/Users/guy/orca/workspaces/alpha-nodes/pytest-profile, branch boom/pytest-profile). It has 4 commits: 27508d8, 2f1a358, 84ec6a1, 0c17437.
+
+Result:
+- `e2e` marker. Default addopts are `-m 'not e2e' -n 4`. The web finance-store tests get the marker from a collection hook in web/conftest.py.
+- Shared campaign runs, one per MERGE group.
+- Duplicate tests removed and demoted, each with a named covering or replacement test.
+- pytest-xdist: 9 consecutive parallel runs passed, with no xdist_group needed.
+- backlog-ops checks, CLAUDE.md and workflow.md require `uv run pytest -m ""`.
+- Times: baseline 85.9s serial (2050 tests). After: full run 25s, quick run 19s, 60s serial (-n0). The worker's last full run was 2047 tests in 28.55s.
+
+Review: 2 rounds.
+- Round 1 had 4 findings: a duplicate e2e marker, dead `_CLI_SERVICES`, a toy fixture borrowed from web/conftest (now in tests/conftest.py), and lost ten-year price_behaviour coverage (restored with a `ten_year_run` fixture and an e2e test).
+- Round 2 had no findings.
+
+Verdict: approve.
+
+Open points for the human:
+- The KEEP? cases were all kept: the m5 threshold test, the m4 offline rerun, test_same_seed_same_draws and the review pair. The m4 GBP test and the m6 bank test were also kept, on the shared run, at almost no cost.
+- `-n 4` rather than `-n auto`: the same wall time, with less CPU taken from other worktrees.
+- Files outside the list: m7_replay.py (the shared-run helpers) and one-line import changes in the web tests. web/conftest.py re-exports the toy builders for make_ui_fixtures.py and make_e2e_store.py.
+- The commits carry a Sonnet 5.5 Co-Authored-By trailer. Converge appends the configured trailer.
+- The branch is behind main (bichir was finished); converge rebases it.
+<!-- SECTION:FINAL_SUMMARY:END -->
