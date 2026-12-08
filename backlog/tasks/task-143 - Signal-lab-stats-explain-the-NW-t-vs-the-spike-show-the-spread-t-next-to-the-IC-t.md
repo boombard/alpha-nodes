@@ -3,10 +3,10 @@ id: TASK-143
 title: >-
   Signal lab stats: explain the NW t vs the spike; show the spread t next to the
   IC t
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-08T13:55:50Z'
+updated_date: '2026-12-08T13:56:24Z'
 labels:
   - finance
   - signal-lab
@@ -97,3 +97,13 @@ store turn granted to TASK-143 (offline run)
 
 store turn released by TASK-143
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: Part 1 found no lab defect, so the code is unchanged. The lab and spike NW t differ (1.960 vs 1.855; US pinned, mom_12_1, market ranking, 1m, pre_2009) because the spike formed quartiles by qcut of rank, while the lab uses floor(pct*4), the documented rule. The per-date spreads differ on 28 of 168 dates, and the mean spread moves from 0.842 to 0.884 %. The small-sample factor accounts for -0.006 of the t, as expected. Both use the same dates, the same NW lag (4) and the same Bartlett kernel. The findings are in signal-lab-momentum.md section 6, and section 7 items 7 and 8 are marked done. Part 2: render_text has a per-market summary block (market ranking) with IC (NW t) and spread % (NW t) per period and a disagree flag (DISAGREE_T = 2.0, a display threshold). It has 9 new tests, and finance.md describes it.
+Checks (worker): pytest -m '' 2148 passed; ruff and pyright clean.
+Rounds: 1 (review: no findings).
+Verdict: ready to land.
+Open points (worker rulings, cosmetic): the summary reuses _table (3rd column left-aligned); the columns are grouped per period (IC, then spread); a missing period row prints "- -". The branch is 3 behind main; the rebase on land should be easy (TASK-139 also touches test_report.py and the same docs, in other sections).
+<!-- SECTION:FINAL_SUMMARY:END -->
