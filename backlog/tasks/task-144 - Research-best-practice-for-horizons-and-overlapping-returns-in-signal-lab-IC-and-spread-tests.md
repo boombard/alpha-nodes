@@ -3,10 +3,10 @@ id: TASK-144
 title: >-
   Research: best practice for horizons and overlapping returns in signal-lab IC
   and spread tests
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T13:20:40Z'
-updated_date: '2026-12-08T13:42:19Z'
+updated_date: '2026-12-08T13:50:54Z'
 labels:
   - research
   - signal-lab
@@ -68,3 +68,9 @@ Related: TASK-143 (lab NW t vs the spike; the spread t next to the IC t), which 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_c25d807a95f9, worktree task-144
+<!-- SECTION:NOTES:END -->

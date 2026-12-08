@@ -3,10 +3,10 @@ id: TASK-143
 title: >-
   Signal lab stats: explain the NW t vs the spike; show the spread t next to the
   IC t
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-08T13:42:04Z'
+updated_date: '2026-12-08T13:50:54Z'
 labels:
   - finance
   - signal-lab
@@ -87,3 +87,9 @@ Two follow-ups on signal-lab statistics (signal-lab-momentum.md section 7, items
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_79b82fc89447, worktree task-143
+<!-- SECTION:NOTES:END -->

@@ -3,10 +3,10 @@ id: TASK-139
 title: >-
   Clean stale holiday filler bars from the shared store; merge DE back into
   m9_lab.yaml
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T12:25:13Z'
-updated_date: '2026-12-08T13:41:53Z'
+updated_date: '2026-12-08T13:50:53Z'
 labels:
   - lensgraph
   - finance
@@ -91,3 +91,9 @@ The shared store `/Users/guy/projects/alpha-nodes/.lensgraph` still holds yfinan
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_c4e5dd972159, worktree task-139
+<!-- SECTION:NOTES:END -->
