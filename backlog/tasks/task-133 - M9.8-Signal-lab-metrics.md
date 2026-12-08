@@ -1,10 +1,10 @@
 ---
 id: TASK-133
 title: M9.8 Signal-lab metrics
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T04:49:58Z'
-updated_date: '2026-12-08T08:22:52Z'
+updated_date: '2026-12-08T08:29:37Z'
 labels:
   - finance
 milestone: m-9
@@ -85,3 +85,15 @@ Out of scope: loading panels, computing signals, the runner and report; a block 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_e05742acb5dd, worktree task-133
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: signal-lab metrics in evaluation/metrics.py (+190) with 9 tests (+178), one commit 2655931. All ACs met per worker; worker reports pytest -m '' 2070 passed, ruff and pyright clean.
+
+Rounds: 1. Verdict: NO FINDINGS (OPS check clean, nothing outside Files).
+
+Rulings reviewed: market ranking uses min_group=1 (min_names governs), sector ranking uses spec.min_group: correct. names_median over dates with signal and forward return: correct. Turnover means over non-NaN dates (trailing dates already NaN via forward-return mask): acceptable. Sector codes by sorted label, -1 for unknown/missing: correct.
+
+Open points: TDD red step not observed separately (worker wrote tests with code); the reviewer did not rerun the suite, so test results are the worker's report until converge runs the full suite.
+<!-- SECTION:FINAL_SUMMARY:END -->
