@@ -6,13 +6,14 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
+updated_date: '2026-12-08T10:03:13Z'
 labels:
   - finance
   - research
   - demo
 milestone: m-9
 dependencies:
-  - TASK-135
+  - TASK-138
 references:
   - documentation/research/price-behaviour.md
   - documentation/research/library-evaluation-signal-lab.md
