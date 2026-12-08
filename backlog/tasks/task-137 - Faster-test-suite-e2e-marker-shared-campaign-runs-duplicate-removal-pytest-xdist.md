@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-08T07:18:43Z'
-updated_date: '2026-12-08T07:24:02Z'
+updated_date: '2026-12-08T08:14:48Z'
 labels:
   - tooling
 dependencies: []
@@ -97,4 +97,6 @@ Out of scope: production speed-ups (batching `duckdb_index.record_node` writes, 
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_a4c0129630df, worktree task-137 (reused pytest-profile workspace, terminal term_562210cd-031e-49d1-84f6-f7f28b98f56d)
+
+Times: baseline 85.9s serial (2050 tests, 10 cores). After: full run 25s (-n 4), 60s serial (-n0); quick run 19s. 2050 -> 2046 tests.
 <!-- SECTION:NOTES:END -->
