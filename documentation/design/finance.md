@@ -865,6 +865,11 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   month-end on or before the last panel bar (every date has a 1-month forward return).
 - *Every report* states the survivorship bias, the late-start count, the assumed costs and the
   Newey-West lag per row.
+- *Runner* (`evaluation.run`): `run_lab` (async) loads each market's panel and calls `evaluate_panel`
+  (sync, no I/O); stages are timed as `panel:<market>`, `signals:<market>`, `metrics:<market>`;
+  `created_at` is the store clock's now. `scripts/lab_bench.py` times `evaluate_panel` on
+  `evaluation.synthetic` panels against the speed budget (3,000 symbols x 30 years, 5 signals x 4
+  horizons x 2 rankings: under 30 s and 3 GB; 500 symbols under 15 s). It is a script, not a suite test.
 
 ### 2. `quality_value` (AI)
 

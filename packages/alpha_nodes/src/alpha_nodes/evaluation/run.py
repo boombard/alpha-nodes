@@ -1,0 +1,121 @@
+"""Signal-lab runner: load each market's panel, compute every signal, assemble metrics.
+
+`run_lab` is async because the panel loader is; `evaluate_panel` is sync with no I/O, so the
+speed benchmark (scripts/lab_bench.py) and tests can run it on a synthetic `PricePanel`.
+Stages are timed separately (`panel:<market>`, `signals:<market>`, `metrics:<market>`) so a
+regression is attributable. See documentation/design/finance.md, Evaluation, "Signal lab".
+"""
+
+import time
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
+
+from lensgraph.sources import SourceStore
+
+from alpha_nodes.evaluation.metrics import evaluate_signal
+from alpha_nodes.evaluation.models import (
+    LabReport,
+    LabSpec,
+    MarketSpec,
+    MetricRow,
+    PanelCoverage,
+    PricePanel,
+    StageTiming,
+)
+from alpha_nodes.evaluation.panel import load_panel
+from alpha_nodes.evaluation.signals import compute_signal, sample_levels
+
+SURVIVORSHIP_NOTE = (
+    "Survivorship bias: universes are current listings only, so delisted names (the dead losers) "
+    "are missing; this understates a momentum spread."
+)
+NEWEY_WEST_NOTE = (
+    "Newey-West lag = clamp(max(floor(4 (n/100)^(2/9)), horizon - 1), 1, n // 2), "
+    "small-sample factor n/(n-1); n counts dates with a value (reported per row as nw_lag)."
+)
+
+
+class StageTimer:
+    """Collects wall time per named stage; a stage entered again adds to its total."""
+
+    def __init__(self) -> None:
+        self._seconds: dict[str, float] = {}
+
+    @contextmanager
+    def _stage(self, name: str) -> Iterator[None]:
+        start = time.perf_counter()
+        try:
+            yield
+        finally:
+            self._seconds[name] = self._seconds.get(name, 0.0) + time.perf_counter() - start
+
+    def stage(self, name: str) -> AbstractContextManager[None]:
+        """Time the `with` block under `name`, e.g. `with timer.stage("signals:GB"): ...`."""
+        return self._stage(name)
+
+    @property
+    def timings(self) -> list[StageTiming]:
+        """One `StageTiming` per stage, in first-entered order."""
+        return [StageTiming(stage=s, seconds=sec) for s, sec in self._seconds.items()]
+
+
+def evaluate_panel(
+    spec: LabSpec, market: MarketSpec, panel: PricePanel, timer: StageTimer
+) -> list[MetricRow]:
+    """Every signal of the spec on one panel: the metric rows, with no I/O.
+
+    Signals are computed and evaluated one at a time (so only one signal frame is alive), timed
+    as `signals:<market>` (signal kernels and forward-return levels) and `metrics:<market>`.
+    """
+    signals_stage, metrics_stage = f"signals:{market.name}", f"metrics:{market.name}"
+    tolerance = spec.bar_tolerance_days
+    with timer.stage(signals_stage):
+        levels = sample_levels(panel, tolerance)
+    rows: list[MetricRow] = []
+    for name in spec.signals:
+        with timer.stage(signals_stage):
+            signal = compute_signal(name, panel, tolerance)
+        with timer.stage(metrics_stage):
+            rows += evaluate_signal(
+                signal, levels, panel.sectors, spec=spec, market=market, name=name
+            )
+    return rows
+
+
+def _notes(spec: LabSpec, coverage: list[PanelCoverage]) -> list[str]:
+    """Report notes that every run carries: survivorship, late starts, costs, the NW lag rule."""
+    notes = [SURVIVORSHIP_NOTE]
+    for market, cov in zip(spec.markets, coverage, strict=True):
+        notes.append(
+            f"{market.name}: {len(cov.late_start)} late start(s) (first bar after the formation "
+            f"start; their early history is missing)."
+        )
+        cost = market.cost
+        notes.append(
+            f"{market.name}: assumed costs {cost.buy_bps:g} bps buy + {cost.sell_bps:g} bps sell per trade."
+        )
+    notes.append(NEWEY_WEST_NOTE)
+    return notes
+
+
+async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -> LabReport:
+    """Run the whole lab: per market, load the panel then evaluate every signal.
+
+    `created_at` is the store clock's now. `offline=True` serves only what the store holds.
+    """
+    timer = StageTimer()
+    rows: list[MetricRow] = []
+    coverage: list[PanelCoverage] = []
+    for market in spec.markets:
+        with timer.stage(f"panel:{market.name}"):
+            panel = await load_panel(spec, market, store, offline=offline)
+        coverage.append(panel.coverage)
+        rows += evaluate_panel(spec, market, panel, timer)
+    return LabReport(
+        spec=spec,
+        created_at=store.clock.now(),
+        coverage=coverage,
+        rows=rows,
+        timings=timer.timings,
+        notes=_notes(spec, coverage),
+    )

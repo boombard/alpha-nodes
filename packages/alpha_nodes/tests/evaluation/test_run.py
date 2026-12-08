@@ -1,0 +1,116 @@
+"""Tests of the signal-lab runner and the synthetic panel generator."""
+
+from datetime import date
+
+from alpha_nodes.evaluation.models import PANEL_SCHEMA, LabReport, LabSpec
+from alpha_nodes.evaluation.run import StageTimer, evaluate_panel, run_lab
+from alpha_nodes.evaluation.synthetic import synthetic_panel
+from lensgraph.sources import DuckDBSourceStore
+
+from .conftest import NOW, PriceFeed
+
+Feed = tuple[DuckDBSourceStore, PriceFeed]
+
+
+def _feed_spec(**extra: object) -> LabSpec:
+    return LabSpec.model_validate(
+        {
+            "markets": [
+                {
+                    "name": "GB",
+                    "calendar_mic": "XLON",
+                    "symbols": ["AAA.L", "BBB.L"],
+                    "cost": {"buy_bps": 50, "sell_bps": 10},
+                }
+            ],
+            "signals": ["rev_1m", "mom_6_1"],
+            "horizons": [1, 3],
+            "history_start": date(2025, 1, 1),
+            "formation_start": date(2025, 3, 1),
+            "min_names": 2,
+            "min_group": 1,
+            "periods": [{"name": "recent", "start": date(2026, 1, 1), "end": date(2026, 12, 31)}],
+            **extra,
+        }
+    )
+
+
+async def test_run_lab_on_fake_feed(price_feed: Feed) -> None:
+    store, _ = price_feed
+    spec = _feed_spec()
+    report = await run_lab(spec, store)
+    keys = {(r.market, r.signal, r.ranking, r.horizon, r.period) for r in report.rows}
+    expected = {
+        ("GB", s, rk, h, p)
+        for s in spec.signals
+        for rk in spec.rankings
+        for h in spec.horizons
+        for p in ("all", "recent")
+    }
+    assert keys == expected
+    assert len(report.rows) == len(expected)
+    assert [c.market for c in report.coverage] == ["GB"]
+    assert report.coverage[0].with_prices == 2
+    stages = {t.stage for t in report.timings}
+    assert stages == {"panel:GB", "signals:GB", "metrics:GB"}
+    assert all(t.seconds >= 0 for t in report.timings)
+    assert report.created_at == NOW
+
+
+async def test_report_notes_always_include_survivorship_and_costs(price_feed: Feed) -> None:
+    store, _ = price_feed
+    report = await run_lab(_feed_spec(), store)
+    text = "\n".join(report.notes)
+    assert "survivorship" in text.lower()
+    assert "late start" in text.lower()
+    assert "GB" in text and "50" in text and "10" in text  # assumed costs (bps)
+    assert "Newey-West" in text
+
+
+async def test_report_roundtrips_json(price_feed: Feed) -> None:
+    store, _ = price_feed
+    report = await run_lab(_feed_spec(), store, offline=True)
+    assert LabReport.model_validate_json(report.model_dump_json()) == report
+
+
+def test_synthetic_panel_shape_and_schema() -> None:
+    panel = synthetic_panel(40, 3, seed=1, sectors=4)
+    PANEL_SCHEMA.validate(panel.tr)
+    assert panel.tr.shape[1] == 40
+    assert panel.tr.equals(panel.close)
+    assert set(panel.sectors.values()) <= {f"sector_{i}" for i in range(4)}
+    first = {col: panel.tr[col].first_valid_index() for col in panel.tr.columns}
+    assert len(set(first.values())) > 1  # staggered listings
+    assert panel.tr.index[0] in first.values()
+    assert panel.formation.isin(panel.tr.index).all()
+    assert panel.coverage.with_prices == 40
+    again = synthetic_panel(40, 3, seed=1, sectors=4)
+    assert again.tr.equals(panel.tr)
+
+
+def _momentum_ic(drift_dispersion: float):
+    panel = synthetic_panel(300, 12, seed=3, drift_dispersion=drift_dispersion)
+    spec = LabSpec.model_validate(
+        {
+            "markets": [
+                {"name": "SYN", "calendar_mic": "XNYS", "symbols": ["x"], "cost": {"buy_bps": 0, "sell_bps": 0}}
+            ],
+            "signals": ["mom_12_1"],
+            "horizons": [1],
+            "rankings": ["market"],
+            "history_start": date(2000, 1, 1),
+            "formation_start": date(2000, 1, 1),
+        }
+    )
+    rows = evaluate_panel(spec, spec.markets[0], panel, StageTimer())
+    assert len(rows) == 1
+    return rows[0].ic
+
+
+def test_planted_drift_gives_positive_momentum_ic() -> None:
+    planted = _momentum_ic(0.3)
+    assert planted.mean is not None and planted.mean > 0
+    assert planted.t_nw is not None and planted.t_nw > 2
+    null = _momentum_ic(0.0)
+    assert null.t_nw is not None and abs(null.t_nw) < 3
+
