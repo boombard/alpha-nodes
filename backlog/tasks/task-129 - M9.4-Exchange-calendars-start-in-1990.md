@@ -4,7 +4,7 @@ title: M9.4 Exchange calendars start in 1990
 status: In Progress
 assignee: []
 created_date: '2026-12-08T04:49:46Z'
-updated_date: '2026-12-08T04:58:03Z'
+updated_date: '2026-12-08T04:58:06Z'
 labels:
   - finance
 milestone: m-9
@@ -76,4 +76,6 @@ Out of scope: the panel loader and the "no bars" / renamed-ticker findings (the 
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_dc53aa8e99e5, worktree task-129
+
+force-started despite m-8 wait (TASK-118 open), user approved 2026-12-08; no file overlap with TASK-118
 <!-- SECTION:NOTES:END -->
