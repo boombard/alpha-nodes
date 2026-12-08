@@ -3,10 +3,10 @@ id: TASK-139
 title: >-
   Clean stale holiday filler bars from the shared store; merge DE back into
   m9_lab.yaml
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T12:25:13Z'
-updated_date: '2026-12-08T14:14:20Z'
+updated_date: '2026-12-08T14:15:41Z'
 labels:
   - lensgraph
   - finance
@@ -103,3 +103,31 @@ store turn released by TASK-139
 
 round 1 sent: 1 finding (head eb4274e)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: `renormalise` has an opt-in `retract` mode (SourceStore Protocol, DuckDBSourceStore, CLI `sources renormalise --retract`). It deletes every version of a fact key that no stored raw response produces under the current normaliser.
+- Appends, deletions and the log row commit in one transaction.
+- `rows_retracted` counts deleted fact rows (versions), not keys.
+- Groups with no raw responses, and keyless snapshot datasets, are left alone.
+- A read-only store raises.
+core.md states the append-only exception, and finance.md's filler row points to --retract.
+
+Shared store:
+- Backed up to .lensgraph/sources.duckdb.bak-task139 (not committed).
+- 255 rows retracted (DE 182, VI 72, PA 1); GB and US fact counts unchanged.
+- Filler check: 0 filler rows stored in any venue.
+- runs/m9_lab_de.yaml folded into runs/m9_lab.yaml and deleted.
+Lab reruns (.lensgraph/lab/m9_lab-20261208T141133Z.json and T141152Z.json):
+- GB and US: all 168 rows identical to TASK-136.
+- DE: 50 IC rows differ by more than 0.003 and 81 spread rows by more than 0.1 % (max 0.032 IC, 1.9 % spread), with the same signs and story. The likely cause, not isolated, is that the screen now gives 203 members instead of 205, because the snapshots differ.
+Commits: 4fb967e feat; c16a0b6 fix (a bug with unfetched results, found on the real store); eb4274e chore; a test commit (round 1).
+Checks (worker): pytest -m "" 2151 passed; ruff and pyright clean.
+Rounds: 2. Round 1 had 1 finding: no test for the case where the normaliser produces nothing. It was added and the reviewer confirmed the test reaches that case.
+Verdict: ready to land.
+Open points:
+- (a) The task's step 3 used --config runs/m9_lab.yaml, but `lensgraph sources renormalise` rejects lab configs, so the worker used runs/m4_prices.yaml (same sources section). Lab configs still can't be used with lensgraph CLI commands.
+- The DE result differences are attributed to screen membership but not isolated.
+- `.lensgraph-m9-de` and the backup file are left for the user to delete or keep.
+<!-- SECTION:FINAL_SUMMARY:END -->
