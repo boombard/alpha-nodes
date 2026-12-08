@@ -1,5 +1,7 @@
 """M4 demo gate offline: `runs/m4_prices.yaml` replayed from the recorded yfinance fixtures."""
 
+import asyncio
+import shutil
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -8,16 +10,13 @@ from typing import Any
 import pandas as pd
 import pytest
 from alpha_nodes.nodes.fetch import FxRates, Prices, Profile
-from alpha_nodes.providers.yfinance.history import YFHistoryPayload
 from alpha_nodes.registry import build_registry
-from click.testing import CliRunner
 from lensgraph import RunConfig, arun
-from lensgraph.cli import main
 from lensgraph.sources import DuckDBSourceStore, FakeClock, build_source_store
 from lensgraph.store.files import FileBlobStore
 from lensgraph.types import CandidateRef
 
-from .conftest import YF_FIXTURES
+from .m7_replay import StoreRun, offline_replay
 from .yf_replay import YFReplay
 
 RUN_YAML = Path(__file__).parents[3] / "runs" / "m4_prices.yaml"
@@ -44,21 +43,35 @@ def make_config(symbols: list[str], prices_days: int = 700) -> RunConfig:
     )
 
 
+async def _run_config(
+    root: Path, clock: FakeClock, symbols: list[str] = SYMBOLS, *, offline: bool = False
+) -> Any:
+    """Run the config on the fake clock into `root` (the same store every call)."""
+    cfg = make_config(symbols)
+    assert cfg.sources is not None
+    store = build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), clock=clock, offline=offline)
+    try:
+        return await arun(cfg, build_registry(), store_root=root, services={"sources": store})
+    finally:
+        store.close()
+
+
 @pytest.fixture
 def run_once(tmp_path: Path, clock: FakeClock) -> Runner:
     """Run the config on the fake clock into `tmp_path` (the same store every call)."""
 
-    async def run(symbols: list[str] = SYMBOLS, *, offline: bool = False, prices_days: int = 700) -> Any:
-        cfg = make_config(symbols, prices_days)
-        assert cfg.sources is not None
-        blobs = FileBlobStore(tmp_path / "blobs")
-        store = build_source_store(cfg.sources, tmp_path, blobs, clock=clock, offline=offline)
-        try:
-            return await arun(cfg, build_registry(), store_root=tmp_path, services={"sources": store})
-        finally:
-            store.close()
+    async def run(symbols: list[str] = SYMBOLS, *, offline: bool = False) -> Any:
+        return await _run_config(tmp_path, clock, symbols, offline=offline)
 
     return run
+
+
+@pytest.fixture(scope="module")
+def default_run(tmp_path_factory: pytest.TempPathFactory) -> StoreRun:
+    """The config over `SYMBOLS`, run once; read-only tests share it and re-run tests copy its store."""
+    root = tmp_path_factory.mktemp("m4_default")
+    with offline_replay() as (_, clock):
+        return StoreRun(root=root, result=asyncio.run(_run_config(root, clock)))
 
 
 def open_store(root: Path, clock: FakeClock) -> DuckDBSourceStore:
@@ -80,34 +93,28 @@ def test_registry_and_catalog_expose_the_fetch_nodes() -> None:
     assert FxRates().entities == ["GBP", "EUR", "CHF", "SEK", "NOK", "DKK", "PLN"]
 
 
-async def test_second_run_makes_no_yfinance_calls(run_once: Runner, replay: YFReplay) -> None:
-    first = await run_once()
-    assert first.status == "ok"
-    assert all(r.status == "ok" for r in first.results.values())
-    assert replay.calls  # run 1 fetched
-    replay.calls.clear()
-    second = await run_once()
-    assert all(r.status == "ok" for r in second.results.values())
-    assert replay.calls == []
-
-
-async def test_offline_rerun_serves_from_the_store(run_once: Runner, replay: YFReplay) -> None:
-    await run_once()
-    replay.calls.clear()
+@pytest.mark.e2e
+async def test_offline_rerun_serves_from_the_store(
+    run_once: Runner, replay: YFReplay, default_run: StoreRun, tmp_path: Path
+) -> None:
+    assert all(r.status == "ok" for r in default_run.result.results.values())
+    shutil.copytree(default_run.root, tmp_path, dirs_exist_ok=True)
     result = await run_once(offline=True)
     assert all(r.status == "ok" for r in result.results.values())
     assert replay.calls == []
 
 
-async def test_gbp_minor_unit_normalised_in_run_output(run_once: Runner, replay: YFReplay) -> None:
-    result = await run_once()
-    prices = output(result, "prices", "BP.L")
+@pytest.mark.e2e
+def test_gbp_minor_unit_normalised_in_run_output(default_run: StoreRun) -> None:
+    """Also the store round trip of the repairs (`test_yf_history` covers the normaliser alone)."""
+    prices = output(default_run.result, "prices", "BP.L")
     assert set(prices["currency"]) == {"GBP"}
     last = prices.iloc[-1]
     assert last["close"] == pytest.approx(5.444, rel=1e-3)  # 544.4 GBp from the fixture
     assert all("minor_unit" in repairs for repairs in prices["repairs"].tolist())
 
 
+@pytest.mark.e2e
 async def test_live_bar_never_stored(
     run_once: Runner, replay: YFReplay, clock: FakeClock, tmp_path: Path
 ) -> None:
@@ -124,21 +131,7 @@ async def test_live_bar_never_stored(
     assert "unsettled" in {a.kind for a in attempts}
 
 
-async def test_suspect_rows_surface(run_once: Runner, replay: YFReplay, tmp_path: Path) -> None:
-    # Constructed, not recorded: one BP.L close multiplied by 100 on a day mid-history.
-    bad_day = date(2026, 6, 10)
-    replay.scale_close("BP.L", bad_day, 100.0)
-    result = await run_once(["BP.L"])
-    prices = output(result, "prices", "BP.L")
-    row = prices[prices["date"] == pd.Timestamp(bad_day)].iloc[0]
-    assert row["quality"] == "suspect"
-    assert "jump_x100" in row["quality_reasons"]
-    cli = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path), "--suspect"])
-    assert cli.exit_code == 0, cli.output
-    assert "suspect BP.L" in cli.output
-    assert "jump_x100" in cli.output
-
-
+@pytest.mark.e2e
 async def test_unknown_ticker_is_empty_not_failure(
     run_once: Runner, replay: YFReplay, clock: FakeClock, tmp_path: Path
 ) -> None:
@@ -157,25 +150,9 @@ async def test_unknown_ticker_is_empty_not_failure(
     assert [c for c in replay.calls if c.symbol == "NOSUCH.L"] == []
 
 
-@pytest.mark.parametrize("symbol", ["SAP.DE", "MC.PA"])
-async def test_ten_year_history_with_only_its_newest_bar_repaired_is_stored(
-    run_once: Runner, replay: YFReplay, symbol: str
-) -> None:
-    """The live demo failed on these two: ~2500 bars, repaired only on the last one (see fixtures README)."""
-    replay.histories[symbol] = YFHistoryPayload.model_validate_json(
-        (YF_FIXTURES / f"prices_{symbol}_10y.json").read_text()
-    )
-    result = await run_once([symbol], prices_days=3653)
-    assert all(r.status == "ok" for r in result.results.values()), result.results
-    prices = output(result, "prices", symbol)
-    assert len(prices) > 2500
-    assert set(prices["currency"]) == {"EUR"}
-    assert 10 < prices["close"].iloc[-1] < 1000
-
-
-async def test_fx_rates_cover_all_currencies(run_once: Runner, replay: YFReplay) -> None:
-    result = await run_once(["BP.L"])
-    fx = output(result, "fx", None)
+@pytest.mark.e2e
+def test_fx_rates_cover_all_currencies(default_run: StoreRun) -> None:
+    fx = output(default_run.result, "fx", None)
     assert set(fx["entity"]) == FX_CURRENCIES
 
 

@@ -45,7 +45,8 @@ worktree, re-run the script by hand: it is safe to run more than once.
 1. **Ready set.** List tasks in `To Do` whose dependencies are all `Done`.
 2. **Dispatch** up to **3** at once, one Orca worker each (Sonnet, `--worktree new-child`).
    - The spec is the task file path plus: "follow the Steps; stay inside Files; on a missing
-     interface, `ask` instead of inventing one; finish with `worker_done` including test output".
+     interface, `ask` instead of inventing one; finish with `worker_done` including test output of the full run (`uv run pytest -m ""`; the plain
+     `uv run pytest` skips the `e2e` tests and is for the inner loop only)".
    - Mirror the backlog dependencies with `task-create --deps` so Orca's DAG matches.
    - Set the task `In Progress`.
 3. **Review.** When a worker reports done, the coordinator reviews the diff against the task
@@ -115,7 +116,7 @@ Feedback on task-<id>: <what to change>. Send it to that worker, then tell me wh
 **Merge approved work**
 ```text
 task-<id> (and task-<id>) are approved. Merge them into main in dependency order. For each:
-rebase the branch, run uv run pytest, ruff check and pyright once on the rebased tree (skip them if
+rebase the branch, run the full suite (`uv run pytest -m ""`, not the quick run), ruff check and pyright once on the rebased tree (skip them if
 it needed no rebase), fast-forward, and resolve conflicts with the tests as arbiter (ask me if a conflict needs a design decision). Tick its ACs and DoD and mark it Done
 in the backlog, then commit. After that, rebase in-flight worker branches onto main and dispatch
 newly unblocked tasks (max 3 in flight). Stop at a milestone demo gate.

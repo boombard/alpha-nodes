@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -15,9 +16,12 @@ from alpha_nodes.providers.yfinance.history import (
     normalise_prices,
 )
 from alpha_nodes.providers.yfinance.provider import symbol_mic as markets_mic
-from lensgraph.sources import NormalisedMeta
+from lensgraph import RunConfig
+from lensgraph.sources import DateInterval, FakeClock, NormalisedMeta, build_source_store
+from lensgraph.store.files import FileBlobStore
 
 from .conftest import YF_FIXTURES
+from .yf_replay import YFReplay
 
 Loader = Callable[[str], YFHistoryPayload]
 
@@ -324,3 +328,28 @@ def test_recorded_fixtures_have_no_new_suspects(yf_payload: Loader, name: str) -
         frame = normalise_prices(payload, mic)
     for reasons in frame["quality_reasons"]:
         assert not [r for r in reasons if r.startswith(NEW_REASON_PREFIXES)], reasons
+
+
+@pytest.mark.parametrize("symbol", ["SAP.DE", "MC.PA"])
+async def test_ten_year_history_with_only_its_newest_bar_repaired_is_stored(
+    replay: YFReplay, clock: FakeClock, tmp_path: Path, symbol: str
+) -> None:
+    """The live demo failed on these two: ~2500 bars, repaired only on the last one (see fixtures README).
+
+    Goes provider -> normaliser -> `DuckDBSourceStore` with the shipped M4 sources config, without a run.
+    """
+    replay.histories[symbol] = YFHistoryPayload.model_validate_json(
+        (YF_FIXTURES / f"prices_{symbol}_10y.json").read_text()
+    )
+    cfg = RunConfig.from_yaml(Path(__file__).parents[3] / "runs" / "m4_prices.yaml")
+    assert cfg.sources is not None
+    store = build_source_store(cfg.sources, tmp_path, FileBlobStore(tmp_path / "blobs"), clock=clock)
+    try:
+        end = clock.now().date()
+        stored = (await store.get("prices", symbol, DateInterval(start=end - timedelta(days=3653), end=end))).frame
+        assert "error" not in {a.kind for a in store.attempts("prices", symbol)}
+    finally:
+        store.close()
+    assert len(stored) > 2500
+    assert set(stored["currency"]) == {"EUR"}
+    assert 10 < stored["close"].iloc[-1] < 1000

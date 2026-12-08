@@ -58,7 +58,7 @@ from lensgraph.store.duckdb_index import DuckDBRunIndex
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 if TYPE_CHECKING:
-    from .conftest import ToyStore
+    from ..conftest import ToyStore
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 SOURCE = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)

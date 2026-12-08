@@ -19,6 +19,7 @@ dev = [
     "pytest>=8",
     "hypothesis",
     "pytest-asyncio",
+    "pytest-xdist",
     "ruff",
     "pyright",
     "ta-lib==0.8.3.post1",
@@ -30,7 +31,10 @@ dev = [
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["packages"]
-addopts = "--import-mode=importlib"
+addopts = "--import-mode=importlib -m 'not e2e' -n 4"
+markers = [
+    "e2e: runs a real finance campaign or pipeline from the recorded replays (slow). Skipped by default; `pytest -m e2e` runs only these, `pytest -m \"\"` runs everything.",
+]
 pythonpath = ["packages/lensgraph/tests", "packages/alpha_nodes/tests"]
 
 [tool.ruff]

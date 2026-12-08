@@ -1,12 +1,13 @@
 """The `alpha-nodes` CLI: run, campaign and serve, driven in-process with `CliRunner`."""
 
 import threading
+from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pydantic_ai.models
 import pytest
-import yaml
 from alpha_nodes.cli import FinanceObserver, _open_when_listening, main
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
 from alpha_nodes.web.events import EventLogCampaignReader, EventLogRunReader
@@ -15,17 +16,14 @@ from alpha_nodes.web.events.sink import campaign_log_path
 from alpha_nodes.web.server.glossary import read_glossary_snapshot
 from click.testing import CliRunner
 from lensgraph.glossary import Glossary
-from lensgraph.sources import FakeClock
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
 from toy.sources import FakeAssaySource  # pyright: ignore[reportMissingImports]
 
-from .m7_replay import Campaign, ScriptedModel, install_universe, use_clock
-from .web.conftest import TOY_RUN_YAML, build_toy_campaign_store
-from .yf_replay import YFReplay
+from .conftest import TOY_RUN_YAML, ToyStore
+from .m7_replay import CliCampaign
 
 LENSGRAPH_TESTS = TOY_RUN_YAML.parents[1]
-_CLI_SERVICES: dict[str, Any] = {}
 
 
 @pytest.fixture(autouse=True)
@@ -34,27 +32,9 @@ def _empty_cwd(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Mon
     monkeypatch.chdir(tmp_path_factory.mktemp("cwd"))
 
 
-def cli_services() -> dict[str, Any]:
-    """Services factory the campaign config names (`services:`); filled by the `campaign_env` fixture."""
-    return _CLI_SERVICES
-
-
 @pytest.fixture(autouse=True)
 def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", False)
-
-
-@pytest.fixture
-def campaign_env(
-    tmp_path: Path, clock: FakeClock, replay: YFReplay, monkeypatch: pytest.MonkeyPatch
-) -> Campaign:
-    """The offline M7 replay as a `Campaign` whose profiles the CLI reaches via `cli_services`."""
-    install_universe(replay)
-    use_clock(monkeypatch, clock)
-    env = Campaign(tmp_path, clock, ScriptedModel())
-    _CLI_SERVICES.clear()
-    _CLI_SERVICES["profiles"] = env.profiles
-    return env
 
 
 def _toy_run(store: Path, *extra: str) -> Any:
@@ -96,16 +76,12 @@ def test_alpha_nodes_run_writes_log_and_glossary_sidecar(tmp_path: Path) -> None
         index.close()
 
 
-def test_alpha_nodes_campaign_writes_logs(campaign_env: Campaign, tmp_path: Path) -> None:
-    raw = campaign_env.config(quota=50).model_dump(mode="json", exclude_none=True)
-    raw["services"] = f"{__name__}:cli_services"
-    config = tmp_path / "campaign.yaml"
-    config.write_text(yaml.safe_dump(raw))
-    store = tmp_path / "cli_store"
-    result = CliRunner().invoke(main, ["campaign", str(config), "--store", str(store)])
-    assert result.exit_code == 0, result.output
-    assert "reports" not in result.stdout and not (store / "reports").exists()
-    assert result.stdout.splitlines()[-1] == f"view: alpha-nodes serve --store {store}"
+@pytest.mark.e2e
+def test_alpha_nodes_campaign_writes_logs(quota50_cli: CliCampaign) -> None:
+    store = quota50_cli.store
+    assert quota50_cli.exit_code == 0, quota50_cli.output
+    assert "reports" not in quota50_cli.stdout and not (store / "reports").exists()
+    assert quota50_cli.stdout.splitlines()[-1] == f"view: alpha-nodes serve --store {store}"
     (campaign_dir,) = (store / "campaigns").iterdir()
     assert (campaign_dir / "events.jsonl").is_file() and (campaign_dir / "glossary.json").is_file()
     index = DuckDBRunIndex.open_read_only(store / "index.duckdb")
@@ -122,10 +98,9 @@ def test_alpha_nodes_campaign_writes_logs(campaign_env: Campaign, tmp_path: Path
         index.close()
 
 
-def test_campaign_restart_truncates_log(tmp_path: Path) -> None:
-    store = build_toy_campaign_store(tmp_path / "src")
-    cid = store.campaign_id or ""
-    index = DuckDBRunIndex.open_read_only(store.root / "index.duckdb")
+def test_campaign_restart_truncates_log(tmp_path: Path, toy_campaign_store: ToyStore) -> None:
+    cid = toy_campaign_store.campaign_id or ""
+    index = DuckDBRunIndex.open_read_only(toy_campaign_store.root / "index.duckdb")
     try:
         record = index.campaign_record(cid)
     finally:
@@ -202,16 +177,37 @@ def opened(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return urls
 
 
+class _InstantPolling(threading.Event):
+    """A stop event whose `wait` advances a fake clock instead of sleeping (see `instant_polling`)."""
+
+    def __init__(self, clock: list[float]) -> None:
+        super().__init__()
+        self.clock = clock
+
+    def wait(self, timeout: float | None = None) -> bool:
+        self.clock[0] += timeout or 0.0
+        return self.is_set()
+
+
+@pytest.fixture
+def instant_polling(monkeypatch: pytest.MonkeyPatch) -> Callable[[], threading.Event]:
+    """Factory for a stop event; `cli`'s polling loop then runs on a fake clock, with no real waiting."""
+    clock = [0.0]
+    monkeypatch.setattr("alpha_nodes.cli.time", SimpleNamespace(monotonic=lambda: clock[0]))
+    return lambda: _InstantPolling(clock)
+
+
 def test_open_when_listening_never_opens_while_port_refuses(
-    monkeypatch: pytest.MonkeyPatch, opened: list[str]
+    monkeypatch: pytest.MonkeyPatch, opened: list[str], instant_polling: Callable[[], threading.Event]
 ) -> None:
-    monkeypatch.setattr("alpha_nodes.cli._port_open", lambda host, port: False)
-    _open_when_listening("127.0.0.1", 8765, threading.Event(), timeout=0.3)
-    assert opened == []
+    ports: list[int] = []
+    monkeypatch.setattr("alpha_nodes.cli._port_open", lambda host, port: ports.append(port) or False)
+    _open_when_listening("127.0.0.1", 8765, instant_polling(), timeout=0.3)
+    assert opened == [] and len(ports) >= 2  # it kept polling until the timeout
 
 
 def test_open_when_listening_opens_once_after_port_comes_up(
-    monkeypatch: pytest.MonkeyPatch, opened: list[str]
+    monkeypatch: pytest.MonkeyPatch, opened: list[str], instant_polling: Callable[[], threading.Event]
 ) -> None:
     calls: list[int] = []
 
@@ -220,7 +216,7 @@ def test_open_when_listening_opens_once_after_port_comes_up(
         return len(calls) > 3
 
     monkeypatch.setattr("alpha_nodes.cli._port_open", port_open)
-    _open_when_listening("127.0.0.1", 8765, threading.Event(), timeout=5)
+    _open_when_listening("127.0.0.1", 8765, instant_polling(), timeout=5)
     assert opened == ["http://127.0.0.1:8765"] and len(calls) == 4
 
 

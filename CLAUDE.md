@@ -20,7 +20,11 @@ and fields whose meaning isn't obvious from name and type. No boilerplate restat
 signature. Tests and test-only helpers need a docstring only when the test name isn't
 self-explanatory.
 
-Commands: `uv sync`, `uv run pytest`, `uv run ruff check`, `uv run pyright`.
+Commands: `uv sync`, `uv run pytest` (quick run: skips `e2e`-marked tests that replay a full campaign),
+`uv run pytest -m ""` (full run: the whole suite), `uv run pytest -m e2e` (only the e2e tests),
+`uv run ruff check`, `uv run pyright`. Use the quick run while iterating; the full run is required before
+reporting done and on landing, and always for changes to the pipeline, stores, hashing or campaigns.
+Tests run in parallel (pytest-xdist, `-n 4` in addopts); pass `-n0` to debug one test serially.
 Finance app: `uv run alpha-nodes serve`. UI (`packages/alpha-nodes-ui`, only when changing it): `pnpm -C packages/alpha-nodes-ui install|test|typecheck|bundle`.
 
 Hard rules (see `documentation/design/overview.md` for why):

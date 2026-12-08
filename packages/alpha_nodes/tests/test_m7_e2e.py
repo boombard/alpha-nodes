@@ -6,8 +6,8 @@ screen, the profiles, prices, fundamentals and fx all replay without a network. 
 the reviewer answer through one scripted `FunctionModel`.
 """
 
+import shutil
 from pathlib import Path
-from typing import Any
 
 import duckdb
 import pydantic_ai.models
@@ -15,9 +15,7 @@ import pytest
 import yaml
 from alpha_nodes.campaigns import build_campaign_registry
 from alpha_nodes.registry import build_registry
-from click.testing import CliRunner
 from lensgraph.campaign import CampaignConfig, CampaignResult
-from lensgraph.cli import main
 from lensgraph.sources import FakeClock
 
 from .m7_replay import (
@@ -25,18 +23,14 @@ from .m7_replay import (
     MEMBERS,
     RUN_YAML,
     Campaign,
+    CliCampaign,
+    ReplayedCampaign,
     ScriptedModel,
     install_universe,
+    run_default_campaign,
     use_clock,
 )
 from .yf_replay import YFReplay
-
-_CLI_SERVICES: dict[str, Any] = {}
-
-
-def cli_services() -> dict[str, Any]:
-    """Services factory the CLI test's config names (`services:`); set by the `campaign_env` fixture."""
-    return _CLI_SERVICES
 
 
 @pytest.fixture(autouse=True)
@@ -55,12 +49,15 @@ def universe(replay: YFReplay) -> None:
 def campaign_env(
     tmp_path: Path, clock: FakeClock, universe: None, monkeypatch: pytest.MonkeyPatch
 ) -> Campaign:
-    """A `Campaign` over `tmp_path`; the campaign's own source store runs on the fake clock."""
+    """A fresh `Campaign` over `tmp_path`, for tests that change the model or re-run the store."""
     use_clock(monkeypatch, clock)
-    env = Campaign(tmp_path, clock, ScriptedModel())
-    _CLI_SERVICES.clear()
-    _CLI_SERVICES["profiles"] = env.profiles
-    return env
+    return Campaign(tmp_path, clock, ScriptedModel())
+
+
+@pytest.fixture(scope="module")
+def default_campaign(tmp_path_factory: pytest.TempPathFactory) -> ReplayedCampaign:
+    """The default scripted campaign, replayed once: the read-only tests below share it."""
+    return run_default_campaign(tmp_path_factory.mktemp("m7_default"))
 
 
 def test_m7_config_loads_and_validates_names() -> None:
@@ -94,8 +91,9 @@ def test_m7_config_rejects_a_typo() -> None:
         build_campaign_registry().population(cfg.campaign.population)
 
 
-async def test_m7_campaign_replayed(campaign_env: Campaign) -> None:
-    result = await campaign_env.run()
+@pytest.mark.e2e
+def test_m7_campaign_replayed(default_campaign: ReplayedCampaign) -> None:
+    result, model = default_campaign.result, default_campaign.env.model
     assert result.stop_reason in ("quotas_met", "exhausted")
     assert result.evaluated == len(result.draws)
     assert result.accepted, "the scripted panel accepts at least one candidate"
@@ -113,15 +111,15 @@ async def test_m7_campaign_replayed(campaign_env: Campaign) -> None:
     for candidate in result.accepted:
         run_ids = {d.run_id for d in result.decisions if d.candidate == candidate.id and d.stage in ("acceptance", "review")}  # fmt: skip
         assert len(run_ids) == 2  # the final panel run (dossier) and the review run
-    assert campaign_env.model.review_calls == len(result.accepted)
-    assert campaign_env.model.lens_calls > 0
+    assert model.review_calls == len(result.accepted)
+    assert model.lens_calls > 0
 
 
-async def test_m7_review_rejection_recorded(campaign_env: Campaign, tmp_path: Path) -> None:
-    probe = Campaign(
-        tmp_path / "probe", campaign_env.clock, ScriptedModel()
-    )  # a clean pass finds who is accepted
-    victim = (await probe.run()).accepted[0].id
+@pytest.mark.e2e
+async def test_m7_review_rejection_recorded(
+    campaign_env: Campaign, default_campaign: ReplayedCampaign
+) -> None:
+    victim = default_campaign.result.accepted[0].id  # a clean pass finds who is accepted
     campaign_env.model.conflicts = frozenset({victim})
     result = await campaign_env.run()
     rejected = [d for d in result.decisions if d.stage == "review" and d.outcome == "reject"]
@@ -132,17 +130,12 @@ async def test_m7_review_rejection_recorded(campaign_env: Campaign, tmp_path: Pa
     assert stratum.rejected_at["review"] == 1
 
 
-def test_m7_shortfall_honest(campaign_env: Campaign, tmp_path: Path) -> None:
+@pytest.mark.e2e
+def test_m7_shortfall_honest(quota50_cli: CliCampaign) -> None:
     """A quota far beyond the five-member universe ends `exhausted` with a shortfall per stratum; the CLI exits 0."""
-    raw = campaign_env.config(quota=50).model_dump(mode="json", exclude_none=True)
-    raw["services"] = f"{__name__}:cli_services"
-    path = tmp_path / "shortfall.yaml"
-    path.write_text(yaml.safe_dump(raw))
-    store = tmp_path / "cli_store"
-    out = CliRunner().invoke(main, ["campaign", str(path), "--store", str(store)])
-    assert out.exit_code == 0, out.output
-    assert "stop reason: exhausted" in out.stdout
-    (campaign_dir,) = (store / "campaigns").iterdir()
+    assert quota50_cli.exit_code == 0, quota50_cli.output
+    assert "stop reason: exhausted" in quota50_cli.stdout
+    (campaign_dir,) = (quota50_cli.store / "campaigns").iterdir()
     result = CampaignResult.model_validate_json((campaign_dir / "campaign.json").read_text())
     assert result.stop_reason == "exhausted"
     assert {s.reason for s in result.shortfall} == {"exhausted"}
@@ -151,15 +144,18 @@ def test_m7_shortfall_honest(campaign_env: Campaign, tmp_path: Path) -> None:
     assert result.evaluated == MEMBERS  # every member of the snapshot was drawn
 
 
-async def test_m7_rerun_reuses_cache(campaign_env: Campaign, replay: YFReplay) -> None:
-    first = await campaign_env.run()
-    assert replay.calls, "the first run fetched from the (replayed) provider"
-    replay.calls.clear()
-    llm_calls = campaign_env.model.lens_calls + campaign_env.model.review_calls
+@pytest.mark.e2e
+async def test_m7_rerun_reuses_cache(
+    campaign_env: Campaign, replay: YFReplay, default_campaign: ReplayedCampaign
+) -> None:
+    """A second run over a copy of the default campaign's store fetches nothing and calls no model."""
+    assert default_campaign.fetched, "the first run fetched from the (replayed) provider"
+    shutil.copytree(default_campaign.env.root, campaign_env.root, dirs_exist_ok=True)
+    first = default_campaign.result
     second = await campaign_env.run()
     assert second.accepted == first.accepted
     assert replay.calls == []
-    assert campaign_env.model.lens_calls + campaign_env.model.review_calls == llm_calls
+    assert campaign_env.model.lens_calls + campaign_env.model.review_calls == 0
     con = duckdb.connect(str(campaign_env.root / "index.duckdb"), read_only=True)
     try:
         rows = con.execute(
@@ -171,6 +167,7 @@ async def test_m7_rerun_reuses_cache(campaign_env: Campaign, replay: YFReplay) -
     assert rows and all(hit for _, hit in rows), rows
 
 
+@pytest.mark.e2e
 async def test_m7_quality_gate_rejects_weak_and_abstained(campaign_env: Campaign) -> None:
     """The stage[2] quality_value gate rejects a stance of -1 and an abstention; neither is accepted.
 
@@ -189,15 +186,16 @@ async def test_m7_quality_gate_rejects_weak_and_abstained(campaign_env: Campaign
         assert stats.drawn == sum(stats.rejected_at.values()) + stats.accepted, stats
 
 
-async def test_m7_roic_pre_gate_rejects_before_the_ai_lenses(campaign_env: Campaign) -> None:
+@pytest.mark.e2e
+def test_m7_roic_pre_gate_rejects_before_the_ai_lenses(default_campaign: ReplayedCampaign) -> None:
     """The stage[1] `metric_gate` rejects VOD.L (pre-tax ROIC mean below 0.05) with no AI lens run for it."""
-    result = await campaign_env.run()
+    result = default_campaign.result
     pre = {d.candidate: d for d in result.decisions if d.stage == "stage[1]" and d.outcome == "reject"}
     assert set(pre) == {"VOD.L"}
     assert pre["VOD.L"].rule == "metric_gate"
     assert "capital_returns.roic_pretax_mean" in pre["VOD.L"].reason
     assert {d.stage for d in result.decisions if d.candidate == "VOD.L"} == {"stage[0]", "stage[1]"}
-    con = duckdb.connect(str(campaign_env.root / "index.duckdb"), read_only=True)
+    con = duckdb.connect(str(default_campaign.env.root / "index.duckdb"), read_only=True)
     try:
         ai = con.execute(
             "SELECT count(*) FROM node_results WHERE candidate = 'VOD.L' AND node IN ('quality_value', 'price_vs_fundamentals')"

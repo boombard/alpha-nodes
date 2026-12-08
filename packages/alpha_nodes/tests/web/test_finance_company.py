@@ -29,7 +29,7 @@ from lensgraph.sources import RateLimitPolicy, SourcesConfig
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
 
-from .conftest import ToyStore
+from ..conftest import ToyStore
 
 SOURCE = SourceNote(
     origin="index", live=False, stalled=False, last_activity=datetime(2026, 12, 6, tzinfo=UTC), note=None

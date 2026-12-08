@@ -26,7 +26,7 @@ from pydantic import BaseModel
 
 TOY_GLOSSARY = Path(__file__).parents[3] / "lensgraph" / "tests" / "toy" / "glossary"
 if TYPE_CHECKING:
-    from .conftest import ToyStore
+    from ..conftest import ToyStore
 
 SOURCE = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)
 

@@ -7,9 +7,11 @@ profiles), so the screen, the profiles, prices, fundamentals and fx all replay w
 The lenses and the reviewer answer through one scripted `FunctionModel`.
 """
 
+import asyncio
 import functools
 import json
 import re
+import tempfile
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,14 +19,18 @@ from typing import Any
 
 import pydantic_ai.models
 import pytest
+import yaml
 from alpha_nodes.campaigns import build_campaign_registry
 from alpha_nodes.providers.yfinance.screen import YFScreenPayload
 from alpha_nodes.registry import build_registry
+from click.testing import CliRunner
 from lensgraph import acampaign
 from lensgraph.campaign import CampaignConfig, CampaignResult, loop
 from lensgraph.llm import LLMProfile, ProfileRegistry
 from lensgraph.observe import Observer
+from lensgraph.plan import RunResult
 from lensgraph.sources import FakeClock
+from pydantic import BaseModel, ConfigDict
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -215,3 +221,74 @@ def offline_replay(clock: FakeClock | None = None) -> Any:
             yield replay, clock
         finally:
             yf.config.debug.hide_exceptions, yf.config.network.retries = saved
+
+
+class ReplayedCampaign(BaseModel):
+    """A finished replay of the default scripted campaign, shared by a module's read-only tests.
+
+    Attributes:
+        env: the `Campaign` whose store (`env.root`) holds the run; `env.model` has its final call counts.
+        result: the campaign result.
+        fetched: whether the run fetched anything from the (replayed) providers.
+    """
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    env: Campaign
+    result: CampaignResult
+    fetched: bool
+
+
+class StoreRun(BaseModel):
+    """A finished panel run and the store (`root`) it wrote, shared by a module's tests (see `offline_replay`)."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    root: Path
+    result: RunResult
+
+
+def run_default_campaign(root: Path) -> ReplayedCampaign:
+    """Replay the default scripted campaign once into `root` (for a module-scoped fixture)."""
+    with offline_replay() as (replay, clock):
+        env = Campaign(root, clock, ScriptedModel())
+        result = asyncio.run(env.run())
+        return ReplayedCampaign(env=env, result=result, fetched=bool(replay.calls))
+
+
+_CLI_SERVICES: dict[str, Any] = {}
+
+
+def cli_services() -> dict[str, Any]:
+    """Services factory the CLI campaign config names (`services:`); filled by `run_quota50_cli`."""
+    return _CLI_SERVICES
+
+
+class CliCampaign(BaseModel):
+    """The outcome of `alpha-nodes campaign` over the m7 replay: exit code, stdout and the store it wrote."""
+
+    exit_code: int
+    output: str
+    stdout: str
+    store: Path
+
+
+def run_quota50_cli(root: Path) -> CliCampaign:
+    """Run `alpha-nodes campaign` over the m7 replay with a quota (50) far beyond the universe.
+
+    The campaign ends `exhausted` with a shortfall per stratum; shared by the CLI and the m7 tests.
+    """
+    from alpha_nodes.cli import main  # deferred: the CLI imports the whole app
+
+    with offline_replay() as (_, clock), pytest.MonkeyPatch.context() as mp:
+        mp.chdir(tempfile.mkdtemp(prefix="cwd", dir=root))  # the CLI loads ./.env: never a real key
+        env = Campaign(root, clock, ScriptedModel())
+        _CLI_SERVICES.clear()
+        _CLI_SERVICES["profiles"] = env.profiles
+        raw = env.config(quota=50).model_dump(mode="json", exclude_none=True)
+        raw["services"] = f"{__name__}:cli_services"
+        config = root / "shortfall.yaml"
+        config.write_text(yaml.safe_dump(raw))
+        store = root / "cli_store"
+        out = CliRunner().invoke(main, ["campaign", str(config), "--store", str(store)])
+        return CliCampaign(exit_code=out.exit_code, output=out.output, stdout=out.stdout, store=store)

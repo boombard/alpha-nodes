@@ -16,7 +16,7 @@ from alpha_nodes.web.server.app import create_app
 from alpha_nodes.web.server.sse import change_notices
 from fastapi.testclient import TestClient
 
-from .conftest import ToyStore, build_toy_campaign_store
+from ..conftest import ToyStore, build_toy_campaign_store
 
 POLL = 0.01
 

@@ -19,7 +19,7 @@ from alpha_nodes.web.events import (
 )
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 
-from .conftest import ToyStore, build_toy_campaign_store, build_toy_run_store
+from ..conftest import ToyStore, build_toy_campaign_store, build_toy_run_store
 
 
 @pytest.fixture(scope="module")

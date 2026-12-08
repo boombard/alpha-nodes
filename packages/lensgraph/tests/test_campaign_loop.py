@@ -1,5 +1,6 @@
 """The campaign loop (`acampaign`): staged partial panels, reject-only review, budgets, persistence."""
 
+import asyncio
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -28,6 +29,7 @@ from lensgraph.graph import ParamsError
 from lensgraph.llm import LLMProfile, ProfileRegistry
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from toy.population import ToyPopulation
@@ -337,15 +339,33 @@ def _with_metric_stage(config: CampaignConfig, stage: dict[str, Any] = METRIC_ST
     return _with(config, stages=[stages[0], stage, stages[1]])
 
 
-async def test_metric_stage_rejects_without_running_later_lenses(campaigns: CampaignRegistry, tmp_path: Path) -> None:
-    result = await _run(_with_metric_stage(_config(total_min=9, batch_size=11)), campaigns, tmp_path)
+class MetricStageRun(BaseModel):
+    """A finished campaign with the metric stage inserted, and the store (`root`) it wrote."""
+
+    root: Path
+    result: CampaignResult
+
+
+@pytest.fixture(scope="module")
+def metric_stage_run(tmp_path_factory: pytest.TempPathFactory) -> MetricStageRun:
+    """`_with_metric_stage(_config(total_min=9, batch_size=11))` run once for the two tests below."""
+    campaigns = default_campaign_registry()
+    campaigns.register_population(ToyPopulation)
+    campaigns.register_policy(RejectIds)
+    root = tmp_path_factory.mktemp("metric_stage")
+    result = asyncio.run(_run(_with_metric_stage(_config(total_min=9, batch_size=11)), campaigns, root))
+    return MetricStageRun(root=root, result=result)
+
+
+def test_metric_stage_rejects_without_running_later_lenses(metric_stage_run: MetricStageRun) -> None:
+    result = metric_stage_run.result
     metric = {d.candidate: d for d in result.decisions if d.stage == "stage[1]"}
     rejected = {c for c, d in metric.items() if d.outcome == "reject"}
     assert rejected == {c for c in metric if c.endswith("-1")}  # -1 < 2 rejects; -3 (None) passes
     assert metric["bacterium-3"].outcome == "pass"
     assert all(d.rule == "metric_gate" for d in metric.values())
     nodes: dict[str, set[str]] = {}
-    for _run_id, node, candidate, _hit in _node_rows(tmp_path, result):
+    for _run_id, node, candidate, _hit in _node_rows(metric_stage_run.root, result):
         nodes.setdefault(str(candidate), set()).add(node)
     for cand in rejected:
         assert "growth_lens" in nodes[cand]
@@ -353,15 +373,13 @@ async def test_metric_stage_rejects_without_running_later_lenses(campaigns: Camp
     assert all("safety_lens" in nodes[c] for c in metric if c not in rejected)
 
 
-async def test_node_stage_nodes_are_computed_once_and_reused_by_later_stages(
-    campaigns: CampaignRegistry, tmp_path: Path
-) -> None:
-    result = await _run(_with_metric_stage(_config(total_min=9, batch_size=11)), campaigns, tmp_path)
+def test_node_stage_nodes_are_computed_once_and_reused_by_later_stages(metric_stage_run: MetricStageRun) -> None:
+    result = metric_stage_run.result
     passed = {d.candidate for d in result.decisions if d.stage == "stage[1]" and d.outcome == "pass"}
     assert passed
     for cand in passed:
         rows = _rows(
-            tmp_path,
+            metric_stage_run.root,
             "SELECT r.stage, n.cache_hit FROM node_results n JOIN campaign_runs r ON r.run_id = n.run_id "
             "WHERE r.campaign_id = ? AND n.node = 'index_stats' AND n.candidate = ? ORDER BY r.seq",
             result.campaign_id, cand,

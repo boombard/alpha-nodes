@@ -124,6 +124,12 @@ def test_drawdown_uses_available_bars(tr, ctx) -> None:
     assert (result.peak_date, result.trough_date) == (None, None)
 
 
+def test_drawdown_window_is_capped_at_three_years_of_a_ten_year_history(tr, ctx) -> None:
+    """Ten years of bars still give a 3 * 252 bar drawdown window (was asserted through a 10-year e2e run)."""
+    result = Drawdown().run(ctx, tr=tr(10 * 252 + 3))
+    assert result.bars == 3 * 252
+
+
 def test_drawdown_none_below_min_bars(tr, ctx) -> None:
     result = Drawdown().run(ctx, tr=tr(251))
     assert (result.max_drawdown, result.peak_date, result.trough_date) == (None, None, None)

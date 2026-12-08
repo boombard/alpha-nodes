@@ -37,13 +37,8 @@ from lensgraph.glossary import Glossary, GlossaryExport
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
 
+from ..conftest import ToyStore, build_toy_campaign_store, build_toy_run_store
 from ..m7_replay import CAMPAIGN_ID
-from .conftest import (
-    ToyStore,
-    build_finance_campaign_store,
-    build_toy_campaign_store,
-    build_toy_run_store,
-)
 
 Clock = Callable[[], datetime]
 
@@ -97,11 +92,10 @@ def observed_toy(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
     return ToyStore(root=root, run_id=run.run_id, campaign_id=campaign.campaign_id)
 
 
-@pytest.fixture(scope="module")
-def observed_finance(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
-    """The replayed M7 finance campaign with an events log."""
-    root = tmp_path_factory.mktemp("server_finance")
-    return build_finance_campaign_store(root, observer=EventSink(root))
+@pytest.fixture
+def observed_finance(finance_campaign_store: ToyStore) -> ToyStore:
+    """The replayed M7 finance campaign with an events log (the session store, built with an `EventSink`)."""
+    return finance_campaign_store
 
 
 def test_campaigns_and_runs_lists(observed_toy: ToyStore, tmp_path: Path) -> None:

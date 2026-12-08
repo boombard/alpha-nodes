@@ -1,5 +1,7 @@
 """M5 demo gate offline: `runs/m5_price_behaviour.yaml` replayed from the recorded yfinance fixtures."""
 
+import asyncio
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -18,6 +20,7 @@ from lensgraph.store.files import FileBlobStore
 from lensgraph.types import CandidateRef
 
 from .conftest import YF_FIXTURES
+from .m7_replay import StoreRun, offline_replay
 from .yf_replay import YFReplay
 
 RUN_YAML = Path(__file__).parents[3] / "runs" / "m5_price_behaviour.yaml"
@@ -43,13 +46,35 @@ def make_config(
     )
 
 
-@pytest.fixture
-def ten_year(replay: YFReplay) -> None:
+def replay_ten_year(replay: YFReplay) -> None:
     """SAP.DE and MC.PA replay their 10-year recordings."""
     for symbol in TEN_YEAR:
         replay.histories[symbol] = YFHistoryPayload.model_validate_json(
             (YF_FIXTURES / f"prices_{symbol}_10y.json").read_text()
         )
+
+
+@pytest.fixture
+def ten_year(replay: YFReplay) -> None:
+    """The ten-year recordings for the function-scoped `replay`."""
+    replay_ten_year(replay)
+
+
+async def _run_config(
+    root: Path,
+    clock: FakeClock,
+    symbols: list[str] = [*SYMBOLS, UNKNOWN],  # noqa: B006
+    thresholds: list[float] | None = None,
+    days: int = 700,
+) -> RunResult:
+    """Run the shipped config over `symbols` on the fake clock into `root` (the same store every call)."""
+    cfg = make_config(symbols, thresholds, days)
+    assert cfg.sources is not None
+    store = build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), clock=clock)
+    try:
+        return await arun(cfg, build_registry(), store_root=root, services={"sources": store})
+    finally:
+        store.close()
 
 
 @pytest.fixture
@@ -61,19 +86,18 @@ def run_once(tmp_path: Path, clock: FakeClock, replay: YFReplay, ten_year: None)
         thresholds: list[float] | None = None,
         days: int = 700,
     ) -> RunResult:
-        cfg = make_config(symbols, thresholds, days)
-        assert cfg.sources is not None
-        store = build_source_store(
-            cfg.sources, tmp_path, FileBlobStore(tmp_path / "blobs"), clock=clock
-        )
-        try:
-            return await arun(
-                cfg, build_registry(), store_root=tmp_path, services={"sources": store}
-            )
-        finally:
-            store.close()
+        return await _run_config(tmp_path, clock, symbols, thresholds, days)
 
     return run
+
+
+@pytest.fixture(scope="module")
+def default_run(tmp_path_factory: pytest.TempPathFactory) -> StoreRun:
+    """The default run, replayed once; read-only tests share it and re-run tests copy its store."""
+    root = tmp_path_factory.mktemp("m5_default")
+    with offline_replay() as (replay, clock):
+        replay_ten_year(replay)
+        return StoreRun(root=root, result=asyncio.run(_run_config(root, clock)))
 
 
 def node_results(result: RunResult, name: str) -> dict[str | None, Any]:
@@ -81,8 +105,9 @@ def node_results(result: RunResult, name: str) -> dict[str | None, Any]:
     return {k.candidate: r for k, r in result.results.items() if k.name == name}
 
 
-async def test_every_candidate_gets_a_price_behaviour_verdict(run_once: Runner) -> None:
-    result = await run_once()
+@pytest.mark.e2e
+def test_every_candidate_gets_a_price_behaviour_verdict(default_run: StoreRun) -> None:
+    result = default_run.result
     assert result.status == "ok"
     dossiers = node_results(result, "dossier")
     assert set(dossiers) == {*SYMBOLS, UNKNOWN}
@@ -95,20 +120,29 @@ async def test_every_candidate_gets_a_price_behaviour_verdict(run_once: Runner) 
     assert unknown.status != "ok"
 
 
-async def test_ten_year_symbols_have_full_windows(run_once: Runner) -> None:
-    result = await run_once(TEN_YEAR, days=3653)
+@pytest.fixture(scope="module")
+def ten_year_run(tmp_path_factory: pytest.TempPathFactory) -> StoreRun:
+    """`TEN_YEAR` over the full ten-year lookback: the 700-day `default_run` has no ten-year window."""
+    root = tmp_path_factory.mktemp("m5_ten_year")
+    with offline_replay() as (replay, clock):
+        replay_ten_year(replay)
+        return StoreRun(root=root, result=asyncio.run(_run_config(root, clock, TEN_YEAR, days=3653)))
+
+
+@pytest.mark.e2e
+def test_ten_year_symbols_get_a_full_verdict(ten_year_run: StoreRun) -> None:
     for symbol in TEN_YEAR:
-        verdict = result.values[NodeKey(name="price_behaviour", candidate=symbol)]
+        verdict = ten_year_run.result.values[NodeKey(name="price_behaviour", candidate=symbol)]
         assert verdict.status == "ok"
         assert set(verdict.components) == COMPONENTS
-        assert result.values[NodeKey(name="drawdown", candidate=symbol)].bars == 3 * 252
 
 
+@pytest.mark.e2e
 async def test_threshold_change_recomputes_only_lens_and_aggregator(
-    run_once: Runner, replay: YFReplay
+    run_once: Runner, replay: YFReplay, default_run: StoreRun, tmp_path: Path
 ) -> None:
-    first = await run_once()
-    replay.calls.clear()
+    shutil.copytree(default_run.root, tmp_path, dirs_exist_ok=True)  # re-run over the default run's store
+    first = default_run.result
     second = await run_once(thresholds=[-0.3, -0.1, 0.1, 0.3])
     assert replay.calls == []
     for key, result in second.results.items():
@@ -144,18 +178,21 @@ RUN_SOURCE = SourceNote(origin="index", live=False, stalled=False, last_activity
 
 
 @pytest.fixture
-async def run_view(run_once: Runner, tmp_path: Path) -> RunView:
-    """The `RunView` of a run over the 2-year fixtures."""
-    result = await run_once(["BP.L", "SAP.DE"])
-    index = DuckDBRunIndex(tmp_path / "index.duckdb")
+def run_view(default_run: StoreRun) -> RunView:
+    """The `RunView` of the default run."""
+    index = DuckDBRunIndex(default_run.root / "index.duckdb")
     try:
         return build_run_view(
-            result.run_id, index, FileBlobStore(tmp_path / "blobs"), source=RUN_SOURCE
+            default_run.result.run_id,
+            index,
+            FileBlobStore(default_run.root / "blobs"),
+            source=RUN_SOURCE,
         )
     finally:
         index.close()
 
 
+@pytest.mark.e2e
 def test_report_has_chart_and_metric_cites(run_view: RunView) -> None:
     candidate = next(c for c in run_view.candidates if c.id == "BP.L")
     cited = [

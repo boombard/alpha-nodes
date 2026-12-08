@@ -81,13 +81,7 @@ def test_campaign_cli_toy_end_to_end(tmp_path: Path, write_config) -> None:
     assert parsed.campaign_id == campaign_dir.name
     assert f"campaign: {parsed.campaign_id}" in result.stdout
     assert len(parsed.accepted) >= 4
-
-
-def test_campaign_cli_writes_no_run_reports(tmp_path: Path, write_config) -> None:
-    store = tmp_path / "store"
-    result = _campaign(write_config(), store)
-    assert result.exit_code == 0, result.output
-    assert not (store / "reports").exists()
+    assert not (store / "reports").exists()  # no per-run reports are written
     assert "report:" not in result.stdout
 
 

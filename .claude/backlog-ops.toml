@@ -3,7 +3,7 @@
 
 bl = "npx -y backlog.md@1.57.4"
 base_branch = "main"
-checks = ["uv run pytest", "uv run ruff check", "uv run pyright"]
+checks = ["uv run pytest -m \"\"", "uv run ruff check", "uv run pyright"]
 read_first = ["CLAUDE.md", "documentation/workflow.md", "backlog/docs/doc-1 - Implementation-plan.md"]
 wip_cap = 3
 worker_agent = "claude"
