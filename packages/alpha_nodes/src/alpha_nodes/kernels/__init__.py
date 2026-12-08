@@ -30,9 +30,22 @@ from alpha_nodes.kernels.fundamentals import (
     sum_ratio,
 )
 from alpha_nodes.kernels.inference import naive_t, newey_west_t, nw_lag
-from alpha_nodes.kernels.returns import log_returns, simple_returns, skip_return, total_return_index
-from alpha_nodes.kernels.risk import drawdown, drawdown_extent, max_drawdown, realised_volatility
-from alpha_nodes.kernels.rolling import linreg_slope, rolling_std, sma
+from alpha_nodes.kernels.returns import (
+    log_returns,
+    rolling_skip_return,
+    simple_returns,
+    skip_return,
+    total_return_index,
+)
+from alpha_nodes.kernels.risk import (
+    drawdown,
+    drawdown_extent,
+    max_drawdown,
+    max_drawdown_at,
+    realised_volatility,
+    rolling_volatility,
+)
+from alpha_nodes.kernels.rolling import linreg_slope, ma_log_slope, pct_above_ma, rolling_std, sma
 from alpha_nodes.kernels.splits import split_factor
 
 __all__ = [
@@ -52,18 +65,23 @@ __all__ = [
     "invested_capital",
     "linreg_slope",
     "log_returns",
+    "ma_log_slope",
     "max_drawdown",
+    "max_drawdown_at",
     "mean_std",
     "median_tail",
     "naive_t",
     "newey_west_t",
     "nw_lag",
     "owner_earnings",
+    "pct_above_ma",
     "peer_percentile",
     "present_mean",
     "rank_ic",
     "realised_volatility",
+    "rolling_skip_return",
     "rolling_std",
+    "rolling_volatility",
     "safe_ratio",
     "simple_returns",
     "skip_return",

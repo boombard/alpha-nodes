@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 import talib
-from alpha_nodes.kernels import linreg_slope, rolling_std, sma
+from alpha_nodes.kernels import linreg_slope, ma_log_slope, pct_above_ma, rolling_std, sma
 
 
 def test_sma_hand_value() -> None:
@@ -80,3 +80,35 @@ def test_rolling_std_matches_talib_population(random_walk) -> None:
         rtol=1e-10,
         equal_nan=True,
     )
+
+
+def test_pct_above_ma_hand_values() -> None:
+    out = pct_above_ma(np.array([1.0, 2.0, 3.0, 6.0]), 2)
+    np.testing.assert_allclose(
+        out, [np.nan, 2.0 / 1.5 - 1, 3.0 / 2.5 - 1, 6.0 / 4.5 - 1], equal_nan=True
+    )
+
+
+def test_ma_log_slope_matches_trend_maths() -> None:
+    close = 100.0 * np.exp(np.cumsum(np.random.default_rng(1).normal(0.001, 0.01, 120)))
+    out = ma_log_slope(close, 20, 5)
+    assert np.isnan(out[: 20 + 5 - 2]).all()
+    for t in (23, 60, 119):
+        trail = close[t - (20 + 5 - 1) + 1 : t + 1]  # what the Trend node uses
+        ma = sma(trail, 20)
+        expected = linreg_slope(np.log(ma[19:]), 5)[-1] * 252
+        assert out[t] == pytest.approx(expected)
+
+
+def test_ma_log_slope_constant_growth() -> None:
+    out = ma_log_slope(1.01 ** np.arange(60.0), 10, 5, periods_per_year=100)
+    assert out[-1] == pytest.approx(np.log(1.01) * 100)
+
+
+def test_pct_above_ma_and_slope_short_and_non_finite() -> None:
+    assert np.isnan(pct_above_ma(np.array([1.0, 2.0]), 5)).all()
+    assert np.isnan(ma_log_slope(np.arange(1.0, 9.0), 5, 5)).all()
+    with pytest.raises(ValueError, match="finite"):
+        pct_above_ma(np.array([1.0, np.nan]), 2)
+    with pytest.raises(ValueError, match="finite"):
+        ma_log_slope(np.array([1.0, np.inf, 2.0]), 2, 2)

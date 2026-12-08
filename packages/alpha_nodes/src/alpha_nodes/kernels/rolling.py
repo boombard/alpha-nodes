@@ -8,6 +8,7 @@ documentation/design/finance.md, Calculation layers.
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
+from alpha_nodes.conventions import BARS_PER_YEAR
 from alpha_nodes.kernels._validate import as_series, check_window
 
 
@@ -61,3 +62,26 @@ def linreg_slope(x: np.ndarray, window: int) -> np.ndarray:
     t -= t.mean()
     slopes = (w - w.mean(axis=1, keepdims=True)) @ t / (t @ t)
     return _pad(slopes, x.size)
+
+
+def pct_above_ma(x: np.ndarray, window: int) -> np.ndarray:
+    """Distance of `x` above its simple moving average: `x / sma(x, window) - 1`. `x` positive."""
+    x = as_series(x, "x", positive=True)
+    return x / sma(x, window) - 1.0
+
+
+def ma_log_slope(
+    x: np.ndarray, ma_window: int, slope_window: int, periods_per_year: int = BARS_PER_YEAR
+) -> np.ndarray:
+    """Annualised log slope of the moving average, at every bar.
+
+    `[t] = linreg_slope(log(sma(x, ma_window)), slope_window)[t] * periods_per_year`, the
+    `Trend` node's `ma_slope` on the trailing `ma_window + slope_window - 1` bars. The first
+    `ma_window + slope_window - 2` values are NaN. `x` positive.
+    """
+    x = as_series(x, "x", positive=True)
+    ma_window = check_window(ma_window, "ma_window")
+    periods_per_year = check_window(periods_per_year, "periods_per_year")
+    log_ma = np.log(sma(x, ma_window)[ma_window - 1 :])  # drop the warm-up NaNs
+    slope = linreg_slope(log_ma, slope_window) * periods_per_year
+    return _pad(slope, x.size)

@@ -3,7 +3,15 @@
 import numpy as np
 import pytest
 import talib
-from alpha_nodes.kernels import drawdown, drawdown_extent, max_drawdown, realised_volatility
+from alpha_nodes.kernels import (
+    drawdown,
+    drawdown_extent,
+    log_returns,
+    max_drawdown,
+    max_drawdown_at,
+    realised_volatility,
+    rolling_volatility,
+)
 
 
 def test_realised_volatility_hand_value() -> None:
@@ -75,3 +83,37 @@ def test_realised_volatility_matches_talib_rescaled(random_walk) -> None:
     pop = talib.STDDEV(returns, timeperiod=n, nbdev=1)[-1]
     expected = pop * np.sqrt(n / (n - 1)) * np.sqrt(252)
     np.testing.assert_allclose(realised_volatility(returns), expected, rtol=1e-10)
+
+
+def test_rolling_volatility_matches_volatility_node_maths() -> None:
+    x = 100.0 * np.exp(np.cumsum(np.random.default_rng(2).normal(0, 0.01, 80)))
+    out = rolling_volatility(x, 20, 252)
+    assert np.isnan(out[:20]).all()
+    for t in (20, 45, 79):
+        expected = realised_volatility(log_returns(x[t - 20 : t + 1]), 252)
+        assert out[t] == pytest.approx(expected)
+
+
+def test_rolling_volatility_short_and_non_finite() -> None:
+    assert np.isnan(rolling_volatility(np.arange(1.0, 6.0), 5)).all()
+    with pytest.raises(ValueError, match="finite"):
+        rolling_volatility(np.array([1.0, np.nan, 2.0]), 2)
+
+
+def test_max_drawdown_at_matches_max_drawdown() -> None:
+    x = np.array([1.0, 2.0, 1.0, 3.0, 1.5, 2.0, 0.5, 4.0])
+    at = np.array([1, 3, 4, 6, 7])
+    out = max_drawdown_at(x, 4, at)
+    assert np.isnan(out[:1]).all()  # at=1 < window-1
+    for value, i in zip(out[1:], at[1:], strict=True):
+        assert value == pytest.approx(max_drawdown(x[i - 3 : i + 1]))
+    assert out[2] == pytest.approx(-0.5)
+
+
+def test_max_drawdown_at_short_empty_and_invalid() -> None:
+    assert np.isnan(max_drawdown_at(np.array([1.0, 2.0]), 5, np.array([0, 1]))).all()
+    assert max_drawdown_at(np.array([1.0, 2.0]), 1, np.array([], dtype=int)).size == 0
+    with pytest.raises(ValueError, match="at"):
+        max_drawdown_at(np.array([1.0, 2.0]), 1, np.array([2]))
+    with pytest.raises(ValueError, match="finite"):
+        max_drawdown_at(np.array([1.0, np.nan]), 1, np.array([0]))

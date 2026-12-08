@@ -51,3 +51,20 @@ def skip_return(x: np.ndarray, lookback: int = BARS_PER_YEAR, skip: int = BARS_P
     if x.size < lookback + 1:
         return float("nan")
     return float(x[-1 - skip] / x[-1 - lookback] - 1.0)
+
+
+def rolling_skip_return(x: np.ndarray, lookback: int, skip: int) -> np.ndarray:
+    """`skip_return` at every bar: `[t] = x[t-skip] / x[t-lookback] - 1`.
+
+    Length n; the first `lookback` values are NaN (a shorter history is absent, not partial).
+    Requires `0 <= skip < lookback`; `x` positive. Used by the signal lab
+    (documentation/design/finance.md, Evaluation, "Signal lab").
+    """
+    x = as_series(x, "x", positive=True)
+    lookback = check_window(lookback, "lookback")
+    if skip < 0 or skip >= lookback:
+        raise ValueError(f"skip must satisfy 0 <= skip < lookback, got {skip}")
+    out = np.full(x.size, np.nan)
+    if x.size > lookback:
+        out[lookback:] = x[lookback - skip : x.size - skip] / x[: x.size - lookback] - 1.0
+    return out

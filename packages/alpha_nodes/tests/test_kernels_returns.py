@@ -11,6 +11,7 @@ from alpha_nodes.kernels import (
     log_returns,
     max_drawdown,
     realised_volatility,
+    rolling_skip_return,
     rolling_std,
     simple_returns,
     skip_return,
@@ -95,3 +96,28 @@ def test_kernels_reject_non_positive_prices(name: str, bad: float) -> None:
 def test_kernels_reject_2d_input(name: str) -> None:
     with pytest.raises(ValueError, match="1-D"):
         ALL_KERNELS[name](np.ones((3, 3)))
+
+
+def test_rolling_skip_return_matches_scalar() -> None:
+    x = 100.0 * 1.01 ** np.arange(40) + np.sin(np.arange(40))
+    out = rolling_skip_return(x, 10, 3)
+    assert out.shape == x.shape
+    assert np.isnan(out[:10]).all()
+    for t in range(10, 40):
+        assert out[t] == pytest.approx(skip_return(x[: t + 1], 10, 3))
+
+
+def test_rolling_skip_return_skip_zero() -> None:
+    x = np.array([1.0, 2.0, 4.0, 8.0])
+    np.testing.assert_allclose(
+        rolling_skip_return(x, 2, 0), [np.nan, np.nan, 3.0, 3.0], equal_nan=True
+    )
+
+
+def test_rolling_skip_return_too_short_and_invalid() -> None:
+    assert np.isnan(rolling_skip_return(np.arange(1.0, 6.0), 5, 1)).all()
+    assert rolling_skip_return(np.array([]), 5, 1).size == 0
+    with pytest.raises(ValueError, match="skip"):
+        rolling_skip_return(np.arange(1.0, 20.0), 5, 5)
+    with pytest.raises(ValueError, match="finite"):
+        rolling_skip_return(np.array([1.0, np.nan, 3.0]), 1, 0)
