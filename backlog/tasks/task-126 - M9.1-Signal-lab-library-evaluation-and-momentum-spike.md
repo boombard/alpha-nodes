@@ -1,10 +1,10 @@
 ---
 id: TASK-126
 title: M9.1 Signal-lab library evaluation and momentum spike
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T03:34:57Z'
-updated_date: '2026-12-08T04:37:47Z'
+updated_date: '2026-12-08T04:39:12Z'
 labels:
   - finance
   - research
@@ -55,19 +55,19 @@ Out of scope: any code in `packages/`; adding a dependency to the workspace; the
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 documentation/research/library-evaluation-signal-lab.md compares every credible candidate and writing our own on maintenance, licence, Python 3.13 / pandas 3 support (tried, not assumed), dependency weight, statistical correctness, group-wise ranking and fit, with sources and dates
-- [ ] #2 The report gives a verdict per lab component and one recommendation: library choices, package placement, and which pieces go into alpha_nodes for M10/M12 reuse
-- [ ] #3 The spike reports 1995-2008 US large-cap 12-1 momentum: rank IC with t-stat, quartile spread with Newey-West t-stat, and naive vs Newey-West t-stats for an overlapping 3-month horizon
-- [ ] #4 The spike's IC matches a plain scipy recomputation, and its spread is compared with Ken French's large-cap momentum (means, signs, correlation), with the survivorship bias stated
-- [ ] #5 The report ends with a proposed task list for the rest of M9; packages/, pyproject.toml and uv.lock are unchanged
+- [x] #1 documentation/research/library-evaluation-signal-lab.md compares every credible candidate and writing our own on maintenance, licence, Python 3.13 / pandas 3 support (tried, not assumed), dependency weight, statistical correctness, group-wise ranking and fit, with sources and dates
+- [x] #2 The report gives a verdict per lab component and one recommendation: library choices, package placement, and which pieces go into alpha_nodes for M10/M12 reuse
+- [x] #3 The spike reports 1995-2008 US large-cap 12-1 momentum: rank IC with t-stat, quartile spread with Newey-West t-stat, and naive vs Newey-West t-stats for an overlapping 3-month horizon
+- [x] #4 The spike's IC matches a plain scipy recomputation, and its spread is compared with Ken French's large-cap momentum (means, signs, correlation), with the survivorship bias stated
+- [x] #5 The report ends with a proposed task list for the rest of M9; packages/, pyproject.toml and uv.lock are unchanged
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -108,4 +108,6 @@ Open points:
 - Rulings: HAC small-sample correction on by default in our future kernel (the spike headline is off, to match statsmodels); NW lag rule clamped to [1, n//2]; universe trimmed to 89 tickers; file-level pyright directives on spike files; the speed budget comes from synthetic data and should be re-checked on real UK/European data.
 - Findings for M9 to plan: the store calendar starts 2006-12-08, so it can't serve earlier history (patched in the spike only); a ticker with no bars in a batch trips the circuit breaker and aborts ensure; renamed tickers lose their history.
 - Nits not worth a round: the bench.py load_panel docstring says .npy but the file is .npz; the cached panel goes stale if make_panel changes (delete .spike_state/).
+
+Landed 4351d94..4351d94 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
