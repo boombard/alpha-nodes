@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
-updated_date: '2026-12-08T10:03:13Z'
+updated_date: '2026-12-08T10:12:42Z'
 labels:
   - finance
   - research
@@ -46,6 +46,7 @@ Consumes: `alpha-nodes lab` (CLI task), `scripts/lab_bench.py` (runner task), th
 Produces: no code interface. The research note and the saved `LabReport` JSON (path quoted in the note; the JSON stays in the store, not the repo).
 
 ## Steps
+- [ ] **Stale holiday filler bars (TASK-138).** The store only appends versions, so yfinance price rows fetched before TASK-138 still hold holiday filler bars, and renormalise or a re-fetch can't remove them. Before the run, count the stored yfinance price rows the current normaliser would drop as fillers (`filler_bar_days` in `providers/yfinance/history.py`, run over the stored raw payloads). If the count is above zero, stop and report the count per market. Deleting the rows or rebuilding the shared store is a decision for the coordinator and user (campaigns share the store). Don't delete anything yourself.
 - [ ] Run `uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph` (background; log to a scratch file). Then re-run it `--offline` and check the numbers are identical (the store serves everything).
 - [ ] **Spike cross-check.** From the US pinned rows (`mom_12_1`, market ranking, `pre_2009`, h=1 and h=3), compare with the spike (report section 5: IC 0.0309, NW t 1.95; spread 0.842 %/month, NW t 1.85; 3-month IC 0.0418, NW t 1.78; the lab uses the small-sample factor, the spike headline did not, so expect t lower by about 0.3%). Expect agreement within 0.003 on IC and 0.1 %/month on the spread; explain any larger difference (universe, formation calendar, tolerance) before going on.
 - [ ] **Speed.** Record the wall time per stage from the report's timings for GB and the `scripts/lab_bench.py` output; compare with the budget (report section 5). Synthetic vs real: say which stage differs and why.
@@ -64,6 +65,7 @@ Out of scope: changing `price_behaviour` thresholds, weights or scoring (M10 and
 - [ ] #4 The US pinned pre-2009 rows agree with the spike (IC within 0.003, spread within 0.1 %/month) or the difference is explained
 - [ ] #5 Real-data stage timings and the benchmark are compared with the speed budget
 - [ ] #6 spikes/m9-signal-lab/ is deleted and the library-evaluation report names its last commit
+- [ ] #7 The run uses a store with no holiday filler bars left over from before TASK-138 (checked, or cleaned with the user's approval)
 <!-- AC:END -->
 
 ## Definition of Done
