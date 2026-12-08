@@ -1,10 +1,10 @@
 ---
 id: TASK-118
 title: 'Per-fiscal-year valuation series: missing P/E and earnings-yield points'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-07T00:18:09Z'
-updated_date: '2026-12-08T03:41:05Z'
+updated_date: '2026-12-08T04:57:44Z'
 labels:
   - finance
   - follow-up
@@ -73,3 +73,9 @@ Out of scope: changing the price or fx `lookback_days` (already ten years); fetc
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_d191284117a0, worktree task-118
+<!-- SECTION:NOTES:END -->
