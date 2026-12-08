@@ -4,7 +4,7 @@ title: M9.5 Cross-section and inference kernels
 status: In Progress
 assignee: []
 created_date: '2026-12-08T04:49:47Z'
-updated_date: '2026-12-08T05:09:48Z'
+updated_date: '2026-12-08T07:01:09Z'
 labels:
   - finance
   - kernels
@@ -109,4 +109,6 @@ Worker: dispatch ctx_61f56fa7947d, worktree task-130
 force-started despite m-8 wait (TASK-118 open), user approved 2026-12-08; no file overlap with TASK-118
 
 round 1 sent: 3 findings
+
+round 2 sent: 1 finding (round 1 resolved)
 <!-- SECTION:NOTES:END -->
