@@ -3,10 +3,10 @@ id: TASK-136
 title: >-
   M9.11 Demo gate: momentum in GB, DE and US before and after 2009; delete the
   spike
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
-updated_date: '2026-12-08T11:35:27Z'
+updated_date: '2026-12-08T13:27:46Z'
 labels:
   - finance
   - research
@@ -59,21 +59,21 @@ Out of scope: changing `price_behaviour` thresholds, weights or scoring (M10 and
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 alpha-nodes lab runs/m9_lab.yaml completes against the shared store and an --offline rerun gives identical numbers
-- [ ] #2 documentation/research/signal-lab-momentum.md reports 12-1 momentum IC and quartile spreads with NW t for GB, DE and US, pre and post 2009, market and sector ranking, all horizons, net of the assumed costs, with coverage and survivorship stated
-- [ ] #3 The note answers price-behaviour.md section 7 task 1 as far as the lab can and lists what needs M10/M12
-- [ ] #4 The US pinned pre-2009 rows agree with the spike (IC within 0.003, spread within 0.1 %/month) or the difference is explained
-- [ ] #5 Real-data stage timings and the benchmark are compared with the speed budget
-- [ ] #6 spikes/m9-signal-lab/ is deleted and the library-evaluation report names its last commit
-- [ ] #7 The run uses a store with no holiday filler bars left over from before TASK-138 (checked, or cleaned with the user's approval)
+- [x] #1 alpha-nodes lab runs/m9_lab.yaml completes against the shared store and an --offline rerun gives identical numbers
+- [x] #2 documentation/research/signal-lab-momentum.md reports 12-1 momentum IC and quartile spreads with NW t for GB, DE and US, pre and post 2009, market and sector ranking, all horizons, net of the assumed costs, with coverage and survivorship stated
+- [x] #3 The note answers price-behaviour.md section 7 task 1 as far as the lab can and lists what needs M10/M12
+- [x] #4 The US pinned pre-2009 rows agree with the spike (IC within 0.003, spread within 0.1 %/month) or the difference is explained
+- [x] #5 Real-data stage timings and the benchmark are compared with the speed budget
+- [x] #6 spikes/m9-signal-lab/ is deleted and the library-evaluation report names its last commit
+- [x] #7 The run uses a store with no holiday filler bars left over from before TASK-138 (checked, or cleaned with the user's approval)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -104,4 +104,6 @@ Open points:
 - Outside the Files list (authorised): .gitignore, runs/m9_lab_de.yaml, test_report.py, finance.md.
 - Branch is 3 commits behind main; converge rebases.
 - Demo reports: .lensgraph/lab/m9_lab-20261208T110237Z.json and .lensgraph-m9-de/lab/m9_lab_de-20261208T110811Z.json.
+
+Landed 92a09c9..92a09c9 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
