@@ -1,9 +1,10 @@
 ---
 id: TASK-126
 title: M9.1 Signal-lab library evaluation and momentum spike
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T03:34:57Z'
+updated_date: '2026-12-08T03:42:39Z'
 labels:
   - finance
   - research
@@ -68,3 +69,9 @@ Out of scope: any code in `packages/`; adding a dependency to the workspace; the
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_58d5aa0d88d8, worktree task-126
+<!-- SECTION:NOTES:END -->
