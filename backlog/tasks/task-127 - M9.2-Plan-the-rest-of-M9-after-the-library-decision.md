@@ -4,6 +4,7 @@ title: M9.2 Plan the rest of M9 after the library decision
 status: To Do
 assignee: []
 created_date: '2026-12-08T03:35:02Z'
+updated_date: '2026-12-08T04:30:08Z'
 labels:
   - plan
   - sketch
@@ -43,3 +44,9 @@ Design refs: finance.md (Evaluation, Calculation layers, Prices and point-in-tim
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From TASK-126's spike (report: documentation/research/library-evaluation-signal-lab.md): plan fixes for three source-store gaps: (1) store calendar starts 2006-12-08 (markets._calendar), so it can't serve earlier history; (2) a ticker with no bars in a batch trips the circuit breaker and aborts ensure; (3) renamed tickers lose their history.
+<!-- SECTION:NOTES:END -->
