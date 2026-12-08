@@ -4,13 +4,13 @@ title: 'Plan M10 in detail: peer ranking in lenses'
 status: To Do
 assignee: []
 created_date: '2026-12-08T03:02:38Z'
-updated_date: '2026-12-08T03:35:06Z'
+updated_date: '2026-12-08T04:50:23Z'
 labels:
   - plan
   - sketch
 milestone: m-10
 dependencies:
-  - TASK-127
+  - TASK-136
 references:
   - documentation/design/finance.md
 type: task

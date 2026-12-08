@@ -713,6 +713,10 @@ when `period_ending` is missing; first-writer-wins alias collisions.
   operating income is missing for 9, interest expense for 9, capex for 6, total debt for 1.
 - **Survivorship bias**: `screen` lists only currently trading securities. As-of
   universes are biased until a delisted-securities source is added (typically paid).
+- **Renamed or relisted tickers lose their history** (found by the M9 spike, 2026-12-08):
+  Yahoo serves a renamed company's bars only under the current symbol from the rename or
+  relisting (e.g. GM from 2010), so backtests over old periods miss those years. No symbol-history
+  source is wired in; the signal lab counts such late starts in every report.
 - yfinance news covers only recent items. News-dependent lenses can't be backtested (they're AI anyway).
 
 ## v1 lenses
@@ -788,6 +792,61 @@ lens graph: forward returns use post-`as_of` data, which no run may see (D20).
 - **Optimiser inputs are deterministic** (ranked scores and measured IC), never AI output.
 - **Known bias:** universes are survivorship-biased (yfinance lists only live tickers);
   every report says so. Delisting handling is TASK-39, planned in M12.
+
+#### Signal lab: library decision and design (user approved 2026-12-08; plan TASK-127)
+
+**Library decision.** The lab is our own code on numpy/scipy inside `alpha_nodes`, with no new
+runtime dependency. statsmodels is in the workspace `dev` group as the Newey-West test oracle
+and is never imported by the app; alphalens-reloaded (maintenance mode) and ml4t-diagnostic stay
+spike-only cross-checks. Evidence, weights and the spike: documentation/research/library-evaluation-signal-lab.md.
+Backtesters (ml4t-backtest, vectorbt) are evaluated in M12.
+
+**Where the code lives.**
+- `alpha_nodes.kernels.cross_section` (peer percentile, forward returns, rank IC, quantile
+  means, bucket turnover) and `alpha_nodes.kernels.inference` (Newey-West t, its lag rule, naive
+  t): kernels, reused by M10 (peer ranking in lenses) and M12.
+- `alpha_nodes.evaluation`: lab models, the panel loader, signal definitions, metrics, the
+  runner and the text report; CLI `alpha-nodes lab`. The lens path (`registry`, `nodes`,
+  `lenses`, `web`) never imports it (D20); a test pins that.
+
+**Cross-section kernels are 2-D (an exception to Calculation layers).** They take
+`(dates, assets)` float64 arrays in which **NaN means "not in this cross-section"** (not
+listed yet, no bar near the date, no forward return); `±inf` still raises. A per-date loop of
+1-D kernels was the spike's bottleneck (report, section 5, Performance), and absence is the
+normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite rule.
+
+**Conventions (pinned by the kernels' tests).**
+- *Formation dates:* the last session of each calendar month on the market's calendar. A
+  ticker's value at a formation date is the one at its last bar on or before it, if that bar is
+  at most `bar_tolerance_days` (7) calendar days earlier; otherwise it is absent.
+- *Signals* are computed on each ticker's own bars with the same kernels and windows as the
+  price calc nodes, and need the **full** window (unlike the nodes' `min_*` thresholds), so a
+  cross-section compares like with like. Trend inputs use the close, as the `Trend` node does
+  (research/price-behaviour.md, section 7 task 2 may change both).
+- *Forward return* over `h` months: total-return index at formation date `t+h` over `t`, minus 1.
+  Periods split by formation date, so a pre-2009 `h`-month return may end in 2009.
+- *Peer percentile:* within each date (and group, for sector ranking), average rank of ties,
+  `pct = (rank - 1) / (n - 1)`, 0.5 for a lone member; groups with fewer than `min_group`
+  present members are absent. Buckets: `min(floor(pct * q), q - 1)`; top `q - 1`, bottom 0.
+- *Rank IC:* per date, the Pearson correlation of the peer percentiles of signal and forward
+  return over the names that have both (Spearman for market ranking; pooled within-sector
+  Spearman for sector ranking); absent when fewer than `min_names` (20) names.
+- *Inference:* Newey-West (Bartlett) t of the mean of a per-date series, lag
+  `clamp(max(floor(4 (n/100)^(2/9)), h - 1), 1, n // 2)`, small-sample factor `n/(n-1)` on the
+  variance (on by default). The naive t is printed beside it. Dates with no value are dropped first.
+- *Spread* = top minus bottom bucket mean forward return; *top excess* = top bucket minus the
+  cross-section mean (the long-only view: the user's portfolio is long-only). *Turnover* of a
+  bucket = share of its names at `t` not in it at `t - h`. *Net* = gross minus turnover x
+  (`buy_bps` + `sell_bps`) per `h`-month holding period, both legs for the spread. Costs are
+  assumptions stated in the run config (e.g. UK stamp duty on buys).
+- *Universe:* a `listing_screen` population (current listings, so survivorship-biased) or a
+  pinned symbol list. Each symbol's history request starts no earlier than its profile
+  `listing_date`; a symbol listed after the window, with no bars, or whose fetch fails, is a
+  counted exclusion, never silently dropped. Renamed or relisted tickers lose their earlier
+  history under the new symbol (Known data limitations); the report counts names whose first
+  bar is after the formation start.
+- *Every report* states the survivorship bias, the late-start count, the assumed costs and the
+  Newey-West lag per row.
 
 ### 2. `quality_value` (AI)
 
@@ -1098,6 +1157,9 @@ then applied to pandas frames. There are three layers, each depending only on th
    - Each kernel has its own unit tests: hand-computed values on tiny arrays, edge cases
      (too short, constant, a single bar, non-finite input), and a TA-Lib oracle test where
      an equivalent exists.
+   - **Exception:** the cross-section kernels (`kernels.cross_section`) take 2-D
+     `(dates, assets)` arrays in which NaN means absent from the cross-section
+     (see Evaluation, Signal lab).
    - A kernel's docstring states its formula and conventions (ddof, window, annualisation).
 2. **Frame adapters** (`alpha_nodes.series`): thin pandas glue. They take canonical frames
    (e.g. `PriceSchema`), check date order and uniqueness, choose trailing windows in bars,

@@ -1,0 +1,74 @@
+---
+id: TASK-136
+title: >-
+  M9.11 Demo gate: momentum in GB, DE and US before and after 2009; delete the
+  spike
+status: To Do
+assignee: []
+created_date: '2026-12-08T04:50:12Z'
+labels:
+  - finance
+  - research
+  - demo
+milestone: m-9
+dependencies:
+  - TASK-135
+references:
+  - documentation/research/price-behaviour.md
+  - documentation/research/library-evaluation-signal-lab.md
+type: feature
+ordinal: 132000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The M9 demo gate: run `alpha-nodes lab runs/m9_lab.yaml` against Yahoo for GB, DE and the pinned US large caps, write up what it shows, cross-check against the spike, re-check the speed budget on real data, and delete the spike. The user signs off on the research note before M10 is planned. Milestone m-9 demo gate: 12-1 momentum IC and quartile spreads for the UK, one European market and the US, before and after 2009, with an assumed cost, from one CLI command. The questions to answer come from documentation/research/price-behaviour.md, section 7 task 1 (the calibration itself is M10 or later).
+
+**Design rules (TASK-127 planning):**
+- Live network run, done by a Sonnet worker in the task's worktree with `--store /Users/guy/projects/alpha-nodes/.lensgraph` (the shared store; prices already fetched by campaigns are reused). No LLM calls. The first fetch is long (GB about 600 and DE about 300 listings at 2 requests/s, plus history); run it in the background and resume from the store if it stops.
+- If the fetch aborts on a `GlobalFailure` from the error streak (spike finding 2 not fully covered by the loader's listing-date clip), stop and report the symbols and messages: the fix is a provider decision for the coordinator and user, not a workaround in the run.
+- Results are reported as found. A weak or negative result is a result.
+
+## Files
+- Create:
+  - `documentation/research/signal-lab-momentum.md` (the research note; the outline below)
+- Modify:
+  - `documentation/research/README.md` (list the note)
+  - `documentation/research/library-evaluation-signal-lab.md` (a line under Header: the spike was deleted in this task; the last commit that has it, `git log -1 --format=%h -- spikes/m9-signal-lab`)
+  - `runs/m9_lab.yaml` only if the run shows a config problem (say what and why)
+- Delete: `spikes/m9-signal-lab/` (whole directory; the `.spike_state/` data is gitignored and goes too)
+
+## Interfaces
+Consumes: `alpha-nodes lab` (CLI task), `scripts/lab_bench.py` (runner task), the store at `/Users/guy/projects/alpha-nodes/.lensgraph`.
+
+Produces: no code interface. The research note and the saved `LabReport` JSON (path quoted in the note; the JSON stays in the store, not the repo).
+
+## Steps
+- [ ] Run `uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph` (background; log to a scratch file). Then re-run it `--offline` and check the numbers are identical (the store serves everything).
+- [ ] **Spike cross-check.** From the US pinned rows (`mom_12_1`, market ranking, `pre_2009`, h=1 and h=3), compare with the spike (report section 5: IC 0.0309, NW t 1.95; spread 0.842 %/month, NW t 1.85; 3-month IC 0.0418, NW t 1.78; the lab uses the small-sample factor, the spike headline did not, so expect t lower by about 0.3%). Expect agreement within 0.003 on IC and 0.1 %/month on the spread; explain any larger difference (universe, formation calendar, tolerance) before going on.
+- [ ] **Speed.** Record the wall time per stage from the report's timings for GB and the `scripts/lab_bench.py` output; compare with the budget (report section 5). Synthetic vs real: say which stage differs and why.
+- [ ] Write `documentation/research/signal-lab-momentum.md`: (1) header (date, command, config, store report path); (2) universe and coverage per market (members, exclusions by reason, late starts, first year with at least `min_names` names; survivorship and rename limits); (3) **12-1 momentum** per market: IC and quartile spread with NW t, pre and post 2009, market vs sector ranking, h = 1, 3, 6, 12 (decay), turnover and net of the assumed costs, top excess (the long-only view); (4) the other components alone (`mom_6_1`, `rev_1m`, `vol_252`, `pct_above_ma_200`, `ma_slope_200_20`, `max_dd_756`), one compact table; (5) answers to price-behaviour.md section 7 task 1 as far as the lab can: which components carry signal in which market and period, ranked (sector) vs market-wide, the post-2009 decay, what costs do; and what it cannot answer yet (combined lens score: M12; absolute vs ranked scoring inside the lens: M10); (6) spike cross-check and speed; (7) proposed follow-ups (not created).
+- [ ] Delete `spikes/m9-signal-lab/`; add the last-commit line to the library-evaluation report; `uv run pytest -q`, ruff, pyright.
+- [ ] Commit: `docs(research): M9 signal-lab demo, momentum in GB, DE and US (TASK-<n>)`.
+
+Out of scope: changing `price_behaviour` thresholds, weights or scoring (M10 and later); a second European market; creating backlog tasks for the follow-ups (the coordinator proposes them to the user).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 alpha-nodes lab runs/m9_lab.yaml completes against the shared store and an --offline rerun gives identical numbers
+- [ ] #2 documentation/research/signal-lab-momentum.md reports 12-1 momentum IC and quartile spreads with NW t for GB, DE and US, pre and post 2009, market and sector ranking, all horizons, net of the assumed costs, with coverage and survivorship stated
+- [ ] #3 The note answers price-behaviour.md section 7 task 1 as far as the lab can and lists what needs M10/M12
+- [ ] #4 The US pinned pre-2009 rows agree with the spike (IC within 0.003, spread within 0.1 %/month) or the difference is explained
+- [ ] #5 Real-data stage timings and the benchmark are compared with the speed budget
+- [ ] #6 spikes/m9-signal-lab/ is deleted and the library-evaluation report names its last commit
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->

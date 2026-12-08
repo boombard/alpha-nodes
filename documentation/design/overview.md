@@ -142,6 +142,7 @@ provider-agnostic, test models). The spike's `custom/core` is a *reference*, not
 | D25 | Providers stay swappable: they declare capabilities (batch size, rate-limit policy, settled cut-off, `pit_reliable`); the core schedules and throttles; yfinance quirks stay in its adapter | user (principle), mechanism by Claude after yfinance research |
 | D26 | Frontend: a served, view-only finance app in `alpha_nodes`, campaign first with company pages; `lensgraph-ui` and `lensgraph.view` removed (supersedes D10 once built). See design/frontend.md | user (2026-12-05) |
 | D27 | Evaluation in three layers: signal lab (M9), lens backtest (M12), portfolio backtest (M13); library evaluations before building; peer ranking (M10) and an AI momentum lens (M11) in between. See finance.md, Evaluation | user (2026-12-08) |
+| D28 | Signal lab written ourselves in `alpha_nodes` (kernels + `alpha_nodes.evaluation`), no new runtime dependency; statsmodels only in `dev` as the Newey-West oracle; alphalens-reloaded and ml4t-diagnostic spike-only. Cross-section kernels are 2-D with NaN = absent. See finance.md, Evaluation, and research/library-evaluation-signal-lab.md | user (2026-12-08, after the TASK-126 evaluation); design by Claude (TASK-127) |
 
 ## Repository layout (Claude's call)
 
