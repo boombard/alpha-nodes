@@ -1,10 +1,10 @@
 ---
 id: TASK-131
 title: M9.6 Lab signals and rolling price kernels
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T04:49:57Z'
-updated_date: '2026-12-08T08:33:14Z'
+updated_date: '2026-12-08T08:50:51Z'
 labels:
   - finance
   - kernels
@@ -93,18 +93,18 @@ Out of scope: forward returns and metrics; changing any calc node or `price_beha
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Kernels rolling_skip_return, rolling_volatility, pct_above_ma, ma_log_slope and max_drawdown_at exist and equal the calc nodes' maths on the trailing slice at every tested bar
-- [ ] #2 evaluation.signals defines all seven SignalName entries in SIGNALS, with compute_signal, sample_levels and sample_positions as in Interfaces
-- [ ] #3 A signal is absent until the symbol has its full window, in gaps longer than bar_tolerance_days, and before listing
-- [ ] #4 compute_signal loops over symbols, never over dates; no calc node or lens changes
+- [x] #1 Kernels rolling_skip_return, rolling_volatility, pct_above_ma, ma_log_slope and max_drawdown_at exist and equal the calc nodes' maths on the trailing slice at every tested bar
+- [x] #2 evaluation.signals defines all seven SignalName entries in SIGNALS, with compute_signal, sample_levels and sample_positions as in Interfaces
+- [x] #3 A signal is absent until the symbol has its full window, in gaps longer than bar_tolerance_days, and before listing
+- [x] #4 compute_signal loops over symbols, never over dates; no calc node or lens changes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -127,4 +127,6 @@ Rulings reviewed: private _windows import from kernels/rolling.py in kernels/ris
 Incident: the worker accidentally swept a repo-wide ruff format into its first commit and undid it; the reviewer confirmed the diff touches only the 9 task files. A worker command that would have run rmdir on the workspaces parent and git reset --hard was denied by the coordinator.
 
 Open points: none.
+
+Landed d8ddea9..d8ddea9 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
