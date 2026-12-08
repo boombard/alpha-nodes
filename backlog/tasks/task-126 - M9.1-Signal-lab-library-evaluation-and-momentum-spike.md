@@ -4,7 +4,7 @@ title: M9.1 Signal-lab library evaluation and momentum spike
 status: In Review
 assignee: []
 created_date: '2026-12-08T03:34:57Z'
-updated_date: '2026-12-08T04:21:34Z'
+updated_date: '2026-12-08T04:34:53Z'
 labels:
   - finance
   - research
@@ -82,6 +82,8 @@ round 1 addendum: +2 findings (ml4t-diagnostic candidate, ml4t-backtest for M12)
 round 1 addendum: +1 finding (speed benchmark, vectorbt for M12)
 
 round 2 sent: 3 findings (head 9939eb8)
+
+User approved the recommendation (own signal lab) 2026-12-08; round 4 sent: record approval, make spike French fetch self-contained (head 5b42450)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
