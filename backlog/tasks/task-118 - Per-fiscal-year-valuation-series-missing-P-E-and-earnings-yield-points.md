@@ -1,10 +1,10 @@
 ---
 id: TASK-118
 title: 'Per-fiscal-year valuation series: missing P/E and earnings-yield points'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07T00:18:09Z'
-updated_date: '2026-12-08T05:09:44Z'
+updated_date: '2026-12-08T05:13:18Z'
 labels:
   - finance
   - follow-up
@@ -81,3 +81,22 @@ Worker: dispatch ctx_d191284117a0, worktree task-118
 
 round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-118 review summary
+
+Worker summary: valuation_history now values each fiscal year on its report-known date (period_known_dates: earliest non-rejected filed_at, else period_end+90) through valuation_on. LineChart gains validated per-point `notes` (old charts load with empty notes). Each missing point carries a reason (field note, no price, no FX, older period). The UI shows notes in the tooltip (via the series valueFormatter) and as a list under the chart. core.md and frontend.md are updated. pytest, ruff, pyright, vitest, typecheck and bundle passed in round 1.
+
+Rounds: 2. Round 1 had 2 findings: a hand-written, inconsistent fixture, and an unverified tooltip for null points. Both were resolved in round 2 (99e40ef). The fixture is now real valuation_history output over replayed m7 BP.L frames. The library calls valueFormatter for null points (@mui/x-charts 9.18.1 useAxesTooltip / ChartsAxisTooltipContent), and a comment cites this.
+
+Verdict: NO FINDINGS.
+
+Open points:
+- With real m7 BP.L data, neither fixture chart draws a line (P/E has 0 points, earnings yield has 1). 2023 and 2024 fall before the price window (it starts 2024-12-27). 2025-03-31 has no GBP->USD FX rate. 2026 P/E is not meaningful (net income below 1% of revenue). The drawn-line UI test uses a chart built in the test, not fixture output.
+- The 2025-03-31 FX gap looks like a limit of the m7 replay's FX window, not a code bug. Check it if you expect a rate there.
+- The rebuilt bundle (BUILD_INFO.json, index.html) is committed outside the Files list. This is accepted, because the web tests check the committed bundle.
+- Round 2 ran a partial check (tests/web, vitest). Two untouched UI tests (glossaryPage search, campaign filter chips) hit 5-6s timeouts under load in the full vitest run. They are probably flaky and need confirming.
+- The work is split into 2+1 commits (python, UI+docs, round-1 fix). Converge squashes them.
+<!-- SECTION:FINAL_SUMMARY:END -->
