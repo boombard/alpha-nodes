@@ -1,0 +1,190 @@
+"""Signal-lab metric assembly: one signal frame plus forward-return levels to `MetricRow`s.
+
+Pandas glue over the cross-section and inference kernels, with no maths of its own
+(documentation/design/finance.md, Calculation layers). Conventions (Rank IC, inference,
+spread, top excess, turnover, net of costs): finance.md, Evaluation, "Signal lab".
+"""
+
+import math
+from collections.abc import Mapping
+
+import numpy as np
+import pandas as pd
+
+from alpha_nodes.evaluation.models import (
+    LabSpec,
+    MarketSpec,
+    MetricRow,
+    PeriodSpec,
+    Ranking,
+    SignalName,
+    TStats,
+)
+from alpha_nodes.kernels.cross_section import (
+    bucket_means,
+    bucket_turnover,
+    forward_returns,
+    peer_percentile,
+    present_mean,
+    rank_ic,
+)
+from alpha_nodes.kernels.inference import naive_t, newey_west_t, nw_lag
+
+ALL_PERIODS = "all"
+
+
+def _finite_or_none(value: float) -> float | None:
+    return None if math.isnan(value) else float(value)
+
+
+def tstats(series: pd.Series, horizon: int) -> TStats:
+    """Mean and t-statistics of a per-date series (finance.md, Evaluation, Inference).
+
+    Absent (NaN) dates are dropped and `n` counts what is left. The Newey-West lag is
+    `nw_lag(n, horizon)`, widened for overlapping multi-period returns. With fewer than two
+    dates every statistic is None; an undefined t (zero variance) is None too.
+    """
+    x = series.dropna().to_numpy(dtype=float)
+    n = int(x.size)
+    if n < 2:
+        return TStats(mean=None, t_naive=None, t_nw=None, nw_lag=None, n=n)
+    lag = nw_lag(n, horizon)
+    return TStats(
+        mean=float(x.mean()),
+        t_naive=_finite_or_none(naive_t(x)),
+        t_nw=_finite_or_none(newey_west_t(x, lag, small_sample=True)),
+        nw_lag=lag,
+        n=n,
+    )
+
+
+def sector_codes(columns: pd.Index, sectors: Mapping[str, str | None]) -> np.ndarray:
+    """One int sector code per column, for the grouped kernels; -1 for no (or unknown) sector."""
+    labels = sorted({s for s in sectors.values() if s is not None})
+    code = {label: i for i, label in enumerate(labels)}
+    return np.array([code.get(sectors.get(c) or "", -1) for c in columns], dtype=np.intp)
+
+
+def _mean_or_none(series: pd.Series) -> float | None:
+    x = series.dropna()
+    return float(x.mean()) if len(x) else None
+
+
+def _net(gross: float | None, turnovers: list[float | None], round_trip: float) -> float | None:
+    """`gross` less the given mean turnovers times the round-trip cost; None if any is None."""
+    if gross is None or any(t is None for t in turnovers):
+        return None
+    return gross - sum(t for t in turnovers if t is not None) * round_trip
+
+
+_Series = dict[str, pd.Series]
+"""Per-date series of one (ranking, horizon): ic, spread, top_excess, turnovers, names."""
+
+
+def _series(
+    signal: pd.DataFrame,
+    levels: pd.DataFrame,
+    groups: np.ndarray | None,
+    horizon: int,
+    spec: LabSpec,
+) -> _Series:
+    """The per-date series of one ranking and horizon over every formation date."""
+    sig = signal.to_numpy(dtype=float)
+    fwd = forward_returns(levels.to_numpy(dtype=float), horizon)
+    min_group = spec.min_group if groups is not None else 1
+    ic = rank_ic(sig, fwd, groups, min_group, spec.min_names)
+    both = ~np.isnan(fwd) & ~np.isnan(sig)
+    pct = peer_percentile(np.where(both, sig, np.nan), groups, min_group)
+    top = spec.quantiles - 1
+    means = bucket_means(pct, fwd, spec.quantiles, spec.min_names)
+    excess = means[:, top] - present_mean(pct, fwd, spec.min_names)
+    out = {
+        "ic": ic,
+        "spread": means[:, top] - means[:, 0],
+        "top_excess": excess,
+        "top_turnover": bucket_turnover(pct, spec.quantiles, top, horizon),
+        "bottom_turnover": bucket_turnover(pct, spec.quantiles, 0, horizon),
+        "names": both.sum(axis=1).astype(float),
+    }
+    result: _Series = {k: pd.Series(v, index=signal.index) for k, v in out.items()}
+    return result
+
+
+def _window(series: _Series, period: PeriodSpec | None) -> _Series:
+    """Restrict every series to formation dates in the period; None keeps all of them."""
+    if period is None:
+        return series
+    start, end = pd.Timestamp(period.start), pd.Timestamp(period.end)
+    window: _Series = {k: s.loc[(s.index >= start) & (s.index <= end)] for k, s in series.items()}
+    return window
+
+
+def _row(
+    s: _Series,
+    *,
+    market: MarketSpec,
+    name: SignalName,
+    ranking: Ranking,
+    horizon: int,
+    period: str,
+) -> MetricRow:
+    counts: pd.Series = s["names"]
+    names: pd.Series = counts.loc[counts > 0]
+    spread, excess = tstats(s["spread"], horizon), tstats(s["top_excess"], horizon)
+    top_turn, bottom_turn = _mean_or_none(s["top_turnover"]), _mean_or_none(s["bottom_turnover"])
+    cost = market.cost.round_trip()
+    return MetricRow(
+        market=market.name,
+        signal=name,
+        ranking=ranking,
+        horizon=horizon,
+        period=period,
+        names_median=float(names.median()) if len(names) else None,
+        ic=tstats(s["ic"], horizon),
+        spread=spread,
+        top_excess=excess,
+        top_turnover=top_turn,
+        spread_net=_net(spread.mean, [top_turn, bottom_turn], cost),
+        top_excess_net=_net(excess.mean, [top_turn], cost),
+    )
+
+
+def evaluate_signal(
+    signal: pd.DataFrame,
+    levels: pd.DataFrame,
+    sectors: Mapping[str, str | None],
+    *,
+    spec: LabSpec,
+    market: MarketSpec,
+    name: SignalName,
+) -> list[MetricRow]:
+    """Evaluate one signal of one market: a `MetricRow` per ranking, horizon and period.
+
+    `signal` and `levels` (total-return index sampled on the formation dates) share index and
+    columns; horizons count formation rows. The per-date series are computed once per
+    (ranking, horizon) over all formation dates, then sliced to each period ("all" first,
+    then `spec.periods`). Rows are ordered by ranking, horizon, period. See finance.md,
+    Evaluation, "Signal lab" (Net: turnover times the market's round-trip cost).
+    """
+    if not signal.index.equals(levels.index) or not signal.columns.equals(levels.columns):
+        raise ValueError("signal and levels must share index and columns")
+    codes = sector_codes(signal.columns, sectors)
+    windows: list[tuple[str, PeriodSpec | None]] = [(ALL_PERIODS, None)]
+    windows += [(p.name, p) for p in spec.periods]
+    rows: list[MetricRow] = []
+    for ranking in spec.rankings:
+        groups = codes if ranking == "sector" else None
+        for horizon in spec.horizons:
+            series = _series(signal, levels, groups, horizon, spec)
+            for period_name, period in windows:
+                rows.append(
+                    _row(
+                        _window(series, period),
+                        market=market,
+                        name=name,
+                        ranking=ranking,
+                        horizon=horizon,
+                        period=period_name,
+                    )
+                )
+    return rows
