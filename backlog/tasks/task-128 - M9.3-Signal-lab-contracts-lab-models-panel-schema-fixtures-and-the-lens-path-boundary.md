@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-08T04:49:46Z'
-updated_date: '2026-12-08T04:58:02Z'
+updated_date: '2026-12-08T04:58:06Z'
 labels:
   - finance
   - contracts
@@ -176,4 +176,6 @@ Out of scope: any computation (kernels, loader, metrics, runner); the CLI; chang
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_beb0febad69d, worktree task-128
+
+force-started despite m-8 wait (TASK-118 open), user approved 2026-12-08; no file overlap with TASK-118
 <!-- SECTION:NOTES:END -->
