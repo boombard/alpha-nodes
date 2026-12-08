@@ -238,7 +238,7 @@ The synthetic and real results differ at one stage: the **panel stage** (loading
 2. **Point-in-time or delisting-aware universe** so the survivorship bias can be measured, starting with the US set (a broader US screen than 99 hand-picked survivors).
 3. **A larger US universe**, since the zero post-2009 result may partly be the small set.
 4. **Total-return basis for `pct_above_ma_200` and `ma_slope_200_20`** (price-behaviour.md, task 2), now that these two are the strongest technical components in GB and DE.
-5. **Check `vol_252` sign flip** with a delisting-aware universe before any scoring decision; do not score for low volatility on this evidence.
+5. **Check `vol_252` sign flip** with a delisting-aware universe before any scoring decision; do not score for low volatility on this evidence. *Superseded (user, 2026-12-08): volatility is a risk input, not a return signal, so it is not rechecked as one (finance.md, Evaluation).*
 6. **A GB-specific cost study:** stamp duty decides whether any GB spread survives; test a long-only variant with a holding band at 6 to 12 months.
 7. **Explain why the lab's NW t isn't lower than the spike's** (NW lag rule, small-sample factor, formation calendar); section 6 shows the 1m spread t about 0.10 higher, not lower. No further lab runs were spent on it here.
 8. **Report the quartile-spread NW t next to IC t in the lens-facing summary**, since they disagree often.

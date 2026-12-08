@@ -17,7 +17,7 @@ ordinal: 136000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The M9 US leg is the spike's 99 hand-picked large caps (pinned `symbols` in `runs/m9_lab.yaml`). That is a tiny, survivor-only set, so the post-2009 US zero for momentum and the `vol_252` sign flip may partly come from its size. This task runs the lab on a broad US screen of current listings: follow-up 3 in documentation/research/signal-lab-momentum.md section 7 (TASK-136). It is still survivorship-biased. Measuring that bias is TASK-145 (research), not this task.
+The M9 US leg is the spike's 99 hand-picked large caps (pinned `symbols` in `runs/m9_lab.yaml`). That is a tiny, survivor-only set, so the post-2009 US zero for momentum may partly come from its size. This task runs the lab on a broad US screen of current listings: follow-up 3 in documentation/research/signal-lab-momentum.md section 7 (TASK-136). It is still survivorship-biased. Measuring that bias is TASK-145 (research), not this task.
 
 **Decision (user, 2026-12-08):** a broad US screen of the top 1000 US listings by market cap, kept beside the pinned 99 (which stay for the spike cross-check). Config and a real run only, no lab code change, unless the screen can't express it. If it can't, `ask` before adding code.
 
@@ -32,9 +32,8 @@ The M9 US leg is the spike's 99 hand-picked large caps (pinned `symbols` in `run
 - Results go in a new note `documentation/research/signal-lab-us-broad.md`. Use the same shape as signal-lab-momentum.md sections 1 to 3 (header with commands, config, report paths; universe and coverage; a table for `mom_12_1`), plus:
   - one table with every signal's 3m and 12m IC and spread (NW t) per period, side by side with the pinned-99 numbers from TASK-136
   - a short "what changed" list
-  - the `vol_252` sign before and after 2009, compared with the pinned set
   - limits: survivorship, renamed tickers, late starts
-  Facts only. No scoring decisions: `vol_252` scoring waits on TASK-145.
+  Facts only. No scoring decisions. Leave `vol_252` out of the config: volatility is a risk input, not a return signal (finance.md, Evaluation; user, 2026-12-08).
 
 **Running on the shared store:** `ask` the coordinator for the store turn before the first live run (other workers may be reading the same DuckDB file; DuckDB allows one writer and no readers alongside it). Tell the coordinator when you're done. Then rerun with `--offline` and confirm the rows are identical.
 
@@ -55,7 +54,7 @@ The M9 US leg is the spike's 99 hand-picked large caps (pinned `symbols` in `run
 <!-- AC:BEGIN -->
 - [ ] #1 runs/lab_us_broad.yaml screens the top 1000 US listings by market cap and loads
 - [ ] #2 The lab ran online then offline on the shared store with identical rows
-- [ ] #3 documentation/research/signal-lab-us-broad.md compares every signal with the pinned 99, including the vol_252 sign, and states the limits
+- [ ] #3 documentation/research/signal-lab-us-broad.md compares every configured signal with the pinned 99 and states the limits
 <!-- AC:END -->
 
 ## Definition of Done

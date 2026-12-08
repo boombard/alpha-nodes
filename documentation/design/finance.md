@@ -803,6 +803,12 @@ lens graph: forward returns use post-`as_of` data, which no run may see (D20).
 - **AI lenses** stay out of as-of backtests (D9). M11 proposes a narrow exception for a
   blinded, price-only AI lens; it needs a user ruling.
 - **Optimiser inputs are deterministic** (ranked scores and measured IC), never AI output.
+- **Volatility is a risk input, not a return signal** (user, 2026-12-08). The evidence for low
+  volatility is a better Sharpe ratio at a similar raw return, and the low-minus-high return
+  spread is about zero ([research/price-behaviour.md](../research/price-behaviour.md) 3.3, 3.4).
+  The lab doesn't test it as a return predictor beyond the M9 baseline, nothing scores it as
+  one, and it belongs in M13 (risk model, sizing). The `price_behaviour` volatility component
+  is a stand-in from the first lens; its role is settled when M10 replaces that lens.
 - **Known bias:** universes are survivorship-biased (yfinance lists only live tickers);
   every report says so. Delisting handling is TASK-39, planned in M12.
 
