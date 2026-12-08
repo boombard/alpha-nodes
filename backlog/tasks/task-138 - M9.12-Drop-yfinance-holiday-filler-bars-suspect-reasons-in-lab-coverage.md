@@ -1,10 +1,10 @@
 ---
 id: TASK-138
 title: M9.12 Drop yfinance holiday filler bars; suspect reasons in lab coverage
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T10:01:41Z'
-updated_date: '2026-12-08T10:10:49Z'
+updated_date: '2026-12-08T10:13:20Z'
 labels:
   - finance
   - data-quality
@@ -61,19 +61,19 @@ Impact today: a filler bar's total-return factor is 1, so returns are unchanged.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A flat, zero-volume bar on a non-session day equal to the previous close is dropped by the yfinance price adapter and the drop is recorded
-- [ ] #2 Non-session bars with volume, a price change, a dividend or a split are kept and stay suspect
-- [ ] #3 PRICES_NORMALISER_VERSION is bumped and renormalise rewrites stored prices without a re-download
-- [ ] #4 Lab coverage reports suspect bars by reason and the text report prints them
-- [ ] #5 finance.md Data quality table has a holiday filler row
+- [x] #1 A flat, zero-volume bar on a non-session day equal to the previous close is dropped by the yfinance price adapter and the drop is recorded
+- [x] #2 Non-session bars with volume, a price change, a dividend or a split are kept and stay suspect
+- [x] #3 PRICES_NORMALISER_VERSION is bumped and renormalise rewrites stored prices without a re-download
+- [x] #4 Lab coverage reports suspect bars by reason and the text report prints them
+- [x] #5 finance.md Data quality table has a holiday filler row
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -103,4 +103,6 @@ Open points:
   - the filler scan runs twice per fetch, once in the provider and once in normalise;
   - the NWG split_like_jump false positive is left unchanged;
   - the test_panel suspect reasons are injected by monkeypatching feed.normalise, because the conftest is not in Files.
+
+Landed ed53d83..ed53d83 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
