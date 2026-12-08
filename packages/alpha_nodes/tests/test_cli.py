@@ -226,3 +226,61 @@ def test_open_when_listening_returns_when_stopped(monkeypatch: pytest.MonkeyPatc
     stop.set()
     _open_when_listening("127.0.0.1", 8765, stop)
     assert opened == []
+
+
+def test_cli_lab_offline_on_fake_store(tmp_path: Path) -> None:
+    """`lab --offline` reads a store prefilled through a fake feed, prints the report, saves the JSON."""
+    import asyncio
+    from datetime import date
+
+    import yaml
+    from alpha_nodes.datasets import DATASETS
+    from alpha_nodes.evaluation.models import LabReport, LabSpec
+    from alpha_nodes.evaluation.run import run_lab
+    from lensgraph.sources import DuckDBSourceStore, FakeClock
+
+    from .evaluation.conftest import NOW, PriceFeed
+
+    spec = LabSpec.model_validate(
+        {
+            "markets": [
+                {"name": "GB", "calendar_mic": "XLON", "symbols": ["AAA.L", "BBB.L"],
+                 "cost": {"buy_bps": 50, "sell_bps": 10}}
+            ],
+            "signals": ["rev_1m"], "horizons": [1], "history_start": date(2025, 1, 1),
+            "formation_start": date(2025, 3, 1), "min_names": 2, "min_group": 1,
+        }
+    )
+    store_dir = tmp_path / "store"
+    store_dir.mkdir()
+    feed = PriceFeed(
+        {"AAA.L": date(2025, 1, 2), "BBB.L": date(2025, 6, 2)}, NOW.date(),
+        profiles={"AAA.L": {}, "BBB.L": {"sector": "Utilities"}}, fx={"GBP": 1.25},
+    )
+    fake = DuckDBSourceStore(
+        store_dir / "sources.duckdb", FileBlobStore(store_dir / "blobs"),
+        {d: DATASETS[d] for d in ("listings", "profile", "fx", "prices")},
+        {d: [feed] for d in ("listings", "profile", "fx", "prices")}, clock=FakeClock(NOW),
+    )
+    asyncio.run(run_lab(spec, fake))
+    fake.close()
+
+    config = tmp_path / "lab.yaml"
+    config.write_text(
+        yaml.safe_dump(
+            {
+                "sources": {
+                    "catalog": "alpha_nodes.catalog:CATALOG",
+                    "providers": {d: ["yfinance"] for d in ("listings", "profile", "fx", "prices")},
+                },
+                "lab": spec.model_dump(mode="json"),
+            }
+        )
+    )
+    out = tmp_path / "report.json"
+    result = CliRunner().invoke(main, ["lab", str(config), "--store", str(store_dir), "--out", str(out), "--offline"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.startswith(f"config: {config}\n")
+    assert "-- GB / rev_1m --" in result.stdout
+    assert result.stdout.rstrip().splitlines()[-1] == str(out)
+    assert LabReport.model_validate_json(out.read_text()).spec == spec

@@ -1,9 +1,11 @@
-"""The `alpha-nodes` command line (click): run, campaign and serve.
+"""The `alpha-nodes` command line (click): run, campaign, lab and serve.
 
 `run` and `campaign` are the lensgraph commands (one implementation, `lensgraph.cli.execute_run` /
 `execute_campaign`) with the events observer attached and a glossary snapshot written per run and
-campaign, so the local app can show them live. They write no static report. `serve` starts the
-app over a store. See documentation/design/frontend.md, How campaigns get run with events.
+campaign, so the local app can show them live. They write no static report. `lab` runs a signal-lab
+config and prints its text report (the evaluation package is imported only inside the command, so
+`serve` does not load it). `serve` starts the app over a store. See
+documentation/design/frontend.md, How campaigns get run with events.
 """
 
 import socket
@@ -105,6 +107,54 @@ def campaign_command(
         observer=observer,
     )
     _finish(code, root)
+
+
+@main.command("lab")
+@click.argument("config", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--store", type=click.Path(path_type=Path),
+    help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph).",
+)
+@click.option(
+    "--out", type=click.Path(path_type=Path),
+    help="Where to write the LabReport JSON (default: <store>/lab/<config stem>-<UTC time>.json).",
+)
+@click.option("--offline", is_flag=True, help="Never call a provider; use only what the store holds.")
+def lab_command(config: Path, store: Path | None, out: Path | None, offline: bool) -> None:
+    """Run the signal-lab YAML CONFIG: print the text report, save the JSON, print its path last."""
+    import asyncio
+
+    import yaml
+    from lensgraph.cli import CliError
+    from lensgraph.graph import ParamsError
+    from lensgraph.sources import build_source_store
+    from pydantic import ValidationError
+
+    from .evaluation.report import load_lab_config, render_text
+    from .evaluation.run import run_lab
+
+    try:
+        lab_config = load_lab_config(config)
+    except (OSError, yaml.YAMLError, ValidationError) as exc:
+        raise CliError(f"{config}: {exc}".replace("\n", " ")) from exc
+    root = store_root(store)
+    try:
+        source_store = build_source_store(
+            lab_config.sources, root, FileBlobStore(root / "blobs"), offline=offline or None
+        )
+    except ParamsError as exc:
+        raise CliError(str(exc)) from exc
+    try:
+        report = asyncio.run(run_lab(lab_config.lab, source_store, offline=offline or lab_config.sources.offline))
+    finally:
+        source_store.close()
+    click.echo(f"config: {config}")
+    click.echo(render_text(report))
+    path = out or root / "lab" / f"{config.stem}-{report.created_at:%Y%m%dT%H%M%SZ}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(report.model_dump_json(indent=2))
+    click.echo("")
+    click.echo(str(path))
 
 
 @main.command("serve")

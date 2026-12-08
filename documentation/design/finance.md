@@ -870,6 +870,16 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   `created_at` is the store clock's now. `scripts/lab_bench.py` times `evaluate_panel` on
   `evaluation.synthetic` panels against the speed budget (3,000 symbols x 30 years, 5 signals x 4
   horizons x 2 rankings: under 30 s and 3 GB; 500 symbols under 15 s). It is a script, not a suite test.
+- *Running it* (`evaluation.report`, CLI `alpha-nodes lab`): `uv run alpha-nodes lab runs/m9_lab.yaml
+  [--store PATH] [--out PATH] [--offline]`. The YAML has a `sources:` block (`SourcesConfig`) and a
+  `lab:` block (`LabSpec`) and nothing else (`LabConfig`; unknown keys raise). The store is `--store`, else
+  `LENSGRAPH_STORE_ROOT`, else `.lensgraph`, the same one the app uses, so prices fetched by campaigns are
+  reused; `--offline` never calls a provider. The text report (`render_text`) goes to stdout: a header, then
+  per market its coverage and one table per signal (ranking x horizon x period; names, IC and spread as
+  mean with Newey-West t, naive t, lag, top excess gross and net, turnover; percentages per horizon, `-`
+  for undefined), then timings and notes. The `LabReport` JSON is written to `--out`, default
+  `<store>/lab/<config stem>-<created_at as YYYYmmddTHHMMSSZ>.json`, and its path is printed last.
+  `runs/m9_lab.yaml` is the demo config (GB and DE screens, 99 pinned US large caps).
 
 ### 2. `quality_value` (AI)
 
