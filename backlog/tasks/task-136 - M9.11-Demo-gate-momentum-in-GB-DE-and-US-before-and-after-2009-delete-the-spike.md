@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-08T04:50:12Z'
-updated_date: '2026-12-08T10:51:06Z'
+updated_date: '2026-12-08T11:33:43Z'
 labels:
   - finance
   - research
@@ -82,4 +82,6 @@ Out of scope: changing `price_behaviour` thresholds, weights or scoring (M10 and
 Worker: dispatch ctx_1ab3e8bc54c6, worktree task-136
 
 Stale fillers in shared store (XETR 182/47 payloads, XWBO 72, XPAR 1; GB/US clean). User chose: DE runs against a fresh store .lensgraph-m9-de; shared store untouched.
+
+round 1 sent: 6 findings (head 792bdf8)
 <!-- SECTION:NOTES:END -->
