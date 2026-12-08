@@ -1,10 +1,10 @@
 ---
 id: TASK-131
 title: M9.6 Lab signals and rolling price kernels
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T04:49:57Z'
-updated_date: '2026-12-08T08:30:43Z'
+updated_date: '2026-12-08T08:33:14Z'
 labels:
   - finance
   - kernels
@@ -114,3 +114,17 @@ Worker: dispatch ctx_7135909f50b7, worktree task-131
 
 round 1 sent: 1 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: rolling price kernels (rolling_skip_return, rolling_volatility, pct_above_ma, ma_log_slope, max_drawdown_at) and the lab signal table (7 SIGNALS, compute_signal, sample_positions, sample_levels) in evaluation/signals.py. Commits 20bb1a8, a5ec929. All ACs met per worker; worker reports pytest -m '' 2090 passed, ruff and pyright clean; reviewer reran test_signals.py (20 passed).
+
+Rounds: 2. Round 1: bars_needed only tested for one signal and windows duplicated as literals; fixed with a test parametrized over all SignalName values and shared window constants. Round 2: NO FINDINGS.
+
+Rulings reviewed: private _windows import from kernels/rolling.py in kernels/risk.py (accepted, same package); rolling_volatility requires window >= 2 (accepted); bars_needed 253/127/22/253/200/219/756 verified correct; max_drawdown_at raises ValueError on bad 'at' (accepted); design docs unchanged (finance.md already covers it).
+
+Incident: the worker accidentally swept a repo-wide ruff format into its first commit and undid it; the reviewer confirmed the diff touches only the 9 task files. A worker command that would have run rmdir on the workspaces parent and git reset --hard was denied by the coordinator.
+
+Open points: none.
+<!-- SECTION:FINAL_SUMMARY:END -->
