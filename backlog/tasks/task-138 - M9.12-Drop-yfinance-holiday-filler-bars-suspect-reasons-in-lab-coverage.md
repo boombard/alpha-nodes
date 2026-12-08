@@ -1,10 +1,10 @@
 ---
 id: TASK-138
 title: M9.12 Drop yfinance holiday filler bars; suspect reasons in lab coverage
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T10:01:41Z'
-updated_date: '2026-12-08T10:02:14Z'
+updated_date: '2026-12-08T10:04:17Z'
 labels:
   - finance
   - data-quality
@@ -75,3 +75,9 @@ Impact today: a filler bar's total-return factor is 1, so returns are unchanged.
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_e551db08c7a7, worktree task-138
+<!-- SECTION:NOTES:END -->
