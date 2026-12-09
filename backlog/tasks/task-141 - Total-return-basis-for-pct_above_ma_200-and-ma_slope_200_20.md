@@ -1,10 +1,10 @@
 ---
 id: TASK-141
 title: Total-return basis for pct_above_ma_200 and ma_slope_200_20
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-09T01:28:17Z'
+updated_date: '2026-12-09T01:35:45Z'
 labels:
   - finance
   - signal-lab
@@ -83,3 +83,9 @@ ordinal: 137000
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_cb04a1dfca0a, worktree task-141
+<!-- SECTION:NOTES:END -->

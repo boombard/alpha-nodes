@@ -1,10 +1,10 @@
 ---
 id: TASK-142
 title: 'GB cost study: does any momentum spread survive stamp duty?'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-09T01:28:18Z'
+updated_date: '2026-12-09T01:35:46Z'
 labels:
   - finance
   - signal-lab
@@ -105,3 +105,9 @@ In the M9 lab, GB costs (60 bps on buys: 50 bps stamp duty plus spread; 10 bps o
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_ca521a4735a5, worktree task-142
+<!-- SECTION:NOTES:END -->
