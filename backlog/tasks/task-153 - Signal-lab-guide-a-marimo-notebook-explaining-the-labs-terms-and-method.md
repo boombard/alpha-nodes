@@ -4,7 +4,7 @@ title: 'Signal lab guide: a marimo notebook explaining the lab''s terms and meth
 status: In Progress
 assignee: []
 created_date: '2026-12-09T01:33:02Z'
-updated_date: '2026-12-09T04:42:20Z'
+updated_date: '2026-12-09T05:08:25Z'
 labels:
   - docs
   - signal-lab
@@ -119,4 +119,6 @@ Changing lab behaviour. Results from real markets beyond the optional JSON loade
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_7d2e4e95a3f8, worktree task-153
+
+round 1 sent: 3 findings
 <!-- SECTION:NOTES:END -->
