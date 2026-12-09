@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:10Z'
-updated_date: '2026-12-09T09:32:09Z'
+updated_date: '2026-12-09T09:34:05Z'
 labels:
   - research
   - signal-lab
@@ -93,11 +93,12 @@ Rounds: 3.
 - Round 2 (3 small findings, all fixed): output note name aligned with TASK-164 (signal-lab-candidates-run.md); join-condition statistic named; bar_tolerance_days named.
 - Round 3: delta checked.
 
-Verdict: ready for human review.
+Verdict: ready for human review, but HOLD landing until the Heston-Sadka full-text round (user ruling 2026-12-09).
 
 Open points:
-- TASK-164 contradicts the registration. It uses GB, DE and US pinned 99 rather than US_broad, reruns mom_12_1 and rev_1m as references, and doesn't name the shortlist, P = 6 or Holm over 6. It needs amending before it starts.
-- Seasonality rests on HXZ full text plus abstracts. These papers are not in Zotero: Heston & Sadka 2008 and 2010, Jacobs & Müller 2020, Medhat & Schmeling 2022, Novy-Marx & Velikov 2016.
-- No index row was added to documentation/research/README.md (outside the Files list).
+- TASK-164 contradicts the registration. It uses GB, DE and US pinned 99 rather than US_broad, reruns mom_12_1 and rev_1m as references, and doesn't name the shortlist, P = 6 or Holm over 6. User ruling: amend TASK-164 during converge, after TASK-162 lands.
+- Seasonality rests on HXZ full text plus abstracts. These papers are not in Zotero: Heston & Sadka 2008 and 2010, Jacobs & Müller 2020, Medhat & Schmeling 2022, Novy-Marx & Velikov 2016. User ruling: the user adds at least Heston & Sadka 2008 and 2010 to Zotero; then one more worker round checks the season_1y and season_2_5 definitions and the verdict against the full text, before landing.
+- ltrev_60_13 stays a secondary (user kept the demotion).
+- Index row in documentation/research/README.md added by the coordinator (fix commit 2f2fb02).
 - The throwaway computations (French factors, rank correlations on stored panels) are not committed.
 <!-- SECTION:FINAL_SUMMARY:END -->
