@@ -1,12 +1,13 @@
 ---
 id: TASK-146
 title: 'Plan: signal-lab inference follow-ups from TASK-144'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-08T23:35:24Z'
-updated_date: '2026-12-09T00:11:40Z'
+updated_date: '2026-12-09T01:34:15Z'
 labels:
   - plan
+milestone: m-9
 dependencies:
   - TASK-144
 references:
@@ -51,8 +52,53 @@ Proposals (section 7 has the files and formulas):
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-09 planned. User rulings:
+- Test: EWC t_nu as the headline, plus NW with the LLSW bandwidth and fixed-b p (simulated, seeded, cached).
+- Item 1 (non-overlapping cross-check): dropped, in both reports and tests.
+- Items 3 and 4: a one-month-return IC profile (k = 1..12, cum IC). No IC_h/sqrt(h) scaling and no n_eff column.
+- Item 5: two tiers (** Bonferroni over the family and t 3; * t 3; unmarked exploratory), judged on the EWC p. The family is every defined EWC p in the report.
+- Re-read: rerun the configs and rewrite the signal-lab notes in place.
+- LLSW: the Zotero copy (har_JBES_v8, July 2018) is accepted. TASK-152 rechecks it against the published version if the user adds that.
+
+Tasks:
+- TASK-147: kernels; READY now, disjoint from 140-142 and 145.
+- TASK-148: switch TStats, tstats and the report; deps 147, 141, 142 because of file overlap.
+- TASK-149: one-month profile.
+- TASK-150: tiers, plus the top-excess t in the summary.
+- TASK-151: rerun and rewrite the notes; deps 150, 140, 141, 142.
+- TASK-152: research follow-up and glossary entries; dep 151, because both edit signal-lab-inference.md.
+
+Decision D29 is in overview.md. TASK-122 (plan M10) now also depends on TASK-151. Awaiting user approval of the tasks.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Planned the TASK-144 follow-ups as TASK-147 to 153, in m-9:
+- 147: EWC and fixed-b NW kernels
+- 148: the lab reports EWC as the headline and NW fixed-b beside it
+- 149: one-month-return horizon profile
+- 150: multiple-testing tiers, and the top-excess t in the summary
+- 151: rerun the configs and rewrite the signal-lab notes in place
+- 152: research follow-up and glossary entries
+- 153: signal lab guide as a marimo notebook
+
+User rulings (2026-12-09):
+- EWC plus NW fixed-b
+- no non-overlapping cross-check
+- one-month profile instead of scaling
+- two tiers
+- rewrite notes in place
+- LLSW v8 accepted
+
+Decision D29 is in overview.md. TASK-122 now depends on TASK-151. TASK-139 to 145 also moved into m-9 (user).
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -6,10 +6,11 @@ title: >-
 status: Done
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-09T00:09:16Z'
+updated_date: '2026-12-09T01:28:18Z'
 labels:
   - finance
   - signal-lab
+milestone: m-9
 dependencies:
   - TASK-136
 type: feature

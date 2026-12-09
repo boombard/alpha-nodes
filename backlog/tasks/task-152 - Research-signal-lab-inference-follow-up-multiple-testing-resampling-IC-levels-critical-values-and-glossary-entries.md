@@ -1,0 +1,70 @@
+---
+id: TASK-152
+title: >-
+  Research: signal-lab inference follow-up (multiple testing, resampling, IC
+  levels, critical values) and glossary entries
+status: To Do
+assignee: []
+created_date: '2026-12-09T00:23:27Z'
+updated_date: '2026-12-09T01:27:24Z'
+labels:
+  - research
+  - signal-lab
+milestone: m-9
+dependencies:
+  - TASK-151
+references:
+  - documentation/research/signal-lab-inference.md
+type: spike
+ordinal: 148000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Research follow-up to TASK-144 (documentation/research/signal-lab-inference.md, sections 5, 6 and 7 item 7): the questions that note left open. Planned in TASK-146.
+
+Use /quant-research. This task concerns the lab's statistics, not a lens component. Write the findings as a new section of `signal-lab-inference.md` ("Follow-up, TASK-152"), dated, and update its section 8 (Sources). Rules for research tasks: documentation/research/README.md. Any approach is in scope, including changing what the lab measures. Answer the evidence first; compare with our implementation only afterwards.
+
+Context: monthly formation dates, 144 to 360 dates per period, per-date rank IC and bucket-return series, forward horizons of 1 to 12 months (overlapping), cross-sections of 80 to 1000 names, and a run that makes hundreds of tests. Use case: the research README default (long-only personal account). Papers the user supplies are in Zotero ("finance" collection, `~/Zotero/storage/<KEY>/`; newest folders are the new ones; read in place, never copy into the repo). If a paper you need isn't there, say so in worker_done and ask the coordinator; the user can add it.
+
+## Open questions
+1. **Multiple testing.** The note quotes Harvey, Liu and Zhu (2016) only via Hou, Xue and Zhang (2017). What do Harvey, Liu and Zhu actually propose, read in full: which hurdle, under what assumptions, and for which kind of test? How does it apply to a single research lab that runs many correlated signal x horizon x period tests on its own data?
+2. **Resampling.** Is there tier 1-3 evidence on resampling-based inference for the mean of a series built from overlapping returns? How does it perform in samples of this size, and what would it add next to the HAC tests the lab uses?
+3. **IC and ICIR levels.** Is there tier 1-3 evidence on what size of rank IC or information ratio of an IC series is economically meaningful, for monthly equity signals, beyond statistical significance?
+4. **Critical values.** The lab simulates the fixed-b reference distribution of its Newey-West (Bartlett) t (TASK-147: 20,000 iid normal series, `b = S/n`). Are there published fixed-b critical values for the Bartlett kernel that the simulated values (about 2.26 at n = 144, S = 16; 2.19 at n = 288, S = 23) can be checked against? Do they agree?
+5. **Constants.** The lab's constants come from the July 2018 LLSW manuscript ("har_JBES_v8"): NW `S = ceil(1.3 sqrt(T))`, EWC `nu = floor(0.4 T^(2/3))`, and the rounding in footnote 3. Do they match the published JBES 36(4) version? Check only if the user has added the published PDF to Zotero; otherwise record that the check is still open.
+
+## Then (after the evidence)
+- Compare with the lab as built by TASK-147 to 150 (finance.md, Signal lab, *Inference* and *Multiple testing*). For each question, state where ours departs from the evidence and how much it matters. Propose backlog tasks in the note; don't create them.
+- Glossary: write entries for the lab's rank IC and its significance tests in `packages/alpha_nodes/src/alpha_nodes/glossary/`, in the format of `momentum-12-1.md`. Use ids that fit the existing naming, `implemented_by` pointing at the kernels, sources from what you read, and `status: verified` only for claims checked against a full text. `uv run pytest packages/alpha_nodes/tests/test_glossary_finance.py` must pass.
+
+## Files
+- Modify: `documentation/research/signal-lab-inference.md`
+- Create: new glossary entries under `packages/alpha_nodes/src/alpha_nodes/glossary/` (rank IC; the lab's significance tests, as one or more entries)
+
+## Steps
+- [ ] Answer questions 1 to 5 from sources (cheap web searches via Sonnet subagents; full texts from Zotero).
+- [ ] Compare with the lab; write the section and the sources.
+- [ ] Write the glossary entries; run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
+- [ ] Commit: `docs(research): signal-lab inference follow-up, glossary entries for rank IC and its tests (TASK-152)`.
+- [ ] `worker_done` with a short answer per question and the proposed tasks.
+
+## Out of scope
+Code changes to the lab.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 signal-lab-inference.md has a dated TASK-152 follow-up section answering questions 1-5 from sources, with a comparison to the lab and proposed tasks
+- [ ] #2 Glossary entries exist for the lab's rank IC and its significance tests and the glossary tests pass
+- [ ] #3 Section 8 (Sources) lists what was read in full and what only in excerpt
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->

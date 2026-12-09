@@ -6,9 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-08T13:42:19Z'
+updated_date: '2026-12-09T01:28:20Z'
 labels:
   - research
   - signal-lab
+milestone: m-9
 dependencies:
   - TASK-136
 type: spike

@@ -82,7 +82,7 @@ test in the owning task:
 | M6 Fundamentals lenses | {task-49, task-50, task-25} → {task-51, task-52, task-53, task-55, task-56} → task-54 → task-57 | detailed |
 | M7 Campaigns and universe construction | {task-73, task-75, task-76} → {task-74, task-79, task-84} → {task-77, task-85} → {task-78, task-86} → task-80 | detailed |
 | M8 Finance frontend | task-94 → task-95 → {task-96, task-97, task-98} → {task-99, task-102} → {task-100, task-103} → {task-101, task-104} → task-105 → task-106 → task-107 | detailed (design: documentation/design/frontend.md) |
-| M9 Signal lab | task-126 (library evaluation and spike) → task-127 (plan) → {task-128, task-129, task-130} → {task-131, task-132, task-133} → task-134 → task-135 → task-136 | detailed (design: finance.md, Evaluation, Signal lab) |
+| M9 Signal lab | task-126 (library evaluation and spike) → task-127 (plan) → {task-128, task-129, task-130} → {task-131, task-132, task-133} → task-134 → task-135 → task-136; demo follow-ups task-139 → {task-140, task-141, task-142}, task-143, task-144, task-145; inference follow-up task-146 (plan) → task-147 → task-148 → task-149 → task-150 → task-151 → task-152; task-150 → task-153 (guide notebook) | detailed (design: finance.md, Evaluation, Signal lab) |
 | M10 Peer ranking in lenses | task-122 (plan) | sketched |
 | M11 AI momentum lens | task-123 (plan) | sketched |
 | M12 As-of runs and lens backtests | task-124 (plan) | sketched |

@@ -4,10 +4,11 @@ title: Total-return basis for pct_above_ma_200 and ma_slope_200_20
 status: To Do
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-08T13:42:03Z'
+updated_date: '2026-12-09T01:28:17Z'
 labels:
   - finance
   - signal-lab
+milestone: m-9
 dependencies:
   - TASK-139
 type: feature

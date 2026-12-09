@@ -4,10 +4,11 @@ title: Signal lab on a broad US screen (top 1000 by market cap)
 status: To Do
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-08T13:41:54Z'
+updated_date: '2026-12-09T01:28:16Z'
 labels:
   - finance
   - signal-lab
+milestone: m-9
 dependencies:
   - TASK-139
 type: feature

@@ -4,10 +4,11 @@ title: 'GB cost study: does any momentum spread survive stamp duty?'
 status: To Do
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-08T13:42:04Z'
+updated_date: '2026-12-09T01:28:18Z'
 labels:
   - finance
   - signal-lab
+milestone: m-9
 dependencies:
   - TASK-139
 type: feature
