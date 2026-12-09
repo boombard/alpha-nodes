@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-09T08:31:47Z'
-updated_date: '2026-12-09T08:35:29Z'
+updated_date: '2026-12-09T08:40:29Z'
 labels:
   - signal-lab
 milestone: m-9
@@ -61,4 +61,6 @@ The LLSW constants check (9.9 item 5, parked). Resampled family-wise bar (9.9 it
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_e1e4571a7474, worktree task-161
+
+round 1 sent: 3 findings
 <!-- SECTION:NOTES:END -->
