@@ -1,10 +1,10 @@
 ---
 id: TASK-150
 title: Signal lab multiple-testing tiers and top-excess t in the summary
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T00:23:26Z'
-updated_date: '2026-12-09T04:00:25Z'
+updated_date: '2026-12-09T04:00:57Z'
 labels:
   - finance
   - signal-lab
@@ -71,18 +71,18 @@ Per-signal pre-registration (not chosen). Rerunning lab configs or rewriting not
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 family_size counts every defined EWC p in the report (IC, spread, top excess per row, plus profile points)
-- [ ] #2 tier marks strong (p < min(0.05/N, P_T3)), t3 (p < P_T3) and exploratory, shown as ** / * / none on every t cell
-- [ ] #3 The report header states N and both bars; the summary shows top excess % (EWC t) per period
-- [ ] #4 finance.md has a Multiple testing convention bullet
+- [x] #1 family_size counts every defined EWC p in the report (IC, spread, top excess per row, plus profile points)
+- [x] #2 tier marks strong (p < min(0.05/N, P_T3)), t3 (p < P_T3) and exploratory, shown as ** / * / none on every t cell
+- [x] #3 The report header states N and both bars; the summary shows top excess % (EWC t) per period
+- [x] #4 finance.md has a Multiple testing convention bullet
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -107,4 +107,6 @@ Open points:
 - For N <= 18 the * tier is empty (0.05/N > P_T3). This is documented.
 - The real data had no cell below the t3 bar, so markers were checked only by the unit tests, not on a real render.
 - The "(market ranking)" table title is still a literal next to the PRINTED_PROFILE_RANKING constant. Changing the constant would also need a title edit.
+
+Landed 7e0a49e..7e0a49e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
