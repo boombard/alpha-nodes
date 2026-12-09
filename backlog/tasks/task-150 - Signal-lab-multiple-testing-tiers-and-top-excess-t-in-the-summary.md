@@ -1,10 +1,10 @@
 ---
 id: TASK-150
 title: Signal lab multiple-testing tiers and top-excess t in the summary
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T00:23:26Z'
-updated_date: '2026-12-09T01:27:22Z'
+updated_date: '2026-12-09T03:18:44Z'
 labels:
   - finance
   - signal-lab
@@ -84,3 +84,9 @@ Per-signal pre-registration (not chosen). Rerunning lab configs or rewriting not
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_36d341b7d3fe, worktree task-150
+<!-- SECTION:NOTES:END -->
