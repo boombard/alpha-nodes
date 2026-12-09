@@ -4,7 +4,7 @@ title: Total-return basis for pct_above_ma_200 and ma_slope_200_20
 status: In Review
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-09T01:52:32Z'
+updated_date: '2026-12-09T01:52:37Z'
 labels:
   - finance
   - signal-lab
@@ -131,6 +131,6 @@ round 3 review sent: 2 findings
   - Two drawdown glossary entries changed from draft to verified.
 - The rank-correlation, top-quartile overlap and switcher figures come from an uncommitted scratch computation; only the method is described in the note.
 - The offline run excluded 2 GB and 2 US names that were not in the store.
-- The glossary id rename (`trend-close` to `trend-tr-index`) breaks any stored dossier that cites the old id.
+- The glossary id rename (`trend-close` to `trend-tr-index`) may leave stored dossiers that cite the old id without a glossary entry (not checked).
 - Files outside the original Files list were changed by the user's widening of the task.
 <!-- SECTION:FINAL_SUMMARY:END -->
