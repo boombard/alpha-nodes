@@ -4,6 +4,7 @@ title: Correct the survivorship-bias wording in the lab report and docs
 status: To Do
 assignee: []
 created_date: '2026-12-09T02:22:17Z'
+updated_date: '2026-12-09T02:40:40Z'
 labels:
   - finance
   - signal-lab
@@ -24,26 +25,32 @@ Fix the one-sided survivorship statements in the signal lab (TASK-145 note, docu
 
 **Problem.** Two places contradict each other, and both are one-sided:
 - `SURVIVORSHIP_NOTE` in `evaluation/run.py` says survivorship "understates a momentum spread".
-- `signal-lab-momentum.md` section 2 (Limits, line 51) says the spread "is overstated".
+- `signal-lab-momentum.md` section 2 (Limits) says the spread "is overstated".
 
-The TASK-145 note finds that two effects pull in opposite directions. Dropped delisted losers understate the spread (Eisdorfer 2008). Universes chosen by later success (top N by today's market cap, the pinned US 99) overstate it (Henker and Henker). The evidence cannot say which effect wins here, so the net sign of the spread is unknown. The long-only top bucket (winners) is overstated either way.
+The TASK-145 note, checked against the full papers, finds two effects pulling in opposite directions:
+- Dropping delisted losers understates the spread (US evidence: Eisdorfer 2008).
+- Names that are in the universe because they did well afterwards overstate it (Henker, Henker and Huynh 2010).
 
-**Decided text** (from the note; keep it verbatim unless TASK-148 changed the neighbouring notes' style):
-"Survivorship bias: universes are today's listings, or names picked for their later success. Dropped delisted losers understate a momentum spread; selection on later success overstates it, and the evidence does not say which wins here, so the sign of the spread is unknown. The long-only top bucket (winners) is overstated. See documentation/research/signal-lab-survivorship.md."
+The net sign of the spread is unknown. The long-only top bucket is likely overstated by the second effect, though its size is not measured.
+
+**Decided text** (verbatim from the note, section 7 item 1; keep it unless TASK-148 changed the neighbouring notes' style):
+"Survivorship bias: universes are today's listings, or names that are in the universe because they did well afterwards, such as today's largest companies. In US evidence, dropping delisted losers understates a momentum spread, while including names because they did well afterwards overstates it; the evidence does not say which wins here, so the sign of the spread is unknown. The long-only top bucket is likely overstated by the second effect; the size is not measured. See documentation/research/signal-lab-survivorship.md."
 
 ## Files
 - Modify:
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/run.py` (`SURVIVORSHIP_NOTE` only)
   - `packages/alpha_nodes/tests/evaluation/test_run.py`
-  - `documentation/research/signal-lab-momentum.md` (section 2 Limits, the *Survivorship* bullet only; also add a one-line pointer to the survivorship note in section 7 item 2)
+  - `documentation/research/signal-lab-momentum.md`:
+    - section 2 Limits, the *Survivorship* bullet only;
+    - a one-line pointer to the survivorship note in section 7 item 2.
   - `documentation/design/finance.md`:
-    - Known data limitations, the *Survivorship bias* bullet: point to the note and to parked TASK-156 instead of "until a delisted-securities source is added".
+    - Known data limitations, the *Survivorship bias* bullet: point to the note and to parked TASK-156, instead of "until a delisted-securities source is added".
     - Evaluation, the *Known bias* bullet: replace "Delisting handling is TASK-39, planned in M12" with the parked tasks TASK-155 to 158 and the free-data decision.
     - Signal lab conventions, the *Universe* bullet: "survivorship-biased (direction: see the note)".
 
 ## Steps
-- [ ] Rebase check: TASK-148 rewrote the notes in `run.py`. Edit the current text on the base branch, not the text quoted here, if they differ.
-- [ ] Write the failing test: `test_survivorship_note_states_both_directions` asserts that the note says "understate", "overstates", "unknown" and "top bucket", and names the research note path.
+- [ ] Rebase check: TASK-148 rewrote the notes in `run.py`. If the text there differs from what is quoted here, edit the current text on the base branch.
+- [ ] Write the failing test `test_survivorship_note_states_both_directions`. It asserts that the note contains "understates", "overstates", "unknown", "top bucket" and "US evidence", and names the research note path.
 - [ ] Change `SURVIVORSHIP_NOTE`. Update any other test that pins the old text.
 - [ ] Edit the docs listed under Files.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
@@ -51,7 +58,8 @@ The TASK-145 note finds that two effects pull in opposite directions. Dropped de
 - [ ] `worker_done` with the test output.
 
 ## Out of scope
-Any delisting data, terminal-return rule or sensitivity grid (TASK-155, TASK-160). Rewriting other research notes' conclusions (TASK-151 re-reads them).
+- Any delisting data, terminal-return rule or sensitivity grid (TASK-155, TASK-160).
+- Rewriting other research notes' conclusions (TASK-151 re-reads them).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
