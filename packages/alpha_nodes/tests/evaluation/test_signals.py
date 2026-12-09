@@ -153,3 +153,13 @@ def test_trend_tr_equals_price_without_dividends(toy_panel: PricePanel, price: s
         compute_signal(price, panel, TOL),  # type: ignore[arg-type]
         compute_signal(tr, panel, TOL),  # type: ignore[arg-type]
     )
+
+
+def test_rev_1m_neg_is_negated_rev_1m(toy_panel: PricePanel) -> None:
+    """Same window and NaN pattern as `rev_1m`, sign flipped (high = predicted winner)."""
+    pos = compute_signal("rev_1m", toy_panel, TOL)
+    neg = compute_signal("rev_1m_neg", toy_panel, TOL)
+    assert SIGNALS["rev_1m_neg"].bars_needed == SIGNALS["rev_1m"].bars_needed
+    assert SIGNALS["rev_1m_neg"].input == SIGNALS["rev_1m"].input
+    assert neg.notna().equals(pos.notna())
+    pd.testing.assert_frame_equal(neg, -pos)

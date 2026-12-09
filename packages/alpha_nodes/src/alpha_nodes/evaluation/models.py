@@ -19,6 +19,7 @@ SignalName = Literal[
     "mom_12_1",
     "mom_6_1",
     "rev_1m",
+    "rev_1m_neg",
     "vol_252",
     "pct_above_ma_200",
     "ma_slope_200_20",
