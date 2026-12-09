@@ -19,6 +19,9 @@ index below says what every file covers.
   datasets and taxonomies, providers, fundamentals, the lenses and calculation layers, evaluation
   (signal lab), universe campaigns. One file per topic. The finance glossary
   ([entries](../packages/alpha_nodes/src/alpha_nodes/glossary/)) holds per-term definitions.
+- [notebooks/signal_lab_guide.py](../notebooks/signal_lab_guide.py): a marimo notebook explaining the
+  signal lab's terms and method with figures and simulations (design/finance/evaluation.md, Signal lab,
+  Guide). Open it with `uv run --group notebooks marimo edit notebooks/signal_lab_guide.py`.
 - [design/frontend.md](design/frontend.md): the finance app (M8): campaign-first viewer with
   company pages, glossary and live progress. Run it with `uv run alpha-nodes serve`.
 - [design/lessons.md](design/lessons.md): what we learned from alpha-capture and from the

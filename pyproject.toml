@@ -26,6 +26,15 @@ dev = [
     "httpx>=0.29.0",
     "statsmodels==0.15.0",
 ]
+# The signal lab guide (notebooks/signal_lab_guide.py); not a runtime dependency of any package.
+notebooks = [
+    "marimo",
+    "altair",
+]
+
+[tool.uv]
+# A plain `uv sync` / `uv run pytest` includes the notebooks group, so the guide's smoke test runs.
+default-groups = ["dev", "notebooks"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -39,6 +48,10 @@ pythonpath = ["packages/lensgraph/tests", "packages/alpha_nodes/tests"]
 
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint.per-file-ignores]
+# marimo cells end with a bare `return` and show their last expression.
+"notebooks/*.py" = ["B018", "PLR1711"]
 
 [tool.pyright]
 typeCheckingMode = "basic"

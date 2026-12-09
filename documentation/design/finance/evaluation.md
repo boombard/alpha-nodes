@@ -58,6 +58,12 @@ Evaluation answers three questions, each with its own milestone. All three sit o
 - *Every report* states the survivorship bias, the late-start count, the assumed costs, the inference note, and the EWC degrees of freedom and Newey-West lag per row.
 - *Runner* (`evaluation.run`): `run_lab` (async) loads each market's panel and calls `evaluate_panel` (sync, no I/O); stages are timed as `panel:<market>`, `signals:<market>`, `metrics:<market>`; `created_at` is the store clock's now. `scripts/lab_bench.py` times `evaluate_panel` on `evaluation.synthetic` panels against the speed budget (3,000 symbols x 30 years, 5 signals x 4 horizons x 2 rankings: under 30 s and 3 GB; 500 symbols under 15 s; `--band EXIT_PCT` adds a holding band). It is a script, not a suite test.
 
+### Guide
+
+`notebooks/signal_lab_guide.py` is a marimo notebook that explains the lab to a human reader: what it measures, ranking within peers, rank IC, the t-statistic, overlapping returns, Newey-West, EWC, size under the null, horizon comparison, multiple testing, how to read a report, and a glossary. Open it with `uv run --group notebooks marimo edit notebooks/signal_lab_guide.py` (`marimo run` for read-only); `SIGNAL_LAB_GUIDE_FAST=1` shrinks every simulation.
+- **It computes with the lab's own code** (`alpha_nodes.kernels.*`, `alpha_nodes.evaluation.*`) on seeded synthetic data (no network, no store) and re-implements no lab formula, so a change that the guide does not follow shows. The two illustrations that spell a formula out (the Bartlett weights and the cosine basis) are checked against `newey_west_t` and `ewc_t` in the notebook itself. `marimo` and `altair` live in the `notebooks` dependency group, not in any package.
+- **A change to the lab's conventions (inference, horizon profile, multiple testing, report layout) updates the guide in the same change.** `packages/alpha_nodes/tests/evaluation/test_guide_notebook.py` runs it end to end in fast mode (skipped without marimo).
+
 ### Running it
 
 `uv run alpha-nodes lab runs/m9_lab.yaml [--store PATH] [--out PATH] [--offline]` (`evaluation.report`, CLI `alpha-nodes lab`; commands in operations.md, Running).

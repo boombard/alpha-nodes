@@ -7,3 +7,4 @@ node_modules/
 packages/alpha-nodes-ui/dist/
 scratch/
 .lensgraph-*/
+notebooks/__marimo__/
