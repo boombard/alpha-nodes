@@ -3,9 +3,10 @@ id: TASK-162
 title: >-
   Research: which other price signals deserve a lab run (technical indicators,
   mean reversion)? Pre-registered shortlist
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T09:10:10Z'
+updated_date: '2026-12-09T09:12:03Z'
 labels:
   - research
   - signal-lab
@@ -60,3 +61,9 @@ Constraints on any candidate: free daily data only (yfinance close, total-return
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_302b6840322a, worktree task-162
+<!-- SECTION:NOTES:END -->

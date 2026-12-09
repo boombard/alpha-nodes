@@ -3,9 +3,10 @@ id: TASK-163
 title: >-
   Rev-1m cost study: does a long-only reversal portfolio survive costs in GB and
   DE?
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T09:10:11Z'
+updated_date: '2026-12-09T09:12:04Z'
 labels:
   - finance
   - signal-lab
@@ -63,3 +64,9 @@ Short-term reversal is the one M9 result that survives the family-wise bar. GB s
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_8c9527941e88, worktree task-163
+<!-- SECTION:NOTES:END -->
