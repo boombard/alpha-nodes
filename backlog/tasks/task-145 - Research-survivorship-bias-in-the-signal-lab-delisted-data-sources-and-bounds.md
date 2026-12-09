@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-08T13:42:19Z'
-updated_date: '2026-12-09T02:23:24Z'
+updated_date: '2026-12-09T02:24:00Z'
 labels:
   - research
   - signal-lab
@@ -92,28 +92,34 @@ round 2 review sent: 4 findings
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 ## TASK-145 review summary
 
-**Worker summary.** A research note, `documentation/research/signal-lab-survivorship.md`. Docs only; ruff and pyright are clean.
-- **Q1, size and direction of the bias.** Our universes combine two opposing effects. Dropped delisted losers understate the momentum spread (Eisdorfer: about 40% of US momentum profit comes from delisting returns). Selection on later success, through top-N by today's market cap and the pinned 99, overstates it (Henker and Henker). The net sign is therefore indeterminate, and the long-only winners leg is overstated. No measured number exists for GB or DE.
-- **Q2, data sources.** US data is affordable: Sharadar at USD 499 a year (history from December 1997) or Norgate Platinum at USD 630 a year. No affordable GB or DE source was found; CRSP, LSPD and Datastream are institutional only.
-- **Q3, bounds available now.** Benchmark against the Ken French and AQR series, add a delisting sensitivity grid and a signal-aware synthetic panel, and archive our own snapshots from now on.
-- **Recommended path.** US first: a terminal-return rule, a Sharadar adapter, and a point-in-time population from 1998, rerunning the US study.
-- **Nine proposed follow-up tasks**, with Files. Tasks 1, 2 and 4 must follow TASK-148 to 150.
+**Worker summary.** A research note, `documentation/research/signal-lab-survivorship.md` (docs only). It was reworked for the user's decision of 2026-12-09: no paid data for the foreseeable future.
+
+- **Q1, size and direction.** Our universes combine two opposing effects:
+  - Dropped delisted losers understate the momentum spread (Eisdorfer: about 40% of US momentum profit comes from delisting returns).
+  - Selection on later success overstates it: top N by today's market cap, and the pinned 99 (Henker and Henker).
+
+  The net sign is indeterminate. The long-only winners leg is overstated. No measured number exists for GB or DE.
+- **Free workaround: partly.** None of the four items measures the bias. Only the delisting sensitivity grid and the Ken French and AQR benchmark bound it: moderately for the US, moderately to weakly for GB, weakly for DE. The wording fix says nothing about size, and the snapshot archive fixes only the future.
+- **Planned in m-9.** TASK-159 (the survivorship wording) and TASK-160 (the delisting grid).
+- **Options, not planned.** The benchmark and the archive.
+- **Paid route, parked.** It sits under "Later, if paid data is approved", with the cost table:
+  - TASK-155: terminal-return rule.
+  - TASK-156: delisted-data provider adapter.
+  - TASK-157: signal-aware synthetic panel.
+  - TASK-158: point-in-time US universe and rerun.
 
 **Code findings, verified by the reviewer.**
-- `SURVIVORSHIP_NOTE` (`evaluation/run.py`) says "understates", while signal-lab-momentum.md says "overstated". Both are one-sided.
-- `forward_returns` gives an ended series NaN, so the lab silently drops a delisted loser at death.
+- `SURVIVORSHIP_NOTE` (`evaluation/run.py`) says "understates", while signal-lab-momentum.md says "overstated". Both are one-sided; TASK-159 fixes them.
+- `forward_returns` gives an ended series NaN, so a delisted loser drops out silently. TASK-155 fixes this, parked.
 
-**Rounds.** 1 round, 4 findings, all fixed:
-- Ordering of the proposed tasks against TASK-148 to 150.
-- An explicit indeterminate net sign, plus the exact proposed `SURVIVORSHIP_NOTE` text.
-- Clearer wording on missing terminal returns.
-- The Shumway fills (-30% and -55%) must be confirmed before they are coded.
+**Rounds.** 3 rounds of fixes:
+- Round 1: ordering against TASK-148 to 150, the explicit indeterminate sign, clearer wording on missing terminal returns, and the Shumway fills to be confirmed.
+- Round 2: the user's free-data rework, plus the correction that top-excess emphasis does not reduce the bias.
+- Round 3: consistency fixes and naming TASK-159 and TASK-160.
 
 **Open points**
-- Only the Eisdorfer and Landis-Skouras abstracts were read. All other paper figures, including the Shumway fills, are marked secondary.
-- Vendor licence terms (Sharadar, Norgate) were not read, and vendor prices were not rechecked by the reviewer.
+- Only the Eisdorfer and Landis-Skouras abstracts were read. Everything else is secondary, including the Shumway -30% and -55% fills. TASK-160 confirms those from Zotero before coding.
+- The user is to add to Zotero: Shumway 1997, Shumway-Warther 1999, Eisdorfer 2008, Henker and Henker (SSRN 1663495), and optionally Asness-Moskowitz-Pedersen 2013.
+- Vendor prices and terms were not rechecked; they only matter if paid data is ever approved.
 - No data quick check was run.
-- No row was added to `documentation/research/README.md` (outside Files; that README has no note index).
-- The nine proposed tasks are not created yet; that is the coordinator's job, on the user's say-so.
-- Proposed task 9 asks the user whether they have institutional access (WRDS or Datastream) for GB and DE data.
 <!-- SECTION:FINAL_SUMMARY:END -->
