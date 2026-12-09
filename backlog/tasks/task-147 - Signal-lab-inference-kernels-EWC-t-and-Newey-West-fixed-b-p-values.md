@@ -1,10 +1,10 @@
 ---
 id: TASK-147
 title: 'Signal lab inference kernels: EWC t and Newey-West fixed-b p-values'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T00:23:15Z'
-updated_date: '2026-12-09T01:27:19Z'
+updated_date: '2026-12-09T02:53:18Z'
 labels:
   - finance
   - signal-lab
@@ -87,3 +87,9 @@ Wiring into `TStats`/`tstats`, report columns and the finance.md Inference conve
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_353bec4e4a31, worktree task-147
+<!-- SECTION:NOTES:END -->
