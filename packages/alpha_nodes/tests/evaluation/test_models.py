@@ -6,7 +6,14 @@ from typing import Any
 import pandas as pd
 import pandera.errors as pa_errors
 import pytest
-from alpha_nodes.evaluation.models import PANEL_SCHEMA, BandSpec, CostSpec, LabSpec, PricePanel
+from alpha_nodes.evaluation.models import (
+    PANEL_SCHEMA,
+    BandSpec,
+    CostSpec,
+    DelistGridSpec,
+    LabSpec,
+    PricePanel,
+)
 from lensgraph.sources import DateInterval, SourceUnavailable
 from pydantic import ValidationError
 
@@ -157,3 +164,32 @@ def test_lab_spec_profile_months_default_and_bounds() -> None:
     assert LabSpec.model_validate(_spec(profile_months=0)).profile_months == 0
     with pytest.raises(ValidationError):
         LabSpec.model_validate(_spec(profile_months=-1))
+
+
+def test_delist_grid_defaults_to_none_and_carries_the_notes_values() -> None:
+    assert LabSpec.model_validate(_spec()).delist_grid is None
+    grid = LabSpec.model_validate(_spec(delist_grid={})).delist_grid
+    assert grid is not None and grid == DelistGridSpec()
+    assert grid.fail_terminals == [-0.30, -0.55, -1.0] and grid.merger_terminals == [0.0194, 0.0231]
+    assert grid.drift_points == pytest.approx([0, 1 / 3, 2 / 3, 1])
+    assert grid.low_shares == [0.005, 0.012, 0.056] and grid.top_low_shares == [0.005]
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"fail_terminals": []}, {"fail_terminals": [-0.3, -0.3]}, {"fail_terminals": [0.1]},
+        {"fail_terminals": [-1.5]}, {"merger_terminals": [-1.5]}, {"drift_points": [1.5]},
+        {"drift_points": [-0.1]}, {"low_shares": [0.0]}, {"low_shares": [1.5]},
+        {"top_low_shares": [0.02]},  # not among low_shares
+        {"surprise": 1},
+    ],
+)  # fmt: skip
+def test_delist_grid_spec_rejects(over: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        DelistGridSpec.model_validate(over)
+
+
+def test_delist_grid_spec_accepts_overrides() -> None:
+    grid = DelistGridSpec(fail_terminals=[-0.5], drift_points=[0.0, 1.0], low_shares=[0.01], top_low_shares=[])
+    assert grid.top_low_shares == []

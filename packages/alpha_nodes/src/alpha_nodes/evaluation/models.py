@@ -116,6 +116,43 @@ class BandSpec(BaseModel):
     exit_pct: float = Field(default=0.5, gt=0, lt=1)  # peer percentile below which a holding is sold
 
 
+class DelistGridSpec(BaseModel):
+    """Assumptions of the delisting sensitivity grid; see `evaluation.bounds` and
+    documentation/research/signal-lab-survivorship.md, section 7 item 4.
+
+    Every default is the note's value. The share anchors, drift caps and mix weights are module constants
+    of `evaluation.bounds` (they cite the note) and are not configurable. The grid bounds only the
+    dropped-delisting effect, shows the bias required to move a result, and is no measurement.
+    """
+
+    model_config = _FROZEN
+
+    fail_terminals: list[float] = [-0.30, -0.55, -1.0]  # terminal returns of failures (Shumway 1997)
+    merger_terminals: list[float] = [0.0194, 0.0231]  # NYSE/AMEX and Nasdaq (Shumway Table I); the mixes use the first
+    drift_points: list[float] = [0.0, 1 / 3, 2 / 3, 1.0]  # fractions of the pre-delisting drift cap
+    low_shares: list[float] = [0.005, 0.012, 0.056]  # per year; bottom and universe low cases
+    top_low_shares: list[float] = [0.005]  # per year; the top bucket's low cases, each also in `low_shares`
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        for name in ("fail_terminals", "merger_terminals", "drift_points", "low_shares", "top_low_shares"):
+            values: list[float] = getattr(self, name)
+            _unique(values, name)
+        if not self.fail_terminals or not self.merger_terminals or not self.drift_points:
+            raise ValueError("fail_terminals, merger_terminals and drift_points must not be empty")
+        if any(not -1.0 <= t <= 0.0 for t in self.fail_terminals):
+            raise ValueError("fail_terminals must lie in [-1, 0]")
+        if any(t < -1.0 for t in self.merger_terminals):
+            raise ValueError("merger_terminals must be at least -1")
+        if any(not 0.0 <= k <= 1.0 for k in self.drift_points):
+            raise ValueError("drift_points must lie in [0, 1]")
+        if any(not 0.0 < s <= 1.0 for s in [*self.low_shares, *self.top_low_shares]):
+            raise ValueError("low shares must lie in (0, 1]")
+        if not set(self.top_low_shares) <= set(self.low_shares):
+            raise ValueError("top_low_shares must be among low_shares (the top-excess pairing needs the same share)")
+        return self
+
+
 class LabSpec(BaseModel):
     """A whole lab run: markets, signals, horizons and the formation window."""
 
@@ -135,6 +172,7 @@ class LabSpec(BaseModel):
     bar_tolerance_days: int = Field(default=7, ge=0)  # slack when matching a date to a bar
     band: BandSpec | None = None  # None: no banded metrics (MetricRow's banded fields stay None)
     profile_months: int = Field(default=12, ge=0)  # K of the one-month-return horizon profile; 0: none
+    delist_grid: DelistGridSpec | None = None  # None: no delisting sensitivity grid
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -224,6 +262,7 @@ class TStats(BaseModel):
     mean: float | None
     t_naive: float | None
     t_ewc: float | None
+    se_ewc: float | None = None  # |mean / t_ewc|: the EWC standard error; None when the t is undefined or zero
     p_ewc: float | None
     ewc_dof: int | None  # degrees of freedom `nu` of the EWC t
     t_nw: float | None  # Newey-West t, LLSW bandwidth, no small-sample factor
@@ -247,6 +286,11 @@ class MetricRow(BaseModel):
     ic: TStats  # rank correlation of signal and forward return
     spread: TStats  # top minus bottom bucket, per horizon
     top_excess: TStats  # top bucket minus the cross-section mean, per horizon
+    # Survivor means over the dates of the period (bucket mean forward return per date, then averaged);
+    # the `m_b` of the delisting grid (see `DelistGridSpec`). None when there is no date.
+    bottom_mean: float | None = None
+    top_mean: float | None = None
+    universe_mean: float | None = None  # cross-section mean of the names with a signal and a forward return
     top_turnover: float | None  # mean share of the top bucket new since t - h
     spread_net: float | None  # spread.mean - (top + bottom turnover) * round_trip
     top_excess_net: float | None  # top_excess.mean - top_turnover * round_trip
@@ -281,6 +325,70 @@ class ProfileRow(BaseModel):
     points: list[ProfilePoint]
 
 
+class GridCell(BaseModel):
+    """One cell of the delisting grid: one return value combined with one share.
+
+    See `evaluation.bounds`. `change` is the spread change `-delta` in a bottom row set, the top-excess
+    change `delta_top - delta_universe` (paired universe cell) in a top row set, and None in the universe
+    row set. All values are fractions per holding period, not percent.
+    """
+
+    model_config = _FROZEN
+
+    share_kind: str  # "anchor" (Eisdorfer Table 2) or the annual low-case rate, e.g. "0.5%/yr"
+    share: float  # share of the bucket's names delisting within the horizon
+    terminal: float  # failure terminal return; in a merger-only top row, the merger terminal
+    drift: float  # fraction of the drift cap
+    ret: float  # `R_hp` of the row
+    delta: float  # `share x (R_hp - m_b)`
+    restored_mean: float  # `m_b + delta`
+    change: float | None
+
+
+class BreakEven(BaseModel):
+    """The smallest share at which one return value moves the statistic by one standard error.
+
+    The statistic's full change counts, including (in the top row sets) the paired universe term; the
+    share is the bucket's own share. Top row sets have one break-even per return value and share kind,
+    because the universe share the pairing ties to the top share differs by kind.
+    """
+
+    model_config = _FROZEN
+
+    terminal: float
+    drift: float
+    ret: float
+    share_kind: str | None = None  # top row sets: the share path ("anchor" or a low rate); else None
+    share: float | None  # None: "none" (the change has the wrong sign, or the standard error is undefined)
+
+
+class GridRowSet(BaseModel):
+    """One row set of the grid at one horizon: its cells and its break-even shares."""
+
+    model_config = _FROZEN
+
+    name: Literal["bottom", "top_merger", "top_mixed", "universe"]
+    statistic: Literal["spread", "top_excess"]  # what the break-even is measured against
+    survivor_mean: float  # `m_b`
+    se: float | None  # EWC standard error of the statistic
+    cells: list[GridCell]
+    break_evens: list[BreakEven]
+
+
+class DelistGrid(BaseModel):
+    """The delisting grid of one metric row (market, signal, ranking, horizon, period)."""
+
+    model_config = _FROZEN
+
+    market: str
+    signal: SignalName
+    ranking: Ranking
+    horizon: int
+    period: str
+    anchors: dict[str, float]  # bucket -> Eisdorfer-anchor share at this horizon
+    row_sets: list[GridRowSet]
+
+
 class StageTiming(BaseModel):
     """Wall time of one run stage, e.g. "panel:GB", "signals", "metrics"."""
 
@@ -300,5 +408,6 @@ class LabReport(BaseModel):
     coverage: list[PanelCoverage]
     rows: list[MetricRow]
     profiles: list[ProfileRow] = []  # empty when `spec.profile_months` is 0
+    delist_grids: list[DelistGrid] = []  # empty without `spec.delist_grid`
     timings: list[StageTiming]
     notes: list[str]  # always includes the survivorship note

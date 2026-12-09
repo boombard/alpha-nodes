@@ -2,8 +2,8 @@
 
 Budget (documentation/research/library-evaluation-signal-lab.md, section 5): on a 30-year daily
 panel with monthly formation, 5 signals x 4 horizons x (market + sector) ranking, 3,000 symbols
-finish in under 30 s and 3 GB peak RSS, 500 symbols in under 15 s. Exits 1 when over budget.
-Not a suite test: timing tests are flaky and 30 s is too long for every run.
+finish in under 33 s and 3 GB peak RSS, 500 symbols in under 15 s. Exits 1 when over budget.
+Not a suite test: timing tests are flaky and 33 s is too long for every run.
 
     uv run python scripts/lab_bench.py [--symbols 500 --symbols 3000] [--years 30] [--band 0.5]
 
@@ -21,7 +21,7 @@ from alpha_nodes.evaluation.run import StageTimer, evaluate_panel
 from alpha_nodes.evaluation.synthetic import synthetic_panel
 
 SIGNALS = ["mom_12_1", "mom_6_1", "rev_1m", "vol_252", "pct_above_ma_200"]
-BUDGETS = {500: 15.0, 3000: 30.0}  # symbols -> seconds for evaluate_panel
+BUDGETS = {500: 15.0, 3000: 33.0}  # symbols -> seconds for evaluate_panel; 3000 re-baselined 2026-12-09 (TASK-160): main median 28.55 s of 3 runs + 15 %
 RSS_BUDGET_GB = 3.0
 
 

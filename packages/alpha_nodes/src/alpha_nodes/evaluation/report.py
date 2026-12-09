@@ -14,7 +14,10 @@ from lensgraph.sources import SourcesConfig
 from pydantic import BaseModel, ConfigDict
 from scipy.stats import norm
 
+from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE
 from alpha_nodes.evaluation.models import (
+    DelistGrid,
+    GridRowSet,
     LabReport,
     LabSpec,
     MetricRow,
@@ -116,11 +119,15 @@ def tier(p: float | None, family: int) -> Tier:
     return "t3" if p < P_T3 else "exploratory"
 
 
-def _with_t(stats: TStats, decimals: int, family: int, scale: float = 1.0) -> str:
-    """`mean (EWC t)` plus the tier marker, e.g. `0.031 (4.12)**`; `-` when the mean is undefined."""
+def _with_t(stats: TStats, decimals: int, family: int, scale: float = 1.0, *, marked: bool = True) -> str:
+    """`mean (EWC t)` plus the tier marker, e.g. `0.031 (4.12)**`; `-` when the mean is undefined.
+
+    `marked=False` omits the marker, for statistics outside the multiple-testing family (the banded excess).
+    """
     if stats.mean is None:
         return NONE
-    return f"{_num(stats.mean, decimals, scale)} ({_num(stats.t_ewc, 2)}){MARKERS[tier(stats.p_ewc, family)]}"
+    marker = MARKERS[tier(stats.p_ewc, family)] if marked else ""
+    return f"{_num(stats.mean, decimals, scale)} ({_num(stats.t_ewc, 2)}){marker}"
 
 
 def _p(value: float | None) -> str:
@@ -182,7 +189,7 @@ def _signal_table(rows: list[MetricRow], spec: LabSpec, family: int) -> list[str
     ]  # fmt: skip
     if spec.band is not None:
         for line, r in zip(body, order, strict=True):
-            banded = NONE if r.banded_excess is None else _with_t(r.banded_excess, 2, family, 100)
+            banded = NONE if r.banded_excess is None else _with_t(r.banded_excess, 2, family, 100, marked=False)
             line += [banded, _num(r.banded_excess_net, 2, 100), _num(r.banded_buy_turnover, 2)]
     return _table(header, body)
 
@@ -255,6 +262,72 @@ def _profile_table(profiles: list[ProfileRow], spec: LabSpec, family: int) -> li
     return _table(header, body)
 
 
+ROW_SET_LABELS = {
+    "bottom": "bottom, failures",
+    "top_merger": "top, merger-only",
+    "top_mixed": "top, mixed",
+    "universe": "universe",
+}
+"""Printed names of the grid's row sets."""
+
+
+def _range(values: list[float], decimals: int, scale: float = 100.0) -> str:
+    """`min to max` of `values` (scaled; `-` when empty); one number when they are equal."""
+    if not values:
+        return NONE
+    lo, hi = _num(min(values), decimals, scale), _num(max(values), decimals, scale)
+    return lo if lo == hi else f"{lo} to {hi}"
+
+
+def _grid_line(grid: DelistGrid, rs: GridRowSet) -> list[str]:
+    """One summary line of a row set: the range of its changes and of its break-even shares.
+
+    The change is the spread change (bottom), the top-excess change (top rows) or `-delta` (universe, its
+    contribution to the top excess). Break-even shares are shares of the bucket's names, in percent, over
+    the row set's return values; `none` counts the values that cannot reach one se.
+    """
+    changes = [c.change if c.change is not None else -c.delta for c in rs.cells]
+    shares = [b.share for b in rs.break_evens if b.share is not None]
+    none = len(rs.break_evens) - len(shares)
+    return [
+        grid.signal, f"{grid.horizon}m", ROW_SET_LABELS[rs.name], rs.statistic.replace("_", " "),
+        _num(rs.se, 2, 100), _range(changes, 2), _range(shares, 1), f"{none}/{len(rs.break_evens)}",
+    ]  # fmt: skip
+
+
+def _grid_section(report: LabReport) -> list[str]:
+    """The delisting-grid section: scope statement, the share anchors, then a table per market.
+
+    Only the market-ranking, whole-window grids are printed; the cells and the other grids are in the JSON.
+    """
+    spec = report.spec
+    printed = [g for g in report.delist_grids if g.ranking == "market" and g.period == "all"]
+    out = ["", "== delisting sensitivity grid ==", DELIST_GRID_NOTE]
+    seen: dict[int, dict[str, float]] = {}
+    for g in printed:
+        seen.setdefault(g.horizon, g.anchors)
+    for h in sorted(seen):
+        a = seen[h]
+        out.append(
+            f"share anchors at {h}m (names delisting within the horizon): bottom {a['bottom'] * 100:.1f} %, "
+            f"top {a['top'] * 100:.1f} %, universe {a['universe'] * 100:.1f} %"
+        )
+    header = ["signal", "horizon", "row set", "statistic", "se %", "change % (min to max)",
+              "break-even share % (min to max)", "none"]  # fmt: skip
+    for market in spec.markets:
+        grids = {(g.signal, g.horizon): g for g in printed if g.market == market.name}
+        body = [
+            _grid_line(g, rs)
+            for signal in spec.signals
+            for h in spec.horizons
+            if (g := grids.get((signal, h))) is not None
+            for rs in g.row_sets
+        ]
+        if body:
+            out += ["", f"-- {market.name} delisting grid (market ranking, all periods; one se = EWC) --", *_table(header, body)]
+    return out
+
+
 def render_text(report: LabReport) -> str:
     """The report as text: header, per market coverage and a table per signal, timings, notes.
 
@@ -263,7 +336,9 @@ def render_text(report: LabReport) -> str:
     horizon (two decimals), the latter gross and net of costs; undefined values print as `-`. With `spec.band` the signal tables add
     `banded % (EWC t)`, `banded net %` and `banded buys` (holding-band excess, its net and mean buy share). Before a
     market's signal tables comes its summary (`_summary_table`). After a signal's table, when the report
-    has profiles, comes its one-month profile for the market ranking (`_profile_table`).
+    has profiles, comes its one-month profile for the market ranking (`_profile_table`). With `spec.delist_grid`,
+    a section after the markets prints the grid's scope statement, the share anchors and, per market, one line per
+    signal, horizon and row set (`_grid_section`); the full cells are in the JSON.
     """
     spec = report.spec
     family = family_size(report)
@@ -276,6 +351,7 @@ def render_text(report: LabReport) -> str:
             f"multiple testing: {family} tests{_unprinted_note(report)}; ** = Bonferroni 5 % (p < {_p(bonferroni)}, about |z| "
             f"{norm.isf(bonferroni / 2):.3g}; an upper bound, the tests are correlated) and t 3; "
             f"* = t 3 (p < {_p(P_T3)}); unmarked = exploratory"
+            + ("; banded t is outside the family and never marked" if spec.band is not None else "")
         ),
     ]
     coverage = {c.market: c for c in report.coverage}
@@ -296,6 +372,8 @@ def render_text(report: LabReport) -> str:
             if profiles:
                 out += ["", f"-- {market.name} / {signal} one-month profile (market ranking) --"]
                 out += _profile_table(profiles, spec, family)
+    if report.delist_grids:
+        out += _grid_section(report)
     out += ["", "== timings =="]
     out += [f"{t.stage}: {t.seconds:.1f} s" for t in report.timings]
     out += ["", "== notes =="]

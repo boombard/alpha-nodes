@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE
 from alpha_nodes.evaluation.models import PANEL_SCHEMA, LabReport, LabSpec
 from alpha_nodes.evaluation.run import SURVIVORSHIP_NOTE, StageTimer, evaluate_panel, run_lab
 from alpha_nodes.evaluation.synthetic import synthetic_panel
@@ -141,3 +142,20 @@ def test_planted_drift_gives_positive_momentum_ic() -> None:
     null = _momentum_ic(0.0)
     assert null.t_ewc is not None and abs(null.t_ewc) < 3
 
+
+
+async def test_run_lab_without_grid_has_none(price_feed: Feed) -> None:
+    store, _ = price_feed
+    report = await run_lab(_feed_spec(), store)
+    assert report.delist_grids == [] and DELIST_GRID_NOTE not in report.notes
+    assert "delist_grid" not in {t.stage for t in report.timings}
+
+
+async def test_run_lab_with_grid_has_one_per_row(price_feed: Feed) -> None:
+    store, _ = price_feed
+    report = await run_lab(_feed_spec(delist_grid={}, quantiles=2), store)
+    assert DELIST_GRID_NOTE in report.notes and "delist_grid" in {t.stage for t in report.timings}
+    keys = {(g.market, g.signal, g.ranking, g.horizon, g.period) for g in report.delist_grids}
+    rows = {(r.market, r.signal, r.ranking, r.horizon, r.period) for r in report.rows if r.bottom_mean is not None}
+    assert keys == rows and keys
+    assert LabReport.model_validate_json(report.model_dump_json()) == report

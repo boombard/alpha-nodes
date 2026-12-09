@@ -71,10 +71,13 @@ def tstats(series: pd.Series, horizon: int) -> TStats:
     t_ewc = ewc_t(x, nu)
     lag = llsw_nw_lag(n, horizon)
     t_nw = newey_west_t(x, lag, small_sample=False)
+    mean = float(x.mean())
+    t_clean = _finite_or_none(t_ewc)
     return TStats(
-        mean=float(x.mean()),
+        mean=mean,
         t_naive=_finite_or_none(naive_t(x)),
-        t_ewc=_finite_or_none(t_ewc),
+        t_ewc=t_clean,
+        se_ewc=None if not t_clean else abs(mean / t_clean),
         p_ewc=_finite_or_none(ewc_p(t_ewc, nu)),
         ewc_dof=nu if nu > 0 else None,
         t_nw=_finite_or_none(t_nw),
@@ -124,18 +127,22 @@ def _series(
     pct = peer_percentile(np.where(both, sig, np.nan), groups, min_group)
     top = spec.quantiles - 1
     means = bucket_means(pct, fwd, spec.quantiles, spec.min_names)
-    excess = means[:, top] - present_mean(pct, fwd, spec.min_names)
+    universe = present_mean(pct, fwd, spec.min_names)
+    excess = means[:, top] - universe
     out = {
         "ic": ic,
         "spread": means[:, top] - means[:, 0],
         "top_excess": excess,
+        "bottom_mean": means[:, 0],
+        "top_mean": means[:, top],
+        "universe_mean": universe,
         "top_turnover": bucket_turnover(pct, spec.quantiles, top, horizon),
         "bottom_turnover": bucket_turnover(pct, spec.quantiles, 0, horizon),
         "names": both.sum(axis=1).astype(float),
     }
     if spec.band is not None:
         members = banded_members(pct, spec.quantiles, spec.band.exit_pct, horizon)
-        excess = member_mean(members, fwd, spec.min_names) - present_mean(pct, fwd, spec.min_names)
+        excess = member_mean(members, fwd, spec.min_names) - universe
         buys, sells = member_turnover(members, horizon)
         # Turnover counts only on dates with a banded excess and both legs defined, so the mean
         # buys and mean sells cover the same dates (design/finance/evaluation.md, Signal lab conventions, Band).
@@ -189,6 +196,9 @@ def _row(
         ic=tstats(s["ic"], horizon),
         spread=spread,
         top_excess=excess,
+        bottom_mean=_mean_or_none(s["bottom_mean"]),
+        top_mean=_mean_or_none(s["top_mean"]),
+        universe_mean=_mean_or_none(s["universe_mean"]),
         top_turnover=top_turn,
         spread_net=_net(spread.mean, [top_turn, bottom_turn], cost),
         top_excess_net=_net(excess.mean, [top_turn], cost),

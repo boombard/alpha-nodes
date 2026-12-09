@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pytest
 import yaml
+from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE, delist_grids
 from alpha_nodes.evaluation.models import (
     BandSpec,
+    DelistGridSpec,
     LabReport,
     LabSpec,
     MetricRow,
@@ -469,3 +471,59 @@ def test_disagree_flag_unchanged_by_top_excess(report: LabReport) -> None:
     split = {"ic": _stats(0.03, 2.5), "spread": _stats(0.008, 1.0)}
     for top in (_stats(0.004, 9.0, p=1e-9), _stats(0.004, 0.1), _stats(None)):
         assert _summary(_with_rows(report, [_row("mom_12_1", top_excess=top, **split)]))[2].endswith("disagree")
+
+
+def _grid_report(report: LabReport) -> LabReport:
+    """`report` with the grid on: survivor means and ses on the mom_12_1 row, its grids attached."""
+    row = _row(
+        "mom_12_1", bottom_mean=0.02, top_mean=0.10, universe_mean=0.06,
+        spread=_stats(0.04, 1.85).model_copy(update={"se_ewc": 0.01}),
+        top_excess=_stats(0.04, 1.0).model_copy(update={"se_ewc": 0.01}),
+    )  # fmt: skip
+    spec = report.spec.model_copy(update={"delist_grid": DelistGridSpec(), "horizons": [3]})
+    grids = delist_grids(DelistGridSpec(), [row])
+    return report.model_copy(update={"spec": spec, "rows": [row], "delist_grids": grids, "notes": [*report.notes, DELIST_GRID_NOTE]})
+
+
+def test_no_grid_section_without_grids(report: LabReport) -> None:
+    assert "delisting sensitivity grid" not in render_text(report)
+
+
+def test_grid_section_states_scope(report: LabReport) -> None:
+    text = render_text(_grid_report(report))
+    start = text.index("== delisting sensitivity grid ==")
+    section = text[start : text.index("== timings ==")]
+    assert "only the dropped-delisting effect" in section
+    assert "selection on later success" in section
+    assert "not a measured bias" in section and "every share, terminal return and drift in it is an assumption" in section
+
+
+def test_grid_section_prints_anchors_and_one_line_per_row_set(report: LabReport) -> None:
+    text = render_text(_grid_report(report))
+    assert "share anchors at 3m" in text and "bottom 5.5 %, top 4.2 %, universe 1.7 %" in text
+    table = text[text.index("-- TOY delisting grid") : text.index("== timings ==")].splitlines()[1:]
+    lines = [ln for ln in table if ln.startswith("mom_12_1")]
+    labels = ["bottom, failures", "top, merger-only", "top, mixed", "universe"]
+    assert [next(lb for lb in labels if lb in ln) for ln in lines] == labels
+    assert len(lines) == 4  # one summary line per row set; the cells are in the JSON, not the text
+
+
+def test_grid_none_leaves_the_text_unchanged(report: LabReport) -> None:
+    """Rows carrying survivor means but no grid print exactly what the report printed before."""
+    with_means = report.model_copy(update={"rows": [_row("mom_12_1", bottom_mean=0.02, top_mean=0.1, universe_mean=0.06)]})
+    assert render_text(with_means) == render_text(report.model_copy(update={"rows": with_means.rows}))
+    assert "delisting" not in render_text(with_means)
+
+
+def test_banded_t_beyond_the_bar_is_not_starred(report: LabReport) -> None:
+    """The banded excess is outside the multiple-testing family: even a t of 9 prints without a marker."""
+    banded_spec = report.spec.model_copy(update={"band": BandSpec()})
+    row = _row("mom_12_1", banded_excess=_stats(0.0052, 9.0), banded_buy_turnover=0.18, banded_excess_net=0.0031,
+               ic=_stats(0.03, 9.0), spread=_stats(0.01, 9.0))  # fmt: skip
+    marked = report.model_copy(update={"spec": banded_spec, "rows": [row]})
+    assert tier(marked.rows[0].banded_excess.p_ewc, family_size(marked)) == "strong"  # type: ignore[union-attr]
+    text = render_text(marked)
+    table = text.split("-- TOY / mom_12_1 --\n")[1].split("\n\n")[0].splitlines()
+    assert "0.52 (9.00)" in table[1] and "0.52 (9.00)*" not in table[1]
+    assert "0.030 (9.00)**" in table[1]  # the IC in the same row is still marked
+    assert "banded t is outside the family and never marked" in text

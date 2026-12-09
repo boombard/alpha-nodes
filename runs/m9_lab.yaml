@@ -152,3 +152,4 @@ lab:
   periods:
     - {name: pre_2009, start: 1995-01-01, end: 2008-12-31}
     - {name: post_2009, start: 2009-01-01, end: 2100-01-01}  # to the end of the window
+  delist_grid: {}  # the delisting sensitivity grid with the research note's default assumptions (design/finance/evaluation.md, Signal lab conventions)

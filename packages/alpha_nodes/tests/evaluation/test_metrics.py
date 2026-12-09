@@ -397,3 +397,26 @@ def test_profile_detects_planted_lag() -> None:
     peak = max(profile.points, key=lambda p: abs(p.ic.mean or 0.0))
     assert peak.k == lag
     assert peak.ic.t_ewc is not None and peak.ic.t_ewc > 3
+
+
+def test_tstats_se_is_mean_over_t() -> None:
+    got = tstats(pd.Series(_ar1(60)), 3)
+    assert got.mean is not None and got.t_ewc is not None
+    assert got.se_ewc == pytest.approx(abs(got.mean / got.t_ewc))
+    assert tstats(pd.Series([1.0, 1.0, 1.0]), 1).se_ewc is None  # no t, no se
+
+
+def test_row_carries_survivor_means_of_the_grid() -> None:
+    rng = np.random.default_rng(0)
+    idx = index_of(24)
+    signal = np.array([rng.permutation(30) for _ in idx], dtype=float)
+    levels = panel_from_returns(0.001 * (1 + signal), idx)
+    spec, market = make_spec(min_names=20)
+    (row,) = evaluate_signal(
+        pd.DataFrame(signal, index=idx, columns=levels.columns), levels, {},
+        spec=spec, market=market, name="mom_12_1",
+    )  # fmt: skip
+    assert row.bottom_mean is not None and row.top_mean is not None and row.universe_mean is not None
+    assert row.bottom_mean < row.universe_mean < row.top_mean
+    assert row.spread.mean == pytest.approx(row.top_mean - row.bottom_mean)
+    assert row.top_excess.mean == pytest.approx(row.top_mean - row.universe_mean)

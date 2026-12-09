@@ -12,6 +12,7 @@ from contextlib import AbstractContextManager, contextmanager
 
 from lensgraph.sources import SourceStore
 
+from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE, delist_grids
 from alpha_nodes.evaluation.metrics import evaluate_profile, evaluate_signal
 from alpha_nodes.evaluation.models import (
     LabReport,
@@ -33,6 +34,10 @@ SURVIVORSHIP_NOTE = (
     "it; the evidence does not say which wins here, so the sign of the spread is unknown. The long-only "
     "top bucket is likely overstated by the second effect; the size is not measured. See "
     "documentation/research/signal-lab-survivorship.md."
+)
+BAND_NOTE = (
+    "Banded excess: its t is outside the multiple-testing family (the family counts IC, spread, top excess "
+    "and profile points), so banded t cells carry no tier marker."
 )
 INFERENCE_NOTE = (
     "Inference: headline is the EWC t (nu = floor(0.4 n^(2/3)), Student t_nu p-value); secondary is the "
@@ -105,11 +110,17 @@ def _notes(spec: LabSpec, coverage: list[PanelCoverage]) -> list[str]:
             f"{market.name}: assumed costs {cost.buy_bps:g} bps buy + {cost.sell_bps:g} bps sell per trade."
         )
     notes.append(INFERENCE_NOTE)
+    if spec.band is not None:
+        notes.append(BAND_NOTE)
+    if spec.delist_grid is not None:
+        notes.append(DELIST_GRID_NOTE)
     return notes
 
 
 async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -> LabReport:
     """Run the whole lab: per market, load the panel then evaluate every signal.
+
+    With `spec.delist_grid`, the delisting grid of every metric row is added (stage `delist_grid`).
 
     `created_at` is the store clock's now. `offline=True` serves only what the store holds.
     """
@@ -124,12 +135,17 @@ async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -
         market_rows, market_profiles = evaluate_panel(spec, market, panel, timer)
         rows += market_rows
         profiles += market_profiles
+    grids = []
+    if spec.delist_grid is not None:
+        with timer.stage("delist_grid"):
+            grids = delist_grids(spec.delist_grid, rows)
     return LabReport(
         spec=spec,
         created_at=store.clock.now(),
         coverage=coverage,
         rows=rows,
         profiles=profiles,
+        delist_grids=grids,
         timings=timer.timings,
         notes=_notes(spec, coverage),
     )
