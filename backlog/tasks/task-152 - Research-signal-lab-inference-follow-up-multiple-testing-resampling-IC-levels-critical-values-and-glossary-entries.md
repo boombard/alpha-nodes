@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-09T00:23:27Z'
-updated_date: '2026-12-09T08:31:57Z'
+updated_date: '2026-12-09T08:33:50Z'
 labels:
   - research
   - signal-lab
@@ -93,6 +93,6 @@ Coordinator fixes after review (user-approved rulings): 11e40ad research README 
 Rulings: hac-t-tests kept verified on the July 2018 manuscript (user: keep). Section 9.9 items 1, 2, 3 and 5 created as one task, TASK-161; items 4 and 6 stay in the note.
 
 Open points:
-- Q5 still open: published JBES Lazarus et al. not obtainable; TASK-161 step 6 checks it and demotes hac-t-tests to draft if a constant differs.
+- Q5 parked (7f106eb): the user has no access to the published JBES Lazarus et al.; note 9.6/9.9/9.10 and the hac-t-tests Sources say so. hac-t-tests stays verified on the July 2018 manuscript (user ruling). TASK-161 no longer includes the check.
 - Papers the user could add to Zotero for a full read: Lazarus et al. JBES 36(4) published version, Goncalves-Vogelsang 2011, Ding-Martin 2017, Romano-Wolf 2005.
 <!-- SECTION:FINAL_SUMMARY:END -->
