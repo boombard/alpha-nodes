@@ -3,10 +3,10 @@ id: TASK-143
 title: >-
   Signal lab stats: explain the NW t vs the spike; show the spread t next to the
   IC t
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-08T13:56:24Z'
+updated_date: '2026-12-09T00:09:16Z'
 labels:
   - finance
   - signal-lab
@@ -75,17 +75,17 @@ Two follow-ups on signal-lab statistics (signal-lab-momentum.md section 7, items
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The cause of the lab vs spike NW t difference is found and quantified in signal-lab-momentum.md section 6; a lab defect, if any, is fixed test-first
-- [ ] #2 render_text prints a per-market summary (market ranking) with IC and spread NW t side by side and a disagree flag
-- [ ] #3 Existing signal tables are unchanged; finance.md describes the summary
+- [x] #1 The cause of the lab vs spike NW t difference is found and quantified in signal-lab-momentum.md section 6; a lab defect, if any, is fixed test-first
+- [x] #2 render_text prints a per-market summary (market ranking) with IC and spread NW t side by side and a disagree flag
+- [x] #3 Existing signal tables are unchanged; finance.md describes the summary
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -106,4 +106,6 @@ Checks (worker): pytest -m '' 2148 passed; ruff and pyright clean.
 Rounds: 1 (review: no findings).
 Verdict: ready to land.
 Open points (worker rulings, cosmetic): the summary reuses _table (3rd column left-aligned); the columns are grouped per period (IC, then spread); a missing period row prints "- -". The branch is 3 behind main; the rebase on land should be easy (TASK-139 also touches test_report.py and the same docs, in other sections).
+
+Landed faf4eac..faf4eac on main
 <!-- SECTION:FINAL_SUMMARY:END -->
