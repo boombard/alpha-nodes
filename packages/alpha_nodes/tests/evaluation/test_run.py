@@ -3,7 +3,7 @@
 from datetime import date
 
 from alpha_nodes.evaluation.models import PANEL_SCHEMA, LabReport, LabSpec
-from alpha_nodes.evaluation.run import StageTimer, evaluate_panel, run_lab
+from alpha_nodes.evaluation.run import SURVIVORSHIP_NOTE, StageTimer, evaluate_panel, run_lab
 from alpha_nodes.evaluation.synthetic import synthetic_panel
 from lensgraph.sources import DuckDBSourceStore
 
@@ -64,6 +64,12 @@ async def test_report_notes_always_include_survivorship_and_costs(price_feed: Fe
     assert "survivorship" in text.lower()
     assert "late start" in text.lower()
     assert "GB" in text and "50" in text and "10" in text  # assumed costs (bps)
+
+
+def test_survivorship_note_states_both_directions() -> None:
+    for phrase in ("understates", "overstates", "unknown", "top bucket", "US evidence"):
+        assert phrase in SURVIVORSHIP_NOTE
+    assert "documentation/research/signal-lab-survivorship.md" in SURVIVORSHIP_NOTE
 
 
 async def test_notes_state_inference(price_feed: Feed) -> None:

@@ -726,7 +726,8 @@ when `period_ending` is missing; first-writer-wins alias collisions.
   interest cover are None for them. Measured on 23 large filers (tests/fixtures/edgar/README.md): in the latest filing
   operating income is missing for 9, interest expense for 9, capex for 6, total debt for 1.
 - **Survivorship bias**: `screen` lists only currently trading securities. As-of
-  universes are biased until a delisted-securities source is added (typically paid).
+  universes are biased in both directions (direction and size: research/signal-lab-survivorship.md).
+  A delisted-securities source is typically paid and is parked with the no-paid-data decision (TASK-156).
 - **Renamed or relisted tickers lose their history** (found by the M9 spike, 2026-12-08):
   Yahoo serves a renamed company's bars only under the current symbol from the rename or
   relisting (e.g. GM from 2010), so backtests over old periods miss those years. No symbol-history
@@ -811,7 +812,8 @@ lens graph: forward returns use post-`as_of` data, which no run may see (D20).
   one, and it belongs in M13 (risk model, sizing). The `price_behaviour` volatility component
   is a stand-in from the first lens; its role is settled when M10 replaces that lens.
 - **Known bias:** universes are survivorship-biased (yfinance lists only live tickers);
-  every report says so. Delisting handling is TASK-39, planned in M12.
+  every report says so, in both directions (the net sign is unknown; see the note).
+  Delisting handling is parked (TASK-155 to 158), as free data only is used for now.
 
 #### Signal lab: library decision and design (user approved 2026-12-08; plan TASK-127)
 
@@ -889,7 +891,7 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   stamp duty is buy-only. Kernels: `banded_members`, `member_mean`, `member_turnover`. `MetricRow` carries
   `banded_excess`, `banded_buy_turnover`, `banded_excess_net` (all None without a band). The first use is
   the GB cost study (research/signal-lab-gb-costs.md, `runs/lab_gb_costs.yaml`).
-- *Universe:* a `listing_screen` population (current listings, so survivorship-biased) or a
+- *Universe:* a `listing_screen` population (current listings, so survivorship-biased; direction: see research/signal-lab-survivorship.md) or a
   pinned symbol list. Each symbol's history request starts no earlier than its profile
   `listing_date`; a symbol listed after the window, with no bars, or whose fetch fails, is a
   counted exclusion, never silently dropped. Renamed or relisted tickers lose their earlier

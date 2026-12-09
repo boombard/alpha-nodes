@@ -26,8 +26,12 @@ from alpha_nodes.evaluation.panel import load_panel
 from alpha_nodes.evaluation.signals import compute_signal, sample_levels
 
 SURVIVORSHIP_NOTE = (
-    "Survivorship bias: universes are current listings only, so delisted names (the dead losers) "
-    "are missing; this understates a momentum spread."
+    "Survivorship bias: universes are today's listings, or names that are in the universe because they "
+    "did well afterwards, such as today's largest companies. In US evidence, dropping delisted losers "
+    "understates a momentum spread, while including names because they did well afterwards overstates "
+    "it; the evidence does not say which wins here, so the sign of the spread is unknown. The long-only "
+    "top bucket is likely overstated by the second effect; the size is not measured. See "
+    "documentation/research/signal-lab-survivorship.md."
 )
 INFERENCE_NOTE = (
     "Inference: headline is the EWC t (nu = floor(0.4 n^(2/3)), Student t_nu p-value); secondary is the "

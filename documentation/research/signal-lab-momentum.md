@@ -48,7 +48,7 @@ Median names per date (market ranking, 1m horizon): GB 157 pre and 282 post; DE 
 Suspect bars (kept, flagged): GB 1,874 of 2,240 are `non_session_bar` (bars on non-session days that carry volume or a price move, so not fillers), 252 `missing_sessions:1`, 53 `split_like_jump`, 45 `jump_x100`. DE 452 of 507 are `missing_sessions:1`. US has 31 dividend-yield flags only.
 
 **Limits.**
-- *Survivorship:* universes are current listings, so delisted names (the dead losers) are missing and a momentum spread is overstated. The US set is the spike's hand-picked 99 survivors of 2008, which flatters pre-2009 results most.
+- *Survivorship:* universes are today's listings, so two opposing effects apply: dropping delisted losers understates a momentum spread (US evidence), while names that are in the universe because they did well afterwards overstate it. The net sign of the spread is unknown; the long-only top bucket is likely overstated, size not measured (survivorship note: signal-lab-survivorship.md). The US set is the spike's hand-picked 99 survivors of 2008, which flatters pre-2009 results most.
 - *Renames and ticker reuse:* a symbol is one series; a renamed or reused ticker is not stitched, and a listing that moved venue is only seen from its current one.
 - *Currency:* the lab works in each market's local currency returns (no FX effect).
 - *GB and DE* are limited to the venue screen and IG UK's list, not the whole country.
@@ -258,7 +258,7 @@ The synthetic and real results differ at one stage: the **panel stage** (loading
 ## 7. Proposed follow-ups (not created)
 
 1. **Clean the shared store of stale filler bars.** XETR 182 bars in 47 of 61 raw payloads (47 symbols), XWBO 72 in 6 of 6, XPAR 1 in 1, all present as stored price rows in `/Users/guy/projects/alpha-nodes/.lensgraph`. Campaigns share that store; the options are deleting those rows or rebuilding it. GB and US are clean. After a cleanup DE can move back onto the shared store and `runs/m9_lab_de.yaml` can be merged into `runs/m9_lab.yaml`. **Done in TASK-139:** `sources renormalise prices yfinance --retract` removed them (255 rows), DE is on the shared store and `runs/m9_lab_de.yaml` is merged into `runs/m9_lab.yaml` (section 1).
-2. **Point-in-time or delisting-aware universe** so the survivorship bias can be measured, starting with the US set (a broader US screen than 99 hand-picked survivors).
+2. **Point-in-time or delisting-aware universe** so the survivorship bias can be measured, starting with the US set (a broader US screen than 99 hand-picked survivors). See signal-lab-survivorship.md; no paid data for now, so this stays parked (TASK-155 to 158).
 3. **A larger US universe**, since the zero post-2009 result may partly be the small set.
 4. **Total-return basis for `pct_above_ma_200` and `ma_slope_200_20`** (price-behaviour.md, task 2), now that these two are the strongest technical components in GB and DE.
 5. **Check `vol_252` sign flip** with a delisting-aware universe before any scoring decision; do not score for low volatility on this evidence. *Superseded (user, 2026-12-08): volatility is a risk input, not a return signal, so it is not rechecked as one (finance.md, Evaluation).*
