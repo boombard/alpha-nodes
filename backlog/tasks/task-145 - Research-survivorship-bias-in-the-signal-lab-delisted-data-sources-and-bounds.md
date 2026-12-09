@@ -3,10 +3,10 @@ id: TASK-145
 title: >-
   Research: survivorship bias in the signal lab, delisted-data sources and
   bounds
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T13:42:19Z'
-updated_date: '2026-12-09T02:12:58Z'
+updated_date: '2026-12-09T02:13:41Z'
 labels:
   - research
   - signal-lab
@@ -82,3 +82,34 @@ Worker: dispatch ctx_59adf610766b, worktree task-145
 
 round 1 sent: 4 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+## TASK-145 review summary
+
+**Worker summary.** A research note, `documentation/research/signal-lab-survivorship.md`. Docs only; ruff and pyright are clean.
+- **Q1, size and direction of the bias.** Our universes combine two opposing effects. Dropped delisted losers understate the momentum spread (Eisdorfer: about 40% of US momentum profit comes from delisting returns). Selection on later success, through top-N by today's market cap and the pinned 99, overstates it (Henker and Henker). The net sign is therefore indeterminate, and the long-only winners leg is overstated. No measured number exists for GB or DE.
+- **Q2, data sources.** US data is affordable: Sharadar at USD 499 a year (history from December 1997) or Norgate Platinum at USD 630 a year. No affordable GB or DE source was found; CRSP, LSPD and Datastream are institutional only.
+- **Q3, bounds available now.** Benchmark against the Ken French and AQR series, add a delisting sensitivity grid and a signal-aware synthetic panel, and archive our own snapshots from now on.
+- **Recommended path.** US first: a terminal-return rule, a Sharadar adapter, and a point-in-time population from 1998, rerunning the US study.
+- **Nine proposed follow-up tasks**, with Files. Tasks 1, 2 and 4 must follow TASK-148 to 150.
+
+**Code findings, verified by the reviewer.**
+- `SURVIVORSHIP_NOTE` (`evaluation/run.py`) says "understates", while signal-lab-momentum.md says "overstated". Both are one-sided.
+- `forward_returns` gives an ended series NaN, so the lab silently drops a delisted loser at death.
+
+**Rounds.** 1 round, 4 findings, all fixed:
+- Ordering of the proposed tasks against TASK-148 to 150.
+- An explicit indeterminate net sign, plus the exact proposed `SURVIVORSHIP_NOTE` text.
+- Clearer wording on missing terminal returns.
+- The Shumway fills (-30% and -55%) must be confirmed before they are coded.
+
+**Open points**
+- Only the Eisdorfer and Landis-Skouras abstracts were read. All other paper figures, including the Shumway fills, are marked secondary.
+- Vendor licence terms (Sharadar, Norgate) were not read, and vendor prices were not rechecked by the reviewer.
+- No data quick check was run.
+- No row was added to `documentation/research/README.md` (outside Files; that README has no note index).
+- The nine proposed tasks are not created yet; that is the coordinator's job, on the user's say-so.
+- Proposed task 9 asks the user whether they have institutional access (WRDS or Datastream) for GB and DE data.
+<!-- SECTION:FINAL_SUMMARY:END -->
