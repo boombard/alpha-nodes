@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-09T09:10:10Z'
-updated_date: '2026-12-09T09:12:03Z'
+updated_date: '2026-12-09T09:24:43Z'
 labels:
   - research
   - signal-lab
@@ -66,4 +66,6 @@ Constraints on any candidate: free daily data only (yfinance close, total-return
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_302b6840322a, worktree task-162
+
+round 1 sent: 7 findings
 <!-- SECTION:NOTES:END -->
