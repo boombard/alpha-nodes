@@ -1,10 +1,10 @@
 ---
 id: TASK-141
 title: Total-return basis for pct_above_ma_200 and ma_slope_200_20
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-09T01:42:46Z'
+updated_date: '2026-12-09T01:43:05Z'
 labels:
   - finance
   - signal-lab
@@ -93,3 +93,28 @@ round 1 sent: 3 findings
 
 round 2 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+## TASK-141 review summary
+
+**Worker summary.** Adds `pct_above_ma_200_tr` and `ma_slope_200_20_tr` to the signal lab. They use the same kernels and windows as the close-price signals but read `tr_index`. The task also adds `runs/lab_trend_tr.yaml` and an offline run over GB, DE and US, written up in `documentation/research/signal-lab-trend-total-return.md`, plus a finance.md Signals bullet. The worker reported pytest -m "" at 2178 passed, ruff clean and pyright 0 errors; these checks were not rerun after the round 1 and 2 edits, which changed only the note.
+
+**Verdict.** The basis does not matter in any of the three markets:
+- Rank correlation between the two bases is 0.99 or higher.
+- Top-quartile overlap is 95 to 97%.
+- IC shifts are at most 0.004 over the full period and about 0.006 in subperiods, inside the standard errors.
+- The proposal is to keep the `Trend` node on close and add one sentence documenting the finding.
+
+**Rounds.** 3 reviews, 2 rounds of fixes, all in the research note:
+- Round 1: scoped the IC-shift bounds to the full period, tightened a loose "ranks change under 1%" claim, and documented the date-count handling of the uncommitted computation.
+- Round 2: corrected the US bound from 0.002 to 0.003 and hedged two inferred explanations.
+- The round 3 delta check found no further issues.
+
+**Open points**
+- The rank-correlation, top-quartile overlap and dividend-yield figures (for names that switch into the top quartile) come from an uncommitted scratch computation. Only the method is described in the note.
+- The offline run excluded 2 GB and 2 US names that were not in the store.
+- The proposed Trend-docs sentence (glossary, price-behaviour.md) is not applied here; that is follow-up work.
+- The branch is 3 commits behind main (backlog commits only); it rebases at landing.
+<!-- SECTION:FINAL_SUMMARY:END -->
