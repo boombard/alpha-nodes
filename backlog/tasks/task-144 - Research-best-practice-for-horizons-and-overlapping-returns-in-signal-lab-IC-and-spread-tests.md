@@ -3,10 +3,10 @@ id: TASK-144
 title: >-
   Research: best practice for horizons and overlapping returns in signal-lab IC
   and spread tests
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T13:20:40Z'
-updated_date: '2026-12-09T00:07:11Z'
+updated_date: '2026-12-09T00:10:08Z'
 labels:
   - research
   - signal-lab
@@ -56,17 +56,17 @@ Related: TASK-143 (lab NW t vs the spike; the spread t next to the IC t), which 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 documentation/research/signal-lab-inference.md answers questions 1 to 4 from the evidence before comparing with our code
-- [ ] #2 The note has a gap table against kernels/inference.py, kernels/cross_section.py and evaluation/metrics.py with file:line references
-- [ ] #3 Proposed changes are listed as tasks with files, not implemented
+- [x] #1 documentation/research/signal-lab-inference.md answers questions 1 to 4 from the evidence before comparing with our code
+- [x] #2 The note has a gap table against kernels/inference.py, kernels/cross_section.py and evaluation/metrics.py with file:line references
+- [x] #3 Proposed changes are listed as tasks with files, not implemented
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -113,4 +113,6 @@ Open points:
 - The LLSW constants come from the 2018 working paper. Check them against the published JBES version before task 2 is implemented.
 - The over-rejection sizes rest on one simulated data-generating process.
 - Harvey-Liu-Zhu was not read in full.
+
+Landed a72ed4b..a72ed4b on main
 <!-- SECTION:FINAL_SUMMARY:END -->
