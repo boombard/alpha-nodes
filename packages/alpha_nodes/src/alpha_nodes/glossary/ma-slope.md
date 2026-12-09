@@ -9,7 +9,7 @@ implemented_by: [alpha_nodes.nodes.price_calcs.Trend, alpha_nodes.kernels.rollin
 related: [moving-average, pct-above-ma]
 status: draft
 sources: []
-summary: The annualised growth rate of the 200-bar moving average, fitted over its last 20 bars.
+summary: The annualised growth rate of the 200-bar moving average of the total-return index, fitted over its last 20 bars.
 category: price
 ---
 
@@ -19,7 +19,7 @@ Whether the moving average is itself rising or falling, and how fast.
 
 ## How we calculate it
 
-$252 \times$ the regression slope of $\ln \text{MA}_{200}$ over the last 20 bars, so a log growth rate per year. Needs 219 bars, else null.
+$252 \times$ the regression slope of $\ln \text{MA}_{200}$ over the last 20 bars, with the average taken of the [total-return index](total-return-index.md), so a log growth rate per year. Needs 219 bars, else null.
 
 ## Why it matters
 
@@ -31,7 +31,7 @@ Log growth is close to, but not exactly, percentage growth for large moves; a sh
 
 ## Similar terms
 
-See [200-bar moving average](moving-average.md), [close vs moving average](pct-above-ma.md).
+See [200-bar moving average](moving-average.md), [index vs moving average](pct-above-ma.md).
 
 ## Sources
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-Annualised log growth of the 200-bar moving average over its last 20 bars; 0.10 means the average is rising about 10% a year, negative means falling. Null when history is too short.
+Annualised log growth of the 200-bar moving average of the total-return index over its last 20 bars; 0.10 means the average is rising about 10% a year, negative means falling. Null when history is too short.

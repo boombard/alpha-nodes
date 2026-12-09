@@ -82,12 +82,12 @@ def test_momentum_none_when_252_bars(tr, ctx) -> None:
 
 def test_trend_pct_above_ma_hand_value(tr, ctx) -> None:
     frame = tr(300)
-    closes = frame["close"].to_numpy()
+    levels = frame["tr_index"].to_numpy()
     result = Trend().run(ctx, tr=frame)
-    ma = closes[-200:].mean()
+    ma = levels[-200:].mean()
     assert result.ma == pytest.approx(ma)
-    assert result.close == pytest.approx(closes[-1])
-    assert result.pct_above_ma == pytest.approx(closes[-1] / ma - 1)
+    assert result.tr_index == pytest.approx(levels[-1])
+    assert result.pct_above_ma == pytest.approx(levels[-1] / ma - 1)
 
 
 def test_trend_slope_of_geometric_series(tr, ctx) -> None:
@@ -98,7 +98,7 @@ def test_trend_slope_of_geometric_series(tr, ctx) -> None:
 
 def test_trend_none_when_short(tr, ctx) -> None:
     result = Trend().run(ctx, tr=tr(218))
-    assert (result.close, result.ma, result.pct_above_ma, result.ma_slope) == (None,) * 4
+    assert (result.tr_index, result.ma, result.pct_above_ma, result.ma_slope) == (None,) * 4
     assert result.bars == 218
 
 
@@ -160,16 +160,16 @@ def test_suspect_bars_counted_in_window(prices, ctx) -> None:
 def test_price_chart_weekly_points(tr, ctx) -> None:
     frame = tr(400)
     chart = PriceChart(weeks=20).run(ctx, tr=frame)
-    assert chart.title == "BP.L: close vs 200-day average"
+    assert chart.title == "BP.L: total-return index vs 200-day average"
     assert len(chart.x) == 20
     assert chart.x[-1] == frame["date"].iloc[-1].date()  # last session of the last week
     assert all(d.weekday() == 4 for d in chart.x[:-1])  # earlier weeks end on a Friday
-    assert set(chart.series) == {"close", "ma200"}
+    assert set(chart.series) == {"tr_index", "ma200"}
     assert all(v is not None for v in chart.series["ma200"])  # 400 bars: warm-up long past
     short = PriceChart(weeks=156).run(ctx, tr=tr(300))
     assert short.series["ma200"][0] is None  # warm-up
     assert short.series["ma200"][-1] is not None
-    assert short.series["close"][-1] == pytest.approx(100 * G**299)
+    assert short.series["tr_index"][-1] == pytest.approx(G**299)  # the index starts at 1
 
 
 def test_empty_prices_give_none_results(prices, ctx) -> None:
@@ -194,7 +194,7 @@ def test_empty_prices_give_none_results(prices, ctx) -> None:
         assert (result.bars, result.start, result.end, result.suspect_bars) == (0, None, None, 0)
         assert getattr(result, field) is None
     chart = PriceChart().run(ctx, tr=frame)
-    assert chart.x == [] and chart.series == {"close": [], "ma200": []}
+    assert chart.x == [] and chart.series == {"tr_index": [], "ma200": []}
 
 
 def test_calc_nodes_declare_their_kernels() -> None:
@@ -213,9 +213,36 @@ def test_price_calc_nodes_are_not_memoized() -> None:
     assert [n.memoize for n in nodes] == [False] * 6
 
 
-def test_trend_close_renders_with_its_trading_currency(prices, ctx) -> None:
+def test_trend_tr_index_renders_as_a_plain_number(prices, ctx) -> None:
     result = Trend().run(ctx, tr=TotalReturn().run(ctx, prices=prices(300, g=1.0, close=[189.2] * 300)))
-    assert result.currency == "GBP"
-    unit = unit_of(TrendResult, "close")
-    assert unit is not None
-    assert format_value(result.close, unit, result.model_dump()) == "GBP 189.20"
+    unit = unit_of(TrendResult, "tr_index")
+    assert unit is not None and unit.prefix_field is None  # an index level, not money
+    assert format_value(result.tr_index, unit, result.model_dump()) == "1.00"
+
+
+def _dividend_frame(tr, n: int = 300) -> pd.DataFrame:
+    """A flat close with a 5 percent dividend on bar 250: the total-return index steps up, the close does not."""
+    dividends = [0.0] * n
+    dividends[250] = 5.0
+    return tr(n, g=1.0, dividends=dividends)
+
+
+def test_trend_reads_tr_index_not_close(tr, ctx) -> None:
+    frame = _dividend_frame(tr)
+    assert frame["close"].iloc[-1] == pytest.approx(100.0)  # flat price
+    assert frame["tr_index"].iloc[-1] > 1.04
+    result = Trend().run(ctx, tr=frame)
+    levels = frame["tr_index"].to_numpy()
+    assert result.tr_index == pytest.approx(levels[-1])
+    assert result.ma == pytest.approx(levels[-200:].mean())
+    assert result.pct_above_ma == pytest.approx(levels[-1] / levels[-200:].mean() - 1)
+    assert result.pct_above_ma is not None and result.pct_above_ma > 0.0  # the close alone gives 0
+    assert result.ma_slope is not None and result.ma_slope > 0.0  # likewise
+
+
+def test_price_chart_plots_tr_index_not_close(tr, ctx) -> None:
+    frame = _dividend_frame(tr)
+    chart = PriceChart(weeks=156).run(ctx, tr=frame)
+    assert chart.series["tr_index"][-1] == pytest.approx(frame["tr_index"].iloc[-1])
+    assert chart.series["tr_index"][-1] != pytest.approx(frame["close"].iloc[-1])
+    assert chart.series["ma200"][-1] == pytest.approx(frame["tr_index"].iloc[-200:].mean())

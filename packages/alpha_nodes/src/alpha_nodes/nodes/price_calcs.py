@@ -84,7 +84,10 @@ class Momentum(CalcNode):
 
 
 class Trend(CalcNode):
-    """Close vs its simple moving average, and the annualised log slope of that average.
+    """Total-return index vs its simple moving average, and the annualised log slope of that average.
+
+    Reads `tr_index`, like Momentum, so a dividend payer's trend and momentum share a basis (the
+    lab's `*_tr` trend signals; documentation/research/signal-lab-trend-total-return.md).
 
     Attributes:
         ma_window: bars in the moving average.
@@ -100,21 +103,21 @@ class Trend(CalcNode):
     slope_window: int = 20
 
     def run(self, ctx: NodeContext, tr: pd.DataFrame) -> TrendResult:
-        """Compute the trend fields over the last `ma_window + slope_window - 1` bars."""
+        """Compute the trend fields on `tr_index` over the last `ma_window + slope_window - 1` bars."""
         needed = self.ma_window + self.slope_window - 1
         window = trailing(tr, needed)
         info = window_info(window).model_dump()
         if len(window) < needed:
-            return TrendResult(**info, close=None, ma=None, pct_above_ma=None, ma_slope=None)
-        close = window["close"].to_numpy()
-        ma = sma(close, self.ma_window)
+            return TrendResult(**info, tr_index=None, ma=None, pct_above_ma=None, ma_slope=None)
+        level = window["tr_index"].to_numpy()
+        ma = sma(level, self.ma_window)
         log_ma = np.log(ma[self.ma_window - 1 :])  # drop the warm-up NaNs
         slope = linreg_slope(log_ma, self.slope_window)[-1] * BARS_PER_YEAR
         return TrendResult(
             **info,
-            close=float(close[-1]),
+            tr_index=float(level[-1]),
             ma=float(ma[-1]),
-            pct_above_ma=float(close[-1] / ma[-1] - 1.0),
+            pct_above_ma=float(level[-1] / ma[-1] - 1.0),
             ma_slope=opt(slope),
         )
 
@@ -181,11 +184,11 @@ class Drawdown(CalcNode):
 
 
 class PriceChart(CalcNode):
-    """Weekly close and moving average for the dossier chart (last session of each week).
+    """Weekly total-return index and its moving average for the dossier chart (last session of each week).
 
     Attributes:
         weeks: most weekly points shown.
-        ma_window: bars in the moving average, computed on the daily closes.
+        ma_window: bars in the moving average, computed on the daily total-return index.
     """
 
     name: ClassVar[str] = "price_chart"
@@ -197,18 +200,18 @@ class PriceChart(CalcNode):
     ma_window: int = 200
 
     def run(self, ctx: NodeContext, tr: pd.DataFrame) -> LineChart:
-        """Sample the daily close and its MA at the last session of each W-FRI week."""
+        """Sample the daily total-return index and its MA at the last session of each W-FRI week."""
         if ctx.candidate is None:
             raise ValueError("price_chart needs a candidate")
-        ma = sma(tr["close"].to_numpy(), self.ma_window) if len(tr) else np.array([])
+        ma = sma(tr["tr_index"].to_numpy(), self.ma_window) if len(tr) else np.array([])
         daily = tr.assign(ma=ma)
         week = daily["date"].dt.to_period("W-FRI")
         weekly = daily.groupby(week, sort=True).tail(1).tail(self.weeks)
         return LineChart(
-            title=f"{ctx.candidate.id}: close vs {self.ma_window}-day average",
+            title=f"{ctx.candidate.id}: total-return index vs {self.ma_window}-day average",
             x=[d.date() for d in weekly["date"]],
             series={
-                "close": [float(v) for v in weekly["close"]],
+                "tr_index": [float(v) for v in weekly["tr_index"]],
                 f"ma{self.ma_window}": [opt(v) for v in weekly["ma"]],
             },
         )

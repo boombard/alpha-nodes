@@ -3,8 +3,9 @@
 ## 1. Header
 
 - **Date:** 2026-12-08
+- **Update (TASK-141, 2026-12-09):** this note describes the lens as researched on 2026-12-08, with the trend on the split-adjusted close. The `Trend` node and the price chart now use the total-return index (section 7 task 2 is done; the basis comparison is research/signal-lab-trend-total-return.md), and the glossary id `trend-close` is now `trend-tr-index`. The sections below are left as written.
 - **Method:** the whole deterministic `price_behaviour` lens: 12-1 momentum, price vs the 200-day average plus its slope, realised volatility and maximum drawdown, scored with absolute linear thresholds and a weighted mean (no cross-sectional ranking in v1).
-- **Glossary ids covered:** `momentum-12-1`, `moving-average`, `pct-above-ma`, `ma-slope`, `trend-close`, `volatility`, `max-drawdown`, `drawdown-dates`, `total-return-index`, `price-window`.
+- **Glossary ids covered:** `momentum-12-1`, `moving-average`, `pct-above-ma`, `ma-slope`, `trend-close` (renamed `trend-tr-index` by TASK-141), `volatility`, `max-drawdown`, `drawdown-dates`, `total-return-index`, `price-window`.
 - **Code:** `packages/alpha_nodes/src/alpha_nodes/lenses/price_behaviour.py`, `nodes/price_calcs.py`, `series.py`, `kernels/{returns,risk,rolling}.py`, `conventions.py`; scoring in `packages/lensgraph/src/lensgraph/deterministic.py`. Design: `documentation/design/finance.md`, "v1 lenses" -> "1. `price_behaviour`" and "Pinned conventions".
 - **Use case (default):** a long-only personal account (UK share dealing), liquid listed equities across the ~24 countries the broker covers, no shorting, no leverage, retail costs. Findings that hold only for this use case are marked **use case:**.
 - **Method's role:** the lens screens and assesses candidates in a panel; it is not a stand-alone strategy. It is also the stage-0 gate of the universe campaign (`lens_gate`, `reject_at_or_below: -1`, finance.md:1144).

@@ -16,7 +16,15 @@ from alpha_nodes.markets import MICS
 from alpha_nodes.universe import ListingScreen
 
 SignalName = Literal[
-    "mom_12_1", "mom_6_1", "rev_1m", "vol_252", "pct_above_ma_200", "ma_slope_200_20", "max_dd_756"
+    "mom_12_1",
+    "mom_6_1",
+    "rev_1m",
+    "vol_252",
+    "pct_above_ma_200",
+    "ma_slope_200_20",
+    "pct_above_ma_200_tr",
+    "ma_slope_200_20_tr",
+    "max_dd_756",
 ]
 """Signals the lab can evaluate (the numbers are trading-day windows or months)."""
 

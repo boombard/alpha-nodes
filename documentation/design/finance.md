@@ -609,7 +609,7 @@ Five principles:
    - Money units are `MONEY` / `MONEY_PER_SHARE` (prefix: the sibling `currency`) and
      `TRADING_MONEY_PER_SHARE` (prefix: `trading_currency`, used by `ValuationResult.close`).
      Price results carry their window's trading currency (`PriceWindow.currency`, from the price frame),
-     so `TrendResult.close` and `ma` are `MONEY_PER_SHARE` like the price columns.
+     while `TrendResult.tr_index` and `ma` are levels of the total-return index, a unitless `INDEX_LEVEL` with no currency prefix.
    - Monetary columns are stored in **major units** with an explicit `currency` column.
    - Every instrument carries **two currencies**: `trading_currency` (prices, market cap)
      and `reporting_currency` (statements; Yahoo's `financialCurrency`). Examples: BP.L
@@ -744,7 +744,7 @@ Components (each a calc node output, scored and weighted; weights and thresholds
 | Component | Calc | Direction |
 |---|---|---|
 | momentum | 12-1 month total return (12m excluding most recent month) | higher is better |
-| trend | price vs 200-day moving average (% above/below), plus slope | above/rising is better |
+| trend | total-return index vs its 200-day moving average (% above/below), plus slope of that average; the same basis as momentum (research/signal-lab-trend-total-return.md) | above/rising is better |
 | risk | realised volatility (e.g. 1y daily, annualised) and max drawdown (e.g. 3y) | penalty |
 
 Claims are templated per component and cite calc fields. This is the lens used for
@@ -841,8 +841,11 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   at most `bar_tolerance_days` (7) calendar days earlier; otherwise it is absent.
 - *Signals* are computed on each ticker's own bars with the same kernels and windows as the
   price calc nodes, and need the **full** window (unlike the nodes' `min_*` thresholds), so a
-  cross-section compares like with like. Trend inputs use the close, as the `Trend` node does
-  (research/price-behaviour.md, section 7 task 2 may change both).
+  cross-section compares like with like. The `Trend` node and the dossier `price_chart` read the
+  total-return index (by convention, for consistency with `Momentum`), so the `*_tr` trend signals
+  (`pct_above_ma_200_tr`, `ma_slope_200_20_tr`) are the ones that match the node. The close-based
+  `pct_above_ma_200` and `ma_slope_200_20` stay in the lab for the basis comparison, which found the
+  choice immaterial (research/signal-lab-trend-total-return.md).
 - *Forward return* over `h` months: total-return index at formation date `t+h` over `t`, minus 1.
   Periods split by formation date, so a pre-2009 `h`-month return may end in 2009.
 - *Peer percentile:* within each date (and group, for sector ranking), average rank of ties,

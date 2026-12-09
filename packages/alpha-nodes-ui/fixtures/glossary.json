@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "content_hash": "be8c8d81b7bdf83d7efed94c3886a6077ca8a8b03c0d3c40497ce55609e07157",
+ "content_hash": "30a911ecf7d0137bc9b86d758905c63051f27f2dc9027db0b5ff29f3b3344bf0",
  "entries": [
   {
    "id": "capex",
@@ -210,8 +210,10 @@
    "related": [
     "max-drawdown"
    ],
-   "status": "draft",
-   "sources": [],
+   "status": "verified",
+   "sources": [
+    "Wikipedia, Drawdown (economics): the maximum drawdown is the worst peak-to-valley loss, so its peak and trough bars are the episode's dates, https://en.wikipedia.org/wiki/Drawdown_(economics)"
+   ],
    "summary": "The dates of the peak and the trough of the maximum drawdown.",
    "category": "price",
    "sections": {
@@ -220,7 +222,7 @@
     "relevance": "They place the worst episode in time, so it can be matched with news or the business cycle.",
     "shortcomings": "They mark one episode only, and the current state may be mid-recovery or mid-fall.",
     "similar": "See [maximum drawdown](max-drawdown.md).",
-    "sources": "Draft, written from model knowledge; not yet researched.",
+    "sources": "- Wikipedia, Drawdown (economics): the maximum drawdown is the worst peak-to-valley loss, so its peak and trough bars are the episode's dates, https://en.wikipedia.org/wiki/Drawdown_(economics)\n\nResearch note, with the evidence on whether the signal works: `documentation/research/price-behaviour.md`.",
     "prompt_note": "Dates of the peak and of the trough of the maximum drawdown in the window. Null when the price never fell or history is too short."
    }
   },
@@ -596,16 +598,16 @@
    ],
    "status": "draft",
    "sources": [],
-   "summary": "The annualised growth rate of the 200-bar moving average, fitted over its last 20 bars.",
+   "summary": "The annualised growth rate of the 200-bar moving average of the total-return index, fitted over its last 20 bars.",
    "category": "price",
    "sections": {
     "definition": "Whether the moving average is itself rising or falling, and how fast.",
-    "calculation": "$252 \\times$ the regression slope of $\\ln \\text{MA}_{200}$ over the last 20 bars, so a log growth rate per year. Needs 219 bars, else null.",
+    "calculation": "$252 \\times$ the regression slope of $\\ln \\text{MA}_{200}$ over the last 20 bars, with the average taken of the [total-return index](total-return-index.md), so a log growth rate per year. Needs 219 bars, else null.",
     "relevance": "A rising average confirms a trend that a price merely above it might not.",
     "shortcomings": "Log growth is close to, but not exactly, percentage growth for large moves; a short fit window is noisy.",
-    "similar": "See [200-bar moving average](moving-average.md), [close vs moving average](pct-above-ma.md).",
+    "similar": "See [200-bar moving average](moving-average.md), [index vs moving average](pct-above-ma.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Annualised log growth of the 200-bar moving average over its last 20 bars; 0.10 means the average is rising about 10% a year, negative means falling. Null when history is too short."
+    "prompt_note": "Annualised log growth of the 200-bar moving average of the total-return index over its last 20 bars; 0.10 means the average is rising about 10% a year, negative means falling. Null when history is too short."
    }
   },
   {
@@ -663,8 +665,10 @@
     "volatility",
     "total-return-index"
    ],
-   "status": "draft",
-   "sources": [],
+   "status": "verified",
+   "sources": [
+    "Wikipedia, Drawdown (economics): maximum drawdown is the largest peak-to-valley decline of a level series, scaled by the running peak, https://en.wikipedia.org/wiki/Drawdown_(economics)"
+   ],
    "summary": "The largest peak-to-trough fall of the total-return index in the window.",
    "category": "price",
    "sections": {
@@ -673,7 +677,7 @@
     "relevance": "It shows the depth of pain in the price history that volatility averages away.",
     "shortcomings": "It depends on the window chosen and on one episode; it says nothing of how long recovery took.",
     "similar": "See [drawdown peak and trough dates](drawdown-dates.md), [realised volatility](volatility.md).\nAlso [total-return index](total-return-index.md).",
-    "sources": "Draft, written from model knowledge; not yet researched.",
+    "sources": "- Wikipedia, Drawdown (economics): maximum drawdown is the largest peak-to-valley decline of a level series, scaled by the running peak, https://en.wikipedia.org/wiki/Drawdown_(economics)\n\nResearch note, with the evidence on whether the signal works: `documentation/research/price-behaviour.md`.",
     "prompt_note": "Largest peak-to-trough fall of total return in the window, at or below zero. Zero means it never fell. Null under 252 bars."
    }
   },
@@ -693,21 +697,25 @@
     "alpha_nodes.kernels.returns.skip_return"
    ],
    "related": [
-    "trend-close",
+    "trend-tr-index",
     "pct-above-ma",
     "total-return-index"
    ],
-   "status": "draft",
-   "sources": [],
+   "status": "verified",
+   "sources": [
+    "Jegadeesh, N. and Titman, S. (1993), Returns to Buying Winners and Selling Losers: Implications for Stock Market Efficiency, Journal of Finance 48(1), 65-91, https://econpapers.repec.org/RePEc:bla:jfinan:v:48:y:1993:i:1:p:65-91",
+    "Ken French Data Library, 6 Portfolios Formed on Size and Prior (12-2) Returns and the Momentum factor (prior months 2 to 12), https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html",
+    "Novy-Marx, R. (2012), Is momentum really momentum?, Journal of Financial Economics 103(3), 429-453, https://econpapers.repec.org/RePEc:eee:jfinec:v:103:y:2012:i:3:p:429-453"
+   ],
    "summary": "Total return from twelve months ago to one month ago, skipping the most recent month.",
    "category": "price",
    "sections": {
     "definition": "The classic cross-sectional momentum signal: how much the stock gained over the past year, leaving out the latest month to avoid short-term reversal.",
-    "calculation": "On the total-return index $TR$ (dividends reinvested on their ex-date; closes are already split-adjusted): $TR_{t-21} / TR_{t-252} - 1$ over bars. It needs at least 253 bars, else it is null.",
+    "calculation": "On the total-return index $TR$ (dividends reinvested on their ex-date; closes are already split-adjusted): $TR_{t-21} / TR_{t-252} - 1$ over bars. It needs at least 253 bars, else it is null. This is the signal Ken French's library calls prior 12-2 (the return over months 12 to 2 before the as-of date, skipping the latest month); we count 21 bars as one month rather than using calendar month-ends.",
     "relevance": "Stocks that rose over the past year have, on average, tended to keep outperforming for some months.",
     "shortcomings": "It is a statistical tendency, not a reason by itself to buy; it says nothing about the business and crashes in sharp market reversals.",
-    "similar": "See [trend close](trend-close.md), [close vs moving average](pct-above-ma.md).\nAlso [total-return index](total-return-index.md).",
-    "sources": "Draft, written from model knowledge; not yet researched.",
+    "similar": "See [trend total-return index](trend-tr-index.md), [index vs moving average](pct-above-ma.md).\nAlso [total-return index](total-return-index.md).",
+    "sources": "- Jegadeesh, N. and Titman, S. (1993), Returns to Buying Winners and Selling Losers: Implications for Stock Market Efficiency, Journal of Finance 48(1), 65-91, https://econpapers.repec.org/RePEc:bla:jfinan:v:48:y:1993:i:1:p:65-91\n- Ken French Data Library, 6 Portfolios Formed on Size and Prior (12-2) Returns and the Momentum factor (prior months 2 to 12), https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html\n- Novy-Marx, R. (2012), Is momentum really momentum?, Journal of Financial Economics 103(3), 429-453, https://econpapers.repec.org/RePEc:eee:jfinec:v:103:y:2012:i:3:p:429-453\n\nResearch note, with the evidence on whether the signal works: `documentation/research/price-behaviour.md`.",
     "prompt_note": "Total return with dividends reinvested from twelve months ago to one month ago, skipping the latest month. Null under 253 bars. Context about the price path, not a verdict on the business."
    }
   },
@@ -721,7 +729,7 @@
     "200-day moving average",
     "SMA 200"
    ],
-   "kind": "money",
+   "kind": "ratio",
    "fields": [
     "TrendResult.ma"
    ],
@@ -730,22 +738,25 @@
     "alpha_nodes.kernels.rolling.sma"
    ],
    "related": [
-    "trend-close",
+    "trend-tr-index",
     "pct-above-ma",
     "ma-slope"
    ],
-   "status": "draft",
-   "sources": [],
-   "summary": "The simple average of the last 200 closes.",
+   "status": "verified",
+   "sources": [
+    "TA-Lib, Simple Moving Average (SMA): unweighted arithmetic mean of the last N inputs; reference copy in documentation/reference/ta-lib/functions/sma.md",
+    "Faber, M. (2007), A Quantitative Approach to Tactical Asset Allocation, Journal of Wealth Management (Spring 2007): the 10-month simple moving average rule, about 200 trading days; appraised from secondary summaries, https://papers.ssrn.com/abstract=962461"
+   ],
+   "summary": "The simple average of the last 200 levels of the total-return index.",
    "category": "price",
    "sections": {
     "definition": "A smoothed price level over about ten months of trading.",
-    "calculation": "$\\text{SMA}_{200}$ of the split-adjusted close, taken at the last bar. Price, not the total-return index, by convention. Needs 219 bars for the trend metrics, else null.",
+    "calculation": "$\\text{SMA}_{200}$ of the [total-return index](total-return-index.md) (split-adjusted close with dividends reinvested), taken at the last bar, so it is a level on the index scale (1 at the first bar), not a price. This matches the momentum metrics. Needs 219 bars for the trend metrics, else null.",
     "relevance": "Price above a long moving average is read as an uptrend and below it as a downtrend.",
     "shortcomings": "It lags the price, and it gives false signals in sideways markets.",
-    "similar": "See [trend close](trend-close.md), [close vs moving average](pct-above-ma.md), [moving-average slope](ma-slope.md).",
-    "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Simple average of the last 200 split-adjusted closes. A slow trend reference. Null when history is too short."
+    "similar": "See [trend total-return index](trend-tr-index.md), [index vs moving average](pct-above-ma.md), [moving-average slope](ma-slope.md).",
+    "sources": "- TA-Lib, Simple Moving Average (SMA): unweighted arithmetic mean of the last N inputs; reference copy in documentation/reference/ta-lib/functions/sma.md\n- Faber, M. (2007), A Quantitative Approach to Tactical Asset Allocation, Journal of Wealth Management (Spring 2007): the 10-month simple moving average rule, about 200 trading days; appraised from secondary summaries, https://papers.ssrn.com/abstract=962461\n\nResearch note, with the evidence on whether the signal works: `documentation/research/price-behaviour.md`.",
+    "prompt_note": "Simple average of the last 200 levels of the total-return index (dividends reinvested). A slow trend reference. Null when history is too short."
    }
   },
   {
@@ -1067,7 +1078,7 @@
   },
   {
    "id": "pct-above-ma",
-   "name": "Close vs moving average",
+   "name": "Index vs moving average",
    "abbreviations": [],
    "aliases": [],
    "kind": "ratio",
@@ -1083,16 +1094,16 @@
    ],
    "status": "draft",
    "sources": [],
-   "summary": "How far the latest close sits above (positive) or below (negative) its 200-bar moving average.",
+   "summary": "How far the latest total-return index sits above (positive) or below (negative) its 200-bar moving average.",
    "category": "price",
    "sections": {
-    "definition": "The distance of the close from the moving average, as a fraction of the average.",
-    "calculation": "$\\text{close}_{t} / \\text{MA}_{t} - 1$ at the last bar.",
-    "relevance": "It measures how stretched the price is relative to its trend.",
+    "definition": "The distance of the total-return index from its moving average, as a fraction of the average.",
+    "calculation": "$\\text{TR}_{t} / \\text{MA}_{t} - 1$ at the last bar, where $\\text{TR}$ is the [total-return index](total-return-index.md) and $\\text{MA}$ its 200-bar simple average.",
+    "relevance": "It measures how stretched the holder's cumulative return is relative to its trend. Dividends are included, so a high payer is not read as weaker than its momentum.",
     "shortcomings": "A large value can mean strength or an overextended move; it does not say which.",
     "similar": "See [200-bar moving average](moving-average.md), [moving-average slope](ma-slope.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Fraction of the moving average that the latest close is above it; negative means below. A stretched value can mean strength or overextension. Null when history is too short."
+    "prompt_note": "Fraction of the moving average that the latest total-return index (dividends reinvested) is above it; negative means below. A stretched value can mean strength or overextension. Null when history is too short."
    }
   },
   {
@@ -1718,33 +1729,34 @@
    }
   },
   {
-   "id": "trend-close",
-   "name": "Trend close",
+   "id": "trend-tr-index",
+   "name": "Trend total-return index",
    "abbreviations": [],
    "aliases": [],
-   "kind": "money",
+   "kind": "ratio",
    "fields": [
-    "TrendResult.close"
+    "TrendResult.tr_index"
    ],
    "implemented_by": [
     "alpha_nodes.nodes.price_calcs.Trend"
    ],
    "related": [
     "moving-average",
-    "pct-above-ma"
+    "pct-above-ma",
+    "total-return-index"
    ],
    "status": "draft",
    "sources": [],
-   "summary": "The latest split-adjusted close used by the trend metrics.",
+   "summary": "The latest level of the total-return index, the series the trend metrics are measured on.",
    "category": "price",
    "sections": {
-    "definition": "The last close of the trend window, in the major unit of the trading currency.",
-    "calculation": "The last close of the window, as the provider gives it (split-adjusted, dividends not added back). Null when history is too short for the trend.",
-    "relevance": "It is the price the moving average is compared with.",
-    "shortcomings": "It is a single day's close, so one noisy day moves it.",
-    "similar": "See [200-bar moving average](moving-average.md), [close vs moving average](pct-above-ma.md).",
+    "definition": "The last level of the total-return index in the trend window: a unitless index that starts at 1 on the first bar of the price history.",
+    "calculation": "The last value of the [total-return index](total-return-index.md) in the window (split-adjusted close with dividends reinvested). Null when history is too short for the trend.",
+    "relevance": "It is the level the moving average is compared with, on the same basis as the momentum metrics.",
+    "shortcomings": "It is a single day's level, so one noisy day moves it. Its size has no meaning on its own, only relative to its average.",
+    "similar": "See [200-bar moving average](moving-average.md), [index vs moving average](pct-above-ma.md), [total-return index](total-return-index.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Latest close of the trend window, split-adjusted. The price that the moving average is compared with. Null when history is too short."
+    "prompt_note": "Latest level of the total-return index in the trend window (dividends reinvested, starts at 1). The level that the moving average is compared with. Null when history is too short."
    }
   },
   {
@@ -1861,17 +1873,20 @@
     "max-drawdown",
     "total-return-index"
    ],
-   "status": "draft",
-   "sources": [],
+   "status": "verified",
+   "sources": [
+    "Wikipedia, Volatility (finance): realised volatility as the standard deviation of logarithmic returns, annualised by the square root of 252 trading days, https://en.wikipedia.org/wiki/Volatility_(finance)",
+    "TA-Lib, STDDEV (population standard deviation, divisor N); our sample (ddof=1) version differs by sqrt(N/(N-1)); reference copy in documentation/reference/ta-lib/functions/stddev.md"
+   ],
    "summary": "The annualised standard deviation of daily returns over the last year.",
    "category": "price",
    "sections": {
     "definition": "How much the price has swung day to day, scaled to a year.",
-    "calculation": "Standard deviation (sample, $ddof = 1$) of daily log total returns over the last 252 returns, times $\\sqrt{252}$. Needs at least 63 returns, else null.",
+    "calculation": "Standard deviation (sample, $ddof = 1$) of daily log total returns over the last 252 returns, times $\\sqrt{252}$. Needs at least 63 returns, else null. TA-Lib's `STDDEV` is the population version (divisor N); ours is the sample version, so a TA-Lib value is rescaled by $\\sqrt{N/(N-1)}$ to match.",
     "relevance": "It is the usual measure of how risky the price path has been.",
     "shortcomings": "It treats up and down moves alike and looks only backwards; calm periods understate later risk.",
     "similar": "See [maximum drawdown](max-drawdown.md).\nAlso [total-return index](total-return-index.md).",
-    "sources": "Draft, written from model knowledge; not yet researched.",
+    "sources": "- Wikipedia, Volatility (finance): realised volatility as the standard deviation of logarithmic returns, annualised by the square root of 252 trading days, https://en.wikipedia.org/wiki/Volatility_(finance)\n- TA-Lib, STDDEV (population standard deviation, divisor N); our sample (ddof=1) version differs by sqrt(N/(N-1)); reference copy in documentation/reference/ta-lib/functions/stddev.md\n\nResearch note, with the evidence on whether the signal works: `documentation/research/price-behaviour.md`.",
     "prompt_note": "Annualised standard deviation of daily log total returns over about the last year; not directional: high means large swings either way. Null under 63 returns."
    }
   }

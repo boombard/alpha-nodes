@@ -17,7 +17,7 @@ from lensgraph.units import (
 )
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from alpha_nodes.units import MONEY, MONEY_PER_SHARE, TRADING_MONEY_PER_SHARE
+from alpha_nodes.units import INDEX_LEVEL, MONEY, TRADING_MONEY_PER_SHARE
 
 
 class PriceWindow(BaseModel):
@@ -46,10 +46,16 @@ class MomentumResult(PriceWindow):
 
 
 class TrendResult(PriceWindow):
-    """Position of the close relative to its moving average."""
+    """Position of the total-return index relative to its moving average.
 
-    close: Annotated[float | None, MONEY_PER_SHARE]
-    ma: Annotated[float | None, MONEY_PER_SHARE]
+    Attributes:
+        tr_index: latest level of the total-return index (1.0 on the first bar of the price
+            history), the series the trend is measured on.
+        ma: simple moving average of the total-return index, in the same index units.
+    """
+
+    tr_index: Annotated[float | None, INDEX_LEVEL]
+    ma: Annotated[float | None, INDEX_LEVEL]
     pct_above_ma: Annotated[float | None, FRACTION]
     ma_slope: Annotated[float | None, FRACTION_PER_YEAR]
 

@@ -32,7 +32,7 @@ def make_inputs(
     return {
         "momentum": MomentumResult(total_return=momentum, **_window(s.get("momentum", 0))),
         "trend": TrendResult(
-            close=None, ma=None, pct_above_ma=pct, ma_slope=slope, **_window(s.get("trend", 0))
+            tr_index=None, ma=None, pct_above_ma=pct, ma_slope=slope, **_window(s.get("trend", 0))
         ),
         "volatility": VolatilityResult(annualised=vol, **_window(s.get("volatility", 0))),
         "drawdown": DrawdownResult(
@@ -43,7 +43,7 @@ def make_inputs(
 
 @pytest.fixture
 def chart() -> LineChart:
-    return LineChart(title="Price", x=[START, END], series={"close": [1.0, 2.0]})
+    return LineChart(title="Price", x=[START, END], series={"tr_index": [1.0, 2.0]})
 
 
 async def run_lens(lens: PriceBehaviour | None = None, **inputs: Any) -> LensVerdict:
@@ -97,7 +97,7 @@ async def test_claims_cite_price_chart_when_present(chart):
     v = await run_lens(price_chart=chart, **make_inputs())
     cites = {c.text.split()[0]: c.cites for c in v.claims}
     assert cites["12-1"] == ["momentum.total_return", "price_chart"]
-    assert cites["Close"] == ["trend.pct_above_ma", "price_chart"]
+    assert cites["Total-return"] == ["trend.pct_above_ma", "price_chart"]
     assert cites["200-day"] == ["trend.ma_slope"]
 
 
@@ -145,7 +145,7 @@ async def test_price_behaviour_claim_text():
     v = await run_lens(**make_inputs(momentum=0.153, pct=0.042, slope=0.081, vol=0.3, dd=-0.375))
     texts = {c.text for c in v.claims}
     assert "12-1 month total return +15.3%" in texts
-    assert "Close +4.2% vs its 200-day average" in texts
+    assert "Total-return index +4.2% vs its 200-day average" in texts
     assert "200-day average moving +8.1%/yr" in texts
     assert "Realised volatility 30%/yr" in texts
     assert "Max drawdown -37.5% over the window" in texts

@@ -37,7 +37,7 @@ def test_results_are_frozen():
 
 def test_none_fields_allowed_for_short_history():
     empty = {"bars": 0, "start": None, "end": None, "suspect_bars": 0, "currency": None}
-    assert TrendResult(**empty, close=None, ma=None, pct_above_ma=None, ma_slope=None).ma is None
+    assert TrendResult(**empty, tr_index=None, ma=None, pct_above_ma=None, ma_slope=None).ma is None
     assert VolatilityResult(**empty, annualised=None).annualised is None
     dd = DrawdownResult(**empty, max_drawdown=None, peak_date=None, trough_date=None)
     assert dd.trough_date is None

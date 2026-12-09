@@ -58,9 +58,13 @@ SIGNALS: dict[SignalName, SignalDef] = {
         SignalDef(name="vol_252", input="tr_index", bars_needed=BARS_PER_YEAR + 1,
                   description="Annualised volatility of 252 daily log TR returns (Volatility node)"),
         SignalDef(name="pct_above_ma_200", input="close", bars_needed=_MA_WINDOW,
-                  description="Close over its 200-bar average, minus 1 (Trend.pct_above_ma)"),
+                  description="Close over its 200-bar average, minus 1 (close-basis variant kept for the basis comparison)"),
         SignalDef(name="ma_slope_200_20", input="close", bars_needed=_MA_WINDOW + _SLOPE_WINDOW - 1,
-                  description="Annualised log slope of the 200-bar average over 20 bars (Trend.ma_slope)"),
+                  description="Annualised log slope of the 200-bar average of the close over 20 bars (close-basis variant kept for the basis comparison)"),
+        SignalDef(name="pct_above_ma_200_tr", input="tr_index", bars_needed=_MA_WINDOW,
+                  description="pct_above_ma_200 on the total-return basis (Trend.pct_above_ma)"),
+        SignalDef(name="ma_slope_200_20_tr", input="tr_index", bars_needed=_MA_WINDOW + _SLOPE_WINDOW - 1,
+                  description="ma_slope_200_20 on the total-return basis (Trend.ma_slope)"),
         SignalDef(name="max_dd_756", input="tr_index", bars_needed=_DD_WINDOW,
                   description="Max drawdown of the TR index over 756 bars (Drawdown node)"),
     )
@@ -120,6 +124,8 @@ _KERNELS: dict[SignalName, Callable[[np.ndarray, np.ndarray], np.ndarray]] = {
     "vol_252": _from_series(lambda x: rolling_volatility(x, BARS_PER_YEAR, BARS_PER_YEAR)),
     "pct_above_ma_200": _from_series(lambda x: pct_above_ma(x, _MA_WINDOW)),
     "ma_slope_200_20": _from_series(lambda x: ma_log_slope(x, _MA_WINDOW, _SLOPE_WINDOW, BARS_PER_YEAR)),
+    "pct_above_ma_200_tr": _from_series(lambda x: pct_above_ma(x, _MA_WINDOW)),
+    "ma_slope_200_20_tr": _from_series(lambda x: ma_log_slope(x, _MA_WINDOW, _SLOPE_WINDOW, BARS_PER_YEAR)),
     "max_dd_756": lambda x, pos: max_drawdown_at(x, _DD_WINDOW, pos),
 }
 

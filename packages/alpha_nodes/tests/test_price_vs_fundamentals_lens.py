@@ -58,7 +58,7 @@ def falling_fundamentals(periods: int) -> pd.DataFrame:
 def make_inputs(periods: int = 4, **overrides: Any) -> dict[str, Any]:
     inputs: dict[str, Any] = {
         "momentum": MomentumResult(total_return=0.4, **_pricewindow()),
-        "trend": TrendResult(close=50.0, ma=40.0, pct_above_ma=0.25, ma_slope=0.01, **_pricewindow()),
+        "trend": TrendResult(tr_index=50.0, ma=40.0, pct_above_ma=0.25, ma_slope=0.01, **_pricewindow()),
         "fundamental_trend": FundamentalTrendResult(
             revenue_growth_1y=-0.05, revenue_cagr_3y=-0.02, op_margin_change_1y=-0.01,
             eps_growth_1y=-0.1, fcf_growth_1y=-0.2, **window(periods),

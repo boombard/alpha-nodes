@@ -44,7 +44,7 @@ class PriceBehaviour(DeterministicLens):
             source="trend.pct_above_ma",
             scorer=LinearScorer(lo=-0.10, hi=0.10),
             weight=0.5,
-            claim_template="Close {signed} vs its 200-day average",
+            claim_template="Total-return index {signed} vs its 200-day average",
             evidence=("price_chart",),
         ),
         Component(

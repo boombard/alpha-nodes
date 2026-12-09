@@ -103,3 +103,53 @@ def test_signal_needs_exactly_bars_needed_bars(toy_panel: PricePanel, name: Sign
     out = compute_signal(name, panel, TOL).iloc[-1]
     assert np.isnan(out["short"])
     assert np.isfinite(out["full"])
+
+
+TREND_PAIRS = [
+    ("pct_above_ma_200", "pct_above_ma_200_tr"),
+    ("ma_slope_200_20", "ma_slope_200_20_tr"),
+]
+
+
+def _dividend_panel(toy_panel: PricePanel, paying: bool) -> PricePanel:
+    """Toy panel where `close` is flat-growth and `tr` additionally gains 1% a month (dividends).
+
+    With `paying` False the TR index equals the close, as for a name without dividends.
+    """
+    index = toy_panel.close.index
+    drip = np.exp(0.01 * (np.arange(len(index)) // 21)) if paying else 1.0
+    tr = toy_panel.close.mul(drip, axis=0) if paying else toy_panel.close.copy()
+    return toy_panel.model_copy(update={"tr": tr})
+
+
+@pytest.mark.parametrize(("price", "tr"), TREND_PAIRS)
+def test_trend_tr_signals_read_tr_index(price: str, tr: str) -> None:
+    assert SIGNALS[tr].input == "tr_index"  # type: ignore[index]
+    assert SIGNALS[tr].bars_needed == SIGNALS[price].bars_needed  # type: ignore[index]
+    assert "total-return basis (Trend." in SIGNALS[tr].description  # type: ignore[index]  # matches the Trend node
+
+
+@pytest.mark.parametrize(("price", "tr"), TREND_PAIRS)
+def test_trend_price_signals_still_read_close(price: str, tr: str) -> None:
+    assert SIGNALS[price].input == "close"  # type: ignore[index]
+    assert "Trend." not in SIGNALS[price].description  # type: ignore[index]  # the node is on the TR basis now
+
+
+def test_pct_above_ma_tr_differs_with_dividends(toy_panel: PricePanel) -> None:
+    panel = _dividend_panel(toy_panel, paying=True)
+    price = compute_signal("pct_above_ma_200", panel, TOL)
+    total = compute_signal("pct_above_ma_200_tr", panel, TOL)
+    last = panel.formation[-1]
+    assert (total.loc[last, ["A", "C"]] > price.loc[last, ["A", "C"]]).all()
+    # The price twin ignores the dividends entirely.
+    plain = compute_signal("pct_above_ma_200", toy_panel, TOL)
+    pd.testing.assert_frame_equal(price, plain)
+
+
+@pytest.mark.parametrize(("price", "tr"), TREND_PAIRS)
+def test_trend_tr_equals_price_without_dividends(toy_panel: PricePanel, price: str, tr: str) -> None:
+    panel = _dividend_panel(toy_panel, paying=False)
+    pd.testing.assert_frame_equal(
+        compute_signal(price, panel, TOL),  # type: ignore[arg-type]
+        compute_signal(tr, panel, TOL),  # type: ignore[arg-type]
+    )

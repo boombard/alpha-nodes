@@ -1,10 +1,10 @@
 {
  "schema_version": 1,
  "summary": {
-  "run_id": "20261207T003557-d7d7bb",
+  "run_id": "20261209T014800-c21847",
   "status": "ok",
-  "started_at": "2026-12-07T00:35:57.464568Z",
-  "finished_at": "2026-12-07T00:35:57.616482Z",
+  "started_at": "2026-12-09T01:48:01.026379Z",
+  "finished_at": "2026-12-09T01:48:01.222844Z",
   "config": {
    "targets": [],
    "panel": {
@@ -13,7 +13,8 @@
      "safety_lens"
     ],
     "aggregator": "dossier",
-    "reviewer": "toy_reviewer"
+    "reviewer": "toy_reviewer",
+    "reviewer_evidence": []
    },
    "candidates": [
     {
@@ -67,11 +68,6 @@
     ],
     "extra": {}
    },
-   "report": {
-    "enabled": true,
-    "out_dir": null,
-    "max_rows": 200
-   },
    "sources": null
   },
   "node_counts": {
@@ -81,7 +77,7 @@
    "recovered": 2
   },
   "cache_hits": 0,
-  "llm_input_tokens": 1219,
+  "llm_input_tokens": 1321,
   "llm_output_tokens": 98,
   "llm_cost_usd": null
  },
@@ -619,8 +615,8 @@
   {
    "id": "S1",
    "record": {
-    "run_id": "20261207T003557-d7d7bb",
-    "created_at": "2026-12-07T00:35:57.616482Z",
+    "run_id": "20261209T014800-c21847",
+    "created_at": "2026-12-09T01:48:01.222844Z",
     "dossier": {
      "candidate": {
       "id": "S1",
@@ -708,7 +704,7 @@
        "data_notes": [],
        "error": null,
        "provenance": {
-        "lens_version": "b11409e5c22a663d",
+        "lens_version": "6e7732522598f82d",
         "input_hashes": {
          "growth_rate": "2ffde053d982db220b1c7b5881cc79d08ce963330f02dda2b19e4922f6ab2cfe",
          "tox_notes": "60290af994e9abf7f8bed9a787b481324432bb09c54d7af5dbdf61804fdbd282"
@@ -765,17 +761,17 @@
      "gaps": [],
      "flags": [],
      "provenance": {
-      "lens_version": "a15f60ff547197d2",
+      "lens_version": "7b3196e10c15b3ac",
       "input_hashes": {
-       "dossier": "e6201016cb2ff9fd95bdbb0e84f591e73fd5e5ee8d1f5f948d97c271831182bc"
+       "dossier": "fcc388da84d08bbbcbcaf8c707abe2d869ed1630e504b437cb2abff2a61d1567"
       },
       "model": "function:_scripted:",
       "model_settings": {},
-      "prompt_hash": "ee086374de341d8f6fab928626fcdb825aa11442f8d1c0aa97eadb8bd12eb1a6",
+      "prompt_hash": "1ab19c09fa750c933fa3123b2d544508dfae9044c131a0ef6c18152f57e069e6",
       "variant": null,
       "attempts": 1,
       "rejections": [],
-      "input_tokens": 309,
+      "input_tokens": 343,
       "output_tokens": 26,
       "as_of": null,
       "backtest_valid": true,
@@ -823,8 +819,8 @@
   {
    "id": "S2",
    "record": {
-    "run_id": "20261207T003557-d7d7bb",
-    "created_at": "2026-12-07T00:35:57.616482Z",
+    "run_id": "20261209T014800-c21847",
+    "created_at": "2026-12-09T01:48:01.222844Z",
     "dossier": {
      "candidate": {
       "id": "S2",
@@ -897,7 +893,7 @@
        "data_notes": [],
        "error": "critical input 'tox_notes' unavailable",
        "provenance": {
-        "lens_version": "b11409e5c22a663d",
+        "lens_version": "6e7732522598f82d",
         "input_hashes": {
          "growth_rate": "ba11a289db070b309f4bbdd7151cf2af50703deacbc236f1fd34310fe369a312",
          "tox_notes": "5c28d529a964745c7ba2651b5591b0935543c054e7b00d25ed2139686c4a8ede"
@@ -947,17 +943,17 @@
      "gaps": [],
      "flags": [],
      "provenance": {
-      "lens_version": "a15f60ff547197d2",
+      "lens_version": "7b3196e10c15b3ac",
       "input_hashes": {
-       "dossier": "e2e57b9c1f0f4ed2dbd5c0cae812bd9c84c9494d69ef9f8f817b112579fd35bd"
+       "dossier": "a9453577b3985ce629fdb6f62eb5168808e4d2aec77f933d534f0b4a9089583b"
       },
       "model": "function:_scripted:",
       "model_settings": {},
-      "prompt_hash": "ee086374de341d8f6fab928626fcdb825aa11442f8d1c0aa97eadb8bd12eb1a6",
+      "prompt_hash": "1ab19c09fa750c933fa3123b2d544508dfae9044c131a0ef6c18152f57e069e6",
       "variant": null,
       "attempts": 1,
       "rejections": [],
-      "input_tokens": 284,
+      "input_tokens": 318,
       "output_tokens": 26,
       "as_of": null,
       "backtest_valid": true,
@@ -992,8 +988,8 @@
   {
    "id": "S3",
    "record": {
-    "run_id": "20261207T003557-d7d7bb",
-    "created_at": "2026-12-07T00:35:57.616482Z",
+    "run_id": "20261209T014800-c21847",
+    "created_at": "2026-12-09T01:48:01.222844Z",
     "dossier": {
      "candidate": {
       "id": "S3",
@@ -1049,7 +1045,7 @@
        "data_notes": [],
        "error": "upstream 'assay_clean' failed: ContractViolation: assay_clean: raw is missing columns ['od600']",
        "provenance": {
-        "lens_version": "b11409e5c22a663d",
+        "lens_version": "6e7732522598f82d",
         "input_hashes": {},
         "model": null,
         "model_settings": {},
@@ -1096,17 +1092,17 @@
      "gaps": [],
      "flags": [],
      "provenance": {
-      "lens_version": "a15f60ff547197d2",
+      "lens_version": "7b3196e10c15b3ac",
       "input_hashes": {
-       "dossier": "c263e2879bf185ae5b85db0a7f0d7641c1b8b826013a744d34e353aaae6be29c"
+       "dossier": "75d3dd89c927384fa62b9492a2c1f8bf1a666a6b13e6dae00763ea891e528b0a"
       },
       "model": "function:_scripted:",
       "model_settings": {},
-      "prompt_hash": "ee086374de341d8f6fab928626fcdb825aa11442f8d1c0aa97eadb8bd12eb1a6",
+      "prompt_hash": "1ab19c09fa750c933fa3123b2d544508dfae9044c131a0ef6c18152f57e069e6",
       "variant": null,
       "attempts": 1,
       "rejections": [],
-      "input_tokens": 283,
+      "input_tokens": 317,
       "output_tokens": 26,
       "as_of": null,
       "backtest_valid": true,
@@ -1157,40 +1153,40 @@
  },
  "llm_calls": [
   {
-   "run_id": "20261207T003557-d7d7bb",
+   "run_id": "20261209T014800-c21847",
    "candidate": "S1",
    "node": "review",
    "model": "function:_scripted:",
    "attempts": 1,
-   "input_tokens": 309,
+   "input_tokens": 343,
    "output_tokens": 26,
    "cost_usd": null,
    "rejections": []
   },
   {
-   "run_id": "20261207T003557-d7d7bb",
+   "run_id": "20261209T014800-c21847",
    "candidate": "S2",
    "node": "review",
    "model": "function:_scripted:",
    "attempts": 1,
-   "input_tokens": 284,
+   "input_tokens": 318,
    "output_tokens": 26,
    "cost_usd": null,
    "rejections": []
   },
   {
-   "run_id": "20261207T003557-d7d7bb",
+   "run_id": "20261209T014800-c21847",
    "candidate": "S3",
    "node": "review",
    "model": "function:_scripted:",
    "attempts": 1,
-   "input_tokens": 283,
+   "input_tokens": 317,
    "output_tokens": 26,
    "cost_usd": null,
    "rejections": []
   },
   {
-   "run_id": "20261207T003557-d7d7bb",
+   "run_id": "20261209T014800-c21847",
    "candidate": "S1",
    "node": "safety_lens",
    "model": "function:_scripted:",

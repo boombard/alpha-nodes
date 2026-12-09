@@ -19,6 +19,9 @@ MONEY_PER_SHARE = Unit(id="money_per_share", style="number", decimals=2, prefix_
 TRADING_MONEY_PER_SHARE = Unit(id="trading_money_per_share", style="number", decimals=2, prefix_field="trading_currency")
 """A per-share amount in the trading currency, for results whose `currency` is the reporting one."""
 
+INDEX_LEVEL = Unit(id="index_level", style="number", decimals=2)
+"""A level of the total-return index (1.0 on the first bar) or of an average of it; unitless, so no currency prefix."""
+
 SHARES = Unit(id="shares", style="compact", suffix=" shares")
 """A share count."""
 

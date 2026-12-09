@@ -6,7 +6,7 @@ aliases: []
 kind: ratio
 fields: [MomentumResult.total_return]
 implemented_by: [alpha_nodes.nodes.price_calcs.Momentum, alpha_nodes.kernels.returns.skip_return]
-related: [trend-close, pct-above-ma, total-return-index]
+related: [trend-tr-index, pct-above-ma, total-return-index]
 status: verified
 sources:
   - "Jegadeesh, N. and Titman, S. (1993), Returns to Buying Winners and Selling Losers: Implications for Stock Market Efficiency, Journal of Finance 48(1), 65-91, https://econpapers.repec.org/RePEc:bla:jfinan:v:48:y:1993:i:1:p:65-91"
@@ -34,7 +34,7 @@ It is a statistical tendency, not a reason by itself to buy; it says nothing abo
 
 ## Similar terms
 
-See [trend close](trend-close.md), [close vs moving average](pct-above-ma.md).
+See [trend total-return index](trend-tr-index.md), [index vs moving average](pct-above-ma.md).
 Also [total-return index](total-return-index.md).
 
 ## Sources
