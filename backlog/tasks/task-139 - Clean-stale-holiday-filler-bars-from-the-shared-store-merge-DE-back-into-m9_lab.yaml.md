@@ -3,10 +3,10 @@ id: TASK-139
 title: >-
   Clean stale holiday filler bars from the shared store; merge DE back into
   m9_lab.yaml
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T12:25:13Z'
-updated_date: '2026-12-08T23:38:52Z'
+updated_date: '2026-12-09T00:08:25Z'
 labels:
   - lensgraph
   - finance
@@ -76,20 +76,20 @@ The shared store `/Users/guy/projects/alpha-nodes/.lensgraph` still holds yfinan
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 sources renormalise --retract deletes every version of a key no stored raw response produces under the current normaliser; without --retract behaviour is unchanged
-- [ ] #2 Retract is atomic, logged (rows_retracted), leaves groups without raw responses alone and raises on a read-only store
-- [ ] #3 core.md states the append-only exception; finance.md filler row points to --retract
-- [ ] #4 Shared store backed up, retracted, and the filler check shows no filler rows stored in any venue
-- [ ] #5 runs/m9_lab_de.yaml is folded into runs/m9_lab.yaml; the lab runs DE on the shared store and DE/GB/US results are compared with TASK-136
-- [ ] #6 test_lab_configs_load covers every runs/*lab*.yaml
+- [x] #1 sources renormalise --retract deletes every version of a key no stored raw response produces under the current normaliser; without --retract behaviour is unchanged
+- [x] #2 Retract is atomic, logged (rows_retracted), leaves groups without raw responses alone and raises on a read-only store
+- [x] #3 core.md states the append-only exception; finance.md filler row points to --retract
+- [x] #4 Shared store backed up, retracted, and the filler check shows no filler rows stored in any venue
+- [x] #5 runs/m9_lab_de.yaml is folded into runs/m9_lab.yaml; the lab runs DE on the shared store and DE/GB/US results are compared with TASK-136
+- [x] #6 test_lab_configs_load covers every runs/*lab*.yaml
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -135,4 +135,6 @@ Open points:
 - The retract on the shared store was run before round 3, with --config runs/m4_prices.yaml (same sources section). It was not rerun.
 - The DE result differences are attributed to screen membership but not isolated.
 - User approved: after landing, and once the full test run passes on main, the coordinator deletes `.lensgraph-m9-de` and `.lensgraph/sources.duckdb.bak-task139`.
+
+Landed 138c6c1..138c6c1 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
