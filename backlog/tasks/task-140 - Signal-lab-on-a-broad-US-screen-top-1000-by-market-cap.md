@@ -1,10 +1,10 @@
 ---
 id: TASK-140
 title: Signal lab on a broad US screen (top 1000 by market cap)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-09T02:39:17Z'
+updated_date: '2026-12-09T02:47:04Z'
 labels:
   - finance
   - signal-lab
@@ -53,17 +53,17 @@ The M9 US leg is the spike's 99 hand-picked large caps (pinned `symbols` in `run
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 runs/lab_us_broad.yaml screens the top 1000 US listings by market cap and loads
-- [ ] #2 The lab ran online then offline on the shared store with identical rows
-- [ ] #3 documentation/research/signal-lab-us-broad.md compares every configured signal with the pinned 99 and states the limits
+- [x] #1 runs/lab_us_broad.yaml screens the top 1000 US listings by market cap and loads
+- [x] #2 The lab ran online then offline on the shared store with identical rows
+- [x] #3 documentation/research/signal-lab-us-broad.md compares every configured signal with the pinned 99 and states the limits
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -104,4 +104,6 @@ The round-2 delta was checked by the coordinator.
 - The note cites `documentation/research/signal-lab-survivorship.md`, which lands with TASK-145. Land TASK-145 first, or in the same converge.
 - The lab output has no name count per formation date, so the 1995-01 universe size is bounded (at most 412), not measured.
 - vol_252 is left out, as the task says.
+
+Landed b0afe7d..b0afe7d on main
 <!-- SECTION:FINAL_SUMMARY:END -->
