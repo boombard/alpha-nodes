@@ -4,7 +4,7 @@ title: 'GB cost study: does any momentum spread survive stamp duty?'
 status: In Review
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-09T02:36:10Z'
+updated_date: '2026-12-09T02:36:18Z'
 labels:
   - finance
   - signal-lab
@@ -147,7 +147,7 @@ Last checks: pytest -m "" 2207 passed, ruff clean, pyright 0 errors.
 **Open points**
 - Excess is measured against the free equal-weight cross-section mean, not an investable benchmark.
 - Survivorship bias applies: today's listings. Per TASK-145, the top bucket is overstated where names were picked for later success.
-- The AIM stamp-duty exemption is not sized; AIM names are charged the full 50 bps on buys.
+- The AIM stamp-duty exemption is an open question, not sized.
 - The 0.25-exit config was a scratch copy outside the repo; only the 0.5 config is committed.
 - The break-even banded buy cost is derived from the reported net; it is not stored in `MetricRow`.
 <!-- SECTION:FINAL_SUMMARY:END -->
