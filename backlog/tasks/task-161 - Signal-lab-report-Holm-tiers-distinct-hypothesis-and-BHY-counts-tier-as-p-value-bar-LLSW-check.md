@@ -3,7 +3,7 @@ id: TASK-161
 title: >-
   Signal lab report: Holm tiers, distinct-hypothesis and BHY counts, * tier as
   p-value bar
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T08:31:47Z'
 updated_date: '2026-12-09T08:41:46Z'
@@ -66,3 +66,17 @@ round 1 sent: 3 findings
 
 round 2: all 3 findings fixed, no new findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: Holm step-down replaces Bonferroni for the ** tier (Holm-adjusted p < 0.05 and p < P_T3); the header shows N, the distinct-hypothesis count D, the Holm and BHY (FDR 5 %, c(D) = sum 1/j) discovery counts, and the * tier as p < 0.0027 with its EWC-t equivalent shown as a range over the report's nu values. tier() takes a Family. evaluation.md, overview.md D29 and signal_lab_guide.py updated. 2 commits.
+
+Rounds: 2. Round 1 had 3 findings: Family.holm_p gave too small a value for a non-member p (it now raises ValueError and has a test); family_size was dead code (deleted); D29 in overview.md was stale (amended, edit outside Files approved). Round 2: all fixed, no findings.
+
+Checks: pytest -m '' 2351 passed, ruff clean, pyright 0 errors (worker-reported).
+
+Verdict: approve.
+
+Open points: Holm runs over N (all tests) while BHY runs over D (distinct p-values); the task didn't say which family BHY uses, and the header says so. The Holm discovery count ignores the P_T3 condition, so it can exceed the number of ** cells; the header calls it "Holm 5 % discoveries".
+<!-- SECTION:FINAL_SUMMARY:END -->
