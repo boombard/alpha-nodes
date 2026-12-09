@@ -1,10 +1,10 @@
 ---
 id: TASK-142
 title: 'GB cost study: does any momentum spread survive stamp duty?'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-09T02:36:18Z'
+updated_date: '2026-12-09T02:37:14Z'
 labels:
   - finance
   - signal-lab
@@ -91,19 +91,19 @@ In the M9 lab, GB costs (60 bps on buys: 50 bps stamp duty plus spread; 10 bps o
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Kernels banded_members, member_mean and member_turnover exist with their own tests, including independent chains and the exit-at-entry equivalence
-- [ ] #2 LabSpec.band (BandSpec) adds banded excess (NW t), banded buy turnover and banded net to MetricRow; without a band rows and report are unchanged
-- [ ] #3 Banded net charges buy_bps on buys and sell_bps on sells separately
-- [ ] #4 lab_bench.py with a band stays within the speed budget
-- [ ] #5 documentation/research/signal-lab-gb-costs.md answers whether any long-only GB variant survives stamp duty, with break-even costs and the AIM caveat
+- [x] #1 Kernels banded_members, member_mean and member_turnover exist with their own tests, including independent chains and the exit-at-entry equivalence
+- [x] #2 LabSpec.band (BandSpec) adds banded excess (NW t), banded buy turnover and banded net to MetricRow; without a band rows and report are unchanged
+- [x] #3 Banded net charges buy_bps on buys and sell_bps on sells separately
+- [x] #4 lab_bench.py with a band stays within the speed budget
+- [x] #5 documentation/research/signal-lab-gb-costs.md answers whether any long-only GB variant survives stamp duty, with break-even costs and the AIM caveat
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -150,4 +150,6 @@ Last checks: pytest -m "" 2207 passed, ruff clean, pyright 0 errors.
 - The AIM stamp-duty exemption is an open question, not sized.
 - The 0.25-exit config was a scratch copy outside the repo; only the 0.5 config is committed.
 - The break-even banded buy cost is derived from the reported net; it is not stored in `MetricRow`.
+
+Landed 6dade7d..6dade7d on main
 <!-- SECTION:FINAL_SUMMARY:END -->
