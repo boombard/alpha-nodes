@@ -1,10 +1,10 @@
 ---
 id: TASK-153
 title: 'Signal lab guide: a marimo notebook explaining the lab''s terms and method'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T01:33:02Z'
-updated_date: '2026-12-09T05:08:25Z'
+updated_date: '2026-12-09T05:10:01Z'
 labels:
   - docs
   - signal-lab
@@ -122,3 +122,20 @@ Worker: dispatch ctx_7d2e4e95a3f8, worktree task-153
 
 round 1 sent: 3 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: notebooks/signal_lab_guide.py, a 12-section marimo guide to the signal lab (formulas, worked examples, altair figures, sliders) using lab kernels only; Bartlett weights and cosine basis drawn by hand and checked in-notebook against newey_west_t and ewc_t. Smoke test test_guide_notebook.py (4 tests). notebooks dependency group pinned marimo==0.26.0, altair==6.3.0, now a uv default group. Docs: evaluation.md Guide paragraph, README line, CLAUDE.md command. Browser-checked HTML export (all 12 sections render). Commits a1f704e, a71d3f2. pytest -m "" 2285 passed, ruff and pyright clean.
+
+Rounds: 2 (round 1: smoke test silently skipped on plain uv sync -> default-groups; hard-coded 20,000 -> FIXED_B_REPS; .gitignore notebooks/__marimo__/). All resolved.
+
+Verdict: ready to land.
+
+Open points:
+- uv default-groups now includes notebooks, so every uv sync installs marimo and altair (makes the smoke test run in the full suite).
+- .gitignore edited outside the Files list (coordinator approved).
+- Per-file ruff ignores (B018, PLR1711) for notebooks/*.py and a pyright header comment in the notebook, for marimo cell style.
+- Section 9's planted-effect panel is labelled mom_12_1 because SignalName is a closed literal (commented as label only).
+- Easy overlap with TASK-160 on documentation/design/finance/evaluation.md (different sections).
+<!-- SECTION:FINAL_SUMMARY:END -->
