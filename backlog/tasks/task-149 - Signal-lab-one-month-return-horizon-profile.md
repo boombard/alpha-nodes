@@ -1,10 +1,10 @@
 ---
 id: TASK-149
 title: Signal lab one-month-return horizon profile
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T00:23:26Z'
-updated_date: '2026-12-09T03:09:05Z'
+updated_date: '2026-12-09T03:14:09Z'
 labels:
   - finance
   - signal-lab
@@ -96,3 +96,25 @@ Spread or top-excess profiles. Counting the profile tests in the multiple-testin
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_36cf79a96a63, worktree task-149
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-149 review summary
+
+Worker summary: forward_returns gains a skip argument (default 0). evaluate_profile computes the rank IC of forward_returns(levels, 1, skip=k-1) for k = 1..profile_months (LabSpec, default 12, 0 turns it off), with a running cum_ic that becomes None from the first k with no mean onward. LabReport.profiles is a list of rows per market, signal, ranking and period, defaulting to [] so old JSON reports still load. The text report prints the profile for the market ranking only. finance.md gains a Horizon profile bullet and the report text. One commit, 61300cb. Worker's checks: pytest -m '' 2260 passed, ruff clean, pyright 0 errors.
+
+Rounds: 1. OPS check was clean. The reviewer reported no findings, and on a follow-up it gave file:line evidence:
+- k=1 equals the h=1 IC row.
+- There is no look-ahead (the return window starts at t+k-1 >= t).
+- cum_ic gap handling matches the spec.
+- Docstrings are present.
+Verdict: ready to land.
+
+Open points:
+- lab_bench timing for evaluate_panel at 3000 symbols went from 15.2 s to 28.1 s against a 30 s budget (metrics stage 8.4 to 22.1 s), so only about 2 s of headroom is left. The cost is roughly 12 extra rank passes per signal and ranking. The signal ranks cannot simply be reused across k, because rank_ic pairs names on joint coverage, which changes with k. If the budget is hit, the lever is a lower default profile_months.
+- The profile time is counted inside metrics:<market>, not in a stage of its own.
+- ProfilePoint and ProfileRow are exported from evaluation/__init__.py.
+- The tests were written first but not run red.
+- The branch is 4 commits behind main, and TASK-159 changed run.py, test_run.py and finance.md there, so expect a small rebase on landing.
+<!-- SECTION:FINAL_SUMMARY:END -->
