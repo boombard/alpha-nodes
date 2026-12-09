@@ -4,7 +4,7 @@ title: 'GB cost study: does any momentum spread survive stamp duty?'
 status: In Progress
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-09T01:35:46Z'
+updated_date: '2026-12-09T01:46:10Z'
 labels:
   - finance
   - signal-lab
@@ -110,4 +110,6 @@ In the M9 lab, GB costs (60 bps on buys: 50 bps stamp duty plus spread; 10 bps o
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_ca521a4735a5, worktree task-142
+
+round 1 sent: 5 findings
 <!-- SECTION:NOTES:END -->
