@@ -1,10 +1,10 @@
 ---
 id: TASK-148
 title: Signal lab reports the EWC t and a fixed-b Newey-West t
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T00:23:16Z'
-updated_date: '2026-12-09T03:06:37Z'
+updated_date: '2026-12-09T03:07:14Z'
 labels:
   - finance
   - signal-lab
@@ -79,18 +79,18 @@ Rerunning the lab or editing research notes (TASK-151). Tiers and the multiple-t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 TStats carries EWC t/p/dof, NW t/p/crit/lag (LLSW bandwidth, fixed-b) and the naive t; nw_lag is deleted
-- [ ] #2 A null-rejection test reproducing the note's check 2 (h 12, n 144) keeps EWC within 2-9 % and NW fixed-b within 2-11 %
-- [ ] #3 The text report shows EWC t as the headline, the IC's NW t and p beside it, and the summary flag uses p_ewc < 0.05
-- [ ] #4 finance.md Inference convention rewritten; lab_bench stays within the TASK-134 budget
+- [x] #1 TStats carries EWC t/p/dof, NW t/p/crit/lag (LLSW bandwidth, fixed-b) and the naive t; nw_lag is deleted
+- [x] #2 A null-rejection test reproducing the note's check 2 (h 12, n 144) keeps EWC within 2-9 % and NW fixed-b within 2-11 %
+- [x] #3 The text report shows EWC t as the headline, the IC's NW t and p beside it, and the summary flag uses p_ewc < 0.05
+- [x] #4 finance.md Inference convention rewritten; lab_bench stays within the TASK-134 budget
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -110,4 +110,6 @@ Verdict: ready to land.
 Open points:
 - The NW fixed-b rejection rate (10.3 %) sits close to the 11 % cap. The test is deterministic (seeded), but changing the seed, rep count or draw order could push it over. If it trips later, re-check the rate before widening the bound.
 - The JSON carries NW and naive t for the spread and the top excess. The text table shows them only for the IC.
+
+Landed 68994a4..68994a4 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
