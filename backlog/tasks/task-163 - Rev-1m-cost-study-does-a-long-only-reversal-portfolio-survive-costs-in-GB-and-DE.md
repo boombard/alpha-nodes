@@ -3,10 +3,10 @@ id: TASK-163
 title: >-
   Rev-1m cost study: does a long-only reversal portfolio survive costs in GB and
   DE?
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T09:10:11Z'
-updated_date: '2026-12-09T09:34:06Z'
+updated_date: '2026-12-09T09:43:39Z'
 labels:
   - finance
   - signal-lab
@@ -51,18 +51,18 @@ Short-term reversal is the one M9 result that survives the family-wise bar. GB s
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 rev_1m_neg signal (= -rev_1m) registered, with a test
-- [ ] #2 runs/lab_rev_costs.yaml run offline, with and without a band
-- [ ] #3 documentation/research/signal-lab-rev-costs.md gives gross and net excess, turnover, break-even costs and a verdict per market, horizon and ranking
-- [ ] #4 evaluation.md and signal_lab_guide.py updated in the same change
+- [x] #1 rev_1m_neg signal (= -rev_1m) registered, with a test
+- [x] #2 runs/lab_rev_costs.yaml run offline, with and without a band
+- [x] #3 documentation/research/signal-lab-rev-costs.md gives gross and net excess, turnover, break-even costs and a verdict per market, horizon and ranking
+- [x] #4 evaluation.md and signal_lab_guide.py updated in the same change
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -98,4 +98,6 @@ Open points:
 - The 6 Holm and 19 BHY counts, and the N=432 and D=136 totals, were not independently rederived by the reviewer.
 - Bid-ask bounce and survivorship bias are open questions with no number. The note proposes a one-day-skipped rerun as the bounce test.
 - The banded report JSON is in the shared .lensgraph and its scratch YAML is not committed, by the TASK-142 convention.
+
+Landed fb482fb..fb482fb on main
 <!-- SECTION:FINAL_SUMMARY:END -->
