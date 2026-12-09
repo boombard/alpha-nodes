@@ -64,7 +64,16 @@ async def test_report_notes_always_include_survivorship_and_costs(price_feed: Fe
     assert "survivorship" in text.lower()
     assert "late start" in text.lower()
     assert "GB" in text and "50" in text and "10" in text  # assumed costs (bps)
-    assert "Newey-West" in text
+
+
+async def test_notes_state_inference(price_feed: Feed) -> None:
+    store, _ = price_feed
+    report = await run_lab(_feed_spec(), store)
+    notes = [n for n in report.notes if n.startswith("Inference")]
+    assert len(notes) == 1
+    note = notes[0]
+    assert "EWC" in note and "Newey-West" in note and "fixed-b" in note and "naive" in note
+    assert "0.4 n^(2/3)" in note and "LLSW" in note
 
 
 async def test_report_roundtrips_json(price_feed: Feed) -> None:
@@ -110,7 +119,7 @@ def _momentum_ic(drift_dispersion: float):
 def test_planted_drift_gives_positive_momentum_ic() -> None:
     planted = _momentum_ic(0.3)
     assert planted.mean is not None and planted.mean > 0
-    assert planted.t_nw is not None and planted.t_nw > 2
+    assert planted.t_ewc is not None and planted.t_ewc > 2
     null = _momentum_ic(0.0)
-    assert null.t_nw is not None and abs(null.t_nw) < 3
+    assert null.t_ewc is not None and abs(null.t_ewc) < 3
 

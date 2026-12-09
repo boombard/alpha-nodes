@@ -14,18 +14,6 @@ from scipy import stats
 from alpha_nodes.kernels._validate import as_series, check_window
 
 
-def nw_lag(n: int, horizon: int = 1) -> int:
-    """Newey-West lag for `n` observations of an `horizon`-period overlapping series.
-
-    `clamp(max(floor(4 (n/100)^(2/9)), horizon - 1), 1, max(1, n // 2))`: the standard
-    rule of thumb, widened to cover the overlap of multi-period returns.
-    """
-    n = check_window(n, "n", minimum=0)
-    horizon = check_window(horizon, "horizon")
-    rule = max(math.floor(4 * (n / 100) ** (2 / 9)), horizon - 1)
-    return max(1, min(rule, max(1, n // 2)))
-
-
 def naive_t(x: np.ndarray) -> float:
     """Classical t of the mean: `mean / (std(ddof=1) / sqrt(n))`; NaN if n < 2 or std is 0."""
     arr = as_series(x)

@@ -29,9 +29,10 @@ SURVIVORSHIP_NOTE = (
     "Survivorship bias: universes are current listings only, so delisted names (the dead losers) "
     "are missing; this understates a momentum spread."
 )
-NEWEY_WEST_NOTE = (
-    "Newey-West lag = clamp(max(floor(4 (n/100)^(2/9)), horizon - 1), 1, n // 2), "
-    "small-sample factor n/(n-1); n counts dates with a value (reported per row as nw_lag)."
+INFERENCE_NOTE = (
+    "Inference: headline is the EWC t (nu = floor(0.4 n^(2/3)), Student t_nu p-value); secondary is the "
+    "Newey-West t (LLSW bandwidth, lags = max(ceil(1.3 sqrt(n)), horizon) - 1, fixed-b p-value); "
+    "the naive t is a foil. n counts dates with a value; nu and lags are reported per row."
 )
 
 
@@ -94,7 +95,7 @@ def _notes(spec: LabSpec, coverage: list[PanelCoverage]) -> list[str]:
         notes.append(
             f"{market.name}: assumed costs {cost.buy_bps:g} bps buy + {cost.sell_bps:g} bps sell per trade."
         )
-    notes.append(NEWEY_WEST_NOTE)
+    notes.append(INFERENCE_NOTE)
     return notes
 
 

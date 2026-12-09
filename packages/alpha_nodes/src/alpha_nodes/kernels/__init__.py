@@ -44,7 +44,6 @@ from alpha_nodes.kernels.inference import (
     nw_fixed_b_crit,
     nw_fixed_b_null,
     nw_fixed_b_p,
-    nw_lag,
 )
 from alpha_nodes.kernels.returns import (
     log_returns,
@@ -100,7 +99,6 @@ __all__ = [
     "nw_fixed_b_crit",
     "nw_fixed_b_null",
     "nw_fixed_b_p",
-    "nw_lag",
     "owner_earnings",
     "pct_above_ma",
     "peer_percentile",

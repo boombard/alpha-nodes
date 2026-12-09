@@ -18,8 +18,9 @@ from alpha_nodes.evaluation.models import (
     StageTiming,
     TStats,
 )
-from alpha_nodes.evaluation.report import DISAGREE_T, LabConfig, load_lab_config, render_text
+from alpha_nodes.evaluation.report import DISAGREE_P, LabConfig, load_lab_config, render_text
 from pydantic import ValidationError
+from scipy.stats import t as student_t
 
 from .conftest import NOW
 
@@ -69,8 +70,15 @@ def test_m9_lab_yaml_screens_gb_de_and_us() -> None:
     assert venues == {"GB": ["GB:XLON"], "DE": ["DE:XETR"]}
 
 
-def _stats(mean: float | None, t: float | None = None) -> TStats:
-    return TStats(mean=mean, t_naive=t, t_nw=t, nw_lag=3 if mean is not None else None, n=100)
+def _stats(mean: float | None, t: float | None = None, p: float | None = None) -> TStats:
+    """Stats with the EWC t `t` (and its p, default Student t_20 from |t|); NW and naive t equal `t`."""
+    if mean is None:
+        return TStats(mean=None, t_naive=None, t_ewc=None, p_ewc=None, ewc_dof=None, t_nw=None, p_nw=None,
+                      nw_crit=None, nw_lag=None, n=100)  # fmt: skip
+    if p is None and t is not None:
+        p = float(2 * student_t.sf(abs(t), 20))
+    return TStats(mean=mean, t_naive=t, t_ewc=t, p_ewc=p, ewc_dof=20, t_nw=t, p_nw=p,
+                  nw_crit=2.5, nw_lag=3, n=100)  # fmt: skip
 
 
 def _row(signal: str, **extra: object) -> MetricRow:
@@ -113,7 +121,7 @@ def test_render_text_sections(report: LabReport) -> None:
     assert "panel:TOY: 1.5 s" in text
     assert "Survivorship bias" in text
     undefined_row = next(ln for ln in text.splitlines() if ln.startswith("market ") and ln.split()[3] == "-")
-    assert undefined_row.split()[3:] == ["-"] * 8
+    assert undefined_row.split()[3:] == ["-"] * 12
 
 
 def test_render_text_prints_suspect_reasons(report: LabReport) -> None:
@@ -160,7 +168,7 @@ def test_summary_block_per_market(report: LabReport) -> None:
     assert header_at > next(i for i, ln in enumerate(lines) if ln.startswith("coverage:"))
     assert header_at < lines.index("-- TOY / mom_12_1 --")
     block = _summary(report)
-    assert block[1].split() == ["signal", "horizon", "all", "IC", "(NW", "t)", "all", "spread", "%", "(NW", "t)", "flag"]
+    assert block[1].split() == ["signal", "horizon", "all", "IC", "(EWC", "t)", "all", "spread", "%", "(EWC", "t)", "flag"]
     assert len(block) == 2 + 2  # header, column line, one line per signal and horizon
     assert block[2].startswith("mom_12_1") and block[3].startswith("rev_1m")
 
@@ -175,7 +183,7 @@ def test_summary_columns_per_period(report: LabReport) -> None:
     period = "pre"
     rows = [_row("mom_12_1"), _row("mom_12_1", period=period, ic=_stats(0.01, 0.5), spread=_stats(0.002, 0.4))]
     block = _summary(_with_rows(report, rows, period))
-    assert "pre IC (NW t)" in block[1] and "pre spread % (NW t)" in block[1]
+    assert "pre IC (EWC t)" in block[1] and "pre spread % (EWC t)" in block[1]
     assert "0.031 (1.95)" in block[2] and "0.010 (0.50)" in block[2] and "0.20 (0.40)" in block[2]
 
 
@@ -193,7 +201,7 @@ def test_summary_no_flag_when_both_agree(report: LabReport) -> None:
     for ic_t, sp_t in [(2.5, 2.2), (-2.5, -2.2), (1.0, 1.5)]:
         row = _row("mom_12_1", ic=_stats(0.03, ic_t), spread=_stats(0.008, sp_t))
         assert not _summary(_with_rows(report, [row]))[2].endswith("disagree")
-    assert DISAGREE_T == 2.0
+    assert DISAGREE_P == 0.05
 
 
 def test_summary_flags_any_period(report: LabReport) -> None:
@@ -212,7 +220,38 @@ def test_signal_tables_unchanged(report: LabReport) -> None:
     text = render_text(report)
     table = text.split("-- TOY / mom_12_1 --\n")[1].split("\n\n")[0].splitlines()
     assert table[0].split()[:3] == ["ranking", "horizon", "period"]
-    assert table[1].split() == ["market", "3m", "all", "30", "0.031", "(1.95)", "1.95", "3", "0.84", "(1.85)", "0.40", "0.21", "0.40"]
+    assert table[1].split() == [
+        "market", "3m", "all", "30", "0.031", "(1.95)", "0.0653", "20", "1.95", "0.0653", "3", "1.95",
+        "0.84", "(1.85)", "0.40", "(1.00)", "0.21", "0.40",
+    ]  # fmt: skip
+
+
+def _table_of(report: LabReport, signal: str = "mom_12_1") -> list[str]:
+    return render_text(report).split(f"-- TOY / {signal} --\n")[1].split("\n\n")[0].splitlines()
+
+
+def test_signal_table_columns(report: LabReport) -> None:
+    header = " ".join(_table_of(report)[0].split())
+    assert header == (
+        "ranking horizon period names IC (EWC t) IC p nu IC NW t IC NW p lag t naive "
+        "spread % (EWC t) top excess % (EWC t) net % turnover"
+    )
+
+
+def test_cells_show_ewc_t(report: LabReport) -> None:
+    row = _row("mom_12_1", ic=_stats(0.0309, 2.41), spread=_stats(0.00842, 1.5), top_excess=_stats(0.004, 3.2))
+    line = _table_of(_with_rows(report, [row]))[1]
+    assert "0.031 (2.41)" in line and "0.84 (1.50)" in line and "0.40 (3.20)" in line
+
+
+def test_summary_flag_uses_ewc_p(report: LabReport) -> None:
+    """The flag follows `p_ewc < DISAGREE_P`, whatever the NW t says."""
+    split = _row("mom_12_1", ic=_stats(0.03, 1.0, p=0.04), spread=_stats(0.008, 1.0, p=0.2))
+    assert _summary(_with_rows(report, [split]))[2].endswith("disagree")
+    both_small = _row("mom_12_1", ic=_stats(0.03, 5.0, p=0.049), spread=_stats(0.008, 5.0, p=0.0499))
+    assert not _summary(_with_rows(report, [both_small]))[2].endswith("disagree")
+    at_threshold = _row("mom_12_1", ic=_stats(0.03, 5.0, p=0.05), spread=_stats(0.008, 5.0, p=0.2))
+    assert not _summary(_with_rows(report, [at_threshold]))[2].endswith("disagree")
 
 
 def test_band_columns_only_with_a_band(report: LabReport) -> None:
@@ -224,7 +263,7 @@ def test_band_columns_only_with_a_band(report: LabReport) -> None:
     ]
     text = render_text(report.model_copy(update={"spec": banded_spec, "rows": rows}))
     table = text.split("-- TOY / mom_12_1 --\n")[1].split("\n\n")[0].splitlines()
-    assert table[0].split()[-10:] == ["turnover", "banded", "%", "(NW", "t)", "banded", "net", "%", "banded", "buys"]
+    assert table[0].split()[-10:] == ["turnover", "banded", "%", "(EWC", "t)", "banded", "net", "%", "banded", "buys"]
     assert table[1].split()[-4:] == ["0.52", "(2.31)", "0.31", "0.18"]
     other = text.split("-- TOY / rev_1m --\n")[1].split("\n\n")[0].splitlines()
     assert other[1].split()[-3:] == ["-", "-", "-"]

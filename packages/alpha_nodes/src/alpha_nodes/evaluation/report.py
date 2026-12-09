@@ -17,9 +17,9 @@ from alpha_nodes.evaluation.models import LabReport, LabSpec, MetricRow, PanelCo
 NONE = "-"
 """How an undefined value prints."""
 
-DISAGREE_T = 2.0
-"""|t| at which the summary's `flag` column treats an IC or spread t as large. A display threshold for
-spotting IC/spread disagreement, not a significance rule (hurdles are TASK-144's question)."""
+DISAGREE_P = 0.05
+"""EWC p-value below which the summary's `flag` column treats an IC or spread as large. A display
+threshold for spotting IC/spread disagreement, not a significance rule (the multiple-testing bar is TASK-150)."""
 
 
 class LabConfig(BaseModel):
@@ -41,10 +41,15 @@ def _num(value: float | None, decimals: int, scale: float = 1.0) -> str:
 
 
 def _with_t(stats: TStats, decimals: int, scale: float = 1.0) -> str:
-    """`mean (NW t)`, e.g. `0.031 (1.95)`; `-` when the mean is undefined."""
+    """`mean (EWC t)`, e.g. `0.031 (2.41)`; `-` when the mean is undefined."""
     if stats.mean is None:
         return NONE
-    return f"{_num(stats.mean, decimals, scale)} ({_num(stats.t_nw, 2)})"
+    return f"{_num(stats.mean, decimals, scale)} ({_num(stats.t_ewc, 2)})"
+
+
+def _p(value: float | None) -> str:
+    """A p-value with 3 significant digits; `-` when undefined."""
+    return NONE if value is None else f"{value:.3g}"
 
 
 def _table(header: Sequence[str], body: Sequence[Sequence[str]]) -> list[str]:
@@ -81,16 +86,17 @@ def _signal_table(rows: list[MetricRow], spec: LabSpec) -> list[str]:
         rows,
         key=lambda r: (spec.rankings.index(r.ranking), spec.horizons.index(r.horizon), periods.index(r.period)),
     )
-    header = ["ranking", "horizon", "period", "names", "IC (NW t)", "t naive", "lag",
-              "spread % (NW t)", "top excess %", "net %", "turnover"]  # fmt: skip
+    header = ["ranking", "horizon", "period", "names", "IC (EWC t)", "IC p", "nu", "IC NW t", "IC NW p",
+              "lag", "t naive", "spread % (EWC t)", "top excess % (EWC t)", "net %", "turnover"]  # fmt: skip
     if spec.band is not None:
-        header += ["banded % (NW t)", "banded net %", "banded buys"]
+        header += ["banded % (EWC t)", "banded net %", "banded buys"]
     body = [
         [
             r.ranking, f"{r.horizon}m", r.period, _num(r.names_median, 0), _with_t(r.ic, 3),
-            _num(r.ic.t_naive, 2), NONE if r.ic.nw_lag is None else str(r.ic.nw_lag),
-            _with_t(r.spread, 2, 100), _num(r.top_excess.mean, 2, 100), _num(r.top_excess_net, 2, 100),
-            _num(r.top_turnover, 2),
+            _p(r.ic.p_ewc), NONE if r.ic.ewc_dof is None else str(r.ic.ewc_dof),
+            _num(r.ic.t_nw, 2), _p(r.ic.p_nw), NONE if r.ic.nw_lag is None else str(r.ic.nw_lag),
+            _num(r.ic.t_naive, 2), _with_t(r.spread, 2, 100), _with_t(r.top_excess, 2, 100),
+            _num(r.top_excess_net, 2, 100), _num(r.top_turnover, 2),
         ]
         for r in order
     ]  # fmt: skip
@@ -102,18 +108,19 @@ def _signal_table(rows: list[MetricRow], spec: LabSpec) -> list[str]:
 
 
 def _disagree(row: MetricRow) -> bool:
-    """True when the IC t and the spread t of `row` split: exactly one is large, or both are large with opposite signs."""
-    ic_t, spread_t = row.ic.t_nw, row.spread.t_nw
-    if ic_t is None or spread_t is None:
+    """True when the IC and the spread of `row` split: exactly one has `p_ewc < DISAGREE_P`, or both do with opposite signs."""
+    ic_t, spread_t = row.ic.t_ewc, row.spread.t_ewc
+    ic_p, spread_p = row.ic.p_ewc, row.spread.p_ewc
+    if ic_t is None or spread_t is None or ic_p is None or spread_p is None:
         return False
-    ic_big, spread_big = abs(ic_t) >= DISAGREE_T, abs(spread_t) >= DISAGREE_T
+    ic_big, spread_big = ic_p < DISAGREE_P, spread_p < DISAGREE_P
     if ic_big != spread_big:
         return True
     return ic_big and (ic_t > 0) != (spread_t > 0)
 
 
 def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str) -> list[str]:
-    """Per signal and horizon, IC and spread NW t side by side for every period, market ranking only.
+    """Per signal and horizon, IC and spread EWC t side by side for every period, market ranking only.
 
     The `flag` column says `disagree` if `_disagree` holds in any period. See
     documentation/design/finance.md, Evaluation, "Signal lab", Running it.
@@ -122,7 +129,7 @@ def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str) -> list[st
     cells = {(r.signal, r.horizon, r.period): r for r in rows if r.market == market and r.ranking == "market"}
     header = ["signal", "horizon"]
     for p in periods:
-        header += [f"{p} IC (NW t)", f"{p} spread % (NW t)"]
+        header += [f"{p} IC (EWC t)", f"{p} spread % (EWC t)"]
     header.append("flag")
     body = []
     for signal in spec.signals:
@@ -141,9 +148,9 @@ def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str) -> list[st
 def render_text(report: LabReport) -> str:
     """The report as text: header, per market coverage and a table per signal, timings, notes.
 
-    Table cells: IC and spread as `mean (Newey-West t)`; spread and top excess are percentages per
+    Table cells: `mean (EWC t)`; spread and top excess are percentages per
     horizon (two decimals), the latter gross and net of costs; undefined values print as `-`. With `spec.band` the signal tables add
-    `banded % (NW t)`, `banded net %` and `banded buys` (holding-band excess, its net and mean buy share). Before a
+    `banded % (EWC t)`, `banded net %` and `banded buys` (holding-band excess, its net and mean buy share). Before a
     market's signal tables comes its summary (`_summary_table`).
     """
     spec = report.spec

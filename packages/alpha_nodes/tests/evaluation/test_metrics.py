@@ -7,7 +7,17 @@ import pandas as pd
 import pytest
 from alpha_nodes.evaluation.metrics import evaluate_signal, sector_codes, tstats
 from alpha_nodes.evaluation.models import LabSpec, MarketSpec
-from alpha_nodes.kernels.inference import naive_t, newey_west_t, nw_lag
+from alpha_nodes.kernels.cross_section import forward_returns, rank_ic
+from alpha_nodes.kernels.inference import (
+    ewc_dof,
+    ewc_p,
+    ewc_t,
+    llsw_nw_lag,
+    naive_t,
+    newey_west_t,
+    nw_fixed_b_crit,
+    nw_fixed_b_p,
+)
 
 
 def make_spec(
@@ -52,22 +62,83 @@ def index_of(n: int) -> pd.DatetimeIndex:
     return pd.date_range("2000-01-31", periods=n, freq="ME")
 
 
-def test_tstats_matches_kernels() -> None:
-    x = np.array([0.1, -0.2, 0.3, 0.05, 0.12, -0.04, 0.2, 0.0])
-    got = tstats(pd.Series(x).where(lambda s: s != 0.0), 3)  # one NaN is dropped
-    kept = x[x != 0.0]
-    lag = nw_lag(kept.size, 3)
-    assert got.n == kept.size and got.nw_lag == lag
-    assert got.mean == pytest.approx(kept.mean())
-    assert got.t_naive == pytest.approx(naive_t(kept))
-    assert got.t_nw == pytest.approx(newey_west_t(kept, lag, small_sample=True))
+def _ar1(n: int, phi: float = 0.6, seed: int = 3) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    e = rng.normal(size=n)
+    x = np.empty(n)
+    x[0] = e[0]
+    for i in range(1, n):
+        x[i] = phi * x[i - 1] + e[i]
+    return x + 0.2
+
+
+def test_tstats_fields() -> None:
+    x = _ar1(60)
+    h, n = 3, x.size
+    got = tstats(pd.Series(x), h)
+    nu, lag = ewc_dof(n), llsw_nw_lag(n, h)
+    t_ewc, t_nw = ewc_t(x, nu), newey_west_t(x, lag, small_sample=False)
+    assert got.n == n and got.ewc_dof == nu and got.nw_lag == lag
+    assert got.mean == pytest.approx(x.mean())
+    assert got.t_naive == pytest.approx(naive_t(x))
+    assert got.t_ewc == pytest.approx(t_ewc) and got.p_ewc == pytest.approx(ewc_p(t_ewc, nu))
+    assert got.t_nw == pytest.approx(t_nw)
+    assert got.p_nw == pytest.approx(nw_fixed_b_p(t_nw, n, lag))
+    assert got.nw_crit == pytest.approx(nw_fixed_b_crit(n, lag))
+
+
+def test_tstats_drops_nan_dates() -> None:
+    x = _ar1(40)
+    series = pd.Series(x)
+    series.iloc[5] = np.nan
+    got = tstats(series, 1)
+    assert got.n == 39 and got.t_ewc == pytest.approx(ewc_t(np.delete(x, 5), ewc_dof(39)))
 
 
 @pytest.mark.parametrize("values", [[], [0.5], [np.nan, 0.5, np.nan]])
-def test_tstats_too_short_is_none(values: list[float]) -> None:
+def test_tstats_short_series_all_none(values: list[float]) -> None:
     got = tstats(pd.Series(values, dtype=float), 1)
-    assert (got.mean, got.t_naive, got.t_nw, got.nw_lag) == (None, None, None, None)
+    assert got.model_dump(exclude={"n"}) == dict.fromkeys(got.model_dump(exclude={"n"}))
     assert got.n == len(values) - sum(np.isnan(values))
+
+
+def test_tstats_too_short_for_ewc() -> None:
+    got = tstats(pd.Series([0.1, 0.3, -0.2]), 1)
+    assert (got.t_ewc, got.p_ewc, got.ewc_dof) == (None, None, None)
+    assert got.mean is not None and got.t_nw is not None and got.p_nw is not None and got.nw_lag == 2
+
+
+def test_tstats_constant_series_has_no_t() -> None:
+    got = tstats(pd.Series([0.1] * 30), 1)
+    assert got.mean == pytest.approx(0.1)
+    assert (got.t_ewc, got.p_ewc, got.t_nw, got.p_nw, got.t_naive) == (None,) * 5
+
+
+def test_null_rejection_near_nominal() -> None:
+    """Check 2 of documentation/research/signal-lab-inference.md, section 3: size under a null signal.
+
+    150 names (as in the note), 156 formation rows, h = 12 so n = 144, an AR(1) (phi 0.9) signal with no
+    predictive power over iid normal monthly returns (6 % vol), 300 replications.
+    """
+    rng = np.random.default_rng(20_261_209)
+    names, rows, h, reps = 150, 156, 12, 300
+    p_ewc, p_nw = [], []
+    for _ in range(reps):
+        levels = np.vstack([np.ones(names), np.cumprod(1 + rng.normal(0.005, 0.06, (rows, names)), axis=0)])[:rows]
+        signal = np.empty((rows, names))
+        signal[0] = rng.normal(size=names)
+        eps = rng.normal(size=(rows, names)) * np.sqrt(1 - 0.9**2)
+        for t in range(1, rows):
+            signal[t] = 0.9 * signal[t - 1] + eps[t]
+        ic = pd.Series(rank_ic(signal, forward_returns(levels, h)))
+        stats = tstats(ic, h)
+        assert stats.n == rows - h and stats.p_ewc is not None and stats.p_nw is not None
+        p_ewc.append(stats.p_ewc)
+        p_nw.append(stats.p_nw)
+    rate_ewc, rate_nw = np.mean(np.array(p_ewc) < 0.05), np.mean(np.array(p_nw) < 0.05)
+    print(f"null rejection rates: EWC {rate_ewc:.3f}, NW fixed-b {rate_nw:.3f}")
+    assert 0.02 <= rate_ewc <= 0.09
+    assert 0.02 <= rate_nw <= 0.11
 
 
 def test_sector_codes_none_is_minus_one() -> None:

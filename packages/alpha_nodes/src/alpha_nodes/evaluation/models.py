@@ -209,13 +209,25 @@ class PricePanel(BaseModel):
 
 
 class TStats(BaseModel):
-    """Mean of a per-date series with naive and Newey-West t-statistics."""
+    """Mean of a per-date series with its EWC, Newey-West and naive t-statistics.
+
+    The EWC t (referred to Student `t_{ewc_dof}`) is the headline; the Newey-West t (LLSW
+    bandwidth, fixed-b p-value and 5 % critical value) is the secondary test; the naive t is
+    a foil. See documentation/design/finance.md, Signal lab conventions, Inference.
+    All but `n` are None with fewer than two dates; the EWC fields are None when `ewc_dof`
+    is 0; an undefined t has a None t and p.
+    """
 
     model_config = _FROZEN
 
     mean: float | None
     t_naive: float | None
-    t_nw: float | None
+    t_ewc: float | None
+    p_ewc: float | None
+    ewc_dof: int | None  # degrees of freedom `nu` of the EWC t
+    t_nw: float | None  # Newey-West t, LLSW bandwidth, no small-sample factor
+    p_nw: float | None  # fixed-b two-sided p-value of `t_nw`
+    nw_crit: float | None  # fixed-b two-sided 5 % critical value for `|t_nw|`
     nw_lag: int | None
     n: int  # dates with a value
 

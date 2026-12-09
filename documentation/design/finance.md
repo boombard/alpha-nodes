@@ -823,7 +823,7 @@ Backtesters (ml4t-backtest, vectorbt) are evaluated in M12.
 
 **Where the code lives.**
 - `alpha_nodes.kernels.cross_section` (peer percentile, forward returns, rank IC, quantile
-  means, bucket turnover, holding-band membership) and `alpha_nodes.kernels.inference` (Newey-West t, its lag rules, naive
+  means, bucket turnover, holding-band membership) and `alpha_nodes.kernels.inference` (the Newey-West t, the LLSW lag rule, naive
   t, the LLSW EWC t with its Student-t p-value, and the simulated Newey-West fixed-b p-value and critical value): kernels, reused by M10 (peer ranking in lenses) and M12.
 - `alpha_nodes.evaluation`: lab models, the panel loader, signal definitions, metrics, the
   runner and the text report; CLI `alpha-nodes lab`. The lens path (`registry`, `nodes`,
@@ -854,9 +854,22 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
 - *Rank IC:* per date, the Pearson correlation of the peer percentiles of signal and forward
   return over the names that have both (Spearman for market ranking; pooled within-sector
   Spearman for sector ranking); absent when fewer than `min_names` (20) names.
-- *Inference:* Newey-West (Bartlett) t of the mean of a per-date series, lag
-  `clamp(max(floor(4 (n/100)^(2/9)), h - 1), 1, n // 2)`, small-sample factor `n/(n-1)` on the
-  variance (on by default). The naive t is printed beside it. Dates with no value are dropped first.
+- *Inference* (overview D29; evidence in research/signal-lab-inference.md): for every per-date series (IC, spread,
+  top excess), after dropping dates with no value (`n` is what is left):
+  - *Headline, EWC t* (Lazarus, Lewis, Stock and Watson 2018): `nu = floor(0.4 n^(2/3))` clamped to `[0, n - 1]`;
+    with `e = x - mean(x)`, `Lambda_j = sqrt(2/n) sum_t cos(pi j (t - 1/2) / n) e_t` for `j = 1..nu`,
+    `t = mean(x) / sqrt(mean_j Lambda_j^2 / n)`, referred to Student `t_nu` for a two-sided p (`p_ewc`). Exactly
+    `t_nu` under iid normal data. With `nu = 0` (n < 3) the EWC fields are undefined.
+  - *Secondary, Newey-West t* (Bartlett kernel): bandwidth `S = max(ceil(1.3 sqrt(n)), h)`, lags `S - 1`
+    (clamped to `[1, n - 1]`), no small-sample factor. The `h` floor (`lags >= h - 1`, the overlap of `h`-month
+    returns) is a safeguard we add; LLSW do not derive it. The p-value (`p_nw`) and the 5 % critical value
+    (`nw_crit`) are fixed-b: simulated from `20,000` iid N(0,1) series of length `n` (seed `20181014`) through the
+    same estimator, cached per `(n, lags)`, so they carry the finite-sample size distortion that 1.96 does not.
+  - *Naive t* is printed as a foil. A non-overlapping (every `h`-th date) cross-check was considered and is not
+    built (user ruling, D29).
+  - An undefined t (zero variance, `n < 2`) has a None t and p. The null-rejection test
+    (`test_null_rejection_near_nominal`, h 12, n 144, AR(1) signal with no skill) keeps the EWC rejection rate at
+    5 % within 2-9 % and the fixed-b NW rate within 2-11 %.
 - *Spread* = top minus bottom bucket mean forward return; *top excess* = top bucket minus the
   cross-section mean (the long-only view: the user's portfolio is long-only). *Turnover* of a
   bucket = share of its names at `t` not in it at `t - h`. *Net* = gross minus turnover x
@@ -888,8 +901,8 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   `fetch error: ...`. `offline=True` never fetches; an unstored symbol is `not stored (offline)`.
   With no `formation_end`, formation stops at the last month-end that still has a later
   month-end on or before the last panel bar (every date has a 1-month forward return).
-- *Every report* states the survivorship bias, the late-start count, the assumed costs and the
-  Newey-West lag per row.
+- *Every report* states the survivorship bias, the late-start count, the assumed costs, the
+  inference note, and the EWC degrees of freedom and Newey-West lag per row.
 - *Runner* (`evaluation.run`): `run_lab` (async) loads each market's panel and calls `evaluate_panel`
   (sync, no I/O); stages are timed as `panel:<market>`, `signals:<market>`, `metrics:<market>`;
   `created_at` is the store clock's now. `scripts/lab_bench.py` times `evaluate_panel` on
@@ -900,8 +913,9 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   `lab:` block (`LabSpec`) and nothing else (`LabConfig`; unknown keys raise). The store is `--store`, else
   `LENSGRAPH_STORE_ROOT`, else `.lensgraph`, the same one the app uses, so prices fetched by campaigns are
   reused; `--offline` never calls a provider. The text report (`render_text`) goes to stdout: a header, then
-  per market its coverage, a summary block (`-- <market> summary (market ranking) --`: one line per signal and horizon with `IC (NW t)` and `spread % (NW t)` side by side for `all` and each period, and a `flag` column that reads `disagree` when, in any period, exactly one of |IC t| and |spread t| is >= 2 (`DISAGREE_T`, a display threshold, not a significance rule) or both are >= 2 with opposite signs; market ranking only), then one table per signal (ranking x horizon x period; names, IC and spread as
-  mean with Newey-West t, naive t, lag, top excess gross and net, turnover, and with `lab.band` also `banded % (NW t)`, `banded net %` and `banded buys`; percentages per horizon, `-`
+  per market its coverage, a summary block (`-- <market> summary (market ranking) --`: one line per signal and horizon with `IC (EWC t)` and `spread % (EWC t)` side by side for `all` and each period, and a `flag` column that reads `disagree` when, in any period, exactly one of the IC and the spread has `p_ewc < 0.05` (`DISAGREE_P`, a display threshold, not a significance rule; the multiple-testing bar is TASK-150) or both do with opposite signs; market ranking only), then one table per signal (ranking x horizon x period; names, then `IC (EWC t)` (mean and EWC t),
+  `IC p`, `nu`, `IC NW t`, `IC NW p` (fixed-b), `lag`, `t naive`, `spread % (EWC t)`, `top excess % (EWC t)`, net, turnover (p-values print with 3 significant digits; the JSON also carries the NW and naive values of the spread and top excess),
+  and with `lab.band` also `banded % (EWC t)`, `banded net %` and `banded buys`; percentages per horizon, `-`
   for undefined), then timings and notes. Coverage reports suspect bars as a total and by reason (`PanelCoverage.suspect_reasons`, printed as `suspect reasons: <reason> x<n>; ...`). The `LabReport` JSON is written to `--out`, default
   `<store>/lab/<config stem>-<created_at as YYYYmmddTHHMMSSZ>.json`, and its path is printed last.
   The M9 demo is one config, `runs/m9_lab.yaml` (GB and DE screens and the 99 pinned US large caps), on the

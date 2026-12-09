@@ -31,7 +31,16 @@ from alpha_nodes.kernels.cross_section import (
     present_mean,
     rank_ic,
 )
-from alpha_nodes.kernels.inference import naive_t, newey_west_t, nw_lag
+from alpha_nodes.kernels.inference import (
+    ewc_dof,
+    ewc_p,
+    ewc_t,
+    llsw_nw_lag,
+    naive_t,
+    newey_west_t,
+    nw_fixed_b_crit,
+    nw_fixed_b_p,
+)
 
 ALL_PERIODS = "all"
 
@@ -43,19 +52,32 @@ def _finite_or_none(value: float) -> float | None:
 def tstats(series: pd.Series, horizon: int) -> TStats:
     """Mean and t-statistics of a per-date series (finance.md, Evaluation, Inference).
 
-    Absent (NaN) dates are dropped and `n` counts what is left. The Newey-West lag is
-    `nw_lag(n, horizon)`, widened for overlapping multi-period returns. With fewer than two
-    dates every statistic is None; an undefined t (zero variance) is None too.
+    Absent (NaN) dates are dropped and `n` counts what is left. Headline: the EWC t with
+    `ewc_dof(n)` degrees of freedom and its Student p. Secondary: the Newey-West t with
+    `llsw_nw_lag(n, horizon)` lags, no small-sample factor, with fixed-b p and 5 % critical
+    value. The naive t is the foil. With fewer than two dates every statistic is None; an
+    undefined t (zero variance) is None with a None p; with `ewc_dof(n) == 0` the EWC fields are None.
     """
     x = series.dropna().to_numpy(dtype=float)
     n = int(x.size)
     if n < 2:
-        return TStats(mean=None, t_naive=None, t_nw=None, nw_lag=None, n=n)
-    lag = nw_lag(n, horizon)
+        return TStats(
+            mean=None, t_naive=None, t_ewc=None, p_ewc=None, ewc_dof=None,
+            t_nw=None, p_nw=None, nw_crit=None, nw_lag=None, n=n,
+        )  # fmt: skip
+    nu = ewc_dof(n)
+    t_ewc = ewc_t(x, nu)
+    lag = llsw_nw_lag(n, horizon)
+    t_nw = newey_west_t(x, lag, small_sample=False)
     return TStats(
         mean=float(x.mean()),
         t_naive=_finite_or_none(naive_t(x)),
-        t_nw=_finite_or_none(newey_west_t(x, lag, small_sample=True)),
+        t_ewc=_finite_or_none(t_ewc),
+        p_ewc=_finite_or_none(ewc_p(t_ewc, nu)),
+        ewc_dof=nu if nu > 0 else None,
+        t_nw=_finite_or_none(t_nw),
+        p_nw=_finite_or_none(nw_fixed_b_p(t_nw, n, lag)),
+        nw_crit=_finite_or_none(nw_fixed_b_crit(n, lag)),
         nw_lag=lag,
         n=n,
     )

@@ -15,7 +15,6 @@ from alpha_nodes.kernels.inference import (
     nw_fixed_b_crit,
     nw_fixed_b_null,
     nw_fixed_b_p,
-    nw_lag,
 )
 from scipy import stats
 
@@ -28,13 +27,6 @@ def ar1(n: int = 500, phi: float = 0.5, seed: int = 11) -> np.ndarray:
     for i in range(1, n):
         x[i] = phi * x[i - 1] + e[i]
     return x + 0.1
-
-
-@pytest.mark.parametrize(
-    ("n", "h", "expected"), [(168, 1, 4), (168, 3, 4), (168, 12, 11), (6, 12, 3), (1, 1, 1)]
-)
-def test_nw_lag_rule(n, h, expected):
-    assert nw_lag(n, h) == expected
 
 
 def test_naive_t_hand_value():
@@ -79,13 +71,6 @@ def test_inference_rejects_nonfinite():
             naive_t(np.array([1.0, bad]))
         with pytest.raises(ValueError, match="finite"):
             newey_west_t(np.array([1.0, bad]), 1)
-
-
-def test_nw_lag_rejects_bad_arguments():
-    with pytest.raises(ValueError, match=r"^n must be"):
-        nw_lag(-1)
-    with pytest.raises(ValueError, match=r"^horizon must be"):
-        nw_lag(100, 0)
 
 
 def test_newey_west_rejects_bad_lags():
