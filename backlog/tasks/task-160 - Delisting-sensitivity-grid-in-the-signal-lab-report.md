@@ -1,10 +1,10 @@
 ---
 id: TASK-160
 title: Delisting sensitivity grid in the signal lab report
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T02:22:39Z'
-updated_date: '2026-12-09T04:42:20Z'
+updated_date: '2026-12-09T04:55:03Z'
 labels:
   - finance
   - signal-lab
@@ -120,3 +120,18 @@ Add a delisting sensitivity grid to the signal lab report. For each signal and h
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_97344eacd4f2, worktree task-160
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: delisting sensitivity grid (bounds.py) computed in run_lab from MetricRows, one grid per row in JSON, compact text section (market ranking, period all). Adds TStats.se_ewc and MetricRow bottom/top/universe means. DelistGridSpec with validated overrides; turned on in runs/m9_lab.yaml (delist_grid: {}). One commit afefd2d. pytest -m "" 2337 passed, ruff and pyright clean.
+
+Rounds: 1 (review: no findings).
+
+Verdict: ready to land.
+
+Open points:
+- Break-even uses each bucket's own delta; for top rows it ignores the paired universe term that is in the cell change (closed form with one unknown). Documented in docstrings and evaluation.md.
+- Two test files outside the Files list (test_metrics.py, test_run.py) test the new fields; justified.
+- lab_bench 3000 symbols: 30.09 s vs 30 s budget; unmodified baseline 30.97 s, so pre-existing, needs its own look.
+<!-- SECTION:FINAL_SUMMARY:END -->
