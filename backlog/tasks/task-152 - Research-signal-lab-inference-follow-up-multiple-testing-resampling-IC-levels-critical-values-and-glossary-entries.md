@@ -3,10 +3,10 @@ id: TASK-152
 title: >-
   Research: signal-lab inference follow-up (multiple testing, resampling, IC
   levels, critical values) and glossary entries
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T00:23:27Z'
-updated_date: '2026-12-09T01:27:24Z'
+updated_date: '2026-12-09T08:04:25Z'
 labels:
   - research
   - signal-lab
@@ -68,3 +68,9 @@ Code changes to the lab.
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_2a8e29f97b20, worktree task-152
+<!-- SECTION:NOTES:END -->
