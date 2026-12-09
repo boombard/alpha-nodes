@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-08T13:42:19Z'
-updated_date: '2026-12-09T02:38:00Z'
+updated_date: '2026-12-09T02:40:26Z'
 labels:
   - research
   - signal-lab
@@ -89,6 +89,8 @@ round 2 review sent: 4 findings
 round 4 sent: user added full papers to Zotero; verify claims, confirm Shumway fills
 
 round 4 review sent: 9 findings (grid on holding-period return, top-bucket rows, share anchors, note text)
+
+round 5 sent: 6 findings (grid share/drift axes, sign convention, Eisdorfer size half-sentence still open)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
