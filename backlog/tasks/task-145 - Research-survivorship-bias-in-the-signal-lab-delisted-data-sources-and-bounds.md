@@ -3,10 +3,10 @@ id: TASK-145
 title: >-
   Research: survivorship bias in the signal lab, delisted-data sources and
   bounds
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-08T13:42:19Z'
-updated_date: '2026-12-09T01:28:20Z'
+updated_date: '2026-12-09T02:05:25Z'
 labels:
   - research
   - signal-lab
@@ -74,3 +74,9 @@ Proposed, not implemented, and not created in the backlog.
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_59adf610766b, worktree task-145
+<!-- SECTION:NOTES:END -->
