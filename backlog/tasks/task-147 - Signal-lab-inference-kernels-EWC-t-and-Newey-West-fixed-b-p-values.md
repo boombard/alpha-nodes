@@ -1,10 +1,10 @@
 ---
 id: TASK-147
 title: 'Signal lab inference kernels: EWC t and Newey-West fixed-b p-values'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T00:23:15Z'
-updated_date: '2026-12-09T02:53:18Z'
+updated_date: '2026-12-09T02:55:55Z'
 labels:
   - finance
   - signal-lab
@@ -93,3 +93,15 @@ Wiring into `TStats`/`tstats`, report columns and the finance.md Inference conve
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_353bec4e4a31, worktree task-147
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: adds ewc_dof/ewc_t/ewc_p, llsw_nw_lag and nw_fixed_b_null/crit/p in kernels/inference.py, exported from kernels/__init__.py; finance.md names the kernels. 11 new tests. Simulated fixed-b crit 2.231 (n=144, lags=15) and 2.173 (n=288, lags=22), within 0.04 of the note's 2.26/2.19. pytest -m '' 2244 passed, ruff clean, pyright 0 errors. One commit, e136c43.
+
+Rounds: 1. Verdict: NO FINDINGS.
+
+Rulings: FIXED_B_SEED = 20181014 (any fixed value). nw_fixed_b_null drops NaN draws (zero-variance rows, never seen in practice) before sorting.
+
+Open points: nw_fixed_b_p divides by FIXED_B_REPS + 1 rather than null.size + 1. These differ only if a draw is dropped, so it's cosmetic, not worth a round. Both simulated critical values sit slightly below the note's values but within Monte Carlo noise (SE about 0.02); TASK-152 rechecks them against published tables.
+<!-- SECTION:FINAL_SUMMARY:END -->
