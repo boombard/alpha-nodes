@@ -1,10 +1,10 @@
 ---
 id: TASK-151
 title: Re-read signal-lab research notes under the new inference
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T00:23:27Z'
-updated_date: '2026-12-09T05:00:24Z'
+updated_date: '2026-12-09T05:00:57Z'
 labels:
   - finance
   - signal-lab
@@ -88,3 +88,20 @@ round 1 sent: 2 findings
 
 round 2 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: all five signal-lab research notes re-read under EWC inference. Four lab configs rerun offline on the main store (m9_lab N=3024, us-broad N=864, trend-tr N=2160, gb-costs N=504 for exit 0.5 and a scratch exit-0.25 copy); tables restated with EWC t, p, tier and family size. Momentum uses the k=1..12 profile and quotes top-excess t. inference.md section 7 items 1-7 carry outcomes; section 5 has a re-read paragraph. Docs only; commits b527da2, aa4c581 and a round-2 wording fix.
+
+Key results: one ** row in m9_lab (GB sector rev_1m 1m, t -5.59); no mom_12_1 row reaches Bonferroni in m9_lab and no post-2009 row reaches any tier; GB-costs runs have ** IC rows (mom_6_1 GB 3m, mom_12_1 sector profile k=1,2); trend-tr basis still immaterial; gb-costs cost conclusion unchanged.
+
+Rounds: 3 (round 1: post-2009 IC range wrong, ** claims unscoped; round 2: misplaced clause, family size 576 vs 504 checked: 504 right, banded-excess statistics are outside the family). All resolved.
+
+Verdict: ready to land.
+
+Open points:
+- Exit-0.25 GB-costs table comes from an uncommitted scratch copy of runs/lab_gb_costs.yaml (exit_pct 0.25); the note says how to reproduce it.
+- DE rows in the momentum note now come from the shared-store run (203 members), slightly different from the 2026-12-08 DE-store run; noted in the note.
+- Code quirk (not this task): the gb-costs report marks banded-excess t against the 504 family although banded statistics are not in that family. No cell is marked, so no claim changes.
+<!-- SECTION:FINAL_SUMMARY:END -->
