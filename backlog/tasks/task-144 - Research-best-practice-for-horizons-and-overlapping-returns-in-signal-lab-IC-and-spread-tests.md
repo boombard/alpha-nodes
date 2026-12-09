@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-08T13:20:40Z'
-updated_date: '2026-12-08T13:58:59Z'
+updated_date: '2026-12-09T00:01:20Z'
 labels:
   - research
   - signal-lab
@@ -75,6 +75,8 @@ Related: TASK-143 (lab NW t vs the spike; the spread t next to the IC t), which 
 Worker: dispatch ctx_c25d807a95f9, worktree task-144
 
 round 1 sent: 5 findings (head f5256a6)
+
+round 3 sent (user supplied LLSW, Hodrick, HXZ full texts): verify unverified claims (head 1cb5e67)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
