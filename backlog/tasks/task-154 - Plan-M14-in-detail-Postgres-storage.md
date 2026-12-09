@@ -1,0 +1,57 @@
+---
+id: TASK-154
+title: 'Plan M14 in detail: Postgres storage'
+status: To Do
+assignee: []
+created_date: '2026-12-09T01:56:52Z'
+labels:
+  - plan
+  - sketch
+  - core
+milestone: m-14
+dependencies: []
+references:
+  - documentation/design/core.md
+  - documentation/design/frontend.md
+  - documentation/design/overview.md
+  - documentation/workflow.md
+  - scripts/orca-setup.sh
+type: task
+ordinal: 150000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Plan M14 (Postgres storage) in detail. Scope, the direction agreed on 2026-12-09 and the demo gate are in the milestone file. Sequencing: do this once the milestone in flight has finished. It has no dependency edge because nothing in the domain plan depends on it.
+
+Design refs: core.md (Source store, Run index, CLI store root), frontend.md (F19, F22 and the DuckDB lock notes), overview.md (D16), workflow.md (Worktree setup).
+
+## Expected task shape (adjust after reading the code)
+1. **Design and decisions.** Rewrite core.md's storage sections, supersede D16 and F19, record the decisions listed in the milestone. Human approves before code.
+2. **Infrastructure (contracts).** `compose.yaml` and its template init script, the connection setting (DSN env var beside `LENSGRAPH_STORE_ROOT`), pytest-postgresql fixtures in conftest (process mode, template per xdist worker, version check against the Compose image), and the engine plus an Alembic baseline for the fixed tables.
+3. **Run index on Postgres.** Port `duckdb_index.py` and its `CampaignIndex` behaviour; it must pass the existing index tests. The remaining `ORDER BY rowid` uses become `seq`.
+4. **Source store on Postgres.** Port `duckdb_store.py`: facts tables built from frame_schema with a schema-hash check, the versioned "latest" and `as_of` queries, COPY or staging-table writes in place of `.register`, and `ON CONFLICT` in place of `INSERT OR REPLACE`. This is the largest and riskiest task; split it if needed.
+5. **Panel-load measurement.** Signal-lab panel loads on real data, Postgres against DuckDB. Decide whether DuckDB is needed as a query engine (via ATTACH or Parquet export).
+6. **Remove the lock machinery.** `StoreLocked`, `lock_wait_s`, the read-only open modes and their CLI messages. The web server reads live state from the database (revisits F19 and the events-log-only rule).
+7. **Data migration.** A script that copies `sources.duckdb` and `index.duckdb` into Postgres (DuckDB ATTACH ... TYPE postgres) and preserves memo hits and old campaigns (see the M8 notes on pilots 1 to 7).
+8. **Shared source store, per-worktree run index.** See the milestone's amended direction. Settings for the two connections (source store shared, run index per worktree) and the shared raw-payload blob directory. Safe concurrent blob writes (write to a temp file, then atomic rename). The schema-hash guard: a branch with a changed dataset schema never writes the shared tables, and the design task decides what it does instead. orca-setup.sh creates `wt_<name>` (run index) from the template, and backlog-flow `finish` (in the skills repo: print the instructions for the user, don't edit it) drops it. Retire the `.lensgraph` DuckDB clone added on 2026-12-09 and the "big fetches go to main's store" rule in workflow.md. Settle this split in task 1, because it shapes tasks 2 to 4.
+
+## How to do this task (coordinator/Opus, not a worker)
+1. Re-read the milestone file, the design sections listed, and the store code as it now stands (`lensgraph/sources/duckdb_store.py`, `lensgraph/store/duckdb_index.py`, `campaign/loop.py`, `cli.py`, `alpha_nodes/web/server/access.py`, and every `duckdb.connect` call site).
+2. Create this milestone's tasks with `backlog task create` in the format of task-1 to task-9:
+   - Description sections: Files, Interfaces (Consumes/Produces with exact signatures), Steps (TDD, with test names and assertions), Out of scope.
+   - Single-line ACs, `--dep` edges, the milestone, and labels.
+   - The first code task is a `contracts` task (infrastructure, fixtures, engine).
+   - Tasks that run concurrently touch disjoint files.
+3. Add M14 to the plan doc (doc-1) milestone table and graph.
+4. Get the human's approval of the new tasks before starting any of them.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->

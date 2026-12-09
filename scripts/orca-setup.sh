@@ -45,6 +45,45 @@ else
   warn "no .env in the main checkout ($root); live LLM checks will lack API keys."
 fi
 
+step "Store: clone the main checkout's .lensgraph"
+# Each worktree gets its own copy of the store, so workers can run campaigns and demos on
+# real data without contending for the main checkout's DuckDB locks (one writer process,
+# no readers from other processes) or re-fetching from providers. `cp -c` uses APFS
+# clonefile: instant, and blocks are shared until either side writes. The copy diverges
+# from main from then on; nothing is written back. See documentation/workflow.md.
+src="$root/.lensgraph"
+if [[ -e .lensgraph ]]; then
+  echo ".lensgraph already present; leaving it alone."
+elif [[ "$root" == "$worktree" || ! -d "$src" ]]; then
+  echo "no main-checkout store to clone; this worktree's store starts empty."
+else
+  # A DuckDB file another process holds for writing can be mid-write, so its copy could
+  # be torn. Opening read-only fails exactly when a writer holds it.
+  locked=$(find "$src" -name '*.duckdb' -print0 | xargs -0 uv run --frozen python -c '
+import sys, duckdb
+for path in sys.argv[1:]:
+    try:
+        duckdb.connect(path, read_only=True).close()
+    except duckdb.Error:
+        print(path)
+')
+  if [[ -n "$locked" ]]; then
+    warn "not cloning the store: another process holds (or can't open)"
+    printf '  %s\n' $locked >&2
+    warn "re-run 'bash scripts/orca-setup.sh' once that campaign or run has finished."
+  else
+    rm -rf .lensgraph.partial
+    if cp -cR "$src" .lensgraph.partial 2>/dev/null; then
+      echo "Cloned $src (APFS clone)."
+    else
+      rm -rf .lensgraph.partial
+      cp -R "$src" .lensgraph.partial
+      echo "Copied $src (clonefile unavailable: full copy)."
+    fi
+    mv .lensgraph.partial .lensgraph
+  fi
+fi
+
 step "VS Code"
 [[ -x .venv/bin/python ]] || warn ".venv/bin/python missing; VS Code won't find the interpreter."
 [[ -d packages/alpha-nodes-ui/node_modules/typescript/lib ]] \

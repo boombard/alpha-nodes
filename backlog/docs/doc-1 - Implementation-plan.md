@@ -87,6 +87,7 @@ test in the owning task:
 | M11 AI momentum lens | task-123 (plan) | sketched |
 | M12 As-of runs and lens backtests | task-124 (plan) | sketched |
 | M13 Portfolio construction and backtest | task-125 (plan; starts with a library evaluation) | sketched |
+| M14 Postgres storage | task-154 (plan; infrastructure, not domain: no edge in the chain below) | sketched |
 
 ```mermaid
 flowchart LR
