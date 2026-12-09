@@ -3,10 +3,10 @@ id: TASK-152
 title: >-
   Research: signal-lab inference follow-up (multiple testing, resampling, IC
   levels, critical values) and glossary entries
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T00:23:27Z'
-updated_date: '2026-12-09T08:27:59Z'
+updated_date: '2026-12-09T08:28:41Z'
 labels:
   - research
   - signal-lab
@@ -76,3 +76,22 @@ Worker: dispatch ctx_2a8e29f97b20, worktree task-152
 
 round 1 sent: 2 findings (head 4d1a2d9)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-152 review summary
+
+Worker summary: section 9 (2026-12-09) of documentation/research/signal-lab-inference.md answers Q1-Q4 from sources (HLZ 2016 in full; Kiefer-Vogelsang 2005 in part; Goncalves-Vogelsang 2011 abstract only; Zhang-Shao 2013 in part), with comparison table 9.7 and 6 proposed tasks in 9.9 (not created). Sources (section 8) mark full / excerpt / abstract-only per source. Glossary: rank-ic (draft), hac-t-tests (verified against the July 2018 Lazarus et al. manuscript and Kiefer-Vogelsang 2005 Table I). Full run 2344 passed, ruff and pyright clean (round 1 head); round 2 docs-only, glossary tests 18 passed.
+
+Rounds: 2. Round 1: 2 findings (verified-status contradiction for hac-t-tests; rank-ic min_names/zero-variance/grouped wording). Round 2: both resolved, no new findings.
+
+Verdict: ready to land.
+
+Open points:
+- Q5 still open: published JBES Lazarus et al. not obtainable; hac-t-tests demotes to draft if the published constants differ (proposed task 5).
+- Glossary now at the 60-entry cap asserted by test_glossary_finance.py; the next entry needs that test edited.
+- documentation/research/README.md index row for this note still says "no glossary entries" (outside Files; fix on landing or as a follow-up).
+- Six proposed follow-up tasks in section 9.9 are not yet created in backlog/.
+- Papers the user could add to Zotero for a full read: Lazarus et al. JBES 36(4) published version, Goncalves-Vogelsang 2011, Ding-Martin 2017, Romano-Wolf 2005.
+<!-- SECTION:FINAL_SUMMARY:END -->
