@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-08T13:20:40Z'
-updated_date: '2026-12-09T00:05:36Z'
+updated_date: '2026-12-09T00:07:11Z'
 labels:
   - research
   - signal-lab
@@ -84,14 +84,33 @@ round 3 review sent: 5 findings (head 03c37a6)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: research note documentation/research/signal-lab-inference.md (plus one index row in documentation/research/README.md, as the README's Index table asks). The note answers Q1-4 before comparing them with our code.
-- Q1 overlap: the lab NW t has the right direction but over-rejects. A null simulation (scratch script, not committed; 150 names, AR(1) signal, zero true IC, 400 reps) rejects about 8% of the time at 3m and 12-13% at 6m/12m, against a nominal 5%. A naive t rejects 22-50%.
-- Q2 horizons: raw IC and spread are not comparable across horizons, and n overstates the evidence at long h. This is the worker's judgement, not sourced.
-- Q3: Harvey-Liu-Zhu t>3. No credible source was found for IC or ICIR levels. A run has up to 336 cells and no multiple-testing bar.
-- Q4: HAC over-rejects in small samples (some figures are marked "from excerpt, unverified").
-It proposes 7 follow-up tasks (section 7), none created: (1) non-overlapping cross-check t; (2) longer NW lag plus fixed-b critical values (the Lazarus 1.3 constant must be confirmed first); (3) n_eff and per-month scaled IC; (4) one-month-return horizon profile; (5) cell count and multiple-testing bar in reports; (6) top-excess t in the summary; (7) research follow-up and a rank-IC / NW glossary entry.
-Checks (worker): pytest -m '' 2139 passed; ruff and pyright clean.
-Rounds: 2. Round 1 had 5 findings: wrong finance.md line refs, a wrong cross-link to momentum item 8, a misquoted t range, numbers attributed beyond the abstracts, and an unlabelled judgement. All were fixed in 1cb5e67, and round 2 had no findings.
+Worker summary: the deliverable is the research note documentation/research/signal-lab-inference.md, plus one index row in documentation/research/README.md. The note answers Q1-4 before comparing them with our code. Hodrick 1992, LLSW 2018 (July 2018 working paper) and Hou-Xue-Zhang (June 2017 working paper) were read in full from the PDFs the user supplied through Zotero. Harvey-Liu-Zhu was read as the abstract only.
+
+Findings by question:
+- Q1 overlap: the lab NW t over-rejects. The main fault is the critical value (1.96), not the lag. The worker's own null simulation (one data-generating process, scratch, not committed) gave these rejection rates against a nominal 5%:
+  - lab NW t: 8-13 % at h >= 3
+  - NW with S = ceil(1.3 sqrt(n)) and normal critical values: still 9-12 % at h >= 6
+  - NW with S = ceil(1.3 sqrt(n)) and simulated fixed-b critical values (2.26 at n=144, 2.19 at n=288): 6-8 %
+  - EWC with nu = floor(0.4 n^(2/3)) (10 and 17) and a t_nu reference: 4.8-6.6 %
+- Q2 horizons: raw IC and spread are not comparable across horizons. This is the worker's judgement, not sourced.
+- Q3: the bar is Harvey-Liu-Zhu t > 3. Under HXZ 2017 (microcaps handled by NYSE breakpoints and value-weighted returns), 286 of 447 anomalies are insignificant at 5 %, and 380 (85 %) fail t > 3. No credible source was found for IC or ICIR levels. A run has up to 336 cells.
+- Q4: HAC over-rejects in small samples. Hodrick shows Hansen-Hodrick 5 % critical values rising from 1.97 at 1m to 3.83 at 48m.
+
+Proposed tasks (section 7) are captured in TASK-146 (plan). The key one is task 2: EWC t_nu as the main test, with NW S = ceil(1.3 sqrt(n)) plus a simulated fixed-b critical value as the alternative. The h-1 overlap floor is kept as a safeguard, but LLSW does not derive it.
+
+Checks (worker): pytest -m '' 2139 passed (round 1); ruff clean in every round. Docs only.
+
+Rounds: 5.
+- Round 1: 5 findings (refs, a cross-link, a t range, unverified attributions, an unlabelled judgement).
+- Round 2: no findings.
+- Round 3 (user supplied the full papers): the worker checked each claim. Several were corrected: Hodrick tested Hansen-Hodrick, not NW; LLSW has no NW fixed-b table; the HXZ 64 %/85 % figures are conditional. The Q1 verdict changed to EWC or fixed-b.
+- Review of round 3: 5 findings, including the LLSW rounding (ceil S, floor nu), the Hodrick 1B range, the lag at n=288 and stale text.
+- Round 4: no findings.
+
 Verdict: ready to land.
-Open points: the coordinator still has to decide whether to create the 7 proposed tasks. The size of the over-rejection rests on one simulated data-generating process. The source figures marked unverified need the full texts before task 2 is implemented.
+
+Open points:
+- The LLSW constants come from the 2018 working paper. Check them against the published JBES version before task 2 is implemented.
+- The over-rejection sizes rest on one simulated data-generating process.
+- Harvey-Liu-Zhu was not read in full.
 <!-- SECTION:FINAL_SUMMARY:END -->
