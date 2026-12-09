@@ -1,10 +1,10 @@
 ---
 id: TASK-160
 title: Delisting sensitivity grid in the signal lab report
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T02:22:39Z'
-updated_date: '2026-12-09T06:24:41Z'
+updated_date: '2026-12-09T06:44:18Z'
 labels:
   - finance
   - signal-lab
@@ -101,18 +101,18 @@ Add a delisting sensitivity grid to the signal lab report. For each signal and h
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The grid implements section 7 item 4 of signal-lab-survivorship.md: formula, terminal and drift axes, per-bucket shares with interpolation, tied mixes, row sets and pairing
-- [ ] #2 With delist_grid None, rows and report are unchanged
-- [ ] #3 Break-even shares are closed-form per row set and value, against the statistic's se, with none when unreachable
-- [ ] #4 The report and the design/finance/evaluation.md bullet state the grid bounds only the dropped-delisting effect and shows required, not measured, bias; all values are assumptions
+- [x] #1 The grid implements section 7 item 4 of signal-lab-survivorship.md: formula, terminal and drift axes, per-bucket shares with interpolation, tied mixes, row sets and pairing
+- [x] #2 With delist_grid None, rows and report are unchanged
+- [x] #3 Break-even shares are closed-form per row set and value, against the statistic's se, with none when unreachable
+- [x] #4 The report and the design/finance/evaluation.md bullet state the grid bounds only the dropped-delisting effect and shows required, not measured, bias; all values are assumptions
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -141,4 +141,6 @@ Open points:
 - Two test files (test_metrics.py, test_run.py) and scripts/lab_bench.py edited outside the Files list (justified / approved).
 - Break-even share is not capped: it can exceed 1 and extrapolates along the path beyond the cell's share (stated in the docs).
 - Easy overlap with TASK-153 on documentation/design/finance/evaluation.md.
+
+Landed 7b6761a..7b6761a on main
 <!-- SECTION:FINAL_SUMMARY:END -->
