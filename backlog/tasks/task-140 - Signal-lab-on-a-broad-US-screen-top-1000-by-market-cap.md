@@ -1,10 +1,10 @@
 ---
 id: TASK-140
 title: Signal lab on a broad US screen (top 1000 by market cap)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-09T02:37:39Z'
+updated_date: '2026-12-09T02:39:17Z'
 labels:
   - finance
   - signal-lab
@@ -73,3 +73,35 @@ Worker: dispatch ctx_f48ade9945fb, worktree task-140
 
 round 1 sent: 6 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+## TASK-140 review summary
+
+**Worker summary.**
+- `runs/lab_us_broad.yaml` takes the top 1000 US listings by today's market cap (`top_n_by_mcap` is a MarketSpec key).
+- Run first online (49m50s, panel fetch 2983 s), then offline on the shared store. All 144 report rows are identical between the two.
+- `documentation/research/signal-lab-us-broad.md` compares the result with the pinned 99, and finance.md gets one sentence.
+- Last checks: pytest -m "" 2167 passed, ruff clean, pyright 0 errors.
+
+**Verdict.**
+- The post-2009 mom_12_1 IC stays at about zero (0.002 to 0.007, NW t 0.08 to 0.57), and the spreads are negative. Enlarging to 1000 names did not lift it, which rules out set size as the main cause, though not a small positive IC.
+- The pre-2009 mom_12_1 IC equals the 99's at 1m (0.032, t 2.51) and is lower at 3m, 6m and 12m.
+- Only rev_1m and max_dd_756 have any spread with |t| >= 2.
+- Coverage: 1000 members, all with prices, 588 late starts (dominated by today's winners), 220 suspect bars, no exclusions.
+
+**Rounds.** 2. Round 1 had 6 findings, all fixed:
+- The survivorship wording in the note and the config header (no net sign; see TASK-145).
+- The early universe is a smaller and more strongly survivor-selected subset, so the pre/post comparison is caveated.
+- The size verdict is softened.
+- The list of significant exceptions is corrected.
+- The 1m-to-12m pattern is corrected.
+
+The round-2 delta was checked by the coordinator.
+
+**Open points**
+- The note cites `documentation/research/signal-lab-survivorship.md`, which lands with TASK-145. Land TASK-145 first, or in the same converge.
+- The lab output has no name count per formation date, so the 1995-01 universe size is bounded (at most 412), not measured.
+- vol_252 is left out, as the task says.
+<!-- SECTION:FINAL_SUMMARY:END -->
