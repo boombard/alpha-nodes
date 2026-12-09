@@ -823,8 +823,8 @@ Backtesters (ml4t-backtest, vectorbt) are evaluated in M12.
 
 **Where the code lives.**
 - `alpha_nodes.kernels.cross_section` (peer percentile, forward returns, rank IC, quantile
-  means, bucket turnover, holding-band membership) and `alpha_nodes.kernels.inference` (Newey-West t, its lag rule, naive
-  t): kernels, reused by M10 (peer ranking in lenses) and M12.
+  means, bucket turnover, holding-band membership) and `alpha_nodes.kernels.inference` (Newey-West t, its lag rules, naive
+  t, the LLSW EWC t with its Student-t p-value, and the simulated Newey-West fixed-b p-value and critical value): kernels, reused by M10 (peer ranking in lenses) and M12.
 - `alpha_nodes.evaluation`: lab models, the panel loader, signal definitions, metrics, the
   runner and the text report; CLI `alpha-nodes lab`. The lens path (`registry`, `nodes`,
   `lenses`, `web`) never imports it (D20); a test pins that.

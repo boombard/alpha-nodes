@@ -32,7 +32,20 @@ from alpha_nodes.kernels.fundamentals import (
     safe_ratio,
     sum_ratio,
 )
-from alpha_nodes.kernels.inference import naive_t, newey_west_t, nw_lag
+from alpha_nodes.kernels.inference import (
+    FIXED_B_REPS,
+    FIXED_B_SEED,
+    ewc_dof,
+    ewc_p,
+    ewc_t,
+    llsw_nw_lag,
+    naive_t,
+    newey_west_t,
+    nw_fixed_b_crit,
+    nw_fixed_b_null,
+    nw_fixed_b_p,
+    nw_lag,
+)
 from alpha_nodes.kernels.returns import (
     log_returns,
     rolling_skip_return,
@@ -52,6 +65,8 @@ from alpha_nodes.kernels.rolling import linreg_slope, ma_log_slope, pct_above_ma
 from alpha_nodes.kernels.splits import split_factor
 
 __all__ = [
+    "FIXED_B_REPS",
+    "FIXED_B_SEED",
     "banded_members",
     "bucket_means",
     "bucket_of",
@@ -61,6 +76,9 @@ __all__ = [
     "coefficient_of_variation",
     "drawdown",
     "drawdown_extent",
+    "ewc_dof",
+    "ewc_p",
+    "ewc_t",
     "forward_returns",
     "growth",
     "guarded_ratio",
@@ -68,6 +86,7 @@ __all__ = [
     "incremental_return",
     "invested_capital",
     "linreg_slope",
+    "llsw_nw_lag",
     "log_returns",
     "ma_log_slope",
     "max_drawdown",
@@ -78,6 +97,9 @@ __all__ = [
     "member_turnover",
     "naive_t",
     "newey_west_t",
+    "nw_fixed_b_crit",
+    "nw_fixed_b_null",
+    "nw_fixed_b_p",
     "nw_lag",
     "owner_earnings",
     "pct_above_ma",
