@@ -1,10 +1,10 @@
 ---
 id: TASK-142
 title: 'GB cost study: does any momentum spread survive stamp duty?'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-08T12:25:15Z'
-updated_date: '2026-12-09T01:46:10Z'
+updated_date: '2026-12-09T02:36:10Z'
 labels:
   - finance
   - signal-lab
@@ -113,3 +113,41 @@ Worker: dispatch ctx_ca521a4735a5, worktree task-142
 
 round 1 sent: 5 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+## TASK-142 review summary
+
+**Worker summary.** Adds an optional holding band to the signal lab:
+- `BandSpec(exit_pct)` on `LabSpec.band`. With no band set, the output is unchanged.
+- Kernels `banded_members`, `member_mean` and `member_turnover`.
+- Banded excess, buys and sells, each costed separately for buys and sells.
+- Report columns for the band, and a `lab_bench --band` option.
+
+It also runs a GB stamp-duty study: `runs/lab_gb_costs.yaml`, written up in `documentation/research/signal-lab-gb-costs.md`. The bench with the band: 500 symbols in 2.05 s, 3000 symbols in 13.62 s (budgets 15 s and 30 s).
+
+Last checks: pytest -m "" 2207 passed, ruff clean, pyright 0 errors.
+
+**Verdict.**
+- A long-only top quartile at 12m, post-2009, survives stamp duty for all four signals. Net it earns 2.7 to 3.3% a year, with gross NW t 2.1 to 3.2. The break-even round trip is 440 to 530 bps, against 70 assumed.
+- The band does not help. It cuts buys from 0.72 to 0.49, but gross excess falls by more: banded net is 1.7 to 2.3% at exit 0.5, and 0.0 to 0.7% at exit 0.25.
+- 3m and 6m are weaker, and nothing pre-2009 is robust.
+
+**Rounds.** 2.
+- Round 1: 5 findings.
+  - The defined mask now comes from the banded excess, with a regression test.
+  - The `min_n` count difference is documented.
+  - Buys and sells are averaged over the same dates.
+  - `BandSpec` is exported.
+  - The note's wording is fixed.
+- The offline rerun gave identical numbers, which the reviewer checked against the JSON.
+- Round 2: no findings.
+
+**Open points**
+- Excess is measured against the free equal-weight cross-section mean, not an investable benchmark.
+- Survivorship bias applies: today's listings. Per TASK-145, the top bucket is overstated where names were picked for later success.
+- The AIM stamp-duty exemption is not sized; AIM names are charged the full 50 bps on buys.
+- The 0.25-exit config was a scratch copy outside the repo; only the 0.5 config is committed.
+- The break-even banded buy cost is derived from the reported net; it is not stored in `MetricRow`.
+<!-- SECTION:FINAL_SUMMARY:END -->
