@@ -244,6 +244,8 @@ US 0.34) do not clear the multiple-testing bar and should be read as suggestive.
 `S = ceil(1.3 sqrt(n))` and fixed-b critical values, instead of 1.96), plus a stricter multiple-testing bar
 and a non-overlapping cross-check, before M10 and M12 take the signals as weights.
 
+**What the re-read found (TASK-151, 2026-12-09).** The M9 notes were rewritten under the EWC t, fixed-b NW and the multiple-testing tiers (signal-lab-momentum.md, -us-broad.md, -trend-total-return.md, -gb-costs.md; N = 3,024 for the main run). What survived: the **sign and size of the pre-2009 IC** in GB and DE (the point estimates did not move), the **post-2009 decay** (market-ranked `mom_12_1` IC 0.005 to 0.027 at 1m and 0.000 to 0.063 over 1m to 12m, the US near zero throughout and DE 6m 0.063 and 12m 0.062, GB 12m 0.058; no post-2009 row at any tier), the **US zero** (also on the 1,000-name set), the **cost conclusion** for GB, and the **price-versus-total-return equivalence** of the trend signals. What did not: "t 3 to 4 means significant". Of the pre-2009 momentum and trend rows that read t 3 to 4.4 under NW, most are exploratory under the tiers (GB `mom_12_1` 3m 0.087 EWC t 3.45, DE 0.117 t 3.18); only a few clear t 3 (GB `mom_12_1` 1m 4.06, `mom_6_1` 3m 4.25, DE `pct_above_ma_200` 3m 4.47, DE `mom_6_1` 1m 5.31); and **no `mom_12_1` row in the m9_lab run (N = 3,024) reaches Bonferroni**. Post-2009 claims of "visible IC at NW t 1.7 to 2.5" are withdrawn (EWC t 1.3 to 2.2, exploratory). The long-only reading has the same fate: top-excess t for `mom_12_1` is 1.4 to 3.1 over the whole sample, never at tier, and GB's 12m post-2009 top excess is t 1.99. The horizon story changed with the profile: the monthly IC is front-loaded (GB pre-2009 only k = 1 at tier; DE whole sample k = 1 to 3), and the raw-IC "peak at 6m" was accumulation. The one **new** strong result is short-term reversal: GB sector-ranked `rev_1m` at 1m is the only `**` row of the m9_lab run (N = 3,024; IC -0.032, EWC t -5.59). The other runs have their own, smaller family: in the GB-costs runs (N = 504) the whole-sample GB `mom_6_1` 3m IC is `**` (market 0.042, t 4.88; sector t 5.21) and so are the JSON-only `mom_12_1` sector-ranked profile points at k = 1 and 2. The m9_lab run also has `*` rows in DE pre-2009, and the us-broad run in the broad US set. The over-rejection the simulations in section 3 found at long horizons shows in the direction of the changes: the pre-2009 market-ranked `mom_12_1` t fell by 0.2 to 0.7 from the old NW to the EWC t (GB 3m 3.81 to 3.45, 6m 3.20 to 2.56, 12m 1.80 to 1.63; DE 6m 3.17 to 2.48, 12m 1.88 to 1.54).
+
 **Couldn't check:** block bootstrap (no source read); IC thresholds from the literature; the effect of fat
 tails and cross-sectional dependence on the simulations; whether LLSW's constants are optimal for the MA
 dependence of overlapping returns (check 2 shows they give near-nominal size, not that they are optimal). A real-data check on Ken French
@@ -256,14 +258,14 @@ None. No glossary entry covers rank IC, Newey-West or the lab's inference (the o
 entry is worth writing, but it needs a source for the rank-IC definition and a fixed-b table for the
 Newey-West variant; the papers read here cover the inference, not the IC (proposed task 7).
 
-## 7. Proposed tasks (not created in the backlog)
+## 7. Proposed tasks (outcomes added by TASK-151, 2026-12-09)
 
-1. **Add a non-overlapping cross-check t to the lab.** For each `h`, report the naive t of every `h`-th
+1. **Not built (user ruling).** *Original proposal:* **Add a non-overlapping cross-check t to the lab.** For each `h`, report the naive t of every `h`-th
    formation date (same size as the HAC under the null in section 3, `n/h` dates) next to the NW t, and
    flag rows where they disagree. Files: `kernels/inference.py` (new `subsampled_t`),
    `evaluation/metrics.py` (`TStats` field, `tstats`), `evaluation/report.py`, design/finance/evaluation.md Conventions
    (Inference), tests in `packages/alpha_nodes/tests/`.
-2. **Replace the 1.96 reading of the lab's t with the LLSW test.** Per Lazarus et al. (2018, read in
+2. **Done in TASK-147 and TASK-148** (EWC t as headline, fixed-b NW t beside it). *Original proposal:* **Replace the 1.96 reading of the lab's t with the LLSW test.** Per Lazarus et al. (2018, read in
    full): for the mean of a per-date series, report the **EWC t** as the primary significance test:
    `nu = floor(0.4 n^(2/3))` Type II cosines (`cos(pi j (t - 1/2) / n)`, `j = 1..nu`, scaled `sqrt(2/n)`),
    `lambda = mean_j (sum_t cos_j(t) e_t)^2` on the demeaned series `e`, `t = mean / sqrt(lambda / n)`, referred
@@ -276,20 +278,20 @@ Newey-West variant; the papers read here cover the inference, not the IC (propos
    n = 144). Files: `kernels/inference.py` (new `ewc_t`, `nw_lag` rule, fixed-b critical-value helper),
    `evaluation/metrics.py` (`TStats`, `tstats`), `evaluation/report.py`, design/finance/evaluation.md Conventions
    (Inference), tests in `packages/alpha_nodes/tests/`.
-3. **Report effective observations and per-month scaled IC.** Show `n_eff` about `n/h` next to `n`, and a
+3. **Superseded by the profile** (item 4): no scaling and no `n_eff` were built. *Original proposal:* **Report effective observations and per-month scaled IC.** Show `n_eff` about `n/h` next to `n`, and a
    per-month IC (`IC_h / sqrt(h)` is one candidate; a design decision for the task) so horizons share a
    scale. Files: `evaluation/metrics.py`, `evaluation/report.py`, design/finance/evaluation.md.
-4. **Add a one-month-return horizon profile.** IC of signal at `t` against the return of month `t + k`,
+4. **Done in TASK-149.** *Original proposal:* **Add a one-month-return horizon profile.** IC of signal at `t` against the return of month `t + k`,
    `k = 1..12`, which has no overlap and shares the per-month scale; the cumulative sum is the horizon
    view. Files: `kernels/cross_section.py` (use `forward_returns` with a lag, or a new kernel),
    `evaluation/metrics.py`, `evaluation/report.py`, design/finance/evaluation.md. Needs a design choice before building.
-5. **State the multiple-testing bar and count of cells in every report.** Print "cells in this run: N;
+5. **Done in TASK-150** (family size N and the `*` / `**` tiers in every report). *Original proposal:* **State the multiple-testing bar and count of cells in every report.** Print "cells in this run: N;
    family bar t about 3.0 to 3.8" and mark rows under it as exploratory. Files: `evaluation/report.py`,
    design/finance/evaluation.md Signal lab, `signal-lab-momentum.md` readings follow-up.
-6. **Report top-excess t next to IC t and spread t** in the lens-facing summary (related to item 8 of
+6. **Done in TASK-150.** *Original proposal:* **Report top-excess t next to IC t and spread t** in the lens-facing summary (related to item 8 of
    `signal-lab-momentum.md` section 7, which asks for the spread t next to the IC t). Files: `evaluation/metrics.py`,
    `evaluation/report.py`.
-7. **Research follow-up (what is still open):** read Harvey, Liu and Zhu (2016) in full; find a tier 1-3
+7. **Open; tracked as TASK-152.** *Original proposal:* **Research follow-up (what is still open):** read Harvey, Liu and Zhu (2016) in full; find a tier 1-3
    source for block bootstrap inference with overlapping returns; look for tier 1-3 sources on IC and ICIR
    levels; and, if the Newey-West variant is kept, a published fixed-b table for it (Kiefer and Vogelsang
    2002, 2005; LLSW give none) to check the simulated critical values against. Then write a rank-IC and
