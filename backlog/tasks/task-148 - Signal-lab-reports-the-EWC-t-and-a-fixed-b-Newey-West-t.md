@@ -1,10 +1,10 @@
 ---
 id: TASK-148
 title: Signal lab reports the EWC t and a fixed-b Newey-West t
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T00:23:16Z'
-updated_date: '2026-12-09T01:27:20Z'
+updated_date: '2026-12-09T03:01:16Z'
 labels:
   - finance
   - signal-lab
@@ -92,3 +92,9 @@ Rerunning the lab or editing research notes (TASK-151). Tiers and the multiple-t
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_34a4560ce0cd, worktree task-148
+<!-- SECTION:NOTES:END -->
