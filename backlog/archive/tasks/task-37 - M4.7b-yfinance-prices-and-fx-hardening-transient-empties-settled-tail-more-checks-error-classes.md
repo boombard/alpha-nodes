@@ -22,7 +22,7 @@ ordinal: 37000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Hardening of `YFinanceProvider` for prices and fx, from the 2026-11-25 defensive review: stop transient Yahoo glitches from becoming permanent covered holes, catch wrong values the current checks miss, and classify systemic failures so the core breakers (TASK-36) can stop a run. After M4.7 (TASK-32: its small-cap fixtures inform the gap threshold; it also edits `provider.py`) and TASK-36 (policy fields). Spec: `documentation/design/finance.md`, "yfinance fetching and throttling" and "Data quality: yfinance quirks"; update both in this change (the quirks table gets a row per new check).
+Hardening of `YFinanceProvider` for prices and fx, from the 2026-11-25 defensive review: stop transient Yahoo glitches from becoming permanent covered holes, catch wrong values the current checks miss, and classify systemic failures so the core breakers (TASK-36) can stop a run. After M4.7 (TASK-32: its small-cap fixtures inform the gap threshold; it also edits `provider.py`) and TASK-36 (policy fields). Spec: `documentation/design/finance/providers.md`, "yfinance fetching and throttling" and "Data quality: yfinance quirks"; update both in this change (the quirks table gets a row per new check).
 
 The rule behind most of this: the store is append-only and never refetches a range coverage holds, so whatever a single response says is kept forever. A response that is probably a glitch must be `error` (not cached), never `ok`.
 

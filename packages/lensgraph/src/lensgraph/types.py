@@ -1,7 +1,7 @@
 """Value types and exceptions shared by every layer of lensgraph.
 
 Failure-as-data (`Failed`, `Absent`) and the exceptions that control it are described in
-documentation/design/core.md, Failure semantics.
+documentation/design/core/nodes.md, Failure semantics.
 """
 
 from typing import Literal
@@ -37,7 +37,7 @@ class Absent(_Frozen):
 class Failed(_Frozen):
     """A node failure recorded as data so downstream nodes can skip or recover.
 
-    See documentation/design/core.md, Failure semantics.
+    See documentation/design/core/nodes.md, Failure semantics.
     """
 
     origin: str  # node where the failure arose

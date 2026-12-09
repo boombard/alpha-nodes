@@ -1,6 +1,6 @@
 """Clocks for the source store: real time in production, controllable in tests.
 
-See documentation/design/core.md, Source store (TTL and backoff depend on time).
+See documentation/design/core/source-store.md, Source store (TTL and backoff depend on time).
 """
 
 import asyncio

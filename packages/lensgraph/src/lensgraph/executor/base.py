@@ -1,4 +1,4 @@
-"""Executor protocol and abort exception; see documentation/design/core.md, Execution."""
+"""Executor protocol and abort exception; see documentation/design/core/nodes.md, Execution."""
 
 from collections.abc import Mapping
 from collections.abc import Set as AbstractSet

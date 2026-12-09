@@ -19,7 +19,7 @@ ordinal: 66000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Rework TASK-63's opt-in prompt notes into an always-on **data dictionary** (core.md "Glossary", already
+Rework TASK-63's opt-in prompt notes into an always-on **data dictionary** (design/core/glossary-units.md "Glossary", already
 rewritten by the coordinator: implement it as written). Almost every number an AI lens sees is our own version
 of a metric, so its definition is part of the evidence. The lens's terms are derived from its inputs' output
 contracts at plan build (no hand-kept list), the block lists the exact evidence paths each note covers plus the

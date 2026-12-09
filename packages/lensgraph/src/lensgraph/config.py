@@ -1,6 +1,6 @@
 """Run configuration: environment settings and the YAML-loadable `RunConfig`.
 
-See documentation/design/core.md, Run configuration.
+See documentation/design/core/run-config.md, Run configuration.
 """
 
 import importlib
@@ -37,7 +37,7 @@ class RunWiring(BaseModel):
         registry: "module:attr" of a `NodeRegistry` or a zero-arg factory returning one.
         services: "module:attr" of a mapping or a zero-arg factory returning one.
         sources: source-store wiring; `arun` builds the store and injects it as the `sources`
-            service (see documentation/design/core.md, Run configuration).
+            service (see documentation/design/core/run-config.md, Run configuration).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -61,7 +61,7 @@ def load_sources_config(path: Path) -> SourcesConfig:
 
     Other top-level blocks (a run's panel, a lab's `lab:`) are ignored, so store-maintenance
     commands accept any config that wires sources. Raises `ValueError` naming `path` when there is
-    no `sources:` section, and `ValidationError` for a bad one. See documentation/design/core.md,
+    no `sources:` section, and `ValidationError` for a bad one. See documentation/design/core/run-config.md,
     Run configuration.
     """
     doc = yaml.safe_load(Path(path).read_text())

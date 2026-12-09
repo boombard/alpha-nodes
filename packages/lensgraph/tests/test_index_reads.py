@@ -1,4 +1,4 @@
-"""Read-only index access and the list/campaign reads (core.md, Artifact store and run index)."""
+"""Read-only index access and the list/campaign reads (design/core/artifact-store.md, Artifact store and run index)."""
 
 import subprocess
 import sys

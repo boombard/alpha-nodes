@@ -1,7 +1,7 @@
 """Canonical, provider-neutral finance datasets: prices, profile, fx, fundamentals, news and listings.
 
 Providers map their raw payloads onto these schemas; nodes rely on nothing else.
-See documentation/design/finance.md, Datasets and Prices and point-in-time.
+See documentation/design/finance/README.md, Datasets and Prices and point-in-time.
 """
 
 from datetime import timedelta
@@ -17,7 +17,7 @@ from alpha_nodes.units import MONEY, MONEY_PER_SHARE, SHARES, is_major_iso
 
 
 def _unit(unit: Unit) -> dict[str, Unit]:
-    """Column metadata declaring `unit` (see documentation/design/core.md, Units)."""
+    """Column metadata declaring `unit` (see documentation/design/core/glossary-units.md, Units)."""
     return {"unit": unit}
 
 
@@ -64,7 +64,7 @@ class ProfileSchema(pa.DataFrameModel):
     industry: Series[str] = pa.Field(nullable=True)
     # Symbol of the company's main listing when that is a different listing (this row is a secondary
     # line, e.g. a London line of a US company), else null. `listing_screen` leaves such lines out
-    # (documentation/design/finance.md, Universe campaign). Providers fill it from their own lookup.
+    # (documentation/design/finance/universe.md, Universe campaign). Providers fill it from their own lookup.
     primary_listing: Series[str] = pa.Field(nullable=True)
     shares_outstanding: Series[float] = pa.Field(gt=0, nullable=True, metadata=_unit(SHARES))
     listing_date: Series[DateTime] = pa.Field(nullable=True)
@@ -89,7 +89,7 @@ class ListingSchema(pa.DataFrameModel):
     (e.g. "DE:XETR"). `price` and `market_cap` are both in the unit of the listing's
     `currency`, which may be a minor unit such as GBp (the adapter converts a provider's own
     convention); the population converts and filters exactly
-    (documentation/design/finance.md, Datasets and yfinance screen).
+    (documentation/design/finance/README.md, Datasets and yfinance screen).
     """
 
     symbol: Series[str] = pa.Field()
@@ -113,7 +113,7 @@ class FundamentalsSchema(pa.DataFrameModel):
 
     Line items are nullable: a missing item is None/NaN, never 0. EPS is computed downstream, never
     ingested. `filed_at` is null when the provider has no filing dates (yfinance); a restatement is
-    a second row with the same `period_end` and a later `filed_at`. See documentation/design/finance.md,
+    a second row with the same `period_end` and a later `filed_at`. See documentation/design/finance/fundamentals.md,
     Fundamentals: datasets, providers and pinned conventions.
     """
 
@@ -139,7 +139,7 @@ class FundamentalsSchema(pa.DataFrameModel):
     shares_outstanding: Series[float] = pa.Field(gt=0, nullable=True, metadata=_unit(SHARES))  # period end
 
     class Config:
-        """AI evidence shows this frame metric-major, one column per `period_end` (core.md, Context assembly)."""
+        """AI evidence shows this frame metric-major, one column per `period_end` (design/core/ai-nodes.md, Context assembly)."""
 
         metadata = {"index": "period_end"}  # noqa: RUF012
 
@@ -152,7 +152,7 @@ class FundamentalsSchema(pa.DataFrameModel):
 class NewsSchema(pa.DataFrameModel):
     """News items about one entity. Text is untrusted: prompts present it as evidence, never as instructions.
 
-    See documentation/design/finance.md, Fundamentals: datasets, providers and pinned conventions.
+    See documentation/design/finance/fundamentals.md, Fundamentals: datasets, providers and pinned conventions.
     """
 
     id: Series[str] = pa.Field()

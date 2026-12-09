@@ -21,7 +21,7 @@ ordinal: 135000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The shared store `/Users/guy/projects/alpha-nodes/.lensgraph` still holds yfinance price rows fetched before TASK-138 that are holiday filler bars: XETR 182 rows in 47 symbols, XWBO 72 in 6, XPAR 1 in 1. GB and US are clean. `renormalise` only appends versions for keys the normaliser still produces, so it can't drop them (finance.md, Data quality: holiday filler row). That is why the M9 DE leg ran on its own store (`runs/m9_lab_de.yaml`, `.lensgraph-m9-de`). Source: documentation/research/signal-lab-momentum.md sections 1 and 7 (TASK-136).
+The shared store `/Users/guy/projects/alpha-nodes/.lensgraph` still holds yfinance price rows fetched before TASK-138 that are holiday filler bars: XETR 182 rows in 47 symbols, XWBO 72 in 6, XPAR 1 in 1. GB and US are clean. `renormalise` only appends versions for keys the normaliser still produces, so it can't drop them (design/finance/providers.md, Data quality: holiday filler row). That is why the M9 DE leg ran on its own store (`runs/m9_lab_de.yaml`, `.lensgraph-m9-de`). Source: documentation/research/signal-lab-momentum.md sections 1 and 7 (TASK-136).
 
 **Decision (user, 2026-12-08):** `renormalise` gets an opt-in **retract** mode. It deletes every version of a fact key that no stored raw response produces under the current normaliser. Nothing is re-downloaded, and the change is generic lensgraph code. The user approved running it on the shared store as part of this task, after a backup.
 
@@ -33,8 +33,8 @@ The shared store `/Users/guy/projects/alpha-nodes/.lensgraph` still holds yfinan
 - Logged: the `renormalisations` row gains `rows_retracted` (a new column; old rows read 0). `RenormalisationRecord` gains `rows_retracted: int = 0`.
 - Coverage is not changed. The retracted keys are dates the provider says are not data, so the requested ranges stay covered.
 - Read-only stores raise as `renormalise` does now.
-- core.md, Source store: the "Facts are append-only" bullet names this as the one exception, why it exists, and that it is opt-in and logged.
-- finance.md, Data quality: the holiday filler row says to run `sources renormalise prices yfinance --retract` on an older store, instead of "delete those rows or rebuild the store".
+- design/core/source-store.md, Source store: the "Facts are append-only" bullet names this as the one exception, why it exists, and that it is opt-in and logged.
+- design/finance/providers.md, Data quality: the holiday filler row says to run `sources renormalise prices yfinance --retract` on an older store, instead of "delete those rows or rebuild the store".
 
 **Running it on the shared store (after the code and tests pass):**
 1. `ask` the coordinator for the store turn. Other workers may be running the lab on the same DuckDB file, and DuckDB allows one writer and no readers alongside it. Wait for the reply.
@@ -58,8 +58,8 @@ The shared store `/Users/guy/projects/alpha-nodes/.lensgraph` still holds yfinan
   - `packages/lensgraph/src/lensgraph/cli.py` (`sources renormalise --retract`)
   - `packages/lensgraph/tests/test_source_store.py`, `packages/lensgraph/tests/test_cli.py`, `packages/lensgraph/tests/test_source_store_read_only.py`
   - `packages/alpha_nodes/tests/evaluation/test_report.py`: replace `test_m9_lab_yaml_loads` with `test_lab_configs_load`, parametrized over every `runs/*lab*.yaml`, so later lab configs are covered without editing the test
-  - `documentation/design/core.md` (Source store: append-only exception; CLI line for `sources renormalise`)
-  - `documentation/design/finance.md` (Data quality holiday filler row; Signal lab "Running it": one config on the shared store)
+  - `documentation/design/core/source-store.md` (Source store: append-only exception; CLI line for `sources renormalise`)
+  - `documentation/design/finance/providers.md` (Data quality holiday filler row; Signal lab "Running it": one config on the shared store)
   - `runs/m9_lab.yaml` (add DE)
   - `documentation/research/signal-lab-momentum.md` (section 1: the cleanup, the new filler-check table, and DE now on the shared store; section 7 item 1 marked done with a pointer to TASK-139; a short DE comparison)
 - Delete: `runs/m9_lab_de.yaml`
@@ -67,7 +67,7 @@ The shared store `/Users/guy/projects/alpha-nodes/.lensgraph` still holds yfinan
 ## Steps
 - [ ] Write the failing tests (toy provider whose normaliser version changes and stops producing some keys): `test_renormalise_retract_deletes_unproduced_keys` (all versions gone; other keys and entities untouched); `test_renormalise_without_retract_keeps_unproduced_keys` (today's behaviour pinned); `test_renormalise_retract_logs_count`; `test_renormalise_retract_keeps_group_without_raw`; `test_renormalise_retract_is_atomic` (a normalise error deletes nothing); `test_renormalise_retract_respects_settled_cut`; read-only store raises; a CLI test for `--retract` output.
 - [ ] Implement the retract mode, the log column (`ALTER TABLE ... ADD COLUMN`, plain SQL, no DuckDB-only syntax: Postgres comes later) and the CLI flag.
-- [ ] Update core.md and finance.md.
+- [ ] Update design/core/source-store.md and design/finance/providers.md.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright` (full run: this touches stores).
 - [ ] Commit the code: `feat(lensgraph): renormalise --retract drops facts the normaliser no longer produces (TASK-139)`.
 - [ ] Do "Running it on the shared store" steps 1 to 8 above.
@@ -79,7 +79,7 @@ The shared store `/Users/guy/projects/alpha-nodes/.lensgraph` still holds yfinan
 <!-- AC:BEGIN -->
 - [x] #1 sources renormalise --retract deletes every version of a key no stored raw response produces under the current normaliser; without --retract behaviour is unchanged
 - [x] #2 Retract is atomic, logged (rows_retracted), leaves groups without raw responses alone and raises on a read-only store
-- [x] #3 core.md states the append-only exception; finance.md filler row points to --retract
+- [x] #3 design/core/source-store.md states the append-only exception; design/finance/providers.md filler row points to --retract
 - [x] #4 Shared store backed up, retracted, and the filler check shows no filler rows stored in any venue
 - [x] #5 runs/m9_lab_de.yaml is folded into runs/m9_lab.yaml; the lab runs DE on the shared store and DE/GB/US results are compared with TASK-136
 - [x] #6 test_lab_configs_load covers every runs/*lab*.yaml
@@ -117,7 +117,7 @@ Worker summary: `renormalise` has an opt-in `retract` mode (SourceStore Protocol
 - `rows_retracted` counts deleted fact rows (versions), not keys.
 - Groups with no raw responses, and keyless snapshot datasets, are left alone.
 - A read-only store raises.
-core.md states the append-only exception, and finance.md's filler row points to --retract.
+design/core/source-store.md states the append-only exception, and design/finance/providers.md's filler row points to --retract.
 
 Shared store:
 - Backed up to .lensgraph/sources.duckdb.bak-task139 (not committed).

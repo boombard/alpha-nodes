@@ -1,7 +1,7 @@
 """SEC XBRL company facts: the stored raw payload, the curated tag map, and the mapping to `fundamentals`.
 
 The only code that knows `us-gaap` tag names and the shape of the company-facts JSON. See
-documentation/design/finance.md, Fundamentals: datasets, providers and pinned conventions (Providers
+documentation/design/finance/fundamentals.md, Fundamentals: datasets, providers and pinned conventions (Providers
 and Checks on `fundamentals` rows).
 """
 
@@ -18,7 +18,7 @@ COMPANYFACTS_NORMALISER_VERSION = "1"
 class EdgarFactsPayload(BaseModel):
     """The verbatim company-facts JSON for one symbol; stored as the raw payload.
 
-    Facts are rebuilt from this on renormalise (core.md, Source store).
+    Facts are rebuilt from this on renormalise (design/core/source-store.md, Source store).
 
     Args:
         symbol: the Yahoo symbol the entity was asked for.
@@ -241,7 +241,7 @@ def _compose_total_debt(values: dict[str, float]) -> tuple[float, list[str], lis
 
     `DebtCurrent` is deliberately not used on paths 1 and 6, whose long-term figure already includes the
     current maturities. NaN when none is tagged. Finance leases are included on the `cap` paths; operating
-    lease liabilities never are. See finance.md, Providers (EDGAR).
+    lease liabilities never are. See design/finance/providers.md, Providers (EDGAR).
     """
     cap = "LongTermDebtAndCapitalLeaseObligations"
     short = next((values[t] for t in ("ShortTermBorrowings", "CommercialPaper") if t in values), 0.0)

@@ -1,7 +1,7 @@
 """Execution plan (what to run) and result (what happened) models.
 
 The plan is built from nodes and candidates and consumed by an executor; see
-documentation/design/core.md, Graph and Execution.
+documentation/design/core/nodes.md, Graph and Execution.
 """
 
 from typing import Any, Literal

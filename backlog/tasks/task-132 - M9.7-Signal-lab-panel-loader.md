@@ -12,8 +12,8 @@ dependencies:
   - TASK-128
   - TASK-129
 references:
-  - documentation/design/finance.md
-  - documentation/design/core.md
+  - documentation/design/finance/evaluation.md
+  - documentation/design/core/source-store.md
 type: feature
 ordinal: 128000
 ---
@@ -21,7 +21,7 @@ ordinal: 128000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The panel loader: from a `MarketSpec` to a `PricePanel` (wide total-return and close frames, sectors, formation dates, coverage), through the source store. It fixes the two remaining spike findings in the loader rather than in the provider (documentation/research/library-evaluation-signal-lab.md, section 5, findings 2 and 3): a symbol with no bars in the requested range must not abort the fetch, and late starts (late listings, renamed tickers) are counted, never silent. Conventions: finance.md, Evaluation, "Signal lab" (Universe, Formation dates); core.md, Source store.
+The panel loader: from a `MarketSpec` to a `PricePanel` (wide total-return and close frames, sectors, formation dates, coverage), through the source store. It fixes the two remaining spike findings in the loader rather than in the provider (documentation/research/library-evaluation-signal-lab.md, section 5, findings 2 and 3): a symbol with no bars in the requested range must not abort the fetch, and late starts (late listings, renamed tickers) are counted, never silent. Conventions: design/finance/evaluation.md, Evaluation, "Signal lab" (Universe, Formation dates); core.md, Source store.
 
 **Design rules (TASK-127 planning):**
 - **Universe.** `population`: `await market.population.snapshot({"sources": store})`, members sorted by `mcap_usd` descending and cut to `top_n_by_mcap`; population exclusions are not repeated, its notes go to `coverage.notes`. `symbols`: the pinned list; `ensure("profile", symbols)` first (a symbol whose profile is `empty` is an exclusion `"no profile"`).
@@ -97,7 +97,7 @@ round 2 sent: 1 findings
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: signal-lab panel loader evaluation/panel.py (load_panel, month_end_sessions, default formation end) with 12 tests, plus a Panel loader bullet in documentation/design/finance.md (outside Files, accepted: CLAUDE.md requires doc updates in the same change). Commits fda21fb, 949ddcc, e0ffffd, 0f832ec, 699a92d (e0ffffd alone has a failing test, fixed by 0f832ec; squashed on landing). All ACs met per worker; worker reports pytest -m '' 2071 passed, ruff and pyright clean; reviewer reran test_panel.py (12 passed).
+Worker summary: signal-lab panel loader evaluation/panel.py (load_panel, month_end_sessions, default formation end) with 12 tests, plus a Panel loader bullet in documentation/design/finance/evaluation.md (outside Files, accepted: CLAUDE.md requires doc updates in the same change). Commits fda21fb, 949ddcc, e0ffffd, 0f832ec, 699a92d (e0ffffd alone has a failing test, fixed by 0f832ec; squashed on landing). All ACs met per worker; worker reports pytest -m '' 2071 passed, ruff and pyright clean; reviewer reran test_panel.py (12 passed).
 
 Rounds: 3. Round 1: a failing single-symbol chunk was retried per symbol (duplicate request, extra circuit-breaker hit); fixed. The worker also fixed a crash when every symbol in a market is excluded (schema validation needs a column). Round 2: that empty-panel path had no assertions; added test_all_excluded_market_gives_empty_panel. Round 3: NO FINDINGS.
 

@@ -1,4 +1,4 @@
-"""Tests for campaign allocation (documentation/design/core.md, Campaigns)."""
+"""Tests for campaign allocation (documentation/design/core/campaigns.md, Campaigns)."""
 
 import pytest
 from hypothesis import given

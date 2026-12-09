@@ -1,6 +1,6 @@
 """The campaign text report: per-batch progress lines, the stratum table, shortfall and stop reason.
 
-See documentation/design/core.md, Campaigns (output and CLI) and Reporting. Pure functions over
+See documentation/design/core/campaigns.md, Campaigns (output and CLI) and Reporting. Pure functions over
 `BatchProgress` and `CampaignResult`; the CLI prints them and `lensgraph campaign-report`
 re-renders a stored result with the same code.
 """

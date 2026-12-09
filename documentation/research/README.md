@@ -10,10 +10,10 @@ How this fits with the rest of the docs:
 
 - **Glossary entries** (`packages/alpha_nodes/src/alpha_nodes/glossary/`) hold the one
   definition of each term. A note's sources are what lets an entry move from `draft` to
-  `verified` (see design/core.md, Glossary), and the entry's Sources section links back
+  `verified` (see design/core/glossary-units.md, Glossary), and the entry's Sources section links back
   to its note. `verified` means the definition is standard and sourced; whether the signal
   is worth using is the note's verdict.
-- **Design docs** (design/finance.md) keep the policy and the reasons for it. When a
+- **Design docs** (design/finance/) keep the policy and the reasons for it. When a
   note leads to a change, the task that makes it updates the design doc.
 - **Names stay here.** Papers, authors and investors are cited in notes and glossary
   Sources sections, never in prompt notes or lens prompts (no priming).
@@ -57,7 +57,7 @@ research toward picking one of them, and that defeats the evidence review.
 Besides method notes, this folder holds **library evaluations**: reports that survey the Python
 tooling for a part of the system against writing our own, test the leading option with a spike
 on real data, and end with a recommendation the user approves before anything is built
-(finance.md, Evaluation: "Libraries before code"). Each is `library-evaluation-<topic>.md`,
+(design/finance/evaluation.md, Evaluation: "Libraries before code"). Each is `library-evaluation-<topic>.md`,
 the spike code lives under `spikes/<milestone>-<topic>/` with a README of commands (state in
 its gitignored `.spike_state/`), and the report follows this outline:
 

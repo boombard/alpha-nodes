@@ -22,7 +22,7 @@ ordinal: 29000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Create the `alpha_nodes` package: canonical `prices`, `profile` and `fx` datasets (provider-neutral), unit/currency helpers, and exchange calendars. Parallel with M4.2 and M4.3. Spec: `documentation/design/finance.md` (market focus, Datasets, Data quality principles 1–2, Prices and point-in-time, Currency), and the provider-abstraction rule: nothing here knows yfinance names or Yahoo ticker suffixes.
+Create the `alpha_nodes` package: canonical `prices`, `profile` and `fx` datasets (provider-neutral), unit/currency helpers, and exchange calendars. Parallel with M4.2 and M4.3. Spec: `documentation/design/finance/README.md` (Market focus, Datasets, Data quality principles 1–2, Prices and point-in-time, Currency), and the provider-abstraction rule: nothing here knows yfinance names or Yahoo ticker suffixes.
 
 Planning decisions (2026-11-25; update finance.md in this task):
 - **No adjusted close in `prices`.** Store close (as the provider gives it), dividends and split ratio. Yahoo's adjusted close rewrites the past on every dividend, which breaks append-only facts. The total-return adjustment is our own calc node (M5).

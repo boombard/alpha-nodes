@@ -1,6 +1,6 @@
 """Plan building: resolve target nodes into a validated per-candidate ExecutionPlan.
 
-See documentation/design/core.md, Graph. Validation rules live in `GRAPH_RULES` so later
+See documentation/design/core/nodes.md, Graph. Validation rules live in `GRAPH_RULES` so later
 milestones can append their own.
 """
 

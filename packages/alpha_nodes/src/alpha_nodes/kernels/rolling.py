@@ -2,7 +2,7 @@
 
 Each returns an array of the input's length with a leading-NaN warm-up (TA-Lib's lookback
 convention); input shorter than the window gives all NaN. See
-documentation/design/finance.md, Calculation layers.
+documentation/design/finance/lenses.md, Calculation layers.
 """
 
 import numpy as np

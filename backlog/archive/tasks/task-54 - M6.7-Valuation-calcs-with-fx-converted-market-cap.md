@@ -20,7 +20,7 @@ ordinal: 54000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Valuation calcs that combine price-side and statement-side money: market cap through `fx`, owner-earnings yield, the intrinsic-value band, P/E and its change over a year. After M6.6 (they reuse its adapters). Spec: `documentation/design/finance.md` ("Fundamentals: ... pinned conventions": Market cap, Valuation, Valuation change; Currency; Prices and point-in-time).
+Valuation calcs that combine price-side and statement-side money: market cap through `fx`, owner-earnings yield, the intrinsic-value band, P/E and its change over a year. After M6.6 (they reuse its adapters). Spec: `documentation/design/finance/fundamentals.md` ("Fundamentals: ... pinned conventions": Market cap, Valuation, Valuation change; Currency; Prices and point-in-time).
 
 ## Files
 - Create:
@@ -99,7 +99,7 @@ Worker: dispatch ctx_cc124c9a2f02, worktree task-54 (run run_579c5584161b). Runs
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker: close_on/bars_back in series.py; valuation_on adapter (fx-converted market cap, missing fx -> None never 1.0, per-input latest_complete with stale inputs listed in field_periods on every dependent field); Valuation and ValuationChange calc nodes (memoize=False, code_deps; each side uses the periods known on its own day); implemented_by filled on 10 valuation glossary entries; ai_lens_helpers valuation stand-ins removed; one sentence added to the finance.md Valuation bullet. One commit f5416b4; 1219 passed, ruff and pyright clean. Review: 0 rounds; mechanical checks clean (all files in the Files list). Verdict: approve. Open points: (a) ValuationChange imports private _opt/_ratio from alpha_nodes.valuation; _opt is now defined in 3 modules (price_calcs, fundamental_calcs, valuation), a DRY follow-up. (b) Landing alongside TASK-62 conflicts trivially in tests/ai_lens_helpers.py (both add classes to the same tuple) and both touch finance.md in different sections. (c) The value band is computed even without fx (reporting currency only), per finance.md.
+Worker: close_on/bars_back in series.py; valuation_on adapter (fx-converted market cap, missing fx -> None never 1.0, per-input latest_complete with stale inputs listed in field_periods on every dependent field); Valuation and ValuationChange calc nodes (memoize=False, code_deps; each side uses the periods known on its own day); implemented_by filled on 10 valuation glossary entries; ai_lens_helpers valuation stand-ins removed; one sentence added to the design/finance/fundamentals.md Valuation bullet. One commit f5416b4; 1219 passed, ruff and pyright clean. Review: 0 rounds; mechanical checks clean (all files in the Files list). Verdict: approve. Open points: (a) ValuationChange imports private _opt/_ratio from alpha_nodes.valuation; _opt is now defined in 3 modules (price_calcs, fundamental_calcs, valuation), a DRY follow-up. (b) Landing alongside TASK-62 conflicts trivially in tests/ai_lens_helpers.py (both add classes to the same tuple) and both touch finance.md in different sections. (c) The value band is computed even without fx (reporting currency only), per finance.md.
 
 Landed eb6f7c6 on main (single commit, clean rebase; 1219 passed on the rebased tree).
 <!-- SECTION:FINAL_SUMMARY:END -->

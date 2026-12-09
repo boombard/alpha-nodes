@@ -3,7 +3,7 @@
 Thin pandas glue between the `fundamentals` fetch frame and the calc nodes in
 `alpha_nodes.nodes.fundamental_calcs`: choose the periods known on a day, merge each period's
 filings field by field, and describe a window of periods. All maths lives in `alpha_nodes.kernels`.
-See documentation/design/finance.md, Calculation layers and Fundamentals: pinned conventions.
+See documentation/design/finance/lenses.md, Calculation layers and Fundamentals: pinned conventions.
 """
 
 from datetime import date, timedelta
@@ -50,7 +50,7 @@ def period_known_dates(frame: pd.DataFrame) -> list[tuple[date, date]]:
 
     The known date is the earliest `filed_at` among the period's non-rejected annual filings, else
     `period_end + FILING_LAG_DAYS`. Defined here so the point-in-time rule lives beside `known_on`
-    (see documentation/design/finance.md, Fundamentals: pinned conventions).
+    (see documentation/design/finance/fundamentals.md, Fundamentals: pinned conventions).
     """
     rows = cast(pd.DataFrame, frame)
     if "quality" in rows:
@@ -206,7 +206,7 @@ def latest_complete(
 ) -> pd.DataFrame:
     """The newest single row of `annual` among the last `max_stale + 1` periods where every named column is non-null.
 
-    Backs the older-period fallback of latest-point fundamentals fields (finance.md, Fundamentals
+    Backs the older-period fallback of latest-point fundamentals fields (design/finance/fundamentals.md, Fundamentals
     pinned conventions); the whole field is computed from this one row, so periods never mix.
     Empty when no row qualifies.
     """
@@ -231,7 +231,7 @@ def normalised_owner_earnings(annual: pd.DataFrame) -> tuple[float | None, pd.Da
     (`OWNER_EARNINGS_MAX_SPAN_DAYS` from first to last): a gap such as 2019, 2021, 2022 is not three
     years. Otherwise, or with fewer complete periods, it is the latest year's alone. `note` always
     records the span used (first and last `period_end`) and, for the fallback, why. Backs
-    `CashGeneration.owner_earnings` and the valuation band (finance.md, Valuation).
+    `CashGeneration.owner_earnings` and the valuation band (design/finance/fundamentals.md, Valuation).
     """
     row = latest_complete(annual, *OWNER_EARNINGS_COLUMNS)
     if row.empty:

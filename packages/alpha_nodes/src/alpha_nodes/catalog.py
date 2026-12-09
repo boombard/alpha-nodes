@@ -1,7 +1,7 @@
 """The finance `SourceCatalog`: datasets plus the yfinance and edgar provider factories.
 
-Run configs reference it as `alpha_nodes.catalog:CATALOG`. See documentation/design/finance.md,
-Providers, and core.md, Source store.
+Run configs reference it as `alpha_nodes.catalog:CATALOG`. See documentation/design/finance/providers.md,
+Providers, and design/core/source-store.md, Source store.
 """
 
 from lensgraph.sources import Provider, ProviderContext, SourceCatalog

@@ -36,7 +36,7 @@ Context: monthly formation dates, 144 to 360 dates per period, per-date rank IC 
 5. **Constants.** The lab's constants come from the July 2018 LLSW manuscript ("har_JBES_v8"): NW `S = ceil(1.3 sqrt(T))`, EWC `nu = floor(0.4 T^(2/3))`, and the rounding in footnote 3. Do they match the published JBES 36(4) version? Check only if the user has added the published PDF to Zotero; otherwise record that the check is still open.
 
 ## Then (after the evidence)
-- Compare with the lab as built by TASK-147 to 150 (finance.md, Signal lab, *Inference* and *Multiple testing*). For each question, state where ours departs from the evidence and how much it matters. Propose backlog tasks in the note; don't create them.
+- Compare with the lab as built by TASK-147 to 150 (design/finance/evaluation.md, Signal lab, *Inference* and *Multiple testing*). For each question, state where ours departs from the evidence and how much it matters. Propose backlog tasks in the note; don't create them.
 - Glossary: write entries for the lab's rank IC and its significance tests in `packages/alpha_nodes/src/alpha_nodes/glossary/`, in the format of `momentum-12-1.md`. Use ids that fit the existing naming, `implemented_by` pointing at the kernels, sources from what you read, and `status: verified` only for claims checked against a full text. `uv run pytest packages/alpha_nodes/tests/test_glossary_finance.py` must pass.
 
 ## Files

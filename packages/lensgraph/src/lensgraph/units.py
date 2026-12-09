@@ -4,7 +4,7 @@ A `Unit` is pure data attached to a field of an output contract (`Annotated[floa
 a pydantic model, `pa.Field(metadata={"unit": FRACTION})` on a frame column). `format_value` is
 the only formatter: AI evidence (context.py), deterministic claim text (deterministic.py) and
 the run view all go through it. Values themselves stay plain floats. Domain-free: a domain
-defines its own units as plain `Unit` values. See documentation/design/core.md, Units.
+defines its own units as plain `Unit` values. See documentation/design/core/glossary-units.md, Units.
 """
 
 import math
@@ -125,7 +125,7 @@ def format_value(
 
     3 significant figures, no scientific notation, a non-zero value never prints as zero.
     `row` supplies the sibling value for `unit.prefix_field` (ignored when absent or null);
-    `signed` adds "+" to positive values. The only formatter; see core.md, Units.
+    `signed` adds "+" to positive values. The only formatter; see design/core/glossary-units.md, Units.
     """
     if value is None:
         return None
@@ -190,7 +190,7 @@ def units_for_cite(cite: str, units: Mapping[str, Unit]) -> dict[str, Unit]:
 
     `n.f` selects exactly that path; a whole input `n` or a list item `n[id]` selects every
     `n.*` path. Shared by the lens (verdict `cite_units`) and the run view builder; see
-    documentation/design/core.md, Units (Provenance).
+    documentation/design/core/glossary-units.md, Units (Provenance).
     """
     head = cite.split("[")[0].split(".")[0]
     if "." in cite and "[" not in cite:
@@ -202,7 +202,7 @@ def frame_index_of(model: type) -> str | None:
     """The index column a pandera frame model declares for metric-major rendering, else None.
 
     Declared as `class Config: metadata = {"index": "<column>"}` on the frame model; the column's
-    values head the table in AI evidence (documentation/design/core.md, Context assembly).
+    values head the table in AI evidence (documentation/design/core/ai-nodes.md, Context assembly).
     """
     if not issubclass(model, pa.DataFrameModel):
         return None

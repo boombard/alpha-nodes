@@ -1,6 +1,6 @@
 """The company's stored profile, read from the source store without taking its write lock.
 
-See documentation/design/frontend.md, Views (`CompanyView`, header) and core.md, Source store
+See documentation/design/frontend.md, Views (`CompanyView`, header) and design/core/source-store.md, Source store
 (read-only open). The population step fetched the profile, so it is stored; this only reads it.
 """
 

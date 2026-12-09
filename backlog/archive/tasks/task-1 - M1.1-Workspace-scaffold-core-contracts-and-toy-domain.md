@@ -20,7 +20,7 @@ ordinal: 1000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Contracts task for M1. Sequential: every other M1 task builds on these names. Spec: `documentation/design/core.md` (Pydantic-first, Nodes, Memoization), `documentation/design/overview.md` (Repository layout). Global constraints: `backlog/docs/doc-1 - Implementation-plan.md`.
+Contracts task for M1. Sequential: every other M1 task builds on these names. Spec: `documentation/design/core/README.md` (Pydantic-first, Nodes, Memoization), `documentation/design/overview.md` (Repository layout). Global constraints: `backlog/docs/doc-1 - Implementation-plan.md`.
 
 ## Files
 - Create: `pyproject.toml` (uv workspace root). `[tool.uv.workspace] members = ["packages/*"]`, plus a dev dependency group with pytest>=8, pytest-asyncio, ruff and pyright.

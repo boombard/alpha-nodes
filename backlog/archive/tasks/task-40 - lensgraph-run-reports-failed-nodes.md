@@ -17,10 +17,10 @@ ordinal: 40000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`lensgraph run` prints only `run id`, `store` and `report`, so a run with failed nodes looks the same as a clean one. Found in the M4 demo (TASK-34): prices for SAP.DE and MC.PA failed in every run while the CLI printed nothing about it and exited 0. Exit 0 stays (core.md, CLI: "failed nodes are data"); this task only makes failures visible. Spec: `documentation/design/core.md` (CLI, Failure semantics).
+`lensgraph run` prints only `run id`, `store` and `report`, so a run with failed nodes looks the same as a clean one. Found in the M4 demo (TASK-34): prices for SAP.DE and MC.PA failed in every run while the CLI printed nothing about it and exited 0. Exit 0 stays (documentation/operations.md, CLI: "failed nodes are data"); this task only makes failures visible. Spec: `documentation/design/core.md` (CLI, Failure semantics).
 
 ## Files
-- Modify: `packages/lensgraph/src/lensgraph/cli.py` (`run_command`), `documentation/design/core.md` (CLI section)
+- Modify: `packages/lensgraph/src/lensgraph/cli.py` (`run_command`), `documentation/operations.md` (CLI section)
 - Test: `packages/lensgraph/tests/test_cli.py`
 
 ## Behaviour
@@ -33,7 +33,7 @@ ordinal: 40000
 ## Steps
 - [ ] Failing tests in `test_cli.py` with a toy config that has a failing node: the `nodes:` counts line, the `failed:` line (node, candidate, error), the cap, and exit 0 still.
 - [ ] Implement in `run_command` (a small helper that formats the result's node statuses; reuse the run result's existing status fields).
-- [ ] Update core.md CLI section.
+- [ ] Update documentation/operations.md CLI section.
 - [ ] `uv run pytest -q`, ruff, pyright.
 - [ ] Commit: `feat(lensgraph): run CLI reports node status counts and failed nodes`.
 
@@ -43,7 +43,7 @@ Out of scope: changing exit codes, `sources status` output.
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 lensgraph run prints node counts by status and one line per failed node (capped), for completed and aborted runs
-- [x] #2 Exit codes unchanged; core.md CLI section documents the output
+- [x] #2 Exit codes unchanged; documentation/operations.md CLI section documents the output
 - [x] #3 Tested with a toy failing node in test_cli.py
 <!-- AC:END -->
 
@@ -64,7 +64,7 @@ Worker: dispatch ctx_ff0a1c773ece, worktree task-40
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker: lensgraph run prints a 'nodes:' counts line (ok, recovered, failed, skipped; zero counts omitted) and 'failed: name[candidate]: <first error line>' lines capped at 20 with '… and N more', for completed and aborted runs; exit codes unchanged; core.md CLI section updated. 1 commit d2f2f86; 4 new CLI tests; pytest 630 passed, ruff and pyright clean. Coordinator review: ACs met, no fix round needed. Rulings: key printed as name[candidate] (existing NodeKey str); 'recovered' counted; a failed node with no error prints 'no error recorded'. The flaky test the worker saw (test_m4_e2e unknown ticker) is a real pre-existing bug on main, filed as TASK-41; unrelated to this diff.
+Worker: lensgraph run prints a 'nodes:' counts line (ok, recovered, failed, skipped; zero counts omitted) and 'failed: name[candidate]: <first error line>' lines capped at 20 with '… and N more', for completed and aborted runs; exit codes unchanged; documentation/operations.md CLI section updated. 1 commit d2f2f86; 4 new CLI tests; pytest 630 passed, ruff and pyright clean. Coordinator review: ACs met, no fix round needed. Rulings: key printed as name[candidate] (existing NodeKey str); 'recovered' counted; a failed node with no error prints 'no error recorded'. The flaky test the worker saw (test_m4_e2e unknown ticker) is a real pre-existing bug on main, filed as TASK-41; unrelated to this diff.
 
 Landed 98d624d on main.
 <!-- SECTION:FINAL_SUMMARY:END -->

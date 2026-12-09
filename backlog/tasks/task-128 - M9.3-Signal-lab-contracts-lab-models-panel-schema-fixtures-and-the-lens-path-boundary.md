@@ -14,7 +14,7 @@ milestone: m-9
 dependencies:
   - TASK-127
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
   - documentation/research/library-evaluation-signal-lab.md
 type: feature
 ordinal: 124000
@@ -23,7 +23,7 @@ ordinal: 124000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The M9 contracts: the lab's pydantic models, the wide panel frame schema, toy fixtures and a fake feed for the evaluation tests, and the test that keeps `alpha_nodes.evaluation` out of the lens path (D20). Every later M9 task builds against these names. Spec: finance.md, Evaluation, "Signal lab: library decision and design"; overview.md D20, D28; the approved report documentation/research/library-evaluation-signal-lab.md (sections 4 and 6).
+The M9 contracts: the lab's pydantic models, the wide panel frame schema, toy fixtures and a fake feed for the evaluation tests, and the test that keeps `alpha_nodes.evaluation` out of the lens path (D20). Every later M9 task builds against these names. Spec: design/finance/evaluation.md, Evaluation, "Signal lab: library decision and design"; overview.md D20, D28; the approved report documentation/research/library-evaluation-signal-lab.md (sections 4 and 6).
 
 **Design rules (TASK-127 planning, 2026-12-08):**
 - All models are frozen with `extra="forbid"`, so a typo in a lab config fails at load time.
@@ -153,7 +153,7 @@ Fixtures (`tests/evaluation/conftest.py`):
 - [ ] Run `uv run pytest -q`, `uv run ruff check`, `uv run pyright`. Expected: PASS.
 - [ ] Commit: `feat(alpha_nodes): signal-lab contracts (TASK-<n>)`.
 
-Out of scope: any computation (kernels, loader, metrics, runner); the CLI; changes to finance.md (the design is already there, written by TASK-127).
+Out of scope: any computation (kernels, loader, metrics, runner); the CLI; changes to design/finance/evaluation.md (the design is already there, written by TASK-127).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

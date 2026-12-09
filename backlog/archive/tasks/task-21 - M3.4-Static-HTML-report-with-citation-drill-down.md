@@ -20,11 +20,11 @@ ordinal: 21000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Python side of the run view. Decided 2026-11-24 (human): the end-of-run report and the future live view are **one React app** reading **one data contract**. `run.json` is the source of truth now; a DB/API serves the same shape later. This task builds the contract and the data export; TASK-24 builds the app. Spec: `documentation/design/core.md`, Reporting, and "Run view: one app, one contract".
+Python side of the run view. Decided 2026-11-24 (human): the end-of-run report and the future live view are **one React app** reading **one data contract**. `run.json` is the source of truth now; a DB/API serves the same shape later. This task builds the contract and the data export; TASK-24 builds the app. Spec: `documentation/design/core/artifact-store.md`, Reporting, and "Run view: one app, one contract".
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/view/{__init__,models,build,schema}.py`, `packages/lensgraph-ui/src/types/run-view.ts` (generated), `packages/lensgraph-ui/fixtures/toy-run.json` (generated)
-- Modify: `packages/lensgraph/src/lensgraph/plangraph.py` (map `DossierReviewer` to kind "reviewer"), `packages/lensgraph/src/lensgraph/__init__.py` (exports), `documentation/design/core.md` (Reporting)
+- Modify: `packages/lensgraph/src/lensgraph/plangraph.py` (map `DossierReviewer` to kind "reviewer"), `packages/lensgraph/src/lensgraph/__init__.py` (exports), `documentation/design/core/artifact-store.md` (Reporting)
 - Test: `packages/lensgraph/tests/{test_view,test_view_schema}.py`
 
 ## Interfaces

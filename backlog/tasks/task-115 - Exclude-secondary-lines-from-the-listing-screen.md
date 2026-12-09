@@ -10,7 +10,7 @@ labels:
 dependencies:
   - TASK-109
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/universe.md
 priority: medium
 type: feature
 ordinal: 111000
@@ -29,16 +29,16 @@ TASK-109 resolves the main listing at fetch time (yfinance adapter, `YFProfilePa
 1. **Canonical field.** Add `primary_listing: Series[str]` (nullable) to `ProfileSchema`: the symbol of the company's main listing when it is a different listing, else null. Docstring: provider-neutral meaning; the yfinance adapter fills it from `YFProfilePayload.primary`. Bump `PROFILE_NORMALISER_VERSION`. Stored payloads with a resolved primary pick the field up through renormalise.
 2. **Screen.** In `ListingScreen`, at the profile step, a profile with `primary_listing` set and different from its own symbol becomes `Exclusion(reason="secondary_of <SYMBOL>")`. Check it before the sector checks, so the reason says why. This holds whether or not the main listing is in the screen: if it is, it represents the company; if not, the company is out of scope.
 3. **Fallback stays.** `dedupe_listings` still runs on the survivors for dual listings without a resolved primary (Shell, Unilever).
-4. **Docs.** finance.md Universe campaign: a new step before de-duplication, `secondary_of` in the exclusion reasons, and the `profile` dataset row. State that a later task may keep a secondary line when its main listing can't be bought (see the parked follow-up).
+4. **Docs.** design/finance/universe.md Universe campaign: a new step before de-duplication, `secondary_of` in the exclusion reasons, and the `profile` dataset row. State that a later task may keep a secondary line when its main listing can't be bought (see the parked follow-up).
 
 ## Files
-- Modify: `packages/alpha_nodes/src/alpha_nodes/datasets.py`, `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/profile.py`, `packages/alpha_nodes/src/alpha_nodes/universe.py`, `documentation/design/finance.md`
+- Modify: `packages/alpha_nodes/src/alpha_nodes/datasets.py`, `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/profile.py`, `packages/alpha_nodes/src/alpha_nodes/universe.py`, `documentation/design/finance/universe.md`
 - Tests: `packages/alpha_nodes/tests/test_yf_profile.py`, `packages/alpha_nodes/tests/test_universe.py`
 
 ## Steps
 - [ ] Failing tests first: the normaliser sets `primary_listing` from a payload with a primary (reuse the TASK-109 fixtures for `0QYP.L` and `LIN.DE`) and leaves it null otherwise; the screen excludes a secondary line as `secondary_of MSFT` when `MSFT` is not in the screen and when it is; a listing with no primary is unaffected and still goes through `dedupe_listings`.
 - [ ] Implement; bump `PROFILE_NORMALISER_VERSION`.
-- [ ] Update finance.md.
+- [ ] Update design/finance/universe.md.
 - [ ] `uv run pytest -q`, ruff, pyright.
 - [ ] Commit: `feat(alpha_nodes): exclude secondary lines from listing_screen (TASK-<n>)`.
 <!-- SECTION:DESCRIPTION:END -->
@@ -48,7 +48,7 @@ TASK-109 resolves the main listing at fetch time (yfinance adapter, `YFProfilePa
 - [x] #1 ProfileSchema has a nullable primary_listing field, filled by the yfinance adapter from the resolved main listing, with the normaliser version bumped
 - [x] #2 listing_screen excludes every listing whose profile names a different primary_listing, with reason secondary_of <SYMBOL>, whether or not the main listing is in the screen
 - [x] #3 Listings without a primary_listing are unaffected and still de-duplicated by the home-listing rule
-- [x] #4 finance.md Universe campaign describes the step and the new exclusion reason
+- [x] #4 design/finance/universe.md Universe campaign describes the step and the new exclusion reason
 <!-- AC:END -->
 
 ## Definition of Done
@@ -77,11 +77,11 @@ round 3 sent: 1 finding (scope information_schema lookup), head 6c5719b
 Worker summary:
 - ProfileSchema gains primary_listing (nullable). It is filled by normalise_profile from the yfinance payload's primary, and is null when that is absent or equals the listing's own symbol. PROFILE_NORMALISER_VERSION goes from 7 to 8.
 - listing_screen excludes a secondary line with "secondary_of <SYMBOL>" before the sector checks, whether or not the main line is in the screen. Listings with no primary are still handled by dedupe_listings.
-- finance.md: new Universe campaign step 4 (Secondary lines), with dedupe renumbered to 5 as the fallback.
-- Store upgrade (user ruling): DuckDBSourceStore now adds any schema column an existing facts table lacks. It uses a portable ALTER TABLE ADD COLUMN, additive only, with the information_schema lookup scoped to current_schema and current_catalog. The upgrade path for an existing store is now: reopen, then renormalise. core.md, Source store, documents the additive columns.
+- design/finance/universe.md: new Universe campaign step 4 (Secondary lines), with dedupe renumbered to 5 as the fallback.
+- Store upgrade (user ruling): DuckDBSourceStore now adds any schema column an existing facts table lacks. It uses a portable ALTER TABLE ADD COLUMN, additive only, with the information_schema lookup scoped to current_schema and current_catalog. The upgrade path for an existing store is now: reopen, then renormalise. design/core/source-store.md, Source store, documents the additive columns.
 
 Rounds: 3.
-- Round 1: the stated upgrade path ("renormalise") did not work, because an old facts_profile never gained the column. Fixed per the user's ruling, with an additive-column migration in lensgraph (Files extended to duckdb_store.py, test_source_store.py and core.md).
+- Round 1: the stated upgrade path ("renormalise") did not work, because an old facts_profile never gained the column. Fixed per the user's ruling, with an additive-column migration in lensgraph (Files extended to duckdb_store.py, test_source_store.py and design/core/source-store.md).
 - Round 2: the column lookup was not scoped to the store's own schema. Scoped and tested (the new test fails without the fix).
 - Round 3: no findings.
 
@@ -92,7 +92,7 @@ Rulings / open points:
 - Payloads fetched before v7 have no primary field and need a re-fetch; renormalise cannot recover it.
 - Real store: after landing, reopen, then run `lensgraph sources renormalise profile yfinance --config RUN.yaml` (TASK-111's command).
 - Column types still come from _duckdb_type (for example DOUBLE), which predates this task. They will need mapping at the Postgres milestone.
-- Overlaps with TASK-111 (landed) in duckdb_store.py and core.md. Expect an easy rebase.
+- Overlaps with TASK-111 (landed) in duckdb_store.py and design/core/source-store.md. Expect an easy rebase.
 
 Landed c905b4c..c905b4c on main
 <!-- SECTION:FINAL_SUMMARY:END -->

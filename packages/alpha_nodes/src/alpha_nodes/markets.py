@@ -1,8 +1,8 @@
 """Exchange calendars keyed by MIC, and the settled cut-off for date-axis datasets.
 
 A trading day is "settled" once its close plus `SETTLE_DELAY` has passed; the source
-store treats later days as the unsettled tail. See documentation/design/finance.md,
-Prices and point-in-time, and core.md, Source store.
+store treats later days as the unsettled tail. See documentation/design/finance/providers.md,
+Prices and point-in-time, and design/core/source-store.md, Source store.
 """
 
 from datetime import UTC, date, datetime, timedelta
@@ -18,7 +18,7 @@ CALENDAR_START = date(1990, 1, 2)
 No supported MIC has a lower bound later than this (`bound_min()` is None for all of them).
 
 Gives the source store price history from the early 1990s, enough warm-up before a 1995
-formation start; see documentation/design/finance.md, Prices and point-in-time.
+formation start; see documentation/design/finance/providers.md, Prices and point-in-time.
 """
 
 SETTLE_DELAY = timedelta(minutes=30)

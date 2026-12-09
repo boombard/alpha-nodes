@@ -6,7 +6,7 @@ frames and call the adapter `alpha_nodes.valuation`, so each side sees only the 
 own day (not later restatements, which `annual_fundamentals` would already include). They hold no
 maths of their own and declare what they call in `code_deps`; like the other finance calc nodes
 they are not memoized (`memoize = False`; see `alpha_nodes.nodes.price_calcs`). Conventions are
-pinned in documentation/design/finance.md (Fundamentals: pinned conventions).
+pinned in documentation/design/finance/fundamentals.md (Fundamentals: pinned conventions).
 """
 
 from datetime import date
@@ -115,7 +115,7 @@ class ValuationChange(CalcNode):
     the `then` fields and `pe_change` are None. The reported window is the "now" side's.
     When no new filing falls between the two dates both P/Es use the same fiscal period, so
     `pe_change` would be price movement alone: it is None, with a note in `field_notes`, and the
-    two P/Es and their `period_end_*` stay. See documentation/design/finance.md, Valuation.
+    two P/Es and their `period_end_*` stay. See documentation/design/finance/fundamentals.md, Valuation.
 
     Attributes:
         lookback_bars: sessions between the two dates (252 = one year).

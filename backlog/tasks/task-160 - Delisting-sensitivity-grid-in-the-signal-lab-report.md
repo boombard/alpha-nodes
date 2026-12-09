@@ -16,7 +16,7 @@ dependencies:
   - TASK-150
 references:
   - documentation/research/signal-lab-survivorship.md
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
 type: feature
 ordinal: 156000
 ---
@@ -69,7 +69,7 @@ Add a delisting sensitivity grid to the signal lab report. For each signal and h
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/run.py` (wiring)
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/__init__.py` (export `DelistGridSpec`)
   - `packages/alpha_nodes/tests/evaluation/test_bounds.py` (new), `test_models.py`, `test_report.py`
-  - `documentation/design/finance.md` (a *Delisting grid* bullet in Signal lab conventions)
+  - `documentation/design/finance/evaluation.md` (a *Delisting grid* bullet in Signal lab conventions)
   - `runs/m9_lab.yaml` (turn the grid on)
 
 ## Steps
@@ -86,7 +86,7 @@ Add a delisting sensitivity grid to the signal lab report. For each signal and h
   - The report header states the scope.
   - `DelistGridSpec` validation.
 - [ ] Implement.
-- [ ] Add the finance.md bullet. Turn the grid on in `runs/m9_lab.yaml`; `test_lab_configs_load` covers it.
+- [ ] Add the design/finance/evaluation.md bullet. Turn the grid on in `runs/m9_lab.yaml`; `test_lab_configs_load` covers it.
 - [ ] Run `uv run python scripts/lab_bench.py` and check the result is within the TASK-134 budget.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `feat(alpha_nodes): delisting sensitivity grid in the lab report (TASK-160)`.
@@ -104,7 +104,7 @@ Add a delisting sensitivity grid to the signal lab report. For each signal and h
 - [ ] #1 The grid implements section 7 item 4 of signal-lab-survivorship.md: formula, terminal and drift axes, per-bucket shares with interpolation, tied mixes, row sets and pairing
 - [ ] #2 With delist_grid None, rows and report are unchanged
 - [ ] #3 Break-even shares are closed-form per row set and value, against the statistic's se, with none when unreachable
-- [ ] #4 The report and the finance.md bullet state the grid bounds only the dropped-delisting effect and shows required, not measured, bias; all values are assumptions
+- [ ] #4 The report and the design/finance/evaluation.md bullet state the grid bounds only the dropped-delisting effect and shows required, not measured, bias; all values are assumptions
 <!-- AC:END -->
 
 ## Definition of Done

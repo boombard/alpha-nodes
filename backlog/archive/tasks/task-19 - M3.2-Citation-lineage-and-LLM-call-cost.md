@@ -19,7 +19,7 @@ ordinal: 19000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Lineage and LLM cost. Runs in parallel with M3.3. Spec: `documentation/design/core.md`, Artifact store and run index ("any citable id resolves to a stored output"). Also see the TASK-10 note on cost per LLM call.
+Lineage and LLM cost. Runs in parallel with M3.3. Spec: `documentation/design/core/artifact-store.md`, Artifact store and run index ("any citable id resolves to a stored output"). Also see the TASK-10 note on cost per LLM call.
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/lineage.py`, `packages/lensgraph/src/lensgraph/cost.py`

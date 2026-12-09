@@ -21,7 +21,7 @@ ordinal: 49000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Shared interfaces for M6: the canonical `fundamentals` and `news` datasets, the fundamentals result models the calc nodes return and the lenses cite, `NewsItem`, currency helpers that refuse to mix currencies without fx, finance settings (SEC User-Agent), and the two fetch nodes. It starts the milestone, alongside M6.2 (kernels) and M6.3 (TASK-25, critical inputs). Spec: `documentation/design/finance.md` (Datasets; "Fundamentals: datasets, providers and pinned conventions"; Currency; Data quality principle 2); `documentation/design/core.md` (Source store).
+Shared interfaces for M6: the canonical `fundamentals` and `news` datasets, the fundamentals result models the calc nodes return and the lenses cite, `NewsItem`, currency helpers that refuse to mix currencies without fx, finance settings (SEC User-Agent), and the two fetch nodes. It starts the milestone, alongside M6.2 (kernels) and M6.3 (TASK-25, critical inputs). Spec: `documentation/design/finance/README.md` (Datasets; "Fundamentals: datasets, providers and pinned conventions"; Currency; Data quality principle 2); `documentation/design/core.md` (Source store).
 
 ## Files
 - Modify:

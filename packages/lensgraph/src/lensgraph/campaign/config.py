@@ -1,4 +1,4 @@
-"""`CampaignConfig`: the YAML-loadable campaign file (see documentation/design/core.md, Campaigns)."""
+"""`CampaignConfig`: the YAML-loadable campaign file (see documentation/design/core/campaigns.md, Campaigns)."""
 
 from pathlib import Path
 from typing import Any

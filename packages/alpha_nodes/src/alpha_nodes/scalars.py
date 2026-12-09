@@ -2,7 +2,7 @@
 
 Kernels signal "cannot be computed" with `nan`; result models say it with `None`. These two
 helpers are the only place that translation lives, shared by the calc nodes and the valuation
-adapter. See documentation/design/finance.md, Calculation layers.
+adapter. See documentation/design/finance/lenses.md, Calculation layers.
 """
 
 import numpy as np

@@ -28,7 +28,7 @@ ordinal: 57000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The M6 end-to-end and its demo gate. It registers the M6 nodes and lenses, ships a mixed UK/European/US run config on the `dev` profile, adds an offline e2e over the recorded yfinance and EDGAR fixtures with a `FunctionModel`, and a small script that compares a rubric run with a `buffett_persona` run. After M6.4–M6.9. Spec: milestone M6 demo gate; `documentation/design/finance.md` ("Fundamentals: ..."; v1 lenses 2 and 3; Known data limitations); `documentation/design/core.md` (Memoization, Variants, Run configuration).
+The M6 end-to-end and its demo gate. It registers the M6 nodes and lenses, ships a mixed UK/European/US run config on the `dev` profile, adds an offline e2e over the recorded yfinance and EDGAR fixtures with a `FunctionModel`, and a small script that compares a rubric run with a `buffett_persona` run. After M6.4–M6.9. Spec: milestone M6 demo gate; `documentation/design/finance/fundamentals.md` ("Fundamentals: ..."; v1 lenses 2 and 3; Known data limitations); `documentation/design/core.md` (Memoization, Variants, Run configuration).
 
 ## Files
 - Modify:

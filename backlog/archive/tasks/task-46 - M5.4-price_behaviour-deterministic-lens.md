@@ -19,7 +19,7 @@ ordinal: 46000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The `price_behaviour` deterministic lens: five scored components over the M5 price metric models, with templated claims that cite the calc fields (and the price chart as evidence), plus a `data_quality` warn flag when suspect bars were used. After TASK-43 (M5.1) only. It is tested on hand-built result models, so it runs in parallel with M5.3. Spec: `documentation/design/finance.md` (v1 lenses, price_behaviour and Pinned conventions); `documentation/design/core.md` (Deterministic lenses).
+The `price_behaviour` deterministic lens: five scored components over the M5 price metric models, with templated claims that cite the calc fields (and the price chart as evidence), plus a `data_quality` warn flag when suspect bars were used. After TASK-43 (M5.1) only. It is tested on hand-built result models, so it runs in parallel with M5.3. Spec: `documentation/design/finance/lenses.md` (v1 lenses, price_behaviour and Pinned conventions); `documentation/design/core.md` (Deterministic lenses).
 
 ## Files
 - Create:

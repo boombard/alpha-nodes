@@ -12,7 +12,7 @@ dependencies:
   - TASK-150
 references:
   - documentation/research/signal-lab-inference.md
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
 type: task
 ordinal: 149000
 ---
@@ -78,7 +78,7 @@ A living guide to the signal lab for a human reader: a **marimo notebook** that 
   - `pyproject.toml` (the `notebooks` group; ruff/pyright settings for `notebooks/` only if marimo's cell style needs them, e.g. per-file ignores)
   - `uv.lock`
   - `scripts/orca-setup.sh` (sync the `notebooks` group too, if it doesn't sync all groups)
-  - `documentation/design/finance.md` (Signal lab: a *Guide* paragraph naming the notebook, how to open it, and the rule that a change to the lab's conventions updates the guide in the same change)
+  - `documentation/design/finance/evaluation.md` (Signal lab: a *Guide* paragraph naming the notebook, how to open it, and the rule that a change to the lab's conventions updates the guide in the same change)
   - `documentation/README.md` (one line pointing to the guide)
   - `CLAUDE.md` (Commands: how to open the guide)
 
@@ -87,7 +87,7 @@ A living guide to the signal lab for a human reader: a **marimo notebook** that 
 - [ ] Write the failing smoke test `test_guide_notebook_runs`. It loads `notebooks/signal_lab_guide.py` by path, sets `SIGNAL_LAB_GUIDE_FAST=1` with `monkeypatch`, runs `app.run()` and asserts it completes without an error in any cell. Add `test_guide_uses_lab_kernels`: the notebook source imports from `alpha_nodes.kernels.inference` and `alpha_nodes.evaluation`, and defines no function named like a lab kernel (`rank_ic`, `ewc_t`, `newey_west_t`, ...). If marimo is missing, the test is skipped with a clear reason, so a plain `uv sync` without the group still passes.
 - [ ] Write the notebook section by section, in the order above. Every number in the prose that comes from a computation is rendered from that computation, not typed in.
 - [ ] Read it in a real browser: export with `uv run --group notebooks marimo export html notebooks/signal_lab_guide.py -o <scratchpad>/guide.html` and open it from file:// (Orca browser). Screenshot each section. Check that every figure renders, has axis labels and units, and that formulas display.
-- [ ] Docs: the finance.md *Guide* paragraph, the README line, the CLAUDE.md command.
+- [ ] Docs: the design/finance/evaluation.md *Guide* paragraph, the README line, the CLAUDE.md command.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `docs(alpha_nodes): signal lab guide as a marimo notebook (TASK-153)`.
 - [ ] `worker_done` with the test output, the screenshots' paths, the library maintenance check, and the full-mode runtime.
@@ -102,7 +102,7 @@ Changing lab behaviour. Results from real markets beyond the optional JSON loade
 - [ ] #2 Every computation in the guide calls the lab's own kernels and evaluation code; no formula is re-implemented (test)
 - [ ] #3 A smoke test runs the whole notebook in fast mode without a cell error; it is skipped with a reason when marimo is absent
 - [ ] #4 marimo and altair are in a notebooks dependency group (pinned, maintenance checked), not a runtime dependency
-- [ ] #5 finance.md states the guide and the rule that convention changes update it in the same change; README and CLAUDE.md say how to open it
+- [ ] #5 design/finance/evaluation.md states the guide and the rule that convention changes update it in the same change; README and CLAUDE.md say how to open it
 - [ ] #6 Read in a real browser from an HTML export; every figure and formula renders
 <!-- AC:END -->
 

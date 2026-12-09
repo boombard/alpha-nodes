@@ -13,7 +13,7 @@ dependencies:
   - TASK-136
   - TASK-151
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/lenses.md
 type: task
 ordinal: 118000
 ---
@@ -21,9 +21,9 @@ ordinal: 118000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Plan M10 (peer ranking in lenses) in detail, once M9's lab results are in. Scope and demo gate are in the milestone file. Decide with the user, using the lab results: the peer set (market, sector, liquidity floor; the universe screen's floor is the default candidate), minimum peer count and fallback, how the peer-distribution dataset is built and stored per as-of date, which fields get percentiles first, and the risk-profile gate. Update finance.md (v1 lenses) in the same change as the lens is replaced.
+Plan M10 (peer ranking in lenses) in detail, once M9's lab results are in. Scope and demo gate are in the milestone file. Decide with the user, using the lab results: the peer set (market, sector, liquidity floor; the universe screen's floor is the default candidate), minimum peer count and fallback, how the peer-distribution dataset is built and stored per as-of date, which fields get percentiles first, and the risk-profile gate. Update design/finance/lenses.md (v1 lenses) in the same change as the lens is replaced.
 
-Design refs: finance.md (v1 lenses, Evaluation, Universe campaign), documentation/research/price-behaviour.md.
+Design refs: design/finance/lenses.md (v1 lenses, Evaluation, Universe campaign), documentation/research/price-behaviour.md.
 
 ## How to do this task (coordinator/Opus, not a worker)
 1. Re-read the milestone file, the design sections listed, the research notes in documentation/research/, and the code as it now stands.

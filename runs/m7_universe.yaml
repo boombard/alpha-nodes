@@ -9,8 +9,8 @@
 # Deterministic pre-gate (user ruling after pilots 3 and 4): a metric_gate stage between price_behaviour and the
 # AI quality stage rejects a candidate whose capital_returns.roic_pretax_mean is below 0.05 (a missing value
 # passes) before quality_value is paid for. In both pilots it would have caught 13 of 22
-# and 9 of 20 quality-gate rejects with no false drops. Measurement and rule choice: documentation/design/finance.md,
-# Deterministic quality pre-gate.
+# and 9 of 20 quality-gate rejects with no false drops. Measurement and rule choice: documentation/design/finance/universe.md,
+# Deterministic quality pre-gate (measurement: documentation/research/m7-pilots.md).
 # PILOT VALUES: quotas.total_min 10, budget.max_llm_cost_usd 0.10, max_evaluated 60, batch_size 5.
 # Quotas are proportional (user ruling): the target per sector follows its size in the snapshot, leftovers going
 # to the largest remainders. Equal quotas would ask tiny sectors (Real Estate, Utilities, Energy) for as many

@@ -21,7 +21,7 @@ ordinal: 34000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Finance end-to-end for M4 and its demo gate: the finance source catalog, `prices`/`profile`/`fx` fetch nodes, a run config over 10 UK/European tickers plus AAPL, and an offline e2e test replaying the recorded fixtures. After M4.7 and M4.8. Spec: milestone M4 demo gate; `documentation/design/finance.md` (Providers, market focus, Currency); `documentation/design/core.md` (Source store).
+Finance end-to-end for M4 and its demo gate: the finance source catalog, `prices`/`profile`/`fx` fetch nodes, a run config over 10 UK/European tickers plus AAPL, and an offline e2e test replaying the recorded fixtures. After M4.7 and M4.8. Spec: milestone M4 demo gate; `documentation/design/finance/providers.md` (Providers, market focus, Currency); `documentation/design/core.md` (Source store).
 
 ## Files
 - Create:

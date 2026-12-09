@@ -8,20 +8,25 @@ domain-agnostic core.
 
 ## Design
 
-Read in this order:
+**Read only what your task needs.** Start with [design/overview.md](design/overview.md) (intent,
+constraints, decision log). Then read the design files your task cites, not the whole set; each
+index below says what every file covers.
 
-1. [design/overview.md](design/overview.md): intent, goals, non-goals, constraints,
-   approaches considered, decision log, what's left to the builder.
-2. [design/core.md](design/core.md): the generic library (`lensgraph`): nodes, graph,
-   execution, failure semantics, memoization, verdicts and dossiers, AI guard rails,
-   campaigns, artifact store, reporting.
-3. [design/finance.md](design/finance.md): the finance package (`alpha_nodes`):
-   datasets, providers, the point-in-time source store, the v1 lenses, the finance glossary
-   ([entries](../packages/alpha_nodes/src/alpha_nodes/glossary/)), universe campaigns.
-4. [design/frontend.md](design/frontend.md): the finance app (M8): campaign-first viewer with
-   company pages, glossary and live progress; it replaced the lensgraph run view, which is gone. Run it with `uv run alpha-nodes serve`.
-5. [design/lessons.md](design/lessons.md): what we learned from alpha-capture and from
-   the engine-comparison spike. It explains *why* several decisions were made.
+- [design/core/README.md](design/core/README.md): the generic library (`lensgraph`): nodes and
+  execution, verdicts and aggregation, AI guard rails and model profiles, glossary and units, run
+  config, source store, artifact store, review, campaigns. One file per topic.
+- [design/finance/README.md](design/finance/README.md): the finance package (`alpha_nodes`):
+  datasets and taxonomies, providers, fundamentals, the lenses and calculation layers, evaluation
+  (signal lab), universe campaigns. One file per topic. The finance glossary
+  ([entries](../packages/alpha_nodes/src/alpha_nodes/glossary/)) holds per-term definitions.
+- [design/frontend.md](design/frontend.md): the finance app (M8): campaign-first viewer with
+  company pages, glossary and live progress. Run it with `uv run alpha-nodes serve`.
+- [design/lessons.md](design/lessons.md): what we learned from alpha-capture and from the
+  engine-comparison spike; *why* several decisions were made.
+
+Design files hold decisions, rules and conventions. Measurements and run logs go in `research/`;
+operator steps go in [operations.md](operations.md). Cite a design section as
+`design/<core|finance>/<file>.md, <Section>`.
 
 ## Reference
 
@@ -34,9 +39,7 @@ Read in this order:
 
 ## Workflow and plan
 
+- [operations.md](operations.md): operations runbook: CLI reference, stale stored data
+  (renormalise, expire, retract), recipes.
 - [workflow.md](workflow.md): coordinator/worker loop, task rules, backlog usage.
 - `backlog/`: Backlog.md tasks and milestones. The plan overview is `backlog/docs/doc-1 - Implementation-plan.md`.
-
-## Status
-
-- 2026-11-23: design written; M1–M2 planned in detail, M3–M8 sketched. Nothing implemented yet.

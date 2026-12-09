@@ -12,7 +12,7 @@ dependencies:
   - TASK-90
   - TASK-91
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/lenses.md
 type: bug
 ordinal: 92000
 ---
@@ -40,12 +40,12 @@ Project rules: no investor or source names in lens prompts except the separately
 6. **Glossary.** Move any new definitions (value range as a floor, owner earnings) into the glossary, not the template.
 
 ## Files
-- Modify: `packages/alpha_nodes/src/alpha_nodes/prompts/quality_value.md.j2`, `packages/alpha_nodes/src/alpha_nodes/prompts/quality_value_buffett_persona.md.j2`, `packages/alpha_nodes/src/alpha_nodes/lenses/quality_value.py`, `packages/alpha_nodes/src/alpha_nodes/glossary/` (entries touched), `packages/lensgraph/src/lensgraph/ai.py` (CITE_RULE wording only, if step 5 needs it), `documentation/design/finance.md`
+- Modify: `packages/alpha_nodes/src/alpha_nodes/prompts/quality_value.md.j2`, `packages/alpha_nodes/src/alpha_nodes/prompts/quality_value_buffett_persona.md.j2`, `packages/alpha_nodes/src/alpha_nodes/lenses/quality_value.py`, `packages/alpha_nodes/src/alpha_nodes/glossary/` (entries touched), `packages/lensgraph/src/lensgraph/ai.py` (CITE_RULE wording only, if step 5 needs it), `documentation/design/finance/lenses.md`
 - Tests: `packages/alpha_nodes/tests/test_quality_value_lens.py`, `packages/alpha_nodes/tests/test_glossary_finance.py`, `packages/lensgraph/tests/test_ai_lens.py` (only for a CITE_RULE change)
 
 ## Steps
 - [ ] Failing tests first: the rendered prompts (default and persona) contain the stance rule and each flag trigger and no "say so"; the flag list has no thin_history; the input list matches the lens inputs; the computed-number guard-rail cases if implemented; glossary entries resolve.
-- [ ] Implement; update finance.md.
+- [ ] Implement; update design/finance/lenses.md.
 - [ ] No live calls. The TASK-80 pilot rerun is the live check.
 - [ ] `uv run pytest -q`, ruff, pyright.
 - [ ] Commit: `fix(alpha_nodes): quality_value prompt, stance rule and flag triggers (TASK-92)`.
@@ -82,7 +82,7 @@ round 2 reviewed: 0 findings
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: both quality_value templates (default and persona) state the stance rule. Quality (returns, earnings consistency, cash conversion, balance-sheet resilience) sets the stance; price_to_value then moves it by at most one step (below about 0.7 adds one, above 2 removes one, otherwise none; no adjustment when it is null), and the value range is described as a no-growth floor (also in the glossary). The leverage and discount principles are softened, and no line invites a data-limit claim (data limits go to data_notes). Each flag has an explicit trigger: high_leverage D/E > 2 or interest cover < 3; dilution share_count_cagr > 3%/yr; inconsistent_earnings loss_years >= 1 or net_income_cv > 0.5; stretched_valuation price_to_value > 2; accounting_concern fcf_conversion < 0.5 with positive earnings or contradictory figures. thin_history is gone from the template list. A generic AINode.computed_number_patterns hook (in the memo salt) rejects computed multiples ("about 3.4 times net income") with its own retry message; quoted values such as "interest cover 9.2x" pass, and a hedged quote ("nearly 9.2x") is rejected on purpose. CITE_RULE allows real per-field headings and rejects invented suffixes. The input list matches the lens inputs. finance.md updated; toy-run.json regenerated. Commits main..HEAD: 977d802 plus a round 1 fix. pytest 1703 passed; ruff and pyright clean.
+Worker summary: both quality_value templates (default and persona) state the stance rule. Quality (returns, earnings consistency, cash conversion, balance-sheet resilience) sets the stance; price_to_value then moves it by at most one step (below about 0.7 adds one, above 2 removes one, otherwise none; no adjustment when it is null), and the value range is described as a no-growth floor (also in the glossary). The leverage and discount principles are softened, and no line invites a data-limit claim (data limits go to data_notes). Each flag has an explicit trigger: high_leverage D/E > 2 or interest cover < 3; dilution share_count_cagr > 3%/yr; inconsistent_earnings loss_years >= 1 or net_income_cv > 0.5; stretched_valuation price_to_value > 2; accounting_concern fcf_conversion < 0.5 with positive earnings or contradictory figures. thin_history is gone from the template list. A generic AINode.computed_number_patterns hook (in the memo salt) rejects computed multiples ("about 3.4 times net income") with its own retry message; quoted values such as "interest cover 9.2x" pass, and a hedged quote ("nearly 9.2x") is rejected on purpose. CITE_RULE allows real per-field headings and rejects invented suffixes. The input list matches the lens inputs. design/finance/lenses.md updated; toy-run.json regenerated. Commits main..HEAD: 977d802 plus a round 1 fix. pytest 1703 passed; ruff and pyright clean.
 
 Rounds: 2. Verdict: approved. Round 1 fixed: a separate computed-number hook (it had reused the data-limit hook, which told the model to move computed numbers to data_notes), the dilution trigger on a rendered field, a self-contradicting stance rule now tied to price_to_value levels, and guard-rail tests for quoted values. Accepted rulings: the flag thresholds above, the CITE_RULE rewording, renamed principle headings, and the persona no longer defining owner earnings inline.
 

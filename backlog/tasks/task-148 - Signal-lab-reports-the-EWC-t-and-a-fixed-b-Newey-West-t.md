@@ -51,7 +51,7 @@ Produces:
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/report.py` (`_with_t`, `_signal_table` columns, `_disagree`, the summary headers)
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/run.py` (the note)
   - `packages/alpha_nodes/tests/evaluation/test_models.py`, `packages/alpha_nodes/tests/evaluation/test_metrics.py`, `packages/alpha_nodes/tests/evaluation/test_report.py`, `packages/alpha_nodes/tests/evaluation/test_run.py`, `packages/alpha_nodes/tests/evaluation/conftest.py` (fixtures that build `TStats`)
-  - `documentation/design/finance.md` (Signal lab conventions *Inference*; "Every report states ..."; Running it: column names and the flag rule)
+  - `documentation/design/finance/evaluation.md` (Signal lab conventions *Inference*; "Every report states ..."; Running it: column names and the flag rule)
 
 ## Report layout
 - Cells show `mean (EWC t)`, e.g. `0.031 (2.41)`.
@@ -68,7 +68,7 @@ Produces:
   - run: `test_notes_state_inference`
 - [ ] Implement, then delete `nw_lag`.
 - [ ] Run `uv run python scripts/lab_bench.py` and compare it with the TASK-134 budget (3,000 x 30y under 30 s and 3 GB). Each distinct `(n, lags)` costs one fixed-b simulation. If the budget breaks, `ask` before changing `FIXED_B_REPS`.
-- [ ] finance.md: rewrite the *Inference* bullet (both tests, formulas, the h-1 floor as a safeguard not derived by LLSW, the simulated fixed-b reference with reps and seed, the naive t as a foil, and that a non-overlapping cross-check was considered and not built). Update "Every report states ..." (EWC dof and NW lag per row) and Running it (column names, flag rule). Cite the research note and overview D29.
+- [ ] design/finance/evaluation.md: rewrite the *Inference* bullet (both tests, formulas, the h-1 floor as a safeguard not derived by LLSW, the simulated fixed-b reference with reps and seed, the naive t as a foil, and that a non-overlapping cross-check was considered and not built). Update "Every report states ..." (EWC dof and NW lag per row) and Running it (column names, flag rule). Cite the research note and overview D29.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `feat(alpha_nodes): signal lab reports the EWC t and a fixed-b Newey-West t (TASK-148)`.
 - [ ] `worker_done` with the test output, the null-rejection rates the test saw, and the lab_bench numbers before and after.
@@ -82,7 +82,7 @@ Rerunning the lab or editing research notes (TASK-151). Tiers and the multiple-t
 - [x] #1 TStats carries EWC t/p/dof, NW t/p/crit/lag (LLSW bandwidth, fixed-b) and the naive t; nw_lag is deleted
 - [x] #2 A null-rejection test reproducing the note's check 2 (h 12, n 144) keeps EWC within 2-9 % and NW fixed-b within 2-11 %
 - [x] #3 The text report shows EWC t as the headline, the IC's NW t and p beside it, and the summary flag uses p_ewc < 0.05
-- [x] #4 finance.md Inference convention rewritten; lab_bench stays within the TASK-134 budget
+- [x] #4 design/finance/evaluation.md Inference convention rewritten; lab_bench stays within the TASK-134 budget
 <!-- AC:END -->
 
 ## Definition of Done
@@ -102,7 +102,7 @@ Worker: dispatch ctx_34a4560ce0cd, worktree task-148
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: all 4 ACs met. TStats now carries the EWC t, p and dof, the fixed-b Newey-West t, p, critical value and lag, and the naive t. The old nw_lag kernel is deleted. The report headlines the EWC t, and the summary flag uses the EWC p. finance.md Inference is rewritten. Single commit 027c281. Full suite 2246 passed; ruff and pyright clean.
+Worker summary: all 4 ACs met. TStats now carries the EWC t, p and dof, the fixed-b Newey-West t, p, critical value and lag, and the naive t. The old nw_lag kernel is deleted. The report headlines the EWC t, and the summary flag uses the EWC p. design/finance/evaluation.md Inference is rewritten. Single commit 027c281. Full suite 2246 passed; ruff and pyright clean.
 Null-rejection test (seeded, 300 reps): EWC 7.7 %, NW fixed-b 10.3 %, against bounds of 2-11 %.
 lab_bench: 3000x30y 13.68 s -> 13.47 s (1.04 GB); 500x30y 1.90 s -> 2.89 s (budget 15 s).
 Rounds: 1. Reviewer: NO FINDINGS. It confirmed that nothing was lost when the worker accidentally reverted uncommitted edits mid-task and re-applied them.

@@ -19,7 +19,7 @@ ordinal: 36000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Two generic defences in the source store, from the 2026-11-25 defensive review of the yfinance downloads: circuit breakers for failures that hit every entity (a provider-side outage that looks like per-entity results), and isolation of normaliser exceptions so one bad payload fails one entity, not the run. After M4.5 (TASK-30). Spec: `documentation/design/core.md`, Source store; update it in this change.
+Two generic defences in the source store, from the 2026-11-25 defensive review of the yfinance downloads: circuit breakers for failures that hit every entity (a provider-side outage that looks like per-entity results), and isolation of normaliser exceptions so one bad payload fails one entity, not the run. After M4.5 (TASK-30). Spec: `documentation/design/core/source-store.md`, Source store; update it in this change.
 
 Why:
 - A systemic `error` (the provider changed its format, its auth broke) is retried entity by entity: up to `1 + max_error_retries` calls per entity across the whole universe, exactly when an IP block is most likely. Today only rate limits and `unreachable` count towards `GlobalFailure`.
@@ -31,7 +31,7 @@ Why:
   - `packages/lensgraph/src/lensgraph/sources/models.py`: two `RateLimitPolicy` fields
   - `packages/lensgraph/src/lensgraph/sources/scheduler.py`: the breakers (in `ProviderLimiter`/`run_items`)
   - `packages/lensgraph/src/lensgraph/sources/duckdb_store.py`: normalise failure isolation; empty-streak hand-over
-  - `documentation/design/core.md`: Source store (breakers, normalise failures)
+  - `documentation/design/core/source-store.md`: Source store (breakers, normalise failures)
 - Test: `packages/lensgraph/tests/test_source_scheduler.py`, `packages/lensgraph/tests/test_source_store.py`
 
 ## Interfaces
@@ -95,7 +95,7 @@ Worker: dispatch ctx_56508efae863, worktree task-36
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker: RateLimitPolicy.max_consecutive_errors / max_consecutive_empty (off by default) implemented in ProviderLimiter.settle, counting distinct entities in completion order; empty outcomes withheld while a streak is open, flushed when broken or at run end, dropped and logged uncached (on_tripped) when tripped or when the run fails; DuckDBSourceStore isolates normalise/settled-cut/version-append failures via a private _NormaliseError: error attempt 'normalise: ...(payload hash)', nothing cached, not retried, SourceUnavailable after the provider level (first failure + '(+N more)'). core.md Source store updated. Commits bfe41a6, dc5053f; pytest 566 passed, ruff and pyright clean.
+Worker: RateLimitPolicy.max_consecutive_errors / max_consecutive_empty (off by default) implemented in ProviderLimiter.settle, counting distinct entities in completion order; empty outcomes withheld while a streak is open, flushed when broken or at run end, dropped and logged uncached (on_tripped) when tripped or when the run fails; DuckDBSourceStore isolates normalise/settled-cut/version-append failures via a private _NormaliseError: error attempt 'normalise: ...(payload hash)', nothing cached, not retried, SourceUnavailable after the provider level (first failure + '(+N more)'). design/core/source-store.md Source store updated. Commits bfe41a6, dc5053f; pytest 566 passed, ruff and pyright clean.
 Coordinator review: one round sent and applied: (1) streaks counted per work item, not distinct entity (gaps give several items per entity); (2) open empty streak discarded without logging on other failures; (3) normalise catch wrapped the whole txn and would have mislabelled DuckDB/blob errors. Verdict: approve.
 Open points: test_duplicate_keys_from_normalise_raise renamed and now expects SourceUnavailable (version-append ValueError is an entity error per spec); streaks reset per run_items call (do not span datasets/runs); on cancellation held empties are not logged (noted in a code comment, not the docstring); after a breaker trip, later ok/error outcomes in the same round are still handed over (no stranding).
 

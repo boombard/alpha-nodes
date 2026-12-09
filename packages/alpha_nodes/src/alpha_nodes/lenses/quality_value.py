@@ -1,7 +1,7 @@
 """The `quality_value` AI lens: Buffett-style business quality and price, judged by an LLM.
 
-See documentation/design/finance.md, v1 lenses (2. quality_value) and Fundamentals: lens
-inputs and abstention; the guard rails are in documentation/design/core.md, AI nodes.
+See documentation/design/finance/lenses.md, v1 lenses (2. quality_value) and Fundamentals: lens
+inputs and abstention; the guard rails are in documentation/design/core/ai-nodes.md, AI nodes.
 """
 
 from collections.abc import Mapping
@@ -45,7 +45,7 @@ COMPUTED_MULTIPLE_PATTERNS: tuple[str, ...] = (
 
 Evidence values are quoted exactly ("interest cover 12.0x"), so an approximating word before a
 multiple marks a number the model computed itself. Deliberately narrow: it catches the obvious
-cases only; the prompt carries the rule. See documentation/design/finance.md, `quality_value`.
+cases only; the prompt carries the rule. See documentation/design/finance/lenses.md, `quality_value`.
 """
 
 _PROFILE_COLUMNS = ["name", "sector", "industry", "country", "business_summary"]
@@ -112,7 +112,7 @@ class QualityValue(AINode):
     def not_applicable(self, inputs: Mapping[str, Any]) -> str | None:
         """Abstain reason when the profile's canonical industry is in `not_applicable_industries`.
 
-        Without a profile (absent, or no industry) it does not abstain. See finance.md, `quality_value`.
+        Without a profile (absent, or no industry) it does not abstain. See design/finance/lenses.md, `quality_value`.
         """
         profile = inputs.get("profile")
         if not isinstance(profile, pd.DataFrame) or profile.empty or "industry" not in profile.columns:

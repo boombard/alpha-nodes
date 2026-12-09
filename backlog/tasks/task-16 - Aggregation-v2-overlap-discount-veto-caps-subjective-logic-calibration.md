@@ -13,7 +13,7 @@ dependencies:
   - TASK-9
   - TASK-14
 references:
-  - documentation/design/core.md
+  - documentation/design/core/verdicts.md
 type: feature
 ordinal: 16000
 ---
@@ -21,7 +21,7 @@ ordinal: 16000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Deferred from TASK-9 (human decision, 2026-11-23): TASK-9 ships the simple ShrunkMeanAggregator; this task holds the evidence-based upgrades. Sketch only. Detail it during M8 planning (TASK-15), once campaigns (M7) give many candidates and backtests give outcomes. Spec home: documentation/design/core.md, Verdicts and dossiers.
+Deferred from TASK-9 (human decision, 2026-11-23): TASK-9 ships the simple ShrunkMeanAggregator; this task holds the evidence-based upgrades. Sketch only. Detail it during M8 planning (TASK-15), once campaigns (M7) give many candidates and backtests give outcomes. Spec home: documentation/design/core/verdicts.md, Verdicts and dossiers.
 
 ## Why (research summary, 2026-11-23)
 - Simple pooled averages with shrinkage are a sound default without outcome data; learned weights rarely beat equal weights out of sample (Cooke classical-model studies; Davis-Stober et al. 2014).

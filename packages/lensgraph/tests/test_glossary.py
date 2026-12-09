@@ -1,4 +1,4 @@
-"""Glossary mechanism: entry model, loader validation, prompt block and export (core.md, Glossary)."""
+"""Glossary mechanism: entry model, loader validation, prompt block and export (design/core/glossary-units.md, Glossary)."""
 
 import shutil
 from collections.abc import Callable

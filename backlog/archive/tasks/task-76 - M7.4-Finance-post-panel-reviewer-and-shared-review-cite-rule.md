@@ -19,7 +19,7 @@ ordinal: 76000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The finance post-panel reviewer: a `DossierReviewer` subclass with a finance prompt, plus a shared cite rule for reviews, and a minimal live check. The reviewer has never run against a real model. In M7 it runs only on candidates that the campaign has already accepted, and its flags can only reject (no refer; user 2026-11-30). Spec: `documentation/design/core.md`, Assessment brief and post-panel review; AI nodes (guard rails). Independent of the campaign tasks.
+The finance post-panel reviewer: a `DossierReviewer` subclass with a finance prompt, plus a shared cite rule for reviews, and a minimal live check. The reviewer has never run against a real model. In M7 it runs only on candidates that the campaign has already accepted, and its flags can only reject (no refer; user 2026-11-30). Spec: `documentation/design/core/review.md`, Assessment brief and post-panel review; AI nodes (guard rails). Independent of the campaign tasks.
 
 **Lesson from TASK-72:** most AI retries came from malformed cite ids: bracketed ids, invented sub-ids, and template lines that restated the cite rule ambiguously. AI lenses now share `CITE_RULE` in `AINode._system_prompt`. The reviewer builds its own system prompt, so give it the same treatment: a `REVIEW_CITE_RULE` appended by `DossierReviewer._system_prompt`, worded for the review ids (`verdict.<lens>`, `verdict.<lens>.claim[<i>]` with the literal brackets of the index, `flag.<lens>.<code>`; copy ids exactly as listed in the context; never invent sub-ids). Templates must not restate it. Check that `render_review_context` shows each id exactly as it must be cited.
 

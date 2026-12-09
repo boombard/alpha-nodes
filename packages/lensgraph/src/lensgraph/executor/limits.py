@@ -1,4 +1,4 @@
-"""Per-resource concurrency and rate limits; see documentation/design/core.md, Execution."""
+"""Per-resource concurrency and rate limits; see documentation/design/core/nodes.md, Execution."""
 
 import asyncio
 from collections.abc import AsyncIterator, Mapping

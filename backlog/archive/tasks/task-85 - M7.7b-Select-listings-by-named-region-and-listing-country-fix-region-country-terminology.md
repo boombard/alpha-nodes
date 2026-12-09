@@ -22,7 +22,7 @@ ordinal: 85000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Use the geography reference (TASK-84) in listings and in the `listing_screen` population, and remove the region/country conflation from the code (terminology in TASK-84 and finance.md "Geography"). Region membership is decided by the **listing country**, the exchange's country (user, 2026-12-02).
+Use the geography reference (TASK-84) in listings and in the `listing_screen` population, and remove the region/country conflation from the code (terminology in TASK-84 and design/finance/README.md "Geography"). Region membership is decided by the **listing country**, the exchange's country (user, 2026-12-02).
 
 **Changes:**
 - **`listings` entity is a country**, upper-case ISO alpha-2 (`GB`, was `gb`). The fixtures and stored entities are re-keyed (renormalise/re-store; note it in the task's final summary). The yfinance adapter's `YAHOO_REGION` becomes `YAHOO_SCREEN_COUNTRY` (canonical country → Yahoo's screen code, which Yahoo calls "region"; that word stays inside the adapter).

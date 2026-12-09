@@ -2,7 +2,7 @@
 
 Turns a `PricePanel` into one `(formation dates x symbols)` frame per signal, using the same
 kernels and windows as the price calc nodes, so the lens backtest (M12) can check that as-of
-lens runs reproduce the lab. See documentation/design/finance.md, Evaluation, "Signal lab"
+lens runs reproduce the lab. See documentation/design/finance/evaluation.md, Evaluation, "Signal lab"
 (Signals, Formation dates).
 """
 

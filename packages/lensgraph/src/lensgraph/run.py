@@ -1,7 +1,7 @@
 """Run API: turn a `RunSpec` into a plan and execute it on disk-backed stores.
 
-This is the public entry point of the core; see documentation/design/core.md, Run
-configuration and Memoization (last bullet: the escape hatches).
+This is the public entry point of the core; see documentation/design/core/run-config.md, Run
+configuration, and core/nodes.md, Memoization (last bullet: the escape hatches).
 """
 
 import asyncio
@@ -83,7 +83,7 @@ async def arun(
 
     `observer` (default none) is told of the run after the matching index writes: `run_started`,
     one `node_finished` per node and `run_finished` (ok, failed or aborted); its exceptions are
-    logged, never raised. See documentation/design/core.md, Execution (observer).
+    logged, never raised. See documentation/design/core/nodes.md, Execution (observer).
     """
     watch = guarded(observer)
     store_root = Path(store_root)

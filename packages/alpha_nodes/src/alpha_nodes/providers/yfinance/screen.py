@@ -1,6 +1,6 @@
 """yfinance equity screen: the stored raw model, the paginated fetch, and the `listings` normalisation.
 
-The listings of one country, or of one venue (MIC) in a country, come from here (finance.md,
+The listings of one country, or of one venue (MIC) in a country, come from here (design/finance/providers.md,
 "yfinance screen"). The entity is `CC` or `CC:MIC` on our side (upper-case ISO 3166 alpha-2 and
 ISO 10383); Yahoo's screen "region" and "exchange" codes and every other Yahoo quirk stay in this
 module, so the `listings` contract is replaceable by a paid feed.
@@ -109,7 +109,7 @@ _QUOTE_FIELDS = (
 class YFScreenPayload(BaseModel):
     """The collected pages of one country's (or one venue's) equity screen, reduced to the fields we normalise.
 
-    Stored as the raw payload; facts are rebuilt from it on renormalise (core.md, Source store).
+    Stored as the raw payload; facts are rebuilt from it on renormalise (design/core/source-store.md, Source store).
     `total` is Yahoo's last reported result count; `quotes` holds every page, in screen order,
     each symbol once. `mic` is set for a venue-scoped screen (`CC:MIC`). `drift` is
     `total - len(quotes)`: Yahoo's count moves while a long walk runs, and a small drift is accepted

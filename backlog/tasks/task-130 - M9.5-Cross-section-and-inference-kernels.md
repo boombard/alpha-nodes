@@ -12,7 +12,7 @@ milestone: m-9
 dependencies:
   - TASK-127
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
 type: feature
 ordinal: 126000
 ---
@@ -20,7 +20,7 @@ ordinal: 126000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The lab's statistics as numpy kernels: cross-section kernels (peer percentile, forward returns, rank IC, bucket means, bucket turnover) and inference kernels (Newey-West t, its lag rule, naive t). M10 reuses `peer_percentile` in the lens path and M12 reuses all of them, so they live in `alpha_nodes.kernels`, not in the evaluation package. Conventions: finance.md, Evaluation, "Signal lab: library decision and design" (Conventions) and Calculation layers (the 2-D exception). The spike's versions are in `spikes/m9-signal-lab/lab.py`; the report (section 5) has the numbers they matched.
+The lab's statistics as numpy kernels: cross-section kernels (peer percentile, forward returns, rank IC, bucket means, bucket turnover) and inference kernels (Newey-West t, its lag rule, naive t). M10 reuses `peer_percentile` in the lens path and M12 reuses all of them, so they live in `alpha_nodes.kernels`, not in the evaluation package. Conventions: design/finance/evaluation.md, Evaluation, "Signal lab: library decision and design" (Conventions) and Calculation layers (the 2-D exception). The spike's versions are in `spikes/m9-signal-lab/lab.py`; the report (section 5) has the numbers they matched.
 
 **Design rules (TASK-127 planning):**
 - Cross-section kernels take 2-D float64 `(dates, assets)` arrays; **NaN = absent**, `±inf` raises `ValueError`. `groups` is a 1-D int array (one code per asset column, `-1` = no group, which makes that asset absent under grouping).
@@ -81,7 +81,7 @@ def newey_west_t(x: np.ndarray, lags: int, small_sample: bool = True) -> float
 - [ ] Run `uv run pytest -q`, `uv run ruff check`, `uv run pyright`. Expected: PASS.
 - [ ] Commit: `feat(alpha_nodes): cross-section and inference kernels (TASK-<n>)`.
 
-Out of scope: frame adapters and metric assembly (the metrics task); signal kernels (the signals task); a block bootstrap; finance.md (conventions already written by TASK-127; fix the doc only if the implementation must differ, and say why).
+Out of scope: frame adapters and metric assembly (the metrics task); signal kernels (the signals task); a block bootstrap; design/finance/evaluation.md (conventions already written by TASK-127; fix the doc only if the implementation must differ, and say why).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -125,7 +125,7 @@ Open points (worker rulings, accepted by review):
 - rank_ic ranks only jointly-present names (needed to equal spearmanr); grouped rank_ic = pooled Pearson of within-group percentiles; min_n counts names that survive min_group.
 - naive_t / newey_west_t return NaN for a constant series (ptp == 0), because float rounding made std != 0.
 - bucket_turnover: a name absent at t-lag counts as not in the bucket.
-- finance.md unchanged (implementation matches it).
+- design/finance/evaluation.md unchanged (implementation matches it).
 - uv.lock adds statsmodels' transitive packages; branch is behind main, rebase on land.
 
 Landed 54c08cb..54c08cb on main

@@ -2,7 +2,7 @@
 
 Finance owns it; every provider maps its own taxonomy onto it in its adapter (yfinance:
 `providers/yfinance/profile.py`). Quotas, strata and `exclude_sectors` therefore never change
-with the provider. See documentation/design/finance.md, Sector taxonomy.
+with the provider. See documentation/design/finance/README.md, Sector taxonomy.
 """
 
 SECTORS: tuple[str, ...] = (
@@ -28,5 +28,5 @@ FINANCIAL_INDUSTRIES: tuple[str, ...] = (INDUSTRY_BANKS, INDUSTRY_INSURANCE, IND
 """The canonical financial industries: banks, insurers and closed-end or investment funds.
 
 `ProfileSchema.industry` carries exactly these names for such companies (providers map onto them
-in their adapters); any other industry keeps the provider's own label. See finance.md, Sector taxonomy.
+in their adapters); any other industry keeps the provider's own label. See design/finance/README.md, Sector taxonomy.
 """

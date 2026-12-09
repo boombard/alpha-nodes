@@ -1,6 +1,6 @@
 """Blob store over any fsspec filesystem: Parquet for frames, JSON for everything else, never pickle.
 
-See documentation/design/core.md, Artifact store and run index.
+See documentation/design/core/artifact-store.md, Artifact store and run index.
 """
 
 import importlib
@@ -74,7 +74,7 @@ class FsspecBlobStore(BlobStore):
     `storage_options` are passed through. Frames become `.parquet` (index, dtypes and
     empty-frame columns preserved); pydantic models, JSON primitives and lists/dicts of them
     become `.json`, with models wrapped in a `{"type": "<module>:<QualName>", "data": ...}`
-    envelope. Other types raise TypeError. See documentation/design/core.md, Artifact store
+    envelope. Other types raise TypeError. See documentation/design/core/artifact-store.md, Artifact store
     and run index.
     """
 

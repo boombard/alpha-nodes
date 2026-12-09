@@ -10,7 +10,7 @@ labels:
 milestone: m-6
 dependencies: []
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/providers.md
 type: feature
 ordinal: 88000
 ---
@@ -18,7 +18,7 @@ ordinal: 88000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Fetch only the listings a campaign can actually draw from. Today `listings` pages through a country's whole Yahoo equity screen before any filter is applied. For `DE` that is about 77k quotes, mostly foreign lines on Frankfurt and Stuttgart: about 10 minutes of paging. The TASK-80 pilot then failed because Yahoo's reported total moved by 45 during the walk, and the all-or-nothing count check raised `ScreenError`. Spec: finance.md "yfinance screen (listings)" and "Universe campaign"; feedback: provider-neutral contracts, with yfinance quirks kept in the adapter.
+Fetch only the listings a campaign can actually draw from. Today `listings` pages through a country's whole Yahoo equity screen before any filter is applied. For `DE` that is about 77k quotes, mostly foreign lines on Frankfurt and Stuttgart: about 10 minutes of paging. The TASK-80 pilot then failed because Yahoo's reported total moved by 45 during the walk, and the all-or-nothing count check raised `ScreenError`. Spec: design/finance/providers.md "yfinance screen (listings)" and "Universe campaign"; feedback: provider-neutral contracts, with yfinance quirks kept in the adapter.
 
 The population snapshot stays complete and reproducible: it is still every listing that passes the population's filters. Only the work done to get there shrinks.
 
@@ -29,12 +29,12 @@ The population snapshot stays complete and reproducible: it is still every listi
 4. **Optional coarse size floor.** Add one only if a venue-scoped screen is still more than about 10 pages. `intradaymarketcap` filters in the quote currency (minor unit for GBp), so any server-side floor must be a deliberately low bound in the adapter that can never drop a listing the exact USD filter would keep. Record the decision either way.
 
 ## Files
-- Modify: `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/screen.py`, `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/provider.py`, `packages/alpha_nodes/src/alpha_nodes/universe.py`, `documentation/design/finance.md` (yfinance screen, Universe campaign, Geography where the entity is described)
+- Modify: `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/screen.py`, `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/provider.py`, `packages/alpha_nodes/src/alpha_nodes/universe.py`, `documentation/design/finance/providers.md` (yfinance screen, Universe campaign, Geography where the entity is described)
 - Tests: `packages/alpha_nodes/tests/test_yf_screen.py`, the listing_screen tests, `packages/alpha_nodes/tests/fixtures/yfinance/screen/` (add a recorded venue-scoped fixture, e.g. `DE:XETR`)
 
 ## Steps
 - [ ] Failing tests first: entity parsing (`DE`, `DE:XETR`, malformed); a MIC-to-Yahoo exchange query is built; an unmapped MIC is `empty`; drift within tolerance gives `ok` with a recorded drift, beyond it `ScreenError`; duplicate symbols across pages are kept once; `listing_screen` with a broker requests per-MIC entities, and without one the whole country; replay of the recorded fixture.
-- [ ] One live check only, to record the `DE:XETR` fixture and the Yahoo exchange codes for the MICs used by `ig_uk_share_dealing` in GB, DE, NL, AT. Note in finance.md Live findings the quote count and page count per venue.
+- [ ] One live check only, to record the `DE:XETR` fixture and the Yahoo exchange codes for the MICs used by `ig_uk_share_dealing` in GB, DE, NL, AT. Note in documentation/research/yfinance-live-findings.md Live findings the quote count and page count per venue.
 - [ ] Implement; bump the `listings` normaliser version if the payload shape changes.
 - [ ] `uv run pytest -q`, ruff, pyright.
 - [ ] Commit: `feat(alpha_nodes): venue-scoped listings screen with drift tolerance (TASK-88)`.
@@ -47,7 +47,7 @@ Out of scope: lazy or partial populations, cross-stratification, the campaign co
 - [x] #1 listings accepts a country or country:MIC entity; the yfinance adapter scopes the screen to the mapped Yahoo exchange, and an unmapped MIC is empty
 - [x] #2 listing_screen with a broker fetches only the allowed venues per selected country
 - [x] #3 Count drift within tolerance is ok and recorded; larger gaps still raise ScreenError; duplicate symbols are kept once
-- [x] #4 A recorded DE:XETR fixture replays offline; finance.md is updated with the live findings
+- [x] #4 A recorded DE:XETR fixture replays offline; documentation/research/yfinance-live-findings.md is updated with the live findings
 <!-- AC:END -->
 
 ## Definition of Done

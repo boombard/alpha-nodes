@@ -11,7 +11,7 @@ milestone: m-11
 dependencies:
   - TASK-122
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/lenses.md
 type: task
 ordinal: 119000
 ---
@@ -21,7 +21,7 @@ ordinal: 119000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Plan M11 (AI momentum lens) in detail. Scope and demo gate are in the milestone file. Get the user's ruling on D9 (backtesting a blinded AI lens) before planning the comparison. Distil the research notes into neutral principles (no names) for the prompt; glossary prompt notes carry field meanings. Fold in TASK-17 (repeatability).
 
-Design refs: core.md (AI nodes, guard rails, Glossary), finance.md (quality_value for the AI-lens pattern), overview.md D9.
+Design refs: design/core/ai-nodes.md (AI nodes, guard rails, Glossary), finance.md (quality_value for the AI-lens pattern), overview.md D9.
 
 ## How to do this task (coordinator/Opus, not a worker)
 1. Re-read the milestone file, the design sections listed, the research notes in documentation/research/, and the code as it now stands.

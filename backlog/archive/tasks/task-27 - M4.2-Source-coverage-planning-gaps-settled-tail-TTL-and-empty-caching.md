@@ -19,7 +19,7 @@ ordinal: 27000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Pure coverage logic: given what the store knows about one (dataset, entity, provider, params), decide what to fetch, and fold an outcome back in. No I/O, no asyncio. Parallel with M4.3 and M4.4. Spec: `documentation/design/core.md`, Source store (Coverage, Fetch-attempt log, TTL, Settled data only); `documentation/design/lessons.md` (the alpha-capture coverage bugs this must not repeat).
+Pure coverage logic: given what the store knows about one (dataset, entity, provider, params), decide what to fetch, and fold an outcome back in. No I/O, no asyncio. Parallel with M4.3 and M4.4. Spec: `documentation/design/core/source-store.md`, Source store (Coverage, Fetch-attempt log, TTL, Settled data only); `documentation/design/lessons.md` (the alpha-capture coverage bugs this must not repeat).
 
 TTL semantics (decided in planning, 2026-11-25; write them into core.md in this task):
 - Settled coverage on a date axis **never expires**. Settled history changes only through `restated_before` (the provider says earlier facts changed) or `renormalise`.
@@ -28,7 +28,7 @@ TTL semantics (decided in planning, 2026-11-25; write them into core.md in this 
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/sources/coverage.py`
-- Modify: `documentation/design/core.md` (Source store: replace "TTL per dataset …" bullet with the semantics above)
+- Modify: `documentation/design/core/source-store.md` (Source store: replace "TTL per dataset …" bullet with the semantics above)
 - Test: `packages/lensgraph/tests/test_source_coverage.py`
 
 ## Interfaces
@@ -86,7 +86,7 @@ Out of scope: storage of states and attempts (M4.5), scheduling (M4.3).
 - [x] #1 plan_gaps returns only missing intervals, including mid-range holes; a short earlier fetch never blocks a longer request
 - [x] #2 Settled history never expires; the unsettled tail and snapshots follow ttl; empty outcomes follow empty_ttl; errors change nothing
 - [x] #3 apply_outcome records requested ranges clipped to settled_through and honours restated_before
-- [x] #4 core.md Source store states the TTL semantics
+- [x] #4 design/core/source-store.md Source store states the TTL semantics
 <!-- AC:END -->
 
 ## Definition of Done

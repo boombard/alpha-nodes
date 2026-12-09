@@ -2,7 +2,7 @@
 
 Committed so tests stay offline. Regenerate with `uv run python scripts/build_geography.py`
 (the only sanctioned network use). Loaded and validated by `alpha_nodes/geography.py`; design in
-`documentation/design/finance.md`, Geography.
+`documentation/design/finance/README.md`, Geography.
 
 | File | Source | Retrieved | Rows |
 | --- | --- | --- | --- |

@@ -4,7 +4,7 @@ Downloads three public sources and writes the committed CSVs in
 `packages/alpha_nodes/src/alpha_nodes/reference/`: `countries.csv` (UN M49), `mics.csv`
 (ISO 10383, active MICs) and `eu.csv` (EU member states). `country_overrides.csv` is
 hand-maintained and is not touched. This is the only network use sanctioned for the geography
-reference; tests never run it. See documentation/design/finance.md, Geography.
+reference; tests never run it. See documentation/design/finance/README.md, Geography.
 
 Usage: `uv run python scripts/build_geography.py`
 """

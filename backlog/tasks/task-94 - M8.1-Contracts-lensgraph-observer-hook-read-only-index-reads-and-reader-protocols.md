@@ -15,7 +15,7 @@ dependencies:
   - TASK-80
 references:
   - documentation/design/frontend.md
-  - documentation/design/core.md
+  - documentation/design/core/nodes.md and documentation/design/core/artifact-store.md
 type: feature
 ordinal: 90000
 ---
@@ -40,7 +40,7 @@ The M8 lensgraph contracts: a no-op observer hook wired into `arun`, the executo
   - `packages/lensgraph/src/lensgraph/campaign/models.py`: `CampaignRecord`, `CampaignRunLink`
   - `packages/lensgraph/src/lensgraph/run.py`, `executor/base.py`, `executor/asyncio_executor.py`, `campaign/loop.py`: the `observer` parameter and callbacks
   - `packages/lensgraph/src/lensgraph/__init__.py`, `campaign/__init__.py`: exports
-  - `documentation/design/core.md`: Execution (observer), Artifact store and run index (read-only access, reads), Campaigns (observer)
+  - `documentation/design/core/nodes.md`: Execution (observer), Artifact store and run index (read-only access, reads), Campaigns (observer)
 - Test: `packages/lensgraph/tests/test_observe.py`, `packages/lensgraph/tests/test_index_reads.py`
 
 ## Interfaces
@@ -107,7 +107,7 @@ Call points:
   - `test_observer_error_does_not_break_run` (an observer raising in every callback: run ok, errors in caplog)
   - `test_campaign_observer_matches_index` (toy campaign with ToyPopulation: callbacks' records equal the index reads)
 - [ ] Run `uv run pytest packages/lensgraph/tests/test_observe.py packages/lensgraph/tests/test_index_reads.py -q`. Expected: FAIL.
-- [ ] Implement. Update core.md (Execution, Artifact store and run index, Campaigns).
+- [ ] Implement. Update design/core/nodes.md (Execution, Artifact store and run index, Campaigns).
 - [ ] Run `uv run pytest -q`, ruff, pyright. Expected: PASS (no existing test changes).
 - [ ] Commit: `feat(lensgraph): observer hook and read-only index reads (TASK-<n>)`.
 
@@ -121,7 +121,7 @@ Out of scope: event models, sinks or files (TASK-96); any view code; removing `l
 - [x] #3 An observer that raises never breaks a run or campaign; errors are logged
 - [x] #4 DuckDBRunIndex.open_read_only runs no schema statements and raises StoreLocked when another process holds the file
 - [x] #5 list_runs, list_campaigns and the campaign row reads return seq-ordered records; an index without campaign tables lists none
-- [x] #6 core.md Execution, Artifact store and run index, and Campaigns describe the observer and the reads
+- [x] #6 design/core/nodes.md Execution, Artifact store and run index, and Campaigns describe the observer and the reads
 <!-- AC:END -->
 
 ## Definition of Done
@@ -149,7 +149,7 @@ round 4 sent: 3 findings (legacy NULL seq backfill, legacy read helper + doc wor
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-94 review summary
 
-Worker summary: adds lensgraph/observe.py (the Observer protocol, a guarded wrapper and a no-op default). arun, Executor.execute and acampaign take observer=None. Events are run_started, node_finished, run_finished, campaign events, draws_recorded and decisions_recorded, and their records are read back from the index so they equal index reads. Observer errors are logged on lensgraph.observe and never break a run. The index gains open_read_only (no schema statements, raises StoreLocked when locked), list_runs/list_campaigns, campaign row reads and last_node_result. RunReader and CampaignReader are protocols in store/base.py. node_results now has a portable seq column (filled as MAX(seq)+1 per run; the read-write open backfills legacy rows per run, a migration-only use of rowid). A read-only open of an unmigrated file reads legacy rows in unspecified scan order through _legacy_scan_rows. core.md is updated (Execution, Artifact store and run index, Campaigns).
+Worker summary: adds lensgraph/observe.py (the Observer protocol, a guarded wrapper and a no-op default). arun, Executor.execute and acampaign take observer=None. Events are run_started, node_finished, run_finished, campaign events, draws_recorded and decisions_recorded, and their records are read back from the index so they equal index reads. Observer errors are logged on lensgraph.observe and never break a run. The index gains open_read_only (no schema statements, raises StoreLocked when locked), list_runs/list_campaigns, campaign row reads and last_node_result. RunReader and CampaignReader are protocols in store/base.py. node_results now has a portable seq column (filled as MAX(seq)+1 per run; the read-write open backfills legacy rows per run, a migration-only use of rowid). A read-only open of an unmigrated file reads legacy rows in unspecified scan order through _legacy_scan_rows. design/core/nodes.md, design/core/artifact-store.md and design/core/campaigns.md are updated (Execution, Artifact store and run index, Campaigns).
 
 Commits: a6ce3c2, 20df0b7, c77406e, plus the round-4 fix commit (4 ahead of main). pytest 1843 passed; ruff and pyright clean.
 
@@ -157,7 +157,7 @@ Rounds: 4.
 - Round 1, 3 findings, all fixed: the O(n^2) read-back was replaced by last_node_result and offset tail reads; the shared test helpers moved to tests/campaign_helpers.py and conftest.py; the _finished read-back can no longer overwrite an ok status.
 - Round 2: none open (the rowid note was taken to the human).
 - Round 3 (human request): node_results ordered by a seq column instead of rowid.
-- Round 4, 3 findings, all fixed: legacy NULL-seq rows are backfilled on read-write open (last_node_result was wrong on a migrated file with no new rows); one legacy read-only helper, and core.md wording made accurate; _seq is initialised in __init__/open_read_only.
+- Round 4, 3 findings, all fixed: legacy NULL-seq rows are backfilled on read-write open (last_node_result was wrong on a migrated file with no new rows); one legacy read-only helper, and design/core/artifact-store.md wording made accurate; _seq is initialised in __init__/open_read_only.
 
 Verdict: ready for human review.
 

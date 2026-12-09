@@ -12,7 +12,7 @@ dependencies:
   - TASK-128
   - TASK-130
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
 type: feature
 ordinal: 129000
 ---
@@ -20,7 +20,7 @@ ordinal: 129000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Metric assembly: from one signal frame and the forward-return levels of one market to `MetricRow`s, per ranking (market, sector), horizon and period. Pandas glue over the cross-section and inference kernels; no maths of its own (Calculation layers). Conventions: finance.md, Evaluation, "Signal lab" (Rank IC, Inference, Spread, top excess, turnover, net).
+Metric assembly: from one signal frame and the forward-return levels of one market to `MetricRow`s, per ranking (market, sector), horizon and period. Pandas glue over the cross-section and inference kernels; no maths of its own (Calculation layers). Conventions: design/finance/evaluation.md, Evaluation, "Signal lab" (Rank IC, Inference, Spread, top excess, turnover, net).
 
 **Design rules (TASK-127 planning):**
 - For each ranking `r`, horizon `h`: `fwd = forward_returns(levels, h)`; `groups` = sector codes (one int per column, -1 for no sector) for `"sector"`, None for `"market"`; `ic = rank_ic(signal, fwd, groups, min_group, min_names)`; `pct = peer_percentile(signal masked to names with fwd, groups, min_group)`; `means = bucket_means(pct, fwd, q, min_names)`; spread = top - bottom column; top excess = top column - `present_mean(pct, fwd, min_names)`; turnover = `bucket_turnover(pct, q, bucket, lag=h)` for top and bottom.

@@ -23,14 +23,14 @@ ordinal: 43000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Shared interfaces for M5: kernel-aware memo keys, run-tunable component scorers, extra evidence cites on deterministic claims, a generic `LineChart` value type, and the finance price-metric result models. Starts the milestone, in parallel with M5.2 (kernels). Spec: `documentation/design/finance.md` (Calculation layers; v1 lenses, price_behaviour, Pinned conventions); `documentation/design/core.md` (Nodes, Memoization, Deterministic lenses, Reporting).
+Shared interfaces for M5: kernel-aware memo keys, run-tunable component scorers, extra evidence cites on deterministic claims, a generic `LineChart` value type, and the finance price-metric result models. Starts the milestone, in parallel with M5.2 (kernels). Spec: `documentation/design/finance/lenses.md` (Calculation layers; v1 lenses, price_behaviour, Pinned conventions); `documentation/design/core.md` (Nodes, Memoization, Deterministic lenses, Reporting).
 
 ## Files
 - Modify:
   - `packages/lensgraph/src/lensgraph/node.py`: `Node.code_deps`, hashed by `code_version()`
   - `packages/lensgraph/src/lensgraph/deterministic.py`: `Component.evidence`, `DeterministicLens.scorer_overrides`
   - `packages/lensgraph/src/lensgraph/__init__.py`: export `LineChart`
-  - `documentation/design/core.md`: Nodes (`code_deps`), Memoization (replace "the hash doesn't see helper functions" with the `code_deps` rule; keep `--invalidate` as the fallback), Deterministic lenses (`scorer_overrides`, `evidence`), Reporting (`LineChart` is a core value type; its view rendering arrives in M5.5)
+  - `documentation/design/core/nodes.md`: Nodes (`code_deps`), Memoization (replace "the hash doesn't see helper functions" with the `code_deps` rule; keep `--invalidate` as the fallback), Deterministic lenses (`scorer_overrides`, `evidence`), Reporting (`LineChart` is a core value type; its view rendering arrives in M5.5)
 - Create:
   - `packages/lensgraph/src/lensgraph/charts.py`: `LineChart`
   - `packages/alpha_nodes/src/alpha_nodes/metrics.py`: `PriceWindow`, `MomentumResult`, `TrendResult`, `VolatilityResult`, `DrawdownResult`
@@ -116,7 +116,7 @@ Worker: dispatch ctx_257eda8344a8, worktree task-43
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker: code_deps hashed in code_version (byte-identical hash when empty), DeterministicLens.scorer_overrides (unknown names rejected), Component.evidence, LineChart (exported from lensgraph), the price metric models in alpha_nodes.metrics, and core.md (Nodes, Memoization, Deterministic lenses, Reporting). Commits bbcfce2 + bbfc0f0 (worktree task-43). pytest 656 passed, ruff and pyright clean.
+Worker: code_deps hashed in code_version (byte-identical hash when empty), DeterministicLens.scorer_overrides (unknown names rejected), Component.evidence, LineChart (exported from lensgraph), the price metric models in alpha_nodes.metrics, and design/core/nodes.md (Nodes, Memoization, Deterministic lenses, Reporting). Commits bbcfce2 + bbfc0f0 (worktree task-43). pytest 656 passed, ruff and pyright clean.
 Review verdict: approved after one fix round. The round rewrote test_code_deps_change_code_version so the class sources are identical and only the dependency differs (function and module cases); the mutation check confirms it fails without code_deps hashing. It also moved in-function test imports to module top.
 Rulings to check: (1) regenerated packages/lensgraph-ui/fixtures/toy-run.json (outside the Files list) because editing deterministic.py changes lens_version hashes; only hash fields changed. (2) Evidence cite order is [source, *evidence] in declared order. (3) Tests use InMemoryBlobStore (the task named it MemoryBlobStore). Open points: none.
 

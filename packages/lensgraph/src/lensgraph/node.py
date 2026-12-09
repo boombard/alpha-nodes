@@ -1,7 +1,7 @@
 """Node base classes: the unit of computation in a lensgraph.
 
 A node's params are its pydantic fields; structural metadata are ClassVars. See
-documentation/design/core.md, Nodes.
+documentation/design/core/nodes.md, Nodes.
 """
 
 import hashlib
@@ -49,7 +49,7 @@ class Node(BaseModel):
     """Base class of every node. Fields are tunable params (set from run config).
 
     Class-level metadata (ClassVars) declares the node's place in the graph; the graph
-    builder resolves `inputs` into an ExecutionPlan (see documentation/design/core.md, Graph).
+    builder resolves `inputs` into an ExecutionPlan (see documentation/design/core/nodes.md, Graph).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -64,7 +64,7 @@ class Node(BaseModel):
     memoize: ClassVar[bool] = True  # False: always execute (fetch nodes); see Memoization
     hash_source: ClassVar[bool] = True  # include the class source in `code_version()`
     consumes_verdicts: ClassVar[bool] = False  # only aggregators may read lens verdicts
-    # helper functions/modules whose source `code_version()` also hashes (see core.md, Memoization)
+    # helper functions/modules whose source `code_version()` also hashes (see design/core/nodes.md, Memoization)
     code_deps: ClassVar[tuple[Callable[..., Any] | ModuleType, ...]] = ()
 
     def run(self, ctx: NodeContext, **inputs: Any) -> Any:
@@ -83,7 +83,7 @@ class Node(BaseModel):
         """The output contract seen by consumers at plan build (glossary binding). Defaults to `output`.
 
         Runtime validation (`validate_output`) always uses `output`; this only says which fields
-        downstream nodes should treat as the node's data. See documentation/design/core.md, Glossary.
+        downstream nodes should treat as the node's data. See documentation/design/core/glossary-units.md, Glossary.
         """
         return cls.output
 
@@ -92,7 +92,7 @@ class Node(BaseModel):
 
         Called once per instance by `build_plan` with the resolved classes (replacements
         included). A no-op by default; `AINode` overrides it to derive its data dictionary.
-        See documentation/design/core.md, Glossary.
+        See documentation/design/core/glossary-units.md, Glossary.
         """
         return
 
@@ -147,7 +147,7 @@ class Node(BaseModel):
 class FetchNode(Node):
     """Reads from a source store. Never memoized; its output hash keys downstream nodes.
 
-    See documentation/design/core.md, Memoization.
+    See documentation/design/core/nodes.md, Memoization.
     """
 
     memoize: ClassVar[bool] = False

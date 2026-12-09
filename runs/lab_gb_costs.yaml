@@ -1,5 +1,5 @@
 # GB cost study (TASK-142): does any momentum spread survive stamp duty? Long-only view with a holding band
-# (finance.md, Signal lab conventions, Band). GB exactly as in m9_lab.yaml (same universe, same costs: 60 bps buys, 10 bps sells).
+# (design/finance/evaluation.md, Signal lab conventions, Band). GB exactly as in m9_lab.yaml (same universe, same costs: 60 bps buys, 10 bps sells).
 #   uv run alpha-nodes lab runs/lab_gb_costs.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph --offline
 # Results: documentation/research/signal-lab-gb-costs.md. Survivorship-biased like every lab run.
 sources:

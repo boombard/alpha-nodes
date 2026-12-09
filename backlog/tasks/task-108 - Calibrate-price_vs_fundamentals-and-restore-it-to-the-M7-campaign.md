@@ -9,7 +9,7 @@ labels:
   - finance
 dependencies: []
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/lenses.md
 priority: medium
 type: bug
 ordinal: 104000
@@ -40,20 +40,20 @@ TASK-90's valuation inputs (3-year median owner earnings, guarded ratios, stale-
 3. **Pilot and restore.** One live pilot with price_vs_fundamentals back in the second stage, using the pilot values. Then `ask` whether to keep it in `runs/m7_universe.yaml`.
 
 ## Files
-- Modify: `packages/alpha_nodes/src/alpha_nodes/lenses/price_vs_fundamentals.py`, `packages/alpha_nodes/src/alpha_nodes/prompts/price_vs_fundamentals.md.j2`, `packages/alpha_nodes/src/alpha_nodes/nodes/valuation_calcs.py`, `packages/alpha_nodes/src/alpha_nodes/kernels/fundamentals.py` (if a kernel changes), `packages/alpha_nodes/src/alpha_nodes/glossary/` (entries touched), `runs/m7_universe.yaml`, `documentation/design/finance.md`
+- Modify: `packages/alpha_nodes/src/alpha_nodes/lenses/price_vs_fundamentals.py`, `packages/alpha_nodes/src/alpha_nodes/prompts/price_vs_fundamentals.md.j2`, `packages/alpha_nodes/src/alpha_nodes/nodes/valuation_calcs.py`, `packages/alpha_nodes/src/alpha_nodes/kernels/fundamentals.py` (if a kernel changes), `packages/alpha_nodes/src/alpha_nodes/glossary/` (entries touched), `runs/m7_universe.yaml`, `documentation/design/finance/lenses.md`
 - Tests: `packages/alpha_nodes/tests/test_price_vs_fundamentals_lens.py`, `packages/alpha_nodes/tests/test_valuation_calcs.py`, `packages/alpha_nodes/tests/test_kernels_fundamentals.py`, `packages/alpha_nodes/tests/test_m7_e2e.py`
 
 ## Steps
 - [ ] Review (Approach 1), then `ask` and wait for the ruling.
 - [ ] Failing tests first for the ruled fixes; implement; bump calc node versions where outputs change.
-- [ ] One live pilot (pilot values, dev/Haiku), recorded in finance.md Live findings; `ask` about restoring the lens.
+- [ ] One live pilot (pilot values, dev/Haiku), recorded in documentation/research/yfinance-live-findings.md Live findings; `ask` about restoring the lens.
 - [ ] `uv run pytest -q`, ruff, pyright.
 - [ ] Commit: `fix(alpha_nodes): calibrate price_vs_fundamentals (TASK-108)`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 A written review of price_vs_fundamentals verdicts from the stored M7 pilots, with counts and examples, is recorded in finance.md Live findings
+- [x] #1 A written review of price_vs_fundamentals verdicts from the stored M7 pilots, with counts and examples, is recorded in documentation/research/yfinance-live-findings.md Live findings
 - [x] #2 The fixes ruled on by the user are implemented, with offline tests (calcs as numpy kernels; prompt rules checked on the rendered prompt)
 - [x] #3 runs/m7_universe.yaml puts price_vs_fundamentals back in the second stage only if the user rules so after a pilot
 <!-- AC:END -->
@@ -92,7 +92,7 @@ Live pilot campaign-4646d7e6977d, run on a copy of the store with dev/Haiku for 
 Commits: c4635e0 fix(alpha_nodes): calibrate price_vs_fundamentals; feat(alpha_nodes): restore price_vs_fundamentals to the M7 campaign; 17e57ed docs(design): describe the calibrated price_vs_fundamentals lens.
 Checks: pytest 1720 passed, ruff and pyright clean. These were run at round 1; round 2 changed docs only.
 
-Rounds: 2. Round 1 had 1 finding: finance.md lens 3 section did not describe the new rules. It was fixed in round 2.
+Rounds: 2. Round 1 had 1 finding: design/finance/lenses.md lens 3 section did not describe the new rules. It was fixed in round 2.
 Verdict: ready for human review.
 
 Accepted rulings: the metrics.py edit outside the Files list (ValuationChangeResult lives there); the same-period check is a date equality in the node, not a kernel; the -20% and -25% mirror thresholds; momentum.total_return is the 12-1 momentum.

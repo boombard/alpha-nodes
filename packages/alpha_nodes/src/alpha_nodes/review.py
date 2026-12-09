@@ -1,6 +1,6 @@
 """Finance post-panel reviewer: a `DossierReviewer` with a finance prompt.
 
-See documentation/design/finance.md, Post-panel reviewer, and documentation/design/core.md,
+See documentation/design/finance/lenses.md, Post-panel reviewer, and documentation/design/core/review.md,
 Assessment brief and post-panel review.
 """
 

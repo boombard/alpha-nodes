@@ -1,6 +1,6 @@
 """Return kernels: simple, log, total-return index and the skip-month return.
 
-Pure numpy; conventions pinned in documentation/design/finance.md (price_behaviour,
+Pure numpy; conventions pinned in documentation/design/finance/lenses.md (price_behaviour,
 Pinned conventions).
 """
 
@@ -58,7 +58,7 @@ def rolling_skip_return(x: np.ndarray, lookback: int, skip: int) -> np.ndarray:
 
     Length n; the first `lookback` values are NaN (a shorter history is absent, not partial).
     Requires `0 <= skip < lookback`; `x` positive. Used by the signal lab
-    (documentation/design/finance.md, Evaluation, "Signal lab").
+    (documentation/design/finance/evaluation.md, Evaluation, "Signal lab").
     """
     x = as_series(x, "x", positive=True)
     lookback = check_window(lookback, "lookback")

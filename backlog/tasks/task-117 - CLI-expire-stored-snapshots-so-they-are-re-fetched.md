@@ -11,8 +11,8 @@ dependencies:
   - TASK-109
   - TASK-111
 references:
-  - documentation/design/core.md
-  - documentation/design/finance.md
+  - documentation/design/core/source-store.md
+  - documentation/operations.md
 priority: medium
 type: feature
 ordinal: 113000
@@ -36,7 +36,7 @@ This is core: no finance concepts, and nothing in the store API that assumes Duc
    - It marks the coverage of those entities as expired, so the next `get`/`ensure` fetches them again.
    - It keeps every raw response and fact version: point-in-time history is not rewritten, and a re-fetch adds versions as usual.
    - It returns how many entities were expired. Unknown entities are skipped and counted.
-   - Only snapshot datasets (axis "none") are allowed. A date-axis dataset raises `ValueError`, because settled coverage never expires by design (core.md, TTL semantics).
+   - Only snapshot datasets (axis "none") are allowed. A date-axis dataset raises `ValueError`, because settled coverage never expires by design (design/core/source-store.md, TTL semantics).
    - Log each call the way `renormalise` runs are logged.
    - A cached `empty` attempt for an entity must not stop the re-fetch: check how the empty-streak and TTL logic treat an expired entity, and decide and document it.
 2. **CLI.** Under the `sources` group in `lensgraph/cli.py`, add `lensgraph sources expire DATASET PROVIDER [ENTITY ...] [--entities-file F] [--store DIR]`, matching TASK-111's argument style.
@@ -45,11 +45,11 @@ This is core: no finance concepts, and nothing in the store API that assumes Duc
    - It prints the count expired and the unknown entities.
    - It fails clearly if another process holds the DuckDB lock.
 3. **Docs.**
-   - core.md, Source store: the `expire` semantics and the command.
-   - finance.md: the TASK-109 "Sector-less profiles" operator steps and TASK-111's US listings re-fetch use `expire`, including how to list the entities to expire. A short `store.query` snippet is enough; don't add a finance-specific command.
+   - design/core/source-store.md, Source store: the `expire` semantics and the command.
+   - operations.md: the TASK-109 "Sector-less profiles" operator steps and TASK-111's US listings re-fetch use `expire`, including how to list the entities to expire. A short `store.query` snippet is enough; don't add a finance-specific command.
 
 ## Files
-- Modify: `packages/lensgraph/src/lensgraph/sources/base.py`, `packages/lensgraph/src/lensgraph/sources/duckdb_store.py`, `packages/lensgraph/src/lensgraph/cli.py`, `documentation/design/core.md`, `documentation/design/finance.md`
+- Modify: `packages/lensgraph/src/lensgraph/sources/base.py`, `packages/lensgraph/src/lensgraph/sources/duckdb_store.py`, `packages/lensgraph/src/lensgraph/cli.py`, `documentation/design/core/source-store.md`, `documentation/operations.md`
 - Tests: `packages/lensgraph/tests/test_source_store.py`, `packages/lensgraph/tests/test_cli.py`
 
 ## Steps
@@ -61,7 +61,7 @@ This is core: no finance concepts, and nothing in the store API that assumes Duc
   - a cached `empty` entity is re-fetched after expire;
   - the CLI prints the counts and rejects a call with no entity.
 - [ ] Implement.
-- [ ] Update core.md and finance.md.
+- [ ] Update design/core/source-store.md and operations.md.
 - [ ] `uv run pytest -q`, ruff, pyright.
 - [ ] Commit: `feat(lensgraph): sources expire command (TASK-117)`.
 <!-- SECTION:DESCRIPTION:END -->
@@ -71,7 +71,7 @@ This is core: no finance concepts, and nothing in the store API that assumes Duc
 - [x] #1 SourceStore.expire marks the coverage of named entities of a snapshot dataset as expired so the next get or ensure re-fetches them, without deleting raw responses or fact versions
 - [x] #2 expire raises for date-axis datasets and reports unknown entities
 - [x] #3 lensgraph sources expire exists, prints counts, and refuses a call with no entities
-- [x] #4 core.md documents expire; finance.md's TASK-109 and TASK-111 re-fetch steps use it
+- [x] #4 design/core/source-store.md documents expire; operations.md's TASK-109 and TASK-111 re-fetch steps use it
 <!-- AC:END -->
 
 ## Definition of Done
@@ -97,12 +97,12 @@ round 4 sent: 1 finding (restore US no-suffix fact in yfinance MICs paragraph)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: the new `lensgraph sources expire` command (needs --config and takes entities or an entities file) clears snapshot_at and empty_at in every params variant's coverage. The next run then re-fetches, and history is kept. It refuses date-axis datasets and unknown names, and exits 2 on bad names or a held lock. Unknown entities (no coverage row for dataset, entity and provider) are skipped and counted. Each call is logged in a new `expirations` table (ExpirationRecord, store.expirations()), the same way renormalise logs. core.md and finance.md now use expire.
+Worker summary: the new `lensgraph sources expire` command (needs --config and takes entities or an entities file) clears snapshot_at and empty_at in every params variant's coverage. The next run then re-fetches, and history is kept. It refuses date-axis datasets and unknown names, and exits 2 on bad names or a held lock. Unknown entities (no coverage row for dataset, entity and provider) are skipped and counted. Each call is logged in a new `expirations` table (ExpirationRecord, store.expirations()), the same way renormalise logs. design/core/source-store.md and operations.md now use expire.
 
 Rounds: 4.
-- Round 1 had 2 findings: the command was defined below the __main__ guard, and finance.md pointed to the private _open_source_store. Both are fixed.
+- Round 1 had 2 findings: the command was defined below the __main__ guard, and operations.md pointed to the private _open_source_store. Both are fixed.
 - Round 2 had no findings.
-- Round 3 came from user feedback. A read-only check of the real store found no US listings; the 7,995 v3 rows are the country-level AT snapshot. The finance.md Operator chores now say to renormalise listings to v4, and only if AT's v3 rows are rejected, to expire AT, re-fetch live and renormalise again.
+- Round 3 came from user feedback. A read-only check of the real store found no US listings; the 7,995 v3 rows are the country-level AT snapshot. The documentation/operations.md Stale stored data now say to renormalise listings to v4, and only if AT's v3 rows are rejected, to expire AT, re-fetch live and renormalise again.
 - Round 4 restored, in the yfinance MICs paragraph, the true fact that pre-v3 no-suffix (US) rows are rejected on renormalise and must be re-fetched, while suffix symbols go through SUFFIX_MIC.
 
 Verdict: ready for human review. Pytest has 1824 passed, ruff is clean and pyright reports 0 errors.

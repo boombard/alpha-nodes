@@ -1,7 +1,7 @@
 """Protocols the source store is built from: `Clock`, `Provider`, `SourceStore`.
 
 Domains implement `Provider`; the core implements `SourceStore` (DuckDB, over a
-`BlobStore` from store/base.py). See documentation/design/core.md, Source store.
+`BlobStore` from store/base.py). See documentation/design/core/source-store.md, Source store.
 """
 
 from collections.abc import Mapping, Sequence
@@ -115,7 +115,7 @@ class SourceStore(Protocol):
         """Rebuild facts from stored raw responses; returns rows written.
 
         `retract=True` also deletes every version of a fact key that no stored raw response
-        produces under the current normaliser (core.md, Source store); the count is logged.
+        produces under the current normaliser (design/core/source-store.md, Source store); the count is logged.
         """
         ...
 
@@ -126,7 +126,7 @@ class SourceStore(Protocol):
         "fresh until" bookkeeping is dropped, including a cached `empty` answer. Returns how many
         entities were expired; entities with no stored coverage are skipped. Raises `ValueError`
         for an unknown dataset or provider, or a date-axis dataset (settled coverage never
-        expires; see documentation/design/core.md, Source store, TTL).
+        expires; see documentation/design/core/source-store.md, Source store, TTL).
         """
         ...
 

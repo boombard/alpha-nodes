@@ -118,7 +118,7 @@ provider-agnostic, test models). The spike's `custom/core` is a *reference*, not
 | D1 | Generic core is specifically a candidates × lenses → dossier framework, not a general pipeline tool | user |
 | D2 | Output is a verdict per candidate. Selection/optimisation is downstream | user |
 | D3 | Guard rails as defined above (numbers from calc nodes; schema + citation checks; fail loudly) | user |
-| D4 | Verdict schema: status / ordinal stance / conviction / coverage / score / claims / flags / provenance (see core.md) | Claude, accepted by user |
+| D4 | Verdict schema: status / ordinal stance / conviction / coverage / score / claims / flags / provenance (see design/core/verdicts.md) | Claude, accepted by user |
 | D5 | Flags are carried, not enforced. Aggregation policy is a pluggable node | user |
 | D6 | Graph defined in Python. Small config file for tweaks. No expert-facing DSL yet | user |
 | D7 | Failure taxonomy: global → abort; contract → fail + skip dependents; absent → abstain/lower coverage; AI invalid → retry then fail | Claude, user didn't object |
@@ -141,9 +141,9 @@ provider-agnostic, test models). The spike's `custom/core` is a *reference*, not
 | D24 | Market focus UK + Europe (AU dropped; US kept for EDGAR fundamentals backtests); thresholds stay in USD | user (2026-11-25) |
 | D25 | Providers stay swappable: they declare capabilities (batch size, rate-limit policy, settled cut-off, `pit_reliable`); the core schedules and throttles; yfinance quirks stay in its adapter | user (principle), mechanism by Claude after yfinance research |
 | D26 | Frontend: a served, view-only finance app in `alpha_nodes`, campaign first with company pages; `lensgraph-ui` and `lensgraph.view` removed (supersedes D10 once built). See design/frontend.md | user (2026-12-05) |
-| D27 | Evaluation in three layers: signal lab (M9), lens backtest (M12), portfolio backtest (M13); library evaluations before building; peer ranking (M10) and an AI momentum lens (M11) in between. See finance.md, Evaluation | user (2026-12-08) |
-| D28 | Signal lab written ourselves in `alpha_nodes` (kernels + `alpha_nodes.evaluation`), no new runtime dependency; statsmodels only in `dev` as the Newey-West oracle; alphalens-reloaded and ml4t-diagnostic spike-only. Cross-section kernels are 2-D with NaN = absent. See finance.md, Evaluation, and research/library-evaluation-signal-lab.md | user (2026-12-08, after the TASK-126 evaluation); design by Claude (TASK-127) |
-| D29 | Signal lab inference: the EWC t (Lazarus, Lewis, Stock and Watson 2018; `nu = floor(0.4 n^(2/3))`, Student `t_nu`) is the headline test; a Newey-West t with the LLSW bandwidth and a simulated fixed-b p-value sits beside it, the naive t as a foil. Horizons are compared with a one-month-return IC profile, and every report states its test count with two tiers (Bonferroni and t 3); no non-overlapping cross-check. See research/signal-lab-inference.md and finance.md, Signal lab | user (2026-12-09, TASK-146 rulings, after TASK-144) |
+| D27 | Evaluation in three layers: signal lab (M9), lens backtest (M12), portfolio backtest (M13); library evaluations before building; peer ranking (M10) and an AI momentum lens (M11) in between. See design/finance/evaluation.md, Evaluation | user (2026-12-08) |
+| D28 | Signal lab written ourselves in `alpha_nodes` (kernels + `alpha_nodes.evaluation`), no new runtime dependency; statsmodels only in `dev` as the Newey-West oracle; alphalens-reloaded and ml4t-diagnostic spike-only. Cross-section kernels are 2-D with NaN = absent. See design/finance/evaluation.md, Evaluation, and research/library-evaluation-signal-lab.md | user (2026-12-08, after the TASK-126 evaluation); design by Claude (TASK-127) |
+| D29 | Signal lab inference: the EWC t (Lazarus, Lewis, Stock and Watson 2018; `nu = floor(0.4 n^(2/3))`, Student `t_nu`) is the headline test; a Newey-West t with the LLSW bandwidth and a simulated fixed-b p-value sits beside it, the naive t as a foil. Horizons are compared with a one-month-return IC profile, and every report states its test count with two tiers (Bonferroni and t 3); no non-overlapping cross-check. See research/signal-lab-inference.md and design/finance/evaluation.md, Signal lab | user (2026-12-09, TASK-146 rulings, after TASK-144) |
 
 ## Repository layout (Claude's call)
 
@@ -162,7 +162,7 @@ documentation/
 
 ## Left to the builder
 
-- Exact module layout inside each package, beyond what core.md/finance.md fix.
+- Exact module layout inside each package, beyond what design/core/ and design/finance/ fix.
 - HTML templating approach (Jinja2 is the obvious default) and chart library.
 - DuckDB table layouts, hashing details (e.g. `pd.util.hash_pandas_object` vs Parquet bytes).
 - Rate-limiter implementation (e.g. `aiolimiter`) and retry library (e.g. `tenacity`).

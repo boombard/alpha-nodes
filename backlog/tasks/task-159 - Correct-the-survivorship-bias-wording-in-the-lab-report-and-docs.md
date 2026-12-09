@@ -43,7 +43,7 @@ The net sign of the spread is unknown. The long-only top bucket is likely overst
   - `documentation/research/signal-lab-momentum.md`:
     - section 2 Limits, the *Survivorship* bullet only;
     - a one-line pointer to the survivorship note in section 7 item 2.
-  - `documentation/design/finance.md`:
+  - `documentation/design/finance/providers.md` and `documentation/design/finance/evaluation.md`:
     - Known data limitations, the *Survivorship bias* bullet: point to the note and to parked TASK-156, instead of "until a delisted-securities source is added".
     - Evaluation, the *Known bias* bullet: replace "Delisting handling is TASK-39, planned in M12" with the parked tasks TASK-155 to 158 and the free-data decision.
     - Signal lab conventions, the *Universe* bullet: "survivorship-biased (direction: see the note)".
@@ -66,7 +66,7 @@ The net sign of the spread is unknown. The long-only top bucket is likely overst
 <!-- AC:BEGIN -->
 - [x] #1 SURVIVORSHIP_NOTE is the decided text: both directions, net sign of the spread unknown, top bucket likely overstated with size not measured, citing the survivorship research note
 - [x] #2 signal-lab-momentum.md Limits no longer says the spread is overstated
-- [x] #3 finance.md survivorship bullets point to the note and the parked tasks TASK-155..158, not to TASK-39 or M12
+- [x] #3 design/finance/providers.md and design/finance/evaluation.md survivorship bullets point to the note and the parked tasks TASK-155..158, not to TASK-39 or M12
 <!-- AC:END -->
 
 ## Definition of Done
@@ -88,7 +88,7 @@ Worker: dispatch ctx_a77f4959dc2c, worktree task-159
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-159 review summary
 
-Worker summary: SURVIVORSHIP_NOTE in evaluation/run.py now holds the decided two-sided text: bias runs both ways, the net sign of the spread is unknown, the top bucket is likely overstated by an unmeasured amount, and the note cites the survivorship research note. signal-lab-momentum.md Limits no longer calls the spread overstated. The finance.md survivorship bullets point to the note and the parked TASK-155..158, with no TASK-39 or M12 left in them. One commit, be3af2f. Worker's checks: pytest -m '' 2247 passed, ruff clean, pyright 0 errors.
+Worker summary: SURVIVORSHIP_NOTE in evaluation/run.py now holds the decided two-sided text: bias runs both ways, the net sign of the spread is unknown, the top bucket is likely overstated by an unmeasured amount, and the note cites the survivorship research note. signal-lab-momentum.md Limits no longer calls the spread overstated. The design/finance/providers.md and design/finance/evaluation.md survivorship bullets point to the note and the parked TASK-155..158, with no TASK-39 or M12 left in them. One commit, be3af2f. Worker's checks: pytest -m '' 2247 passed, ruff clean, pyright 0 errors.
 
 Rounds: 1 (OPS check clean; the reviewer reported no findings).
 Verdict: ready to land.
@@ -97,7 +97,7 @@ Open points (wording only, cheap to change):
 - The note was written as the decided text verbatim, because the run.py base text matched the quoted pre-TASK-148 text only in spirit.
 - The new test was not run red first (the old note lacked "overstates", so it would have failed).
 - Item 2 of section 7 in signal-lab-momentum.md also says the work stays parked (TASK-155..158).
-- The branch is 1 behind main and overlaps TASK-149 on run.py, test_run.py and finance.md, so expect a small rebase on landing.
+- The branch is 1 behind main and overlaps TASK-149 on run.py, test_run.py and design/finance/evaluation.md, so expect a small rebase on landing.
 
 Landed 01960b3..01960b3 on main
 <!-- SECTION:FINAL_SUMMARY:END -->

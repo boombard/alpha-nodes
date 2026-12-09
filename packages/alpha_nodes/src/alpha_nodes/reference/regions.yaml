@@ -1,4 +1,4 @@
-# Named regions: user-meaningful sets of countries (see documentation/design/finance.md, Geography).
+# Named regions: user-meaningful sets of countries (see documentation/design/finance/README.md, Geography).
 # `include`/`exclude` entries are ISO 3166-1 alpha-2 codes (two upper-case letters) or other
 # region names (lower snake case). Always quote country codes: a bare NO parses as false. Built-in base regions are generated, not listed here:
 # `eu` (the 27 member states) and `un_<level>` for every UN M49 region and sub-region.

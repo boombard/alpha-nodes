@@ -31,7 +31,7 @@ Hitting a cap fails the node (`UsageLimitExceeded`, or a truncated answer that f
 ## Files
 - Modify: `packages/alpha_nodes/src/alpha_nodes/lenses/quality_value.py` (drop `recent_news` from `optional_inputs`, `depth`, `input_weights`; docstring), `prompts/quality_value.md.j2`, `prompts/quality_value_buffett_persona.md.j2` (no news line), `runs/m6_fundamentals.yaml` (no `news` provider)
 - Modify: `packages/lensgraph/src/lensgraph/llm.py` (default profiles: `max_tokens`, `output_tokens_limit`), `packages/lensgraph/src/lensgraph/ai.py` and/or `lens.py` (claim count and length bounds in the output contract and prompt; truncated responses fail)
-- Modify: `documentation/design/core.md` (Model profiles: the output caps and why), `documentation/design/finance.md` (quality_value text inputs: news parked, see TASK-71)
+- Modify: `documentation/design/core/ai-nodes.md` (Model profiles: the output caps and why), `documentation/design/finance.md` (quality_value text inputs: news parked, see TASK-71)
 - Test: `packages/lensgraph/tests/test_llm.py`, `test_ai*.py`; `packages/alpha_nodes/tests/test_quality_value_lens.py`, `ai_lens_helpers.py`, `test_m6_e2e.py`
 
 ## Steps

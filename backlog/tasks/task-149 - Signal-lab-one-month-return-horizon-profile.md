@@ -55,7 +55,7 @@ Produces:
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/__init__.py` (exports, if it exports the models)
   - `packages/alpha_nodes/tests/evaluation/test_models.py`, `packages/alpha_nodes/tests/evaluation/test_metrics.py`, `packages/alpha_nodes/tests/evaluation/test_run.py`, `packages/alpha_nodes/tests/evaluation/test_report.py`, `packages/alpha_nodes/tests/evaluation/conftest.py`
   - `scripts/lab_bench.py` (the new `evaluate_panel` return type)
-  - `documentation/design/finance.md` (Signal lab conventions: a *Horizon profile* bullet; Running it: the profile tables and `profile_months`)
+  - `documentation/design/finance/evaluation.md` (Signal lab conventions: a *Horizon profile* bullet; Running it: the profile tables and `profile_months`)
 
 ## Steps
 - [ ] Write the failing tests:
@@ -66,7 +66,7 @@ Produces:
   - report: `test_report_prints_profile_market_ranking_only`, `test_report_no_profile_when_disabled`
 - [ ] Implement.
 - [ ] Run `uv run python scripts/lab_bench.py`. The profile adds K rank-IC passes per signal and ranking, so compare with the TASK-134 budget. If it breaks, `ask` (one option is a lower default K).
-- [ ] finance.md: the *Horizon profile* bullet (definition, why it has no overlap, `cum_ic`, k = 1 equals the 1m row) and the report text.
+- [ ] design/finance/evaluation.md: the *Horizon profile* bullet (definition, why it has no overlap, `cum_ic`, k = 1 equals the 1m row) and the report text.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `feat(alpha_nodes): one-month-return horizon profile in the signal lab (TASK-149)`.
 - [ ] `worker_done` with the test output and the lab_bench numbers before and after.
@@ -80,7 +80,7 @@ Spread or top-excess profiles. Counting the profile tests in the multiple-testin
 - [x] #1 forward_returns takes skip (default 0, unchanged behaviour) and the profile uses forward_returns(levels, 1, skip=k-1)
 - [x] #2 LabReport.profiles holds per market, signal, ranking and period the IC TStats and cum IC for k = 1..profile_months (default 12, 0 disables)
 - [x] #3 The k = 1 profile point equals the h = 1 IC row; a planted month-3 effect peaks at k = 3 (tests)
-- [x] #4 The text report prints the profile for the market ranking; finance.md has a Horizon profile bullet; lab_bench within budget
+- [x] #4 The text report prints the profile for the market ranking; design/finance/evaluation.md has a Horizon profile bullet; lab_bench within budget
 <!-- AC:END -->
 
 ## Definition of Done
@@ -102,7 +102,7 @@ Worker: dispatch ctx_36cf79a96a63, worktree task-149
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-149 review summary
 
-Worker summary: forward_returns gains a skip argument (default 0). evaluate_profile computes the rank IC of forward_returns(levels, 1, skip=k-1) for k = 1..profile_months (LabSpec, default 12, 0 turns it off), with a running cum_ic that becomes None from the first k with no mean onward. LabReport.profiles is a list of rows per market, signal, ranking and period, defaulting to [] so old JSON reports still load. The text report prints the profile for the market ranking only. finance.md gains a Horizon profile bullet and the report text. One commit, 61300cb. Worker's checks: pytest -m '' 2260 passed, ruff clean, pyright 0 errors.
+Worker summary: forward_returns gains a skip argument (default 0). evaluate_profile computes the rank IC of forward_returns(levels, 1, skip=k-1) for k = 1..profile_months (LabSpec, default 12, 0 turns it off), with a running cum_ic that becomes None from the first k with no mean onward. LabReport.profiles is a list of rows per market, signal, ranking and period, defaulting to [] so old JSON reports still load. The text report prints the profile for the market ranking only. design/finance/evaluation.md gains a Horizon profile bullet and the report text. One commit, 61300cb. Worker's checks: pytest -m '' 2260 passed, ruff clean, pyright 0 errors.
 
 Rounds: 1. OPS check was clean. The reviewer reported no findings, and on a follow-up it gave file:line evidence:
 - k=1 equals the h=1 IC row.
@@ -116,7 +116,7 @@ Open points:
 - The profile time is counted inside metrics:<market>, not in a stage of its own.
 - ProfilePoint and ProfileRow are exported from evaluation/__init__.py.
 - The tests were written first but not run red.
-- The branch is 4 commits behind main, and TASK-159 changed run.py, test_run.py and finance.md there, so expect a small rebase on landing.
+- The branch is 4 commits behind main, and TASK-159 changed run.py, test_run.py and design/finance/providers.md and design/finance/evaluation.md there, so expect a small rebase on landing.
 
 Landed 211e0d8..211e0d8 on main
 <!-- SECTION:FINAL_SUMMARY:END -->

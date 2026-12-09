@@ -11,7 +11,7 @@ milestone: m-9
 dependencies:
   - TASK-127
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/providers.md
 type: feature
 ordinal: 125000
 ---
@@ -29,7 +29,7 @@ The source store cannot serve price history before 2006-12-08: `alpha_nodes.mark
 ## Files
 - Modify:
   - `packages/alpha_nodes/src/alpha_nodes/markets.py`: `CALENDAR_START`, the `_calendar` start, `sessions` clamping
-  - `documentation/design/finance.md`: Prices and point-in-time (one bullet: calendars start in 1990)
+  - `documentation/design/finance/providers.md`: Prices and point-in-time (one bullet: calendars start in 1990)
 - Test: `packages/alpha_nodes/tests/test_markets.py`
 
 ## Interfaces
@@ -49,7 +49,7 @@ def sessions(mic: str, start: date, end: date) -> list[date]   # now clamps to t
   - `test_sessions_wholly_out_of_range_is_empty`
   - `test_settled_through_unchanged` (an existing expectation still holds, i.e. no regression from the longer calendar)
 - [ ] Run `uv run pytest packages/alpha_nodes/tests/test_markets.py -q`. Expected: FAIL.
-- [ ] Implement. If a calendar's own lower bound is after 1990, record that MIC and its bound in the finance.md bullet.
+- [ ] Implement. If a calendar's own lower bound is after 1990, record that MIC and its bound in the design/finance/providers.md bullet.
 - [ ] Measure the import/first-use cost of building all calendars (before vs after, one line in the commit message); it must stay under one second in total on this machine.
 - [ ] Run `uv run pytest -q`, `uv run ruff check`, `uv run pyright`. Expected: PASS.
 - [ ] Commit: `fix(alpha_nodes): exchange calendars start in 1990 (TASK-<n>)`.
@@ -59,9 +59,9 @@ Out of scope: the panel loader and the "no bars" / renamed-ticker findings (the 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Every calendar in markets.MICS serves sessions from 1990-01-02 (or its own later bound, recorded in finance.md)
+- [x] #1 Every calendar in markets.MICS serves sessions from 1990-01-02 (or its own later bound, recorded in design/finance/providers.md)
 - [x] #2 sessions() clamps to the calendar range and never raises DateOutOfBounds
-- [x] #3 settled_through and the yfinance provider behave as before; finance.md Prices and point-in-time states the calendar start
+- [x] #3 settled_through and the yfinance provider behave as before; design/finance/providers.md Prices and point-in-time states the calendar start
 <!-- AC:END -->
 
 ## Definition of Done
@@ -83,7 +83,7 @@ force-started despite m-8 wait (TASK-118 open), user approved 2026-12-08; no fil
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: exchange calendars now start in 1990 (CALENDAR_START); `sessions` clamps requests before the first session and returns empty for wholly out-of-range windows; settled_through unchanged. finance.md Prices and point-in-time gained a bullet. One commit (fe74d60). pytest 2006 passed, ruff and pyright clean.
+Worker summary: exchange calendars now start in 1990 (CALENDAR_START); `sessions` clamps requests before the first session and returns empty for wholly out-of-range windows; settled_through unchanged. design/finance/providers.md Prices and point-in-time gained a bullet. One commit (fe74d60). pytest 2006 passed, ruff and pyright clean.
 
 Rounds: 1. Verdict: NO FINDINGS from review.
 

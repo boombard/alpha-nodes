@@ -19,7 +19,7 @@ ordinal: 52000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-yfinance adapters for `fundamentals` (annual statements) and `news`, inside `YFinanceProvider`, with recorded fixtures and canary invariants. After M6.1 (contracts); runs alongside M6.4 and M6.6. Spec: `documentation/design/finance.md` ("Fundamentals: datasets, providers and pinned conventions"; Data quality quirk table rows for statements, capex, scale and `.info`; yfinance fetching and throttling).
+yfinance adapters for `fundamentals` (annual statements) and `news`, inside `YFinanceProvider`, with recorded fixtures and canary invariants. After M6.1 (contracts); runs alongside M6.4 and M6.6. Spec: `documentation/design/finance/fundamentals.md` ("Fundamentals: datasets, providers and pinned conventions"; Data quality quirk table rows for statements, capex, scale and `.info`; yfinance fetching and throttling).
 
 **Network:** the one sanctioned network use is running the fixture recorder once, for the new stems only (`--only`), and the canary once to report.
 

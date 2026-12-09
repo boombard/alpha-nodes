@@ -1,7 +1,7 @@
 """Campaign allocation: how many candidates to draw per stratum, and in what order.
 
 Pure, deterministic functions with no I/O. They are the "allocate" and "draw" steps of the
-campaign loop; see documentation/design/core.md, Campaigns.
+campaign loop; see documentation/design/core/campaigns.md, Campaigns.
 """
 
 import math

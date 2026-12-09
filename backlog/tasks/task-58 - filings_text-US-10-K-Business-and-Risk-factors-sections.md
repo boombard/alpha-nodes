@@ -9,7 +9,7 @@ labels:
   - sketch
 dependencies: []
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/fundamentals.md
 type: feature
 ordinal: 58000
 ---

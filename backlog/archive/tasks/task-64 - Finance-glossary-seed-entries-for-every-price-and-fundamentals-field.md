@@ -25,8 +25,8 @@ ordinal: 64000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The finance glossary content (finance.md "Glossary", added by this task), in the always-on data-dictionary format
-of core.md "Glossary" (TASK-66). One entry per term behind every field that reaches an AI lens, plus every citable
+The finance glossary content (design/finance/lenses.md "Glossary", added by this task), in the always-on data-dictionary format
+of design/core/glossary-units.md "Glossary" (TASK-66). One entry per term behind every field that reaches an AI lens, plus every citable
 field of the price result models, all `status: draft` (written from model knowledge; research upgrades them later):
 - result models: price (Momentum, Trend, Volatility, Drawdown) and fundamentals (Profitability, BalanceSheet,
   CashGeneration, FundamentalTrend, Valuation, ValuationChange);
@@ -38,7 +38,7 @@ field of the price result models, all `status: draft` (written from model knowle
   field by field;
 - the `profile` frame (`ProfileSchema`): one "listing profile" entry, whole-model claim.
 Window fields share one entry each for "price window" and "period window", as whole-model claims on
-`PriceWindow` and `PeriodWindow` (inherited fields resolve to the base; see core.md, Claims). `recent_news` has
+`PriceWindow` and `PeriodWindow` (inherited fields resolve to the base; see design/core/glossary-units.md, Claims). `recent_news` has
 a bare `list` contract, so it contributes no fields (leave it).
 
 Lenses no longer declare terms: each AI lens sets `glossary = FINANCE_GLOSSARY_DIR` and its dictionary is derived
@@ -61,7 +61,7 @@ Roughly 40-50 entries (more than first planned, because frame columns now count)
   `documentation/design/finance.md` (section B); `documentation/README.md` (link); `backlog/docs/doc-1` is the
   coordinator's (line C)
 - Test: `packages/alpha_nodes/tests/test_glossary_finance.py`
-- Added in review (user, 2026-11-26): `packages/lensgraph/src/lensgraph/node.py`, `graph.py`, `sources/node.py`, `packages/alpha_nodes/src/alpha_nodes/nodes/fetch.py`, `documentation/design/core.md` (Glossary), a lensgraph test (`test_glossary.py` or `test_source_node.py`); also accepted: `tests/ai_lens_helpers.py`, `test_quality_value_lens.py`, `test_price_vs_fundamentals_lens.py`
+- Added in review (user, 2026-11-26): `packages/lensgraph/src/lensgraph/node.py`, `graph.py`, `sources/node.py`, `packages/alpha_nodes/src/alpha_nodes/nodes/fetch.py`, `documentation/design/core/glossary-units.md` (Glossary), a lensgraph test (`test_glossary.py` or `test_source_node.py`); also accepted: `tests/ai_lens_helpers.py`, `test_quality_value_lens.py`, `test_price_vs_fundamentals_lens.py`
 
 ## Steps
 - [ ] Failing tests: `test_finance_glossary_loads`, `test_every_result_field_has_one_entry` (iterates the result

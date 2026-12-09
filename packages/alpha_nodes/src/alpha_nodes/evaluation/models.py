@@ -1,6 +1,6 @@
 """Contracts of the signal lab: specs, the wide price panel, metric rows and the report.
 
-See documentation/design/finance.md, Evaluation, "Signal lab: library decision and design".
+See documentation/design/finance/evaluation.md, Evaluation, "Signal lab: library decision and design".
 Every model is frozen and rejects unknown keys, so a typo in a lab config fails at load time.
 Statistics that are undefined (too few dates, zero variance) are `None`, never NaN.
 """
@@ -107,7 +107,7 @@ class MarketSpec(BaseModel):
 class BandSpec(BaseModel):
     """A holding band for the long-only view: enter at the top bucket, stay while `pct >= exit_pct`.
 
-    See documentation/design/finance.md, Signal lab conventions (Band). `LabSpec` checks `exit_pct`
+    See documentation/design/finance/evaluation.md, Signal lab conventions (Band). `LabSpec` checks `exit_pct`
     against `quantiles`: it must lie below the entry percentile `(q - 1) / q`.
     """
 
@@ -214,7 +214,7 @@ class TStats(BaseModel):
 
     The EWC t (referred to Student `t_{ewc_dof}`) is the headline; the Newey-West t (LLSW
     bandwidth, fixed-b p-value and 5 % critical value) is the secondary test; the naive t is
-    a foil. See documentation/design/finance.md, Signal lab conventions, Inference.
+    a foil. See documentation/design/finance/evaluation.md, Signal lab conventions, Inference.
     All but `n` are None with fewer than two dates; the EWC fields are None when `ewc_dof`
     is 0; an undefined t has a None t and p.
     """
@@ -269,7 +269,7 @@ class ProfilePoint(BaseModel):
 class ProfileRow(BaseModel):
     """The horizon profile of one signal in one market, ranking and period, for k = 1..K.
 
-    See documentation/design/finance.md, Signal lab conventions, Horizon profile.
+    See documentation/design/finance/evaluation.md, Signal lab conventions, Horizon profile.
     """
 
     model_config = _FROZEN

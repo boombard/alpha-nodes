@@ -31,7 +31,7 @@ A moat cannot be computed, but it leaves measurable signatures: high returns on 
   - `packages/alpha_nodes/src/alpha_nodes/nodes/fundamental_calcs.py`: `CapitalReturns`
   - `packages/alpha_nodes/src/alpha_nodes/lenses/quality_value.py`: `capital_returns` input
   - `packages/alpha_nodes/src/alpha_nodes/prompts/quality_value.md.j2`, `prompts/quality_value_buffett_persona.md.j2`: point the durable-advantage principle at `capital_returns`
-  - `documentation/design/finance.md`: quality_value calc inputs; a pinned-conventions bullet for the new fields
+  - `documentation/design/finance/lenses.md`: quality_value calc inputs; a pinned-conventions bullet for the new fields
 - Create: glossary entries for the new fields in `packages/alpha_nodes/src/alpha_nodes/glossary/` (e.g. `roic-pretax.md`, `incremental-roic.md`, `op-margin-floor.md`, `capex-intensity.md`), `status: draft`, in the TASK-64 format (prompt notes state basis, window, units and the base-period fallback); no lens edit is needed for them: `quality_value`'s data dictionary is derived from its inputs, and a plan with an unclaimed `CapitalReturnsResult` field fails
 - Test: `packages/alpha_nodes/tests/test_kernels_fundamentals.py`, `test_metrics.py`, `test_fundamental_calcs.py`, `test_quality_value_lens.py`
 

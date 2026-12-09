@@ -12,7 +12,7 @@ labels:
 milestone: m-6
 dependencies: []
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/fundamentals.md
 type: bug
 ordinal: 90000
 ---
@@ -33,10 +33,10 @@ Follow the numpy-kernel pattern: atomic kernels with their own tests, then panda
 1. **Design ask first (do not implement this part before the answer).** Use `ask` to propose two to three options each for the value range and for owner earnings. For each option give the formula and its effect on the pilot-2 candidates you can compute offline from `.lensgraph/sources.duckdb` (e.g. ULVR, DGE, AUTO, HWDN, ENQ, ATG, BOSS, MPE). Range options could be wider or lower hurdles, a growth-aware value from the fundamental trend, or a sector-relative yield. Owner-earnings options could be capping the capex < D&A boost, normalising over the available years, or excluding impairments, which needs a provider-neutral field for unusual items and a normaliser bump. Recommend one of each.
 2. **Ratio guards (independent of the ask).** In the kernels, a ratio whose denominator is non-positive, or near zero relative to a stated scale (e.g. |net income| < 1% of revenue), is None, and the calc node records the reason in its existing quality or notes fields (`suspect_periods`, `field_periods` or similar; add a field only if none fits). This applies to ROE, FCF conversion and P/E, and to any other ratio with the same failure.
 3. **Stale and rejected periods.** `annual_fundamentals` (or the calc that reads the facts) records rejected periods it skipped, e.g. `skipped_periods: [{period_end, reason}]`. The valuation calc takes a param (default 15 months): when the latest usable period ends more than that before the price date, owner-earnings yield, value_low/high and price_to_value are None, with a reason in the output.
-4. **Docs.** Update finance.md (valuation section, `quality_value` inputs, the stale-period rule) and the owner-earnings glossary entries if the definition changes.
+4. **Docs.** Update design/finance/fundamentals.md (Valuation section, `quality_value` inputs, the stale-period rule) and the owner-earnings glossary entries if the definition changes.
 
 ## Files
-- Modify: `packages/alpha_nodes/src/alpha_nodes/valuation.py`, `packages/alpha_nodes/src/alpha_nodes/kernels/fundamentals.py`, `packages/alpha_nodes/src/alpha_nodes/metrics.py`, `packages/alpha_nodes/src/alpha_nodes/statements.py`, `packages/alpha_nodes/src/alpha_nodes/nodes/fundamental_calcs.py`, `packages/alpha_nodes/src/alpha_nodes/nodes/valuation_calcs.py`, `packages/alpha_nodes/src/alpha_nodes/glossary/owner-earnings.md`, `packages/alpha_nodes/src/alpha_nodes/glossary/owner-earnings-yield.md`, `documentation/design/finance.md`; the yfinance fundamentals adapter and dataset contract only if the ruling adds an unusual-items field
+- Modify: `packages/alpha_nodes/src/alpha_nodes/valuation.py`, `packages/alpha_nodes/src/alpha_nodes/kernels/fundamentals.py`, `packages/alpha_nodes/src/alpha_nodes/metrics.py`, `packages/alpha_nodes/src/alpha_nodes/statements.py`, `packages/alpha_nodes/src/alpha_nodes/nodes/fundamental_calcs.py`, `packages/alpha_nodes/src/alpha_nodes/nodes/valuation_calcs.py`, `packages/alpha_nodes/src/alpha_nodes/glossary/owner-earnings.md`, `packages/alpha_nodes/src/alpha_nodes/glossary/owner-earnings-yield.md`, `documentation/design/finance/fundamentals.md`; the yfinance fundamentals adapter and dataset contract only if the ruling adds an unusual-items field
 - Tests: `packages/alpha_nodes/tests/test_kernels_fundamentals.py`, `packages/alpha_nodes/tests/test_valuation.py`, `packages/alpha_nodes/tests/test_valuation_calcs.py`, `packages/alpha_nodes/tests/test_fundamental_calcs.py`
 
 ## Steps
@@ -55,7 +55,7 @@ Out of scope: prompts and templates (TASK-92), lens guard-rails (TASK-91).
 - [x] #1 The value range and owner-earnings changes follow the user's ruling on the worker's design ask, with kernel tests for each
 - [x] #2 Ratios with a non-positive or near-zero denominator (ROE, FCF conversion, P/E) are None with a recorded reason instead of extreme values
 - [x] #3 Valuation is None, with a reason, when the latest usable period lags the price date by more than the configured limit, and a rejected latest period is visible in the evidence
-- [x] #4 finance.md describes the new valuation inputs and the stale-period rule
+- [x] #4 design/finance/fundamentals.md describes the new valuation inputs and the stale-period rule
 <!-- AC:END -->
 
 ## Definition of Done
@@ -81,7 +81,7 @@ round 2 reviewed: 0 findings
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: owner earnings follow the user ruling. No capex boost (OE = NI + D&A - max(D&A, capex)), and the value is the median of the last 3 complete years, used only when those period ends fall within about 3 consecutive fiscal years; otherwise it falls back to the latest year with a note, and the note always records the span used. The value range uses hurdles 6% to 10% (node param defaults), so a company looks fairly priced at a 7.5% owner-earnings yield. New guarded_ratio and guarded_sum_ratio kernels give None plus a reason (PeriodWindow.field_notes) for a denominator that is negative, zero or below 1% of revenue; negative values are reported separately with the lowest value (e.g. "common_equity negative (-40)"). They apply to ROE, ROIC, capex/D&A, debt to equity, FCF conversion and P/E. The Fundamentals fetch includes rejected rows (version 2): annual_periods drops them from every window, and valuation reports them in skipped_periods. Valuation nulls the owner-earnings fields, earnings_yield and P/E when the latest usable period ends more than max_period_age_months (default 15) before the price date. Calc node versions are 2. Docs: finance.md and the glossary (value-range, period-window, pe, earnings-yield, pe-change, valuation-dates, return-on-equity, fcf-conversion, owner-earnings). Commits main..HEAD: 81ce6fb plus a round 1 fix. pytest 1637 passed; ruff and pyright clean.
+Worker summary: owner earnings follow the user ruling. No capex boost (OE = NI + D&A - max(D&A, capex)), and the value is the median of the last 3 complete years, used only when those period ends fall within about 3 consecutive fiscal years; otherwise it falls back to the latest year with a note, and the note always records the span used. The value range uses hurdles 6% to 10% (node param defaults), so a company looks fairly priced at a 7.5% owner-earnings yield. New guarded_ratio and guarded_sum_ratio kernels give None plus a reason (PeriodWindow.field_notes) for a denominator that is negative, zero or below 1% of revenue; negative values are reported separately with the lowest value (e.g. "common_equity negative (-40)"). They apply to ROE, ROIC, capex/D&A, debt to equity, FCF conversion and P/E. The Fundamentals fetch includes rejected rows (version 2): annual_periods drops them from every window, and valuation reports them in skipped_periods. Valuation nulls the owner-earnings fields, earnings_yield and P/E when the latest usable period ends more than max_period_age_months (default 15) before the price date. Calc node versions are 2. Docs: design/finance/fundamentals.md and the glossary (value-range, period-window, pe, earnings-yield, pe-change, valuation-dates, return-on-equity, fcf-conversion, owner-earnings). Commits main..HEAD: 81ce6fb plus a round 1 fix. pytest 1637 passed; ruff and pyright clean.
 
 Rounds: 2. Verdict: approved. Round 1 fixed: include_rejected wiring (the worker had left it out as outside its Files), no median across gaps, negative versus tiny denominators reported separately, glossary entries, and a docstring. Accepted rulings: skipped_periods on valuation results only; the stale rule also nulls earnings_yield and P/E; the guards cover ROIC, capex/D&A and D/E too; valuation_change note keys renamed pe_now / earnings_yield_now.
 

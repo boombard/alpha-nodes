@@ -12,7 +12,7 @@ milestone: m-9
 dependencies:
   - TASK-134
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
 type: feature
 ordinal: 131000
 ---
@@ -20,7 +20,7 @@ ordinal: 131000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`alpha-nodes lab CONFIG`: one command from a YAML file to a printed text report and a saved `LabReport` JSON, plus the demo run config. This is the M9 demo gate's entry point (milestone m-9: "from one CLI command"). Conventions: finance.md, Evaluation, "Signal lab"; the CLI's existing store handling (`lensgraph.cli.store_root`, `load_env`).
+`alpha-nodes lab CONFIG`: one command from a YAML file to a printed text report and a saved `LabReport` JSON, plus the demo run config. This is the M9 demo gate's entry point (milestone m-9: "from one CLI command"). Conventions: design/finance/evaluation.md, Evaluation, "Signal lab"; the CLI's existing store handling (`lensgraph.cli.store_root`, `load_env`).
 
 **Design rules (TASK-127 planning):**
 - Config file shape: a `sources:` block (`SourcesConfig`, as the run YAMLs) and a `lab:` block (`LabSpec`); nothing else (unknown top-level keys raise).
@@ -37,7 +37,7 @@ ordinal: 131000
 - Modify:
   - `packages/alpha_nodes/src/alpha_nodes/cli.py` (`lab` command; the module docstring lists it). Import the evaluation package inside the command function, so importing the CLI module does not pull the lab in for `serve`.
   - `packages/alpha_nodes/tests/test_cli.py`
-  - `documentation/design/finance.md` (Evaluation, Signal lab: a short "Running it" paragraph with the command)
+  - `documentation/design/finance/evaluation.md` (Evaluation, Signal lab: a short "Running it" paragraph with the command)
 
 ## Interfaces
 Consumes: `LabSpec`, `LabReport` (contracts); `run_lab` (runner task); `SourcesConfig`, `build_source_store`, `FileBlobStore`, `lensgraph.cli.store_root`, `load_env`.
@@ -63,7 +63,7 @@ def render_text(report: LabReport) -> str
   - `test_cli_lab_offline_on_fake_store` (CliRunner on a store pre-filled through the fake feed, `--offline`: exit 0, JSON written where `--out` says and loads as `LabReport`, stdout ends with its path)
   - `test_cli_import_does_not_load_evaluation` (subprocess: `import alpha_nodes.cli`; `alpha_nodes.evaluation` not in `sys.modules`)
 - [ ] Run the new tests. Expected: FAIL.
-- [ ] Implement. Update finance.md.
+- [ ] Implement. Update design/finance/evaluation.md.
 - [ ] Run `uv run pytest -q`, `uv run ruff check`, `uv run pyright`. Expected: PASS.
 - [ ] Commit: `feat(alpha_nodes): alpha-nodes lab command and text report (TASK-<n>)`.
 
@@ -75,7 +75,7 @@ Out of scope: running the demo against Yahoo (next task); HTML or charts; showin
 - [x] #1 alpha-nodes lab CONFIG [--store] [--out] [--offline] prints the text report and writes the LabReport JSON, printing its path last
 - [x] #2 The lab YAML (sources + lab blocks) rejects unknown keys; runs/m9_lab.yaml loads with GB, DE and the 99 pinned US symbols and commented cost assumptions
 - [x] #3 render_text shows coverage, a table per signal, timings and notes; undefined values print as -
-- [x] #4 Importing alpha_nodes.cli does not import alpha_nodes.evaluation; finance.md says how to run the lab
+- [x] #4 Importing alpha_nodes.cli does not import alpha_nodes.evaluation; design/finance/evaluation.md says how to run the lab
 <!-- AC:END -->
 
 ## Definition of Done
@@ -101,7 +101,7 @@ round 3 sent (user feedback): venue screens GB:XLON, DE:XETR; previous head f56c
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-135 review summary
 
-Worker summary: added the `alpha-nodes lab` command (cli.py), a text report renderer and lab-config loader (evaluation/report.py), the runs/m9_lab.yaml demo config (GB, DE, US with 99 symbols) and a "Running it" bullet in finance.md Signal lab. All 4 ACs met with tests. Full suite 2127 passed; ruff and pyright clean.
+Worker summary: added the `alpha-nodes lab` command (cli.py), a text report renderer and lab-config loader (evaluation/report.py), the runs/m9_lab.yaml demo config (GB, DE, US with 99 symbols) and a "Running it" bullet in design/finance/evaluation.md Signal lab. All 4 ACs met with tests. Full suite 2127 passed; ruff and pyright clean.
 
 Rounds: 2.
 - Round 1: 2 findings. (1) cli.py docstring line over 100 chars; (2) the report header lacked the config name. Fixed by re-wrapping, and lab_command now prints "config: <path>" before the report (asserted in test_cli_lab_offline_on_fake_store).

@@ -1,6 +1,6 @@
 """Aggregators: combine per-lens verdicts into a `Dossier` (a node that consumes verdicts).
 
-See documentation/design/core.md, Verdicts and dossiers (aggregation formula). The default
+See documentation/design/core/verdicts.md, Verdicts and dossiers (aggregation formula). The default
 policy is an evidence-share-scaled weighted mean; `combine` is pure so policies are pluggable.
 """
 
@@ -60,7 +60,7 @@ class ShrunkMeanAggregator(Aggregator):
     overall_stance = direction x evidence_share; confidence = evidence_share.
     Agreement is the weighted std dev of ok stances (None below two ok verdicts).
     Unlike a fixed-k shrink this does not depend on panel size.
-    See documentation/design/core.md, Verdicts and dossiers.
+    See documentation/design/core/verdicts.md, Verdicts and dossiers.
     """
 
     def combine(self, candidate: CandidateRef, verdicts: list[LensVerdict]) -> Dossier:

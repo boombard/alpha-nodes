@@ -1,6 +1,6 @@
 """Risk kernels: realised volatility and drawdown measures.
 
-Pure numpy; see documentation/design/finance.md (price_behaviour, Pinned conventions).
+Pure numpy; see documentation/design/finance/lenses.md (price_behaviour, Pinned conventions).
 """
 
 import numpy as np

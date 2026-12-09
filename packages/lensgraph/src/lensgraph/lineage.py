@@ -1,6 +1,6 @@
 """Citation lineage: resolve the ids a verdict cites back to the stored values behind them.
 
-See documentation/design/core.md, Artifact store and run index ("any citable id resolves to a
+See documentation/design/core/artifact-store.md, Artifact store and run index ("any citable id resolves to a
 stored output"). Resolution needs only the verdict's provenance input hashes and the blob
 store, so it works the same for fresh runs and cache hits.
 """

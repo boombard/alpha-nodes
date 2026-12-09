@@ -21,7 +21,7 @@ ordinal: 55000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The `quality_value` AI lens: a rubric prompt that states Buffett's principles with their primary sources (default) and a `buffett_persona` variant, judging from the fundamentals calcs, the valuation calc, the profile's business summary and recent news. Plus the `recent_news` transform. After M6.1 (contracts) and TASK-25 (critical inputs); tests use hand-built result models, so it runs before the calc nodes land. Spec: `documentation/design/finance.md` (v1 lenses, 2. quality_value; "Fundamentals: ... Lens inputs and abstention"); `documentation/design/core.md` (AI nodes (guard rails), Model profiles, Variants).
+The `quality_value` AI lens: a rubric prompt that states Buffett's principles with their primary sources (default) and a `buffett_persona` variant, judging from the fundamentals calcs, the valuation calc, the profile's business summary and recent news. Plus the `recent_news` transform. After M6.1 (contracts) and TASK-25 (critical inputs); tests use hand-built result models, so it runs before the calc nodes land. Spec: `documentation/design/finance/lenses.md` (v1 lenses, 2. quality_value; "Fundamentals: ... Lens inputs and abstention"); `documentation/design/core.md` (AI nodes (guard rails), Model profiles, Variants).
 
 ## Files
 - Create:

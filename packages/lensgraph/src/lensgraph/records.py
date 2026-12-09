@@ -1,6 +1,6 @@
 """Record models built outside the graph: exports, reports and the LLM-call ledger.
 
-See documentation/design/core.md, Artifact store and run index, and Reporting. Node
+See documentation/design/core/artifact-store.md, Artifact store and run index, and Reporting. Node
 outputs never carry run ids (Principles); these models add them afterwards.
 """
 

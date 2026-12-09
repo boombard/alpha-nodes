@@ -20,7 +20,7 @@ ordinal: 31000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`YFinanceProvider` for `prices` and `fx`: the only code that knows yfinance names, Yahoo symbols and Yahoo quirks. After M4.4 (parallel with M4.5). Spec: `documentation/design/finance.md`, "yfinance fetching and throttling" and "Data quality: yfinance quirks" (prices rows of the table); `documentation/design/core.md`, Source store. Follow the research there; where it says *unverified*, verify with the recorded fixtures and note the result in the task notes.
+`YFinanceProvider` for `prices` and `fx`: the only code that knows yfinance names, Yahoo symbols and Yahoo quirks. After M4.4 (parallel with M4.5). Spec: `documentation/design/finance/providers.md`, "yfinance fetching and throttling" and "Data quality: yfinance quirks" (prices rows of the table); `documentation/design/core.md`, Source store. Follow the research there; where it says *unverified*, verify with the recorded fixtures and note the result in the task notes.
 
 Network: tests never touch it. The fixture recorder below is the one sanctioned live use in this task: run it once, commit its output, and say in the notes when and with which yfinance version.
 

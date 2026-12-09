@@ -2,7 +2,7 @@
 
 `LabConfig` is the YAML a `alpha-nodes lab CONFIG` run reads (a `sources:` block and a `lab:`
 block); `render_text` turns a `LabReport` into the report printed on stdout. See
-documentation/design/finance.md, Evaluation, "Signal lab", Running it.
+documentation/design/finance/evaluation.md, Evaluation, "Signal lab", Running it.
 """
 
 from collections.abc import Sequence
@@ -35,7 +35,7 @@ FWER = 0.05
 
 P_T3 = float(2 * norm.sf(3))
 """Two-sided p of |z| = 3, about 0.0027: the Harvey-Liu-Zhu (2016) bar for a new factor, as quoted by
-Hou-Xue-Zhang (2017). See documentation/design/finance.md, Signal lab, Multiple testing."""
+Hou-Xue-Zhang (2017). See documentation/design/finance/evaluation.md, Signal lab, Multiple testing."""
 
 Tier = Literal["strong", "t3", "exploratory"]
 """Multiple-testing verdict on one EWC p-value; printed as `**`, `*` and nothing."""
@@ -65,7 +65,7 @@ def family_size(report: LabReport) -> int:
     """`N`, the multiple-testing family: the defined EWC p-values in `report`.
 
     Counts the IC, spread and top excess of every `MetricRow` (all rankings and periods) and the IC of
-    every profile point. See documentation/design/finance.md, Signal lab, Multiple testing.
+    every profile point. See documentation/design/finance/evaluation.md, Signal lab, Multiple testing.
     """
     stats = [s for r in report.rows for s in (r.ic, r.spread, r.top_excess)]
     stats += [pt.ic for row in report.profiles for pt in row.points]
@@ -204,7 +204,7 @@ def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str, family: in
 
     The `flag` column says `disagree` if `_disagree` holds in any period (IC against spread; top excess
     does not enter it). See
-    documentation/design/finance.md, Evaluation, "Signal lab", Running it.
+    documentation/design/finance/evaluation.md, Evaluation, "Signal lab", Running it.
     """
     periods = ["all", *(p.name for p in spec.periods)]
     cells = {(r.signal, r.horizon, r.period): r for r in rows if r.market == market and r.ranking == "market"}
@@ -237,7 +237,7 @@ def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str, family: in
 def _profile_table(profiles: list[ProfileRow], spec: LabSpec, family: int) -> list[str]:
     """One line per k: per period the mean IC with its EWC t, and the running `cum IC`.
 
-    `profiles` are one signal's market-ranking rows; see finance.md, Signal lab conventions, Horizon profile.
+    `profiles` are one signal's market-ranking rows; see design/finance/evaluation.md, Signal lab conventions, Horizon profile.
     """
     by_period = {p.period: p for p in profiles}
     periods = [p for p in ["all", *(p.name for p in spec.periods)] if p in by_period]

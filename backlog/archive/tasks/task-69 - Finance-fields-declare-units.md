@@ -21,7 +21,7 @@ ordinal: 69000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Finance declares units (core.md "Units"; finance.md "Units and currency are data"). Every numeric field of the price and fundamentals result models, and every numeric column of the canonical datasets and the annual-fundamentals frame, declares a unit. Money is prefixed from the right currency field. The dataset `metadata={"kind": ...}` tags are replaced by units. The glossary prompt notes stop restating units.
+Finance declares units (design/core/glossary-units.md "Units"; finance.md "Units and currency are data"). Every numeric field of the price and fundamentals result models, and every numeric column of the canonical datasets and the annual-fundamentals frame, declares a unit. Money is prefixed from the right currency field. The dataset `metadata={"kind": ...}` tags are replaced by units. The glossary prompt notes stop restating units.
 
 ## Files
 - Modify: `packages/alpha_nodes/src/alpha_nodes/units.py` (finance units: `MONEY` with `prefix_field="currency"`, `MONEY_PER_SHARE`, `SHARES`, and a trading-currency variant if a result has a trading-currency field; `FieldKind` removed), `datasets.py` (numeric columns `metadata={"unit": ...}`; non-numeric columns lose `kind`), `statements.py` (`AnnualFundamentalsSchema` columns), `metrics.py` (every numeric field, incl. Valuation and CapitalReturns), `lenses/price_behaviour.py` (claim templates use `{signed}` / `{value}`)

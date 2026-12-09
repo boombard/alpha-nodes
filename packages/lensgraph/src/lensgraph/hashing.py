@@ -1,7 +1,7 @@
 """Stable content hashing and memo keys.
 
 Hashes must be identical across processes (no reprs, no hash-seed-dependent ordering) so the
-persistent cache can hit; see documentation/design/core.md, Memoization.
+persistent cache can hit; see documentation/design/core/nodes.md, Memoization.
 """
 
 import hashlib
@@ -132,7 +132,7 @@ def content_hash(value: Any) -> str:
 def memo_key(
     node: "Node", input_hashes: Mapping[str, str], candidate_id: str | None, salt: str = ""
 ) -> str:
-    """Memo cache key for one node execution; see documentation/design/core.md, Memoization.
+    """Memo cache key for one node execution; see documentation/design/core/nodes.md, Memoization.
 
     Covers node name, code version (the literal "fetch" for nodes that ignore their source),
     params, upstream output hashes, candidate id and `salt` (from `Node.memo_salt`).

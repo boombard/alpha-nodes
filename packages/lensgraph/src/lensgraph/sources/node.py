@@ -3,7 +3,7 @@
 Domains subclass `DatasetFetch` / `DatasetFetchMany`, setting `name` and `dataset`; the store
 (injected by `arun` as the `sources` service) decides whether the network is needed. These are
 `FetchNode`s, so they are never memoized and the hash of the returned slice keys downstream
-nodes. See documentation/design/core.md, Source store and Memoization.
+nodes. See documentation/design/core/source-store.md, Source store and Memoization.
 """
 
 from datetime import timedelta

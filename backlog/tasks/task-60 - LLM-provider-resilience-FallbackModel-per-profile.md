@@ -9,7 +9,7 @@ labels:
   - sketch
 dependencies: []
 references:
-  - documentation/design/core.md
+  - documentation/design/core/ai-nodes.md
 type: feature
 ordinal: 60000
 ---

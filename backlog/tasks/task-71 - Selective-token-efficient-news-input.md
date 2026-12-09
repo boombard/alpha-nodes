@@ -24,7 +24,7 @@ Ideas to weigh when this is planned:
 - **Maybe a cheap classifier node.** It tags materiality, with the tags validated against a closed list. Its output is labels, never numbers used in scoring.
 - **Measure first.** Compare verdicts with and without news on the M6 panel (`compare_variants.py`), to see whether news changes any stance at all before spending on it.
 
-Open: is news a `quality_value` input or a lens of its own (an event or catalyst lens)? yfinance news can't be backtested (finance.md).
+Open: is news a `quality_value` input or a lens of its own (an event or catalyst lens)? yfinance news can't be backtested (design/finance/providers.md).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

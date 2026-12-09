@@ -31,7 +31,7 @@ def build_registry() -> NodeRegistry:
     """A registry of the finance nodes: fetch (`prices`, `profile`, `fx`, `fundamentals`, `news`), the price,
     fundamentals and valuation calcs, `recent_news`, the three v1 lenses and the `finance_reviewer`.
 
-    See documentation/design/finance.md (v1 lenses; Fundamentals).
+    See documentation/design/finance/lenses.md (v1 lenses; Fundamentals).
     """
     registry = NodeRegistry()
     for node in (

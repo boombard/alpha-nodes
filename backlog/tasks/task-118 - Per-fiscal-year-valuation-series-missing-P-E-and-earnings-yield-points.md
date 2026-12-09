@@ -43,16 +43,16 @@ Found while browser-checking TASK-104's company page. On the replayed m7 campaig
   - `packages/alpha-nodes-ui/src/pages/company/Price.tsx` (`ChartOrNote` lists noted points)
   - `packages/alpha-nodes-ui/tests/unit/generic/lineChart.test.tsx`, `packages/alpha-nodes-ui/tests/unit/pages/company.test.tsx`
   - `packages/alpha-nodes-ui/fixtures/company-accepted.json` (and any other fixture holding a valuation chart: new titles, x dates and `notes`)
-  - `documentation/design/core.md` (LineChart: `notes`), `documentation/design/frontend.md` (Price: valuation history on known dates with point notes)
+  - `documentation/design/core/artifact-store.md` (LineChart: `notes`), `documentation/design/frontend.md` (Price: valuation history on known dates with point notes)
 
 ## Steps
-- [ ] Read frontend.md (Views, Price), core.md (`LineChart`), finance.md (Valuation; point-in-time / `FILING_LAG_DAYS`), and `valuation_on`, `known_on` and `valuation_history`.
+- [ ] Read frontend.md (Views, Price), design/core/artifact-store.md (`LineChart`), design/finance/fundamentals.md (Valuation; point-in-time / `FILING_LAG_DAYS`), and `valuation_on`, `known_on` and `valuation_history`.
 - [ ] Test first (lensgraph): a `LineChart` with `notes` for an unknown series, or a notes list of the wrong length, raises. A chart without `notes` validates and round-trips through the blob store as before.
 - [ ] Test first (statements): the known date is the earliest non-rejected `filed_at` of the period, or `period_end + 90 days` with no filing date. `known_on(frame, known_date)` includes the period and `known_on(frame, known_date - 1 day)` does not.
 - [ ] Test first (price.py): fundamentals for 2022 to 2025 with null `filed_at` and ten years of prices. Each point's x is `period_end + 90d`, and each value equals `valuation_on` on that day, using that year's own net income (e.g. 2022's point uses 2022's earnings). A year with net income below 1% of revenue has `pe` None and its `notes["pe"]` is the `field_notes` text, while the earnings yield is present. A point with no price on or before its date has a "no price" note. Points with nothing to say have None notes.
 - [ ] Implement lensgraph, then statements, then price.py. Expected: PASS.
 - [ ] UI: `pnpm -C packages/alpha-nodes-ui gen:types`. Tests first: the tooltip shows a point's note, and `ChartOrNote` lists `<date>: <note>` for noted points, both with a drawn line and with "not enough values". Implement; update the fixtures. `pnpm -C packages/alpha-nodes-ui test`, `typecheck`, `bundle`. Expected: PASS.
-- [ ] Update core.md and frontend.md. Run `uv run pytest -q`, `uv run ruff check`, `uv run pyright`. Expected: PASS.
+- [ ] Update design/core/artifact-store.md and frontend.md. Run `uv run pytest -q`, `uv run ruff check`, `uv run pyright`. Expected: PASS.
 - [ ] Commit: `fix(alpha_nodes): valuation history on report-known dates with point notes (TASK-118)`.
 
 Out of scope: changing the price or fx `lookback_days` (already ten years); fetching yfinance filing dates; changing `valuation_on`, the P/E guard or the staleness rule; any live network or LLM call.
@@ -63,7 +63,7 @@ Out of scope: changing the price or fx `lookback_days` (already ten years); fetc
 - [x] #1 valuation_history values each fiscal period on the day its report became known (earliest filed_at, else period_end + FILING_LAG_DAYS) through valuation_on, so each point uses that year's own earnings
 - [x] #2 LineChart has an optional generic notes field (series -> one note per point), validated against series and x; charts stored without it still load
 - [x] #3 Each missing or caveated P/E and earnings-yield point carries its reason (field_notes text, or no price / no FX / no period known), and the UI shows it in the tooltip and as a list under the chart, also when no line is drawn
-- [x] #4 core.md and frontend.md describe the notes field and the report-known valuation history
+- [x] #4 design/core/artifact-store.md and frontend.md describe the notes field and the report-known valuation history
 <!-- AC:END -->
 
 ## Definition of Done
@@ -87,7 +87,7 @@ round 1 sent: 2 findings
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-118 review summary
 
-Worker summary: valuation_history now values each fiscal year on its report-known date (period_known_dates: earliest non-rejected filed_at, else period_end+90) through valuation_on. LineChart gains validated per-point `notes` (old charts load with empty notes). Each missing point carries a reason (field note, no price, no FX, older period). The UI shows notes in the tooltip (via the series valueFormatter) and as a list under the chart. core.md and frontend.md are updated. pytest, ruff, pyright, vitest, typecheck and bundle passed in round 1.
+Worker summary: valuation_history now values each fiscal year on its report-known date (period_known_dates: earliest non-rejected filed_at, else period_end+90) through valuation_on. LineChart gains validated per-point `notes` (old charts load with empty notes). Each missing point carries a reason (field note, no price, no FX, older period). The UI shows notes in the tooltip (via the series valueFormatter) and as a list under the chart. design/core/artifact-store.md and frontend.md are updated. pytest, ruff, pyright, vitest, typecheck and bundle passed in round 1.
 
 Rounds: 2. Round 1 had 2 findings: a hand-written, inconsistent fixture, and an unverified tooltip for null points. Both were resolved in round 2 (99e40ef). The fixture is now real valuation_history output over replayed m7 BP.L frames. The library calls valueFormatter for null points (@mui/x-charts 9.18.1 useAxesTooltip / ChartsAxisTooltipContent), and a comment cites this.
 

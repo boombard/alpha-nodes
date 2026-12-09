@@ -1,4 +1,4 @@
-"""Broker exchange allow-lists (documentation/design/finance.md, Brokers)."""
+"""Broker exchange allow-lists (documentation/design/finance/universe.md, Brokers)."""
 
 from pathlib import Path
 

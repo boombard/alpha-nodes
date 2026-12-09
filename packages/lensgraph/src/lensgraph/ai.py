@@ -1,6 +1,6 @@
 """AINode: an LLM-backed lens whose answer must pass schema and citation guard rails.
 
-See documentation/design/core.md, AI nodes (guard rails). The model never produces numbers
+See documentation/design/core/ai-nodes.md, AI nodes (guard rails). The model never produces numbers
 used in scoring; its structured answer is validated against the closed set of citable ids and
 retried by pydantic-ai, or the node fails (no placeholder fallback).
 """
@@ -57,7 +57,7 @@ def assessment_schema(
     Claims and notes are each at most `max_claim_chars` characters.
 
     The bounds live in the JSON schema the model sees and are enforced on its answer; an answer
-    over them fails validation like any other malformed one. See core.md, Model profiles.
+    over them fails validation like any other malformed one. See design/core/ai-nodes.md, Model profiles.
     """
     bounded_claim = create_model(
         "Claim",
@@ -136,7 +136,7 @@ def rejections_from(messages: Sequence[ModelMessage]) -> list[str]:
 
     Covers schema validation errors and guard-rail `ModelRetry` messages. Output-tool modes
     report a retry as a `ToolReturnPart` with outcome "retried", other modes as a
-    `RetryPromptPart`. See core.md, AI nodes.
+    `RetryPromptPart`. See design/core/ai-nodes.md, AI nodes.
     """
     return [
         _rejection_text(part)
@@ -158,7 +158,7 @@ def prompt_dump_stem(
     """Where one AI call's prompt dump goes, or None when the run did not ask for dumps.
 
     The stem is `<dir>/<node>/<candidate id>` (`_shared` for shared-scope nodes); `call_structured`
-    adds the suffixes. See documentation/design/core.md, AI nodes (prompt dump).
+    adds the suffixes. See documentation/design/core/ai-nodes.md, AI nodes (prompt dump).
     """
     root = services.get(PROMPT_DUMP_SERVICE)
     if root is None:
@@ -194,7 +194,7 @@ async def call_structured(
     returns the validated output plus provenance fields (model, settings, attempts, rejections, tokens).
     Callers add their own `prompt_hash` and `variant`. Exhausted retries raise
     `UnexpectedModelBehavior` naming the last rejection; there is no fallback.
-    See documentation/design/core.md, AI nodes (guard rails).
+    See documentation/design/core/ai-nodes.md, AI nodes (guard rails).
 
     `dump` (a file stem, see `prompt_dump_stem`) writes the exact system prompt, user message and
     output JSON schema before the call (`.system.md`, `.user.md`, `.schema.json`), and the
@@ -278,7 +278,7 @@ def guard_rail(
     data-limit pattern is rejected with a request to move it to `data_notes`; it is never
     edited or dropped silently. A claim matching `computed_number_patterns` (a lens's regexes for
     numbers the model worked out itself rather than quoted) is rejected with its own message. The framework-owned `thin_history` flag is always rejected.
-    See core.md, AI nodes (guard rails).
+    See design/core/ai-nodes.md, AI nodes (guard rails).
     """
     cites = [c for claim in out.claims for c in claim.cites] + [
         c for flag in out.flags for c in flag.cites
@@ -325,10 +325,10 @@ class AINode(LensNode):
     note of every entry covering a field it sees, plus `glossary_concepts`) is derived from its
     inputs' output contracts in `bind_upstream`, which `build_plan` calls; a field without an
     entry fails the plan. The block is appended to the system prompt, after the template.
-    `use_glossary=False` omits it (ablation only). See core.md, Glossary.
+    `use_glossary=False` omits it (ablation only). See design/core/glossary-units.md, Glossary.
 
     `max_claims` and `max_claim_chars` bound what the model writes (output tokens cost money);
-    they go into the output schema and the system prompt. See core.md, Model profiles.
+    they go into the output schema and the system prompt. See design/core/ai-nodes.md, Model profiles.
     """
 
     prompt: ClassVar[Path]
@@ -366,7 +366,7 @@ class AINode(LensNode):
         return self.variants.get(self.variant, self.prompt)
 
     def bind_upstream(self, outputs: Mapping[str, Any]) -> None:
-        """Derive the data dictionary from the inputs' output contracts (core.md, Glossary).
+        """Derive the data dictionary from the inputs' output contracts (design/core/glossary-units.md, Glossary).
 
         Loads the glossary, resolves every field of every input (required and optional) to an
         entry and raises `GlossaryError` naming this lens, the input and the field when one has
@@ -391,7 +391,7 @@ class AINode(LensNode):
         return content_hash(self._system_prompt())
 
     def memo_salt(self, services: Mapping[str, Any]) -> str:
-        """Profile fingerprint, rendered-prompt hash and the units fingerprint; core.md, Memoization."""
+        """Profile fingerprint, rendered-prompt hash and the units fingerprint; design/core/nodes.md, Memoization."""
         registry = _registry(services)
         limits = {
             name: self._history_limit(services, req)
@@ -476,7 +476,7 @@ class AINode(LensNode):
         Fires when the input has fewer items than `desired` and also fewer than the provider's
         declared history limit (`history_limit`); with no declared limit, fewer than `desired`.
         So depth the provider cannot supply raises no flag. Severity is `warn` at or below the
-        requirement's `minimum`, else `info`. Coverage is unchanged. See core.md, AI nodes.
+        requirement's `minimum`, else `info`. Coverage is unchanged. See design/core/ai-nodes.md, AI nodes.
         """
         flags: list[Flag] = []
         for name, req in self.depth.items():

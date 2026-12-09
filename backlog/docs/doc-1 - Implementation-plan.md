@@ -8,7 +8,7 @@ created_date: '2026-11-23T08:03:47Z'
 # alpha-nodes Implementation Plan
 
 > **For agentic workers:** you are implementing one Backlog.md task. Read that task file,
-> this document, and the design sections the task references. Follow the task's Steps in
+> this document, and only the design files the task references (not the whole design set). Follow the task's Steps in
 > order (TDD), and stay inside its **Files** list. The coordinator workflow is in
 > `documentation/workflow.md`.
 
@@ -26,7 +26,7 @@ created_date: '2026-11-23T08:03:47Z'
 **Tech stack:** Python 3.13, uv workspace, pydantic v2, pydantic-settings, pandas 3 +
 pandera, DuckDB, pyarrow, pydantic-ai-slim 2.71, Jinja2; pytest + pytest-asyncio, ruff, pyright.
 
-**Spec:** `documentation/design/overview.md`, `core.md`, `finance.md`, `lessons.md`.
+**Spec:** `documentation/design/overview.md`, then by topic `documentation/design/core/` and `documentation/design/finance/` (each with a README index), `frontend.md`, `lessons.md`. Operator steps: `documentation/operations.md`.
 
 ## Global Constraints
 
@@ -45,7 +45,7 @@ pandera, DuckDB, pyarrow, pydantic-ai-slim 2.71, Jinja2; pytest + pytest-asyncio
 - Every task passes: `uv run pytest`, `uv run ruff check`, `uv run pyright` (basic).
 - UI tasks (`packages/alpha-nodes-ui`, pnpm) also pass `pnpm -C packages/alpha-nodes-ui test` and `typecheck`. The built bundle is committed into `alpha_nodes/web/app` (rebuild with `pnpm -C packages/alpha-nodes-ui bundle` after any UI source edit, comments included); Python tests check it is up to date, so Python-only work never needs Node.
 - Docs: if behaviour differs from `documentation/design/*`, update the doc in the same change.
-- Every new citable result field, and every new field or frame column that reaches an AI lens, gets a glossary entry in the same task (core.md "Glossary"; an unclaimed field fails the plan from TASK-66 on, and the finance coverage tests from TASK-64 on). Prompt templates hold instructions only; what a field means lives in its entry.
+- Every new citable result field, and every new field or frame column that reaches an AI lens, gets a glossary entry in the same task (design/core/glossary-units.md "Glossary"; an unclaimed field fails the plan from TASK-66 on, and the finance coverage tests from TASK-64 on). Prompt templates hold instructions only; what a field means lives in its entry.
 
 ## Review Focus
 
@@ -82,7 +82,7 @@ test in the owning task:
 | M6 Fundamentals lenses | {task-49, task-50, task-25} → {task-51, task-52, task-53, task-55, task-56} → task-54 → task-57 | detailed |
 | M7 Campaigns and universe construction | {task-73, task-75, task-76} → {task-74, task-79, task-84} → {task-77, task-85} → {task-78, task-86} → task-80 | detailed |
 | M8 Finance frontend | task-94 → task-95 → {task-96, task-97, task-98} → {task-99, task-102} → {task-100, task-103} → {task-101, task-104} → task-105 → task-106 → task-107 | detailed (design: documentation/design/frontend.md) |
-| M9 Signal lab | task-126 (library evaluation and spike) → task-127 (plan) → {task-128, task-129, task-130} → {task-131, task-132, task-133} → task-134 → task-135 → task-136; demo follow-ups task-139 → {task-140, task-141, task-142}, task-143, task-144, task-145; inference follow-up task-146 (plan) → task-147 → task-148 → task-149 → task-150 → task-151 → task-152; task-150 → task-153 (guide notebook) | detailed (design: finance.md, Evaluation, Signal lab) |
+| M9 Signal lab | task-126 (library evaluation and spike) → task-127 (plan) → {task-128, task-129, task-130} → {task-131, task-132, task-133} → task-134 → task-135 → task-136; demo follow-ups task-139 → {task-140, task-141, task-142}, task-143, task-144, task-145; inference follow-up task-146 (plan) → task-147 → task-148 → task-149 → task-150 → task-151 → task-152; task-150 → task-153 (guide notebook) | detailed (design: design/finance/evaluation.md, Evaluation, Signal lab) |
 | M10 Peer ranking in lenses | task-122 (plan) | sketched |
 | M11 AI momentum lens | task-123 (plan) | sketched |
 | M12 As-of runs and lens backtests | task-124 (plan) | sketched |

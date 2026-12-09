@@ -1,6 +1,6 @@
 """LLM call ledger: pricing and extraction of per-run `LLMCall` records.
 
-See documentation/design/core.md, Artifact store and run index (`llm_calls`).
+See documentation/design/core/artifact-store.md, Artifact store and run index (`llm_calls`).
 """
 
 from genai_prices import Usage, calc_price

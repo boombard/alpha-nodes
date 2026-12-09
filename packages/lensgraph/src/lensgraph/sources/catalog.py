@@ -2,7 +2,7 @@
 
 A domain publishes a `SourceCatalog` (its datasets and provider factories); a run YAML's
 `sources:` section picks providers per dataset and `build_source_store` assembles the store.
-See documentation/design/core.md, Run configuration and Source store.
+See documentation/design/core/run-config.md, Run configuration and Source store.
 """
 
 from collections.abc import Callable

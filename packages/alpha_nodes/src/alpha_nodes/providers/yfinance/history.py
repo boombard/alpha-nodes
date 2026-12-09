@@ -1,6 +1,6 @@
 """yfinance chart payloads: the stored raw model, and its normalisation to prices and fx.
 
-See documentation/design/finance.md, "Data quality: yfinance quirks" and Prices and
+See documentation/design/finance/providers.md, "Data quality: yfinance quirks" and Prices and
 point-in-time.
 """
 
@@ -28,7 +28,7 @@ MISSING_SESSIONS_LIMIT = 1
 """Sessions missing between two consecutive bars at or above which the later bar is suspect.
 
 Every recorded fixture, including the illiquid BMT.L, has none missing: Yahoo keeps a bar
-for every session with the close carried forward (finance.md, Data quality).
+for every session with the close carried forward (design/finance/providers.md, Data quality).
 """
 MIN_DIVIDEND_YIELD = 0.0002
 """Dividend / close below this is suspect: a pounds-vs-pence mix-up divided by 100."""
@@ -41,7 +41,7 @@ FX_JUMP_RATIO = 1.10
 class YFHistoryPayload(BaseModel):
     """The verbatim chart response for one symbol, JSON-safe; stored as the raw payload.
 
-    Facts are rebuilt from this on renormalise (core.md, Source store).
+    Facts are rebuilt from this on renormalise (design/core/source-store.md, Source store).
     """
 
     symbol: str
@@ -128,7 +128,7 @@ def _filler_positions(payload: YFHistoryPayload, mic: str) -> list[int]:
     """Row positions of holiday filler bars in a deduplicated payload.
 
     A filler bar is on a non-session day, has zero or missing volume, no dividend or split,
-    and open = high = low = close = the previous kept bar's close (finance.md, Data quality:
+    and open = high = low = close = the previous kept bar's close (design/finance/providers.md, Data quality:
     holiday filler bars). Padding rows count as context.
     """
     col = {name: i for i, name in enumerate(payload.columns)}
@@ -224,7 +224,7 @@ def _price_checks(
 
     Context rows count: the first requested day is compared with the session before it.
     Stale runs are identical closes with *missing* volume only: zero volume is genuine
-    no-trade on illiquid names (finance.md, Data quality), not a stale feed.
+    no-trade on illiquid names (design/finance/providers.md, Data quality), not a stale feed.
     """
     days = _local_dates(payload)
     reasons: list[list[str]] = [[] for _ in days]
@@ -273,7 +273,7 @@ def normalise_prices(payload: YFHistoryPayload, mic: str) -> pd.DataFrame:
 
     Repairs: minor-unit currencies (GBp) are divided to major units; yfinance's own
     `Repaired?` flag is carried as `yf_price_repair`. Checks mark rows suspect or rejected
-    but never change values (finance.md, Data quality). Holiday filler bars are dropped first.
+    but never change values (design/finance/providers.md, Data quality). Holiday filler bars are dropped first.
     `known_at` is the session close; bars on non-session days get NaT. Checks run over the
     whole padded payload, but only rows within the requested interval are returned (coverage
     never recorded the padding).

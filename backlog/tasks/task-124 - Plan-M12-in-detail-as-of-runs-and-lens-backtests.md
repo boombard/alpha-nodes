@@ -11,7 +11,7 @@ milestone: m-12
 dependencies:
   - TASK-123
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
 type: task
 ordinal: 120000
 ---
@@ -27,7 +27,7 @@ Plan M12 (as-of runs and lens backtests) in detail. Scope and demo gate are in t
 - Does the reviewer earn its place? Compare forward returns of review-vetoed and referred candidates against accepted ones.
 - Detail TASK-16 (aggregation v2) using this data.
 
-Design refs: finance.md (Evaluation, Prices and point-in-time), overview.md D9, D20.
+Design refs: design/finance/evaluation.md (Evaluation, Prices and point-in-time), overview.md D9, D20.
 
 ## How to do this task (coordinator/Opus, not a worker)
 1. Re-read the milestone file, the design sections listed, the research notes in documentation/research/, and the code as it now stands.

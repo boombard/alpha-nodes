@@ -1,7 +1,7 @@
 """Inference kernels for the signal lab: t-statistics of the mean of a per-date series.
 
 1-D finite inputs: the caller drops absent dates first. M9 reports and M12 reuse these; see
-documentation/design/finance.md, Evaluation, "Signal lab: library decision and design"
+documentation/design/finance/evaluation.md, Evaluation, "Signal lab: library decision and design"
 (Conventions, Inference).
 """
 

@@ -12,7 +12,7 @@ milestone: m-11
 dependencies:
   - TASK-8
 references:
-  - documentation/design/core.md
+  - documentation/design/core/ai-nodes.md
 type: feature
 ordinal: 17000
 ---

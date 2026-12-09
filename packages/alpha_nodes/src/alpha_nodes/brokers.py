@@ -2,7 +2,7 @@
 
 Deliberately coarse: a listing on an allowed exchange counts as tradable; tradability is not
 tracked stock by stock. Lists live in `reference/brokers.yaml`. Used by the `listing_screen`
-population's `broker` filter; see documentation/design/finance.md, Brokers.
+population's `broker` filter; see documentation/design/finance/universe.md, Brokers.
 """
 
 from collections.abc import Mapping

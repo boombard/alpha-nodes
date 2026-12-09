@@ -12,7 +12,7 @@ dependencies:
   - TASK-84
   - TASK-85
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/universe.md
 type: feature
 ordinal: 86000
 ---
@@ -20,7 +20,7 @@ ordinal: 86000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Limit a universe to what a broker account can buy, using a fixed per-account **list of exchanges** (user, 2026-12-02). It deliberately does **not** track tradability stock by stock. A listing on an allowed exchange counts as tradable; anything else is excluded with a counted reason. IG's quirks are recorded in finance.md, not modelled.
+Limit a universe to what a broker account can buy, using a fixed per-account **list of exchanges** (user, 2026-12-02). It deliberately does **not** track tradability stock by stock. A listing on an allowed exchange counts as tradable; anything else is excluded with a counted reason. IG's quirks are recorded in design/finance/universe.md, not modelled.
 
 **The account (user, 2026-12-02): IG UK share dealing.** The IG public API does not support share dealing ("Stockbroking not supported for Public API users"), so the list comes from the platform's share-dealing Exchanges filter:
 
@@ -39,7 +39,7 @@ Limit a universe to what a broker account can buy, using a fixed per-account **l
 
 **Matching.** A listing is allowed when its MIC, or its operating MIC from the TASK-84 MIC table, is on the list. So Nasdaq's segments (XNGS, XNMS, XNCM) count as XNAS.
 
-**Quirks for finance.md** (record them; do not model them):
+**Quirks for design/finance/universe.md** (record them; do not model them):
 - **Per stock, not per exchange.** Some big names are not offered at all (LVMH, AB InBev).
 - **Foreign companies' Xetra lines.** Some are offered in EUR (Novo Nordisk, Nestlé, shown as exchange "IBIS" = Xetra). Not all are: LVMH is not. A foreign company's Xetra line that passes the filters may therefore not be buyable.
 - **Exchanges missing from the filter.** Some are offered anyway (Neste on Helsinki, "HEX").
@@ -57,7 +57,7 @@ Spot-checks were done 2026-12-02. Check a shortlisted name on the platform befor
 - Create: `packages/alpha_nodes/src/alpha_nodes/reference/brokers.yaml` (`ig_uk_share_dealing`, with a `checked` date and the IG labels as comments)
 - Modify: `packages/alpha_nodes/src/alpha_nodes/universe.py` (`ListingScreen.broker`)
 - Modify: `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/{provider.py, screen.py}` (suffixes; US exchange from the quote)
-- Modify: `documentation/design/finance.md` (a "Brokers" subsection with the list and the quirks above; Universe campaign YAML example)
+- Modify: `documentation/design/finance/universe.md` (a "Brokers" subsection with the list and the quirks above; Universe campaign YAML example)
 - Test: `packages/alpha_nodes/tests/test_brokers.py`; modify `test_universe.py`, `test_yf_screen.py`; a small US screen fixture if none exists (no network in tests; recording one page is the only sanctioned network use, and only if no fixture has the field)
 
 ## Interfaces
@@ -99,7 +99,7 @@ Out of scope: per-stock tradability (deliberately not modelled); any IG API use;
 - [x] #1 brokers.yaml defines ig_uk_share_dealing with XLON, XETR, XAMS, XWBO, XASX, XNYS, XASE, XNAS; MICs validated against the ISO 10383 table
 - [x] #2 ListingScreen.broker excludes listings on other exchanges with a counted reason, before profiles are fetched; segment MICs match via their operating MIC
 - [x] #3 yfinance listings map .AX and .VI, and US quotes get their MIC from the quote's exchange code; OTC/unknown US codes are rejected
-- [x] #4 finance.md has a Brokers subsection with the IG list, the Brussels omission and the IG quirks
+- [x] #4 design/finance/universe.md has a Brokers subsection with the IG list, the Brussels omission and the IG quirks
 <!-- AC:END -->
 
 ## Definition of Done
@@ -129,7 +129,7 @@ Review summary (coordinator), 3 rounds, verdict: approve.
 
 Round 2 (user request, fixed in dd37d74): geography.py reads and validates mics.csv once (_mic_frame).
 
-Worker summary: brokers.py (Broker, load_brokers, brokers, broker_allows) and reference/brokers.yaml with ig_uk_share_dealing (8 MICs, validated against the ISO 10383 table). ListingScreen.broker excludes with `exchange not offered by <broker>: <MIC>` before the USD filters and profiles; segment MICs match via the operating MIC. yfinance: .AX/.VI suffixes; US quotes take their MIC from Yahoo's `exchange` code (YAHOO_US_EXCHANGE_MIC); OTC/unknown/missing codes are rejected. LISTINGS_NORMALISER_VERSION 2 -> 3. finance.md gains a Brokers subsection. Commits b901c05, 7affc36; pytest 1538 passed, ruff and pyright clean.
+Worker summary: brokers.py (Broker, load_brokers, brokers, broker_allows) and reference/brokers.yaml with ig_uk_share_dealing (8 MICs, validated against the ISO 10383 table). ListingScreen.broker excludes with `exchange not offered by <broker>: <MIC>` before the USD filters and profiles; segment MICs match via the operating MIC. yfinance: .AX/.VI suffixes; US quotes take their MIC from Yahoo's `exchange` code (YAHOO_US_EXCHANGE_MIC); OTC/unknown/missing codes are rejected. LISTINGS_NORMALISER_VERSION 2 -> 3. design/finance/universe.md gains a Brokers subsection. Commits b901c05, 7affc36; pytest 1538 passed, ruff and pyright clean.
 
 Round 1 (4 findings, all fixed in 7affc36): MIC loader de-duplicated into geography.operating_mic/is_mic (geography.py added to Files by the coordinator); suffix rule shared via screen.has_exchange_suffix (in screen.py to avoid a circular import); docs say US listings stored before v3 must be fetched again (renormalising rejects them as unknown_exchange:missing); fmt: skip removed.
 

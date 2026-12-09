@@ -1,6 +1,6 @@
 """Model profiles: named, fingerprintable bundles of model id, settings and output mode.
 
-See documentation/design/core.md, AI nodes (guard rails), Model profiles. AI nodes look their
+See documentation/design/core/ai-nodes.md, AI nodes (guard rails), Model profiles. AI nodes look their
 profile up in a `ProfileRegistry` passed as `services["profiles"]`; the profile's fingerprint
 is part of the AI node's memo key (`AINode.memo_salt`).
 """
@@ -99,7 +99,7 @@ DEFAULT_PROFILES: dict[str, LLMProfile] = {
 Output is capped twice: `max_tokens` per response and `output_tokens_limit` per call (all
 retries). Anthropic's adaptive thinking (Haiku 5.5, Sonnet 5.5) sends no fixed `budget_tokens`,
 so thinking just shares `max_tokens`; a response that hits it is truncated and fails schema
-validation. See documentation/design/core.md, Model profiles.
+validation. See documentation/design/core/ai-nodes.md, Model profiles.
 """
 
 
@@ -174,7 +174,7 @@ class ProfileRegistry:
         failing inside a run (which looks like a valid all-rejected result). A profile with a model
         override, or a provider with no entry in `PROVIDER_KEY_ENV`, needs no key. Raises
         `MissingCredentialsError` naming each profile and variable, `KeyError` or `ValueError`
-        as `get` does. See documentation/design/core.md, Model profiles.
+        as `get` does. See documentation/design/core/ai-nodes.md, Model profiles.
         """
         missing: list[str] = []
         for name in sorted(set(names)):

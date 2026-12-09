@@ -3,7 +3,7 @@
 Maintenance script (network use is fine here, like `record_yfinance_fixtures.py`; tests never
 call it). Pages are written **verbatim**: the formulas and conventions are the point, so nothing
 is summarised or rewritten. The README index is generated from the pages plus the pinned
-ta-lib-python wrapper (see documentation/design/finance.md, Technical analysis and TA-Lib).
+ta-lib-python wrapper (see documentation/design/finance/lenses.md, Technical analysis and TA-Lib).
 
     uv run python packages/alpha_nodes/scripts/sync_talib_reference.py [--commit SHA]
 
@@ -160,7 +160,7 @@ def render_readme(
 
 A verbatim local snapshot of TA-Lib's per-function documentation, for agents choosing or
 specifying technical indicators (formula, inputs, params, defaults, notes). Design context:
-[finance.md, Technical analysis and TA-Lib](../../design/finance.md). TA-Lib is also a dev
+[finance/lenses.md, Technical analysis and TA-Lib](../../design/finance/lenses.md). TA-Lib is also a dev
 dependency, used as a test oracle for our own calcs.
 
 - Source: https://github.com/{REPO}/tree/{sha}/{PAGES_PATH}

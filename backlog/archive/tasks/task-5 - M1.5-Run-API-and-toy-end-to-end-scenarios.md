@@ -22,7 +22,7 @@ ordinal: 5000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Integration task closing M1. It reproduces the engine-comparison spike's scenarios on the toy domain. Spec: `documentation/design/core.md` (Memoization escape hatches, Run configuration), `documentation/design/lessons.md` (Engine-comparison spike).
+Integration task closing M1. It reproduces the engine-comparison spike's scenarios on the toy domain. Spec: `documentation/design/core/nodes.md` (Memoization escape hatches, Run configuration), `documentation/design/lessons.md` (Engine-comparison spike).
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/run.py`

@@ -2,7 +2,7 @@
 
 Pure numpy on 1-D float64 arrays and plain floats; non-finite input raises `ValueError`
 and scalars that cannot be computed return `nan`. Pandas adapters and calc nodes build on
-these; see documentation/design/finance.md, Calculation layers and Fundamentals: pinned
+these; see documentation/design/finance/lenses.md, Calculation layers and Fundamentals: pinned
 conventions.
 """
 
@@ -99,7 +99,7 @@ def owner_earnings(net_income: np.ndarray, dep_amort: np.ndarray, capex: np.ndar
 
     Maintenance capex is approximated by D&A, floored at actual capex, so underinvestment
     (capex below D&A) never adds to earnings: it is `net_income`, not `net_income + (D&A - capex)`.
-    Capex above D&A is deducted. Equal lengths. See documentation/design/finance.md, Valuation.
+    Capex above D&A is deducted. Equal lengths. See documentation/design/finance/fundamentals.md, Valuation.
     """
     net_income, dep_amort = _pair(net_income, dep_amort)
     capex = as_series(capex, "capex")

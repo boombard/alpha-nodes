@@ -1,4 +1,4 @@
-"""Storage protocols the executor depends on; see documentation/design/core.md,
+"""Storage protocols the executor depends on; see documentation/design/core/artifact-store.md,
 Artifact store and run index.
 """
 
@@ -51,7 +51,7 @@ class CampaignIndex(Protocol):
     """Campaign bookkeeping beside the run index: draws, decisions, the runs they used, the result hash.
 
     A separate protocol so in-memory run indexes need not implement it; `DuckDBRunIndex` does both.
-    See documentation/design/core.md, Artifact store and run index (campaign tables).
+    See documentation/design/core/artifact-store.md, Artifact store and run index (campaign tables).
     """
 
     def start_campaign(self, campaign_id: str, config: Mapping[str, Any], snapshot_hash: str) -> None: ...
@@ -66,7 +66,7 @@ class RunReader(Protocol):
     """Read-only access to one run's records; satisfied by `DuckDBRunIndex` (and any `RunIndex`).
 
     What a viewer needs, and what an `Observer`'s callbacks can reproduce; see
-    documentation/design/core.md, Artifact store and run index (reads).
+    documentation/design/core/artifact-store.md, Artifact store and run index (reads).
     """
 
     def run_info(self, run_id: str) -> RunInfo: ...  # KeyError: unknown run
@@ -79,7 +79,7 @@ class RunReader(Protocol):
 class CampaignReader(Protocol):
     """Read-only access to one campaign's records; satisfied by `DuckDBRunIndex`.
 
-    See documentation/design/core.md, Artifact store and run index (reads).
+    See documentation/design/core/artifact-store.md, Artifact store and run index (reads).
     """
 
     def campaign_record(self, campaign_id: str) -> "CampaignRecord": ...  # KeyError: unknown

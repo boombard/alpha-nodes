@@ -1,7 +1,7 @@
 # Finance frontend (milestone 8)
 
 Status: built (M8; designed 2026-12-05 with the user, planned the same day in TASK-93: F19-F23
-and the M8 tasks). `lensgraph-ui`, `lensgraph.view` and report writing were removed in TASK-106. Supersedes core.md
+and the M8 tasks). `lensgraph-ui`, `lensgraph.view` and report writing were removed in TASK-106. Supersedes design/core/artifact-store.md
 "Reporting: run view" and the parked sketches TASK-23 (live run view) and TASK-65 (glossary in
 the browser). Today's M8 (as-of runs and lens backtests) becomes M9. The e2e (`pnpm -C packages/alpha-nodes-ui e2e`,
 TASK-107) is built; the live demo gate is run with the user (results in the TASK-107 report).
@@ -86,7 +86,7 @@ of building a generic layout/renderer registry. That keeps the code simpler.
   or break a running campaign. Live data comes only from append-only events logs and the blob
   store (F19); the index and source store are opened read-only, briefly, and `StoreLocked` is an
   expected state the views report, not an error. A read-only open blocks writers too, so the
-  writer's index open waits out such brief holds (core.md, Artifact store and run index).
+  writer's index open waits out such brief holds (design/core/artifact-store.md, Artifact store and run index).
 - Old campaigns and runs (recorded before this milestone, with no events log) must still open,
   built from the index and blobs alone.
 - MUI (and MUI X community edition only), React, TypeScript, Vite, pnpm: as the former `lensgraph-ui` used.
@@ -185,8 +185,8 @@ writing in `lensgraph run` and `lensgraph campaign` (`--no-report`, `report:` co
 report assertions. `RunView`'s generic parts (summary, plan graph, dossiers, cite resolution,
 `CitedView` with `display`, `TableData`, `LineChart` as a chart value) move to
 `alpha_nodes.web.views`, not deleted. `lensgraph.citations`/`lineage` (`resolve_citation`) and
-`lensgraph.glossary` (`Glossary.export`) stay in lensgraph: they are core, not frontend. core.md's
-"Reporting: run view" section is replaced by a pointer here, and overview.md D10 is updated.
+`lensgraph.glossary` (`Glossary.export`) stay in lensgraph: they are core, not frontend.
+core/artifact-store.md's "Reporting: run view" section is replaced by a pointer here, and overview.md D10 is updated.
 
 **Ordering (F16):** the removal is the milestone's last step, after the new app shows a run at
 parity with today's run view (summary, plan graph, candidate pages, cite drill-down). Until then

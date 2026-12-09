@@ -1,6 +1,6 @@
 """News transform: the recent, citable slice of an entity's news.
 
-See documentation/design/finance.md, Fundamentals: datasets, providers and pinned conventions
+See documentation/design/finance/fundamentals.md, Fundamentals: datasets, providers and pinned conventions
 (news), and the `quality_value` lens that consumes it.
 """
 

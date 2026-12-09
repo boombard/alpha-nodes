@@ -1,7 +1,7 @@
 """Rendering node outputs as the user message of an AI lens.
 
 Every citable id (see citations.py) gets a block headed `### [<id>]`, so the model can only be
-told about, and cite, ids the guard rail will accept. See documentation/design/core.md,
+told about, and cite, ids the guard rail will accept. See documentation/design/core/ai-nodes.md,
 AI nodes (guard rails), Context assembly.
 """
 
@@ -217,11 +217,11 @@ def render_context(
 
     `units` maps `input.field` to its `Unit` (a lens's bound unit map): such model fields and
     frame cells render formatted by `format_value`, headers unchanged, so the model sees "15.3%"
-    rather than 0.153 (core.md, Units). Without it, values render raw.
+    rather than 0.153 (design/core/glossary-units.md, Units). Without it, values render raw.
 
     `frame_index` maps a frame input to its index column (e.g. a period end): such a frame renders
     metric-major, one row per field and one column per index value, instead of row-per-period CSV
-    (core.md, Context assembly). A model's citable fields are shown once, in their own blocks.
+    (design/core/ai-nodes.md, Context assembly). A model's citable fields are shown once, in their own blocks.
     """
     unavailable = unavailable_inputs(inputs)
     parts: list[str] = []

@@ -26,7 +26,7 @@ Two parts:
 
 ## Files
 - Modify: `packages/lensgraph/src/lensgraph/ai.py` (`call_structured` collects rejections), `verdict.py` (provenance field), `records.py` (`LLMCall`), `store/duckdb_index.py` (column; old index files still open), `view/models.py` + `view/build.py` only if the run view already shows provenance attempts
-- Modify: `documentation/design/core.md` (AI nodes: rejections are recorded)
+- Modify: `documentation/design/core/ai-nodes.md` (AI nodes: rejections are recorded)
 - Debug config (exists): `runs/debug_ai.yaml`, the minimal live run for part 2
 - Fix part (after the ruling): `packages/alpha_nodes/src/alpha_nodes/lenses/price_vs_fundamentals.py`, `prompts/price_vs_fundamentals.md.j2`, `runs/m6_fundamentals.yaml`, or `ai.py`, as ruled
 - Test: `packages/lensgraph/tests/test_ai_lens.py`, `test_store*.py` / index tests; `packages/alpha_nodes/tests/test_price_vs_fundamentals_lens.py`

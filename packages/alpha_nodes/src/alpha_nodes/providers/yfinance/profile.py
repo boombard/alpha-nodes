@@ -1,6 +1,6 @@
 """yfinance profile payloads: the stored raw model, and its normalisation to `profile`.
 
-See documentation/design/finance.md, "yfinance fetching and throttling" (Profile cost) and
+See documentation/design/finance/providers.md, "yfinance fetching and throttling" (Profile cost) and
 "Data quality: yfinance quirks" (principles 1 and 2).
 """
 
@@ -98,7 +98,7 @@ def classify_industry(info: dict[str, Any], name: str | None) -> str | None:
     `Closed-End Fund - *`) always wins; then `quoteType` ETF or MUTUALFUND; then, as a documented
     last resort, an EQUITY payload with none of `_PROFILE_BLOCK_KEYS` whose `name` has a fund word.
     The name alone is never enough: a payload with a profile block is an operating company. The
-    sector stays null for funds (no canonical sector fits; finance.md, Sector taxonomy).
+    sector stays null for funds (no canonical sector fits; design/finance/README.md, Sector taxonomy).
     """
     if (raw := _text(info, "industry")) is not None:
         return canonical_industry(raw)
@@ -110,7 +110,7 @@ def classify_industry(info: dict[str, Any], name: str | None) -> str | None:
 
 
 class YFPrimaryListing(BaseModel):
-    """The primary listing's Yahoo sector and industry, captured at fetch time (finance.md,
+    """The primary listing's Yahoo sector and industry, captured at fetch time (design/finance/providers.md,
     "Sector-less profiles").
 
     Yahoo gives secondary lines (London international order book lines such as `0QYP.L`, foreign
@@ -126,7 +126,7 @@ class YFPrimaryListing(BaseModel):
 def needs_primary_listing(info: dict[str, Any]) -> bool:
     """True for an equity with a name but no sector, no industry and no fund classification.
 
-    Only these are worth a primary-listing lookup at fetch time (finance.md, "Sector-less profiles").
+    Only these are worth a primary-listing lookup at fetch time (design/finance/providers.md, "Sector-less profiles").
     """
     name = _text(info, "longName")
     return (
@@ -217,7 +217,7 @@ A name not here is never guessed (`unmapped_country:<raw>`)."""
 class YFProfilePayload(BaseModel):
     """The verbatim `Ticker.info` and ISIN for one symbol, JSON-safe; stored as the raw payload.
 
-    Facts are rebuilt from this on renormalise (core.md, Source store).
+    Facts are rebuilt from this on renormalise (design/core/source-store.md, Source store).
     """
 
     symbol: str
@@ -274,7 +274,7 @@ def normalise_profile(payload: YFProfilePayload, mic: str) -> pd.DataFrame:
     """Map a profile payload to one `ProfileSchema` row plus the `NormalisedMeta` columns.
 
     Only identity, listing facts, currencies and share count are taken; Yahoo's ratios and
-    market cap are ignored (finance.md, principle 1). The trading currency is converted to
+    market cap are ignored (design/finance/providers.md, Data quality principle 1). The trading currency is converted to
     its major unit (`minor_unit` repair). A missing or non-positive share count becomes NaN
     and the row `suspect` (`no_shares`); an ISIN that fails shape or check digit becomes None
     and the row `suspect` (`bad_isin`); a missing name makes it `rejected`. Differing

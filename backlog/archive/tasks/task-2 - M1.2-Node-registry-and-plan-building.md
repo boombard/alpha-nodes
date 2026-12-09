@@ -19,7 +19,7 @@ ordinal: 2000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Spec: `documentation/design/core.md`, Graph section. Runs in parallel with task-3 and task-4, which touch disjoint files.
+Spec: `documentation/design/core/nodes.md`, Graph section. Runs in parallel with task-3 and task-4, which touch disjoint files.
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/registry.py`, `packages/lensgraph/src/lensgraph/graph.py`

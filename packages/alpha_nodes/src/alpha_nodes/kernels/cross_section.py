@@ -3,7 +3,7 @@
 All take 2-D float64 `(dates, assets)` arrays with NaN = absent (inf raises) and are
 vectorised across dates: ranking runs along the asset axis, and only the ~11 groups are
 looped. M9's lab and M10's lens path (`peer_percentile`) share them; see
-documentation/design/finance.md, Evaluation, "Signal lab: library decision and design"
+documentation/design/finance/evaluation.md, Evaluation, "Signal lab: library decision and design"
 (Conventions) and Calculation layers (the 2-D exception).
 """
 
@@ -58,7 +58,7 @@ def forward_returns(levels: np.ndarray, horizon: int, skip: int = 0) -> np.ndarr
     `levels` are positive where present (e.g. a total-return index). NaN if either end is
     absent; the last `skip + horizon` rows are NaN. `skip=0` is the plain forward return; the
     signal lab's horizon profile uses `horizon=1, skip=k-1` for the single month `k` ahead
-    (documentation/design/finance.md, Signal lab conventions, Horizon profile). Returns `(T, N)`.
+    (documentation/design/finance/evaluation.md, Signal lab conventions, Horizon profile). Returns `(T, N)`.
     """
     x = as_panel(levels, "levels")
     horizon = check_window(horizon, "horizon")
@@ -186,7 +186,7 @@ def banded_members(pct: np.ndarray, quantiles: int, exit_pct: float, step: int) 
     row `t` looks back at row `t - step` only: the `step` interleaved chains of rows never see each
     other, and rows `t < step` use the entry rule alone. A name absent (NaN) at `t` is not a member,
     so the gap also breaks its hold chain. `exit_pct` must lie in `(0, (q - 1) / q)`. See
-    documentation/design/finance.md, Signal lab conventions (Band).
+    documentation/design/finance/evaluation.md, Signal lab conventions (Band).
     """
     p = as_panel(pct, "pct")
     q = check_window(quantiles, "quantiles", minimum=2)

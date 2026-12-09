@@ -1,7 +1,7 @@
 """The `price_vs_fundamentals` AI lens: does the price action agree with the fundamentals?
 
-See documentation/design/finance.md, v1 lenses (3. price_vs_fundamentals) and Fundamentals: lens
-inputs and abstention; the guard rails are in documentation/design/core.md, AI nodes.
+See documentation/design/finance/lenses.md, v1 lenses (3. price_vs_fundamentals) and Fundamentals: lens
+inputs and abstention; the guard rails are in documentation/design/core/ai-nodes.md, AI nodes.
 """
 
 from pathlib import Path

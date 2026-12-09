@@ -1,0 +1,102 @@
+# Operations runbook
+
+Operator steps for running alpha-nodes: refreshing stale stored data, one-off recipes, and the run commands. Design files point here instead of repeating the warnings.
+
+## Stale stored data
+
+Nothing renormalises automatically. The store stamps `normaliser_version` on write and never compares it on read, and profiles have a 90-day TTL, so a normaliser change (for example `quality_value` abstention on financial industries, the fund classification, the v3 listings `exchange` field) does not reach stored rows until you renormalise.
+
+- **See what is stale:** `lensgraph sources status --config YAML` shows rows per version against each provider's current one and flags the stale (`STALE n rows`). `YAML` is any file with a `sources:` section that wires the finance catalog: a run config or a lab config. Use `runs/sources_listings.yaml` for listings (no credentials needed) and `runs/m9_lab.yaml` for prices and profiles.
+- **Renormalise** (offline, from the stored raw responses): `lensgraph sources renormalise <dataset> yfinance --config YAML`, for example `... renormalise listings yfinance --config runs/sources_listings.yaml` or `... renormalise profile yfinance --config YAML`.
+- **When a renormalise rejects the stored rows** (for example `unknown_exchange:missing`, because stored v2 listings payloads lack `exchange` and every no-suffix US row is rejected under v3): such rows must be fetched again. Expire the snapshot so the next fetch is live, then run the fetch and renormalise: `lensgraph sources expire listings yfinance AT --config runs/sources_listings.yaml`. Expire keeps the old raw responses and versions. The re-fetch is a live call, so it is the operator's step. Suffix symbols (e.g. `.VI`) go through `SUFFIX_MIC` and are not affected.
+- **Retract** rows a newer normaliser no longer produces: `lensgraph sources renormalise prices yfinance --retract --config runs/m9_lab.yaml`. Plain `renormalise` and later fetches only append versions for keys still produced, and settled date-axis coverage is never re-fetched, so this is the way to remove rows (design/core/source-store.md, Source store).
+- **Fetch-time steps are not reached by renormalise.** The primary-listing lookup runs at fetch time. Payloads stored before it carry no `primary`, so they must be re-fetched (see the recipe below).
+
+## Recipes
+
+### Listings to v4
+
+Done 2026-12-06 for the `AT` snapshot: `lensgraph sources renormalise listings yfinance --config runs/sources_listings.yaml` wrote 0 rows (v4 normalises it to the same values); `status` reports stale 0.
+
+### Refetching sector-less profiles
+
+Stored profiles with no sector (the `0XXX.L` International Order Book lines, `LIN.DE`) need the primary-listing lookup, which runs at fetch time. Profiles are refetched on their own after the 90-day TTL; to do it sooner, list the sector-less entities and expire them (`profile` is a snapshot dataset), then run the fetch again:
+
+```python
+from pathlib import Path
+from lensgraph.config import RunConfig
+from lensgraph.sources.catalog import build_source_store
+from lensgraph.store.files import FileBlobStore
+
+root = Path(".lensgraph")  # the store root
+cfg = RunConfig.from_yaml(Path("RUN.yaml"))
+store = build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), offline=True)
+ids = [e for e in entities  # e.g. the symbols of the candidate listings
+       if (f := store.query("profile", e).frame).empty or f["sector"].isna().all()]
+Path("expire.txt").write_text("\n".join(ids))
+store.close()  # the CLI below needs the DuckDB lock
+```
+
+Then `lensgraph sources expire profile yfinance --entities-file expire.txt --config YAML`. Entities never stored are reported as unknown. Run `lensgraph sources renormalise profile yfinance --config YAML` too, for the fund classification. A genuine no-match is stored and not retried before the 90-day TTL, so expire it as well to retry.
+
+### Upgrading a store for `primary_listing`
+
+Reopening a store file created before normaliser v8 adds the missing `primary_listing` column to `facts_profile` (NULL on old rows; design/core/source-store.md, Source store). Then `lensgraph sources renormalise profile yfinance --config YAML` fills it from the stored payloads. Payloads fetched before v7 carry no primary and need a re-fetch (previous recipe).
+
+### Removing holiday filler bars
+
+Stores that already hold filler bars from before normaliser v3 keep them until cleaned: `lensgraph sources renormalise prices yfinance --retract --config runs/m9_lab.yaml`. The shared store was cleaned this way (TASK-139).
+
+### `quality_value` abstention needs renormalised profiles
+
+`quality_value` abstains on `Banks`, `Insurance` and `Investment Funds` only when the profile carries the canonical industry (normaliser v7 and later). Without a renormalise, `quality_value` silently never abstains on older stored profiles.
+
+## Running
+
+- **Campaign:** `uv run alpha-nodes campaign runs/m7_universe.yaml --store .lensgraph` (`lensgraph campaign` runs it too, without live progress). Costs real LLM money on the dev profile; the shipped file holds pilot values.
+- **Serve (live progress UI):** `uv run alpha-nodes serve --store .lensgraph`.
+- **Signal lab:** `uv run alpha-nodes lab runs/m9_lab.yaml [--store PATH] [--out PATH] [--offline]`. The store is `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`. The shared store: `uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`. `--offline` never calls a provider. `runs/lab_us_broad.yaml` runs the lab on the top 1000 US listings by market cap beside the pinned 99; `runs/lab_gb_costs.yaml` is the GB cost study.
+
+## CLI reference (lensgraph)
+
+Click CLI `lensgraph`. Design context: `documentation/design/core/run-config.md`, `source-store.md`, `campaigns.md`.
+
+### Common behaviour
+
+- Store root: `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`.
+- `.env`: both CLIs (`lensgraph`, `alpha-nodes`) load a `.env` in the working directory (python-dotenv) before the command, never overriding a variable already set, so `ANTHROPIC_API_KEY` can live there.
+- `run` and `campaign` print `run id:`, `store:`, a `nodes:` line (counts by status, zero counts omitted, e.g. `nodes: 21 ok, 2 failed, 3 skipped`) and one `failed: <node>[<candidate>]: <first line of the error>` line per failed node (capped at 20, then `… and N more`; skipped nodes are counted, not listed). An aborted run prints the same status lines (from `RunAborted.result`).
+- Exit codes: 0 ok (failed nodes are data), 2 config or params error (one line on stderr), 3 aborted run (what finished is stored and shown by the finance app).
+
+### `lensgraph run`
+
+`lensgraph run CONFIG.yaml [--store PATH] [--invalidate NODE]... [--no-cache] [--profile NAME] [--offline] [--dump-prompts DIR] [--path DIR]...`
+
+- `--invalidate NODE`: that node and its descendants are recomputed. `--no-cache`: no memo hits.
+- `--profile NAME`: forces a model profile on every AI node (sets `profile_override`).
+- `--offline`: overrides `sources.offline` for the run (error when the config has no `sources`).
+- `--dump-prompts DIR`: writes each AI call's prompt, schema and answer (design: `ai-nodes.md`, Prompt dump). A memo hit dumps nothing, so add `--invalidate NODE`.
+- `--path DIR`: prepended to `sys.path` before `registry` and `services` are imported.
+- Credentials are checked before any work (`ai-nodes.md`, Model profiles): a missing API key exits 2.
+
+### `lensgraph sources`
+
+All subcommands read only the `sources:` section of the `--config` file (`config.load_sources_config`: validated as strictly as in a run, other top-level blocks ignored), so a lab config such as `runs/m9_lab.yaml` works; a file without one exits 2 naming it.
+
+- `lensgraph sources status [--store PATH] [--dataset NAME] [--suspect] [--config YAML]` reads `<store>/sources.duckdb` and prints, per dataset and provider: entities, covered ranges per entity, attempts by kind, suspect and rejected row counts and rows per `normaliser_version` (all over every stored version). `--suspect` also lists each suspect row (entity, key columns, reasons). With `--config` (it builds the providers, offline) it also shows the provider's current version and flags stale rows (`STALE n rows`); a row a `renormalise` left unchanged keeps its old stamp, so staleness clears once a run at the current version is logged. Exit 0; exit 2 if there is no source store.
+- `lensgraph sources renormalise DATASET PROVIDER [--retract] --config YAML [--store PATH]` calls the source store's `renormalise` offline and prints the normaliser version, raw responses read and rows written. `--retract` also deletes fact keys the current normaliser no longer produces and prints `rows retracted: <n>`. The store keeps no catalog config, so `--config` is required. Exit 2 for an unknown dataset or provider.
+- `lensgraph sources expire DATASET PROVIDER [ENTITY ...] [--entities-file F] --config YAML [--store PATH]` calls the source store's `expire` (TTL semantics) and prints the count expired and the unknown entities. `--entities-file` takes one entity per line and adds to the arguments; with no entities at all it exits 2, so nothing expires by accident. Exit 2 too for a date-axis dataset, an unknown dataset or provider, or a DuckDB file another process holds (DuckDB's lock message is shown): close the viewer first.
+
+### `lensgraph glossary`
+
+`lensgraph glossary DIR` lists entries as `status  id  fields`, drafts first, and exits non-zero on a validation error.
+
+### `lensgraph campaign` and `campaign-report`
+
+- `lensgraph campaign CONFIG [--store DIR] [--profile NAME] [--offline] [--path DIR]...` loads the `CampaignConfig` and registries (`campaign_registry`, else the default) and runs `acampaign`. `--profile` and `--offline` act as in `run`.
+- After each batch it prints `progress_line`, e.g. `batch 3: drew 20 (Energy 4, ...) | accepted 17/50 | evaluated 60/400 | cost $1.20/$20.00`.
+- At the end it prints the store, then `render_campaign_text` (`lensgraph.campaign.report`): a header (campaign id, snapshot hash, stop reason, evaluated, accepted, cost), a fixed-width per-stratum table (target, available, drawn, rejections per stage / acceptance / review, accepted, pass rate), a `Shortfall` section (stratum, accepted/target, reason) or `Quotas met`, and the review rejections with their reasons.
+- It writes `<store>/campaigns/<campaign_id>/campaign.json` (the `CampaignResult`); it writes no run reports (the finance app shows the runs).
+- Exit 0 for every stop reason, a shortfall included (a shortfall is a result); a `RunAborted` prints what finished and exits 3; a config, registry or params error is a one-line exit-2 error.
+- `lensgraph campaign-report CAMPAIGN_ID [--store DIR]` re-renders the text from the stored result blob.
+- The campaign page and live events are in the finance app (`documentation/design/frontend.md`).

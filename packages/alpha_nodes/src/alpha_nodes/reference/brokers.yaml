@@ -1,4 +1,4 @@
-# Broker exchange allow-lists: documentation/design/finance.md, Brokers.
+# Broker exchange allow-lists: documentation/design/finance/universe.md, Brokers.
 # A listing is allowed when its MIC, or its operating MIC, is listed. No per-stock tradability.
 ig_uk_share_dealing:
   name: IG UK share dealing

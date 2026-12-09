@@ -10,7 +10,7 @@ labels:
 dependencies: []
 references:
   - documentation/research/signal-lab-survivorship.md
-  - documentation/design/finance.md
+  - documentation/design/finance/providers.md
 type: feature
 ordinal: 152000
 ---

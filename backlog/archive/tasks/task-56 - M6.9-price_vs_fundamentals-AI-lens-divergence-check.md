@@ -20,7 +20,7 @@ ordinal: 56000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The `price_vs_fundamentals` AI lens, framed as a divergence check so momentum isn't double-counted: does the price action agree with the fundamental trend and the change in valuation? After M6.1 (contracts) and TASK-25 (critical inputs); tests use hand-built result models. Spec: `documentation/design/finance.md` (v1 lenses, 3. price_vs_fundamentals; "Fundamentals: ... Lens inputs and abstention"); `documentation/design/core.md` (AI nodes (guard rails)).
+The `price_vs_fundamentals` AI lens, framed as a divergence check so momentum isn't double-counted: does the price action agree with the fundamental trend and the change in valuation? After M6.1 (contracts) and TASK-25 (critical inputs); tests use hand-built result models. Spec: `documentation/design/finance/lenses.md` (v1 lenses, 3. price_vs_fundamentals; "Fundamentals: ... Lens inputs and abstention"); `documentation/design/core.md` (AI nodes (guard rails)).
 
 ## Files
 - Create:

@@ -18,12 +18,12 @@ ordinal: 75000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A `listings` dataset and a yfinance screen fetch: the full paginated equity screen of one region (not the top-N by volume), cached through the source store so a population snapshot is replayable offline. Spec: `documentation/design/finance.md` (Universe campaign; Providers; yfinance fetching and throttling); core.md Source store. Independent of the core campaign tasks.
+A `listings` dataset and a yfinance screen fetch: the full paginated equity screen of one region (not the top-N by volume), cached through the source store so a population snapshot is replayable offline. Spec: `documentation/design/finance/universe.md` (Universe campaign; Providers; yfinance fetching and throttling); core.md Source store. Independent of the core campaign tasks.
 
 **Provider-agnostic contracts (user, 2026-11-30): sector, strata and regions must not depend on yfinance.**
 - **Canonical sectors.** `alpha_nodes/sectors.py` owns `SECTORS`, a finance-owned list of 11 GICS-style sector names. `ProfileSchema.sector` is checked `isin=SECTORS` (nullable). The yfinance profile adapter maps Yahoo's sector names onto it with an explicit dict. An unmapped name becomes null with a quality reason (`unmapped_sector:<raw>`), never a guess. Bump the profile normaliser version and renormalise; say in worker_done that stored profiles need `renormalise`. A paid feed later maps its own taxonomy onto the same list, so quotas, strata and `exclude_sectors` never change with the provider.
 - **Region = ISO 3166 alpha-2 country code** (lower case, e.g. `gb`, `ch`) as the `listings` entity. The adapter translates it to whatever the provider's screen needs (for Yahoo, its region code).
-- Rewrite finance.md "Sector taxonomy" (currently "yfinance's sector names") to say this.
+- Rewrite design/finance/README.md "Sector taxonomy" (currently "yfinance's sector names") to say this.
 
 **One sanctioned live recording:** run the fixture recorder once for regions `gb` and `ch` (only sanctioned network use). Record what you find out in finance.md:
 - whether Yahoo's `intradaymarketcap` screen filter is in USD or local currency;
@@ -38,7 +38,7 @@ Use what you find to decide whether the fetch needs a coarse server-side floor. 
   - `packages/alpha_nodes/src/alpha_nodes/datasets.py`: `ListingSchema`, `LISTINGS`, added to `DATASETS`
   - `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/provider.py`: `listings` capability, dispatch, normaliser version
   - `packages/alpha_nodes/tests/yf_replay.py` (screen replay)
-  - `documentation/design/finance.md`: Datasets table + a "yfinance screen" subsection under Providers. Do not edit the Universe campaign section; M7.7 owns it.
+  - `documentation/design/finance/README.md`: Datasets table + a "yfinance screen" subsection under Providers. Do not edit the Universe campaign section; M7.7 owns it.
 - Modify (sectors): `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/profile.py` (sector mapping, normaliser version), `ProfileSchema` in `datasets.py`
 - Create: `packages/alpha_nodes/src/alpha_nodes/sectors.py`, `packages/alpha_nodes/providers/yfinance/screen.py`, recorded fixtures under `packages/alpha_nodes/tests/fixtures/yfinance/screen/`
 - Test: `packages/alpha_nodes/tests/test_yf_screen.py`, extend `packages/alpha_nodes/tests/test_yf_profile.py`

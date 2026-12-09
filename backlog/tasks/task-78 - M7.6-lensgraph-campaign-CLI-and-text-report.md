@@ -11,7 +11,7 @@ milestone: m-6
 dependencies:
   - TASK-77
 references:
-  - documentation/design/core.md
+  - documentation/design/core/campaigns.md
 type: feature
 ordinal: 78000
 ---
@@ -19,11 +19,11 @@ ordinal: 78000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The `lensgraph campaign` CLI and the campaign text report: per-batch progress lines, the per-stratum table, the shortfall report and the stop reason, plus `campaign.json`. Each batch's final-stage and review runs keep their normal run-view report. A campaign page in the UI and the live view stay parked (user, 2026-11-30). After M7.5 (TASK-77). Spec: `documentation/design/core.md`, Campaigns; Reporting.
+The `lensgraph campaign` CLI and the campaign text report: per-batch progress lines, the per-stratum table, the shortfall report and the stop reason, plus `campaign.json`. Each batch's final-stage and review runs keep their normal run-view report. A campaign page in the UI and the live view stay parked (user, 2026-11-30). After M7.5 (TASK-77). Spec: `documentation/design/core/campaigns.md`, Campaigns; Reporting.
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/campaign/report.py`
-- Modify: `packages/lensgraph/src/lensgraph/cli.py` (`campaign` and `campaign-report` commands), `documentation/design/core.md` (Campaigns: output and CLI)
+- Modify: `packages/lensgraph/src/lensgraph/cli.py` (`campaign` and `campaign-report` commands), `documentation/design/core/campaigns.md` (Campaigns: output and CLI)
 - Test: `packages/lensgraph/tests/test_campaign_cli.py`, `packages/lensgraph/tests/test_campaign_report.py`
 
 ## Interfaces
@@ -89,7 +89,7 @@ Worker: dispatch ctx_fad625a2e82c, worktree task-78
 
 round 2 sent (user request): 2 findings (base 1c11175)
 
-round 2 (user request) resolved: one-based batch in progress lines, duplicate campaign id line dropped, core.md updated; verdict approve after 2 rounds
+round 2 (user request) resolved: one-based batch in progress lines, duplicate campaign id line dropped, design/core/campaigns.md updated; verdict approve after 2 rounds
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
@@ -97,9 +97,9 @@ round 2 (user request) resolved: one-based batch in progress lines, duplicate ca
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Review summary (coordinator), 2 rounds, verdict: approve.
 
-Round 2 (user request, fixed): progress lines are one-based ("batch 1" first); the duplicate "campaign id:" line is gone; core.md updated.
+Round 2 (user request, fixed): progress lines are one-based ("batch 1" first); the duplicate "campaign id:" line is gone; design/core/campaigns.md updated.
 
-Worker summary: `lensgraph campaign` and `lensgraph campaign-report` added; campaign/report.py provides progress_line, render_campaign_text (header, fixed-width stratum table with one rejection column per stage seen, Shortfall or Quotas met, review rejections) and write_campaign_json. run and campaign share _read_yaml_config and _wiring_overrides for --profile/--offline. core.md gained Campaigns: Output and CLI. Commit 1c11175; pytest 1534 passed, ruff and pyright clean.
+Worker summary: `lensgraph campaign` and `lensgraph campaign-report` added; campaign/report.py provides progress_line, render_campaign_text (header, fixed-width stratum table with one rejection column per stage seen, Shortfall or Quotas met, review rejections) and write_campaign_json. run and campaign share _read_yaml_config and _wiring_overrides for --profile/--offline. design/core/campaigns.md gained Campaigns: Output and CLI. Commit 1c11175; pytest 1534 passed, ruff and pyright clean.
 
 Open points / rulings for the human:
 - Reported runs are taken from CampaignResult.decisions (stage[last] and review run_ids), since the index has no stage listing. Reports go to report.out_dir/<run_id> or <store>/reports/<run_id>.

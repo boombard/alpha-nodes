@@ -19,7 +19,7 @@ ordinal: 22000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-CLI and toy end-to-end. Closes M3. Spec: `documentation/design/core.md`, Run configuration and Reporting; milestone demo gate.
+CLI and toy end-to-end. Closes M3. Spec: `documentation/design/core/run-config.md`, Run configuration and Reporting; milestone demo gate.
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/cli.py`, `packages/lensgraph/tests/test_cli.py`
@@ -27,7 +27,7 @@ CLI and toy end-to-end. Closes M3. Spec: `documentation/design/core.md`, Run con
   - `packages/lensgraph/pyproject.toml`: `[project.scripts] lensgraph = "lensgraph.cli:main"`.
   - `packages/lensgraph/src/lensgraph/run.py`: `RunSpec` gains `profile_override: str | None = None` (applied to every AI node in the plan, i.e. `AINode` subclasses and `DossierReviewer`, by setting their `profile` param unless the config sets one explicitly), `arun` accepts a `RunConfig`, storing its resolved dump as the run config, and defaults targets to `spec.panel.targets()` (adds the reviewer when set).
   - `packages/lensgraph/src/lensgraph/llm.py`: read the local model through `Settings().local_model` instead of `os.environ` (same env var, same error).
-  - `documentation/design/core.md`: Run configuration (registry/services refs, brief, report options, CLI usage).
+  - `documentation/design/core/run-config.md`: Run configuration (registry/services refs, brief, report options, CLI usage).
 - Test: `packages/lensgraph/tests/test_cli.py`
 
 ## Interfaces

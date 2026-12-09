@@ -1,7 +1,7 @@
 """Campaign policies: deterministic pass/reject decisions.
 
 `DossierPolicy` reads a (possibly partial) dossier and serves lens-stage gates and acceptance;
-`NodePolicy` reads node outputs and gates a node stage (`MetricGate`). See documentation/design/core.md, Campaigns.
+`NodePolicy` reads node outputs and gates a node stage (`MetricGate`). See documentation/design/core/campaigns.md, Campaigns.
 """
 
 from collections.abc import Mapping
@@ -111,7 +111,7 @@ class NodePolicy(BaseModel):
     """A registered, parameterised rule over node outputs: the gate of a node stage.
 
     Unlike a `DossierPolicy` it needs no lens verdicts, so the stage runs only calc nodes and
-    rejects before any AI lens is paid for; see documentation/design/core.md, Campaigns.
+    rejects before any AI lens is paid for; see documentation/design/core/campaigns.md, Campaigns.
     """
 
     model_config = ConfigDict(extra="forbid")

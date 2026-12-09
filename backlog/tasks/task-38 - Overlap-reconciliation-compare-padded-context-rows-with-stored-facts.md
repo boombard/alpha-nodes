@@ -10,7 +10,7 @@ labels:
 dependencies:
   - TASK-30
 references:
-  - documentation/design/core.md
+  - documentation/design/core/source-store.md
 type: feature
 ordinal: 38000
 ---
@@ -30,7 +30,7 @@ Sketch, parked (user, 2026-11-25: note it, don't schedule yet). From the defensi
 - a ratio near 100 → a unit problem: fail the fetch or mark the rows suspect;
 - small noise → ignore (no versions from float noise).
 
-**Shape.** Generic in lensgraph: normalise returns context rows marked as such (instead of trimming them), and the store compares them with its latest versions before dropping them, using a per-dataset comparison spec (which value columns, tolerance). Needs a core.md change and a decision on whether the provider or the store owns the rule. Would replace the fragile "split inside the requested interval" rule in the yfinance provider.
+**Shape.** Generic in lensgraph: normalise returns context rows marked as such (instead of trimming them), and the store compares them with its latest versions before dropping them, using a per-dataset comparison spec (which value columns, tolerance). Needs a change to design/core/source-store.md and a decision on whether the provider or the store owns the rule. Would replace the fragile "split inside the requested interval" rule in the yfinance provider.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

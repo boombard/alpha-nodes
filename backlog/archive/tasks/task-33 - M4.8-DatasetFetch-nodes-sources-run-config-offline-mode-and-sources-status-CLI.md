@@ -21,7 +21,7 @@ ordinal: 33000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Wire the source store into runs: a generic `DatasetFetch` node, a `sources:` section in run config, the store built by `arun` and injected as the `sources` service, `--offline`, and a `lensgraph sources status` command. Prove it on the toy domain. After M4.5. Spec: `documentation/design/core.md`, Source store, Memoization (fetch nodes are not memoized; the slice's hash keys downstream), Run configuration; `documentation/design/finance.md`, Providers ("Fetch nodes are generic").
+Wire the source store into runs: a generic `DatasetFetch` node, a `sources:` section in run config, the store built by `arun` and injected as the `sources` service, `--offline`, and a `lensgraph sources status` command. Prove it on the toy domain. After M4.5. Spec: `documentation/design/core/source-store.md`, Source store, Memoization (fetch nodes are not memoized; the slice's hash keys downstream), Run configuration; `documentation/design/finance.md`, Providers ("Fetch nodes are generic").
 
 ## Files
 - Create:
@@ -33,7 +33,7 @@ Wire the source store into runs: a generic `DatasetFetch` node, a `sources:` sec
   - `packages/lensgraph/src/lensgraph/run.py`: build and inject the store; close it at the end
   - `packages/lensgraph/src/lensgraph/cli.py`: `run --offline`; `sources status`
   - `packages/lensgraph/src/lensgraph/sources/__init__.py`, `packages/lensgraph/src/lensgraph/__init__.py`: exports
-  - `documentation/design/core.md`: Run configuration (sources section, `--offline`, `sources status`)
+  - `documentation/design/core/run-config.md`: Run configuration (sources section, `--offline`, `sources status`)
 - Test: `packages/lensgraph/tests/{test_source_node,test_sources_e2e}.py`; extend `test_cli.py`
 
 ## Interfaces
@@ -107,7 +107,7 @@ Out of scope: finance nodes and config (M4.9).
 - [x] #1 DatasetFetch and DatasetFetchMany read through the sources service; empty slices are empty frames; SourceUnavailable fails the node
 - [x] #2 RunConfig.sources builds the DuckDB source store under the store root; unknown dataset or provider names are ParamsError
 - [x] #3 Toy config run twice calls the provider only in run 1; downstream memo hits until the slice changes; offline rerun serves from the store
-- [x] #4 lensgraph run --offline and lensgraph sources status [--suspect] work; core.md Run configuration updated
+- [x] #4 lensgraph run --offline and lensgraph sources status [--suspect] work; design/core/run-config.md Run configuration updated
 <!-- AC:END -->
 
 ## Definition of Done
@@ -129,7 +129,7 @@ Second fix round sent at the human's request (empty entities, store-leak test, d
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker: DatasetFetch/DatasetFetchMany (sources/node.py), SourceCatalog/ProviderContext/SourcesConfig/build_source_store (sources/catalog.py), RunConfig.sources wired into arun (built, injected, closed on every path), `lensgraph run --offline`, `lensgraph sources status [--dataset] [--suspect]`, core.md Run configuration updated. Commits c2dde13, b6dec99 (review round 1), db3031d (round 2, requested by the human). pytest 522 passed, ruff clean, pyright 0 errors.
+Worker: DatasetFetch/DatasetFetchMany (sources/node.py), SourceCatalog/ProviderContext/SourcesConfig/build_source_store (sources/catalog.py), RunConfig.sources wired into arun (built, injected, closed on every path), `lensgraph run --offline`, `lensgraph sources status [--dataset] [--suspect]`, design/core/run-config.md Run configuration updated. Commits c2dde13, b6dec99 (review round 1), db3031d (round 2, requested by the human). pytest 522 passed, ruff clean, pyright 0 errors.
 
 Coordinator review: ACs 1-4 met. Round 1: window docstring corrected (lookback_days+1 inclusive days); DatasetFetchMany all-empty result keeps the dataset's columns; source store can't leak its file lock if index setup fails; `sources status --dataset <unknown>` is a CliError. Round 2: empty `entities` rejected at construction (ParamsError at plan time); store-leak test (mutation-checked); empty-result test compares dtypes; hashing skips plainly scalar object columns via infer_dtype and short-circuits (100k rows, 3 object string cols: 46 ms -> 21 ms).
 

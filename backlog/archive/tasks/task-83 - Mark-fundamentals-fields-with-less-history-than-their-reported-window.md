@@ -28,7 +28,7 @@ Fix (recommended): add a per-field history marker when a field used fewer period
 ## Files
 - Modify: `packages/alpha_nodes/src/alpha_nodes/nodes/fundamental_calcs.py` (`_widest` callers), `metrics.py` (result contracts), `glossary/period-window.md`
 - Modify: lens prompts only if they need a line (`prompts/quality_value*.md.j2`, `price_vs_fundamentals.md.j2`)
-- Modify: `documentation/design/finance.md` (fundamentals calcs: reported window)
+- Modify: `documentation/design/finance/fundamentals.md` (Fundamentals calcs: reported window)
 - Modify: `packages/alpha_nodes/src/alpha_nodes/kernels/fundamentals.py` (`incremental_return`), `conventions.py` (minimum capital change), the incremental-ROIC glossary entry
 - Test: `packages/alpha_nodes/tests/test_kernels_fundamentals.py`
 - Test: `packages/alpha_nodes/tests/test_fundamental_calcs.py`, `test_glossary_finance.py`, `test_quality_value_lens.py`

@@ -30,7 +30,7 @@ Depends on TASK-81 (same function, `annual_periods`).
 ## Files
 - Modify: `packages/alpha_nodes/src/alpha_nodes/statements.py` (option 1), or the dataset/catalog files for option 2 as ruled
 - Modify: `packages/alpha_nodes/src/alpha_nodes/nodes/fundamental_calcs.py` (`CashGeneration` guard, option 3)
-- Modify: `documentation/design/finance.md` (fundamentals: share counts are on the latest split basis known on the as-of day)
+- Modify: `documentation/design/finance/fundamentals.md` (Fundamentals: share counts are on the latest split basis known on the as-of day)
 - Test: `packages/alpha_nodes/tests/test_statements.py`, `test_fundamental_calcs.py`
 
 ## Steps

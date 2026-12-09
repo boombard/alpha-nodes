@@ -2,7 +2,7 @@
 
 Pure functions on 1-D float64 arrays (the cross-section kernels are the 2-D exception:
 `(dates, assets)` panels with NaN = absent): no pandas, dates or nodes. Frame adapters and calc
-nodes build on them; see documentation/design/finance.md, Calculation layers.
+nodes build on them; see documentation/design/finance/lenses.md, Calculation layers.
 """
 
 from alpha_nodes.kernels.cross_section import (

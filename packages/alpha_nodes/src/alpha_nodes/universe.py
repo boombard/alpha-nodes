@@ -2,8 +2,8 @@
 
 Provider-neutral: it reads the canonical `listings`, `profile` and `fx` datasets through the
 source store (`services["sources"]`), whichever provider the config wires to them, and imports
-nothing from `providers/`. See documentation/design/finance.md, Universe campaign, and
-documentation/design/core.md, Campaigns.
+nothing from `providers/`. See documentation/design/finance/universe.md, Universe campaign, and
+documentation/design/core/campaigns.md, Campaigns.
 """
 
 import re
@@ -90,7 +90,7 @@ def dedupe_listings(listings: pd.DataFrame) -> tuple[pd.DataFrame, list[Exclusio
 class ListingScreen(Population):
     """The screened listings of some regions and countries, filtered in USD, with canonical sectors.
 
-    Registered as the campaign population `listing_screen` (documentation/design/finance.md,
+    Registered as the campaign population `listing_screen` (documentation/design/finance/universe.md,
     Universe campaign and Geography). Membership is by *listing country* (the exchange's
     country, `mic_country`): a listing on an unselected country's exchange is excluded, even
     when it came out of a selected country's screen. Members are `CandidateRef(id=symbol)` with
@@ -175,7 +175,7 @@ class ListingScreen(Population):
 
         Without a broker, the whole country (`CC`). With one, a `CC:MIC` per MIC the broker lists
         literally in that country, so only listings a campaign can draw from are fetched
-        (finance.md, Universe campaign). A country where the broker lists no MIC gives `[]`: nothing
+        (design/finance/universe.md, Universe campaign). A country where the broker lists no MIC gives `[]`: nothing
         there could pass the broker check, so it is not fetched (the snapshot notes it). A broker
         list must name every venue segment it wants fetched; the operating-MIC match in
         `broker_allows` is only the backstop on fetched rows.

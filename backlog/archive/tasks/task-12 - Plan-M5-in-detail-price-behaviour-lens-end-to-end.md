@@ -22,12 +22,12 @@ ordinal: 12000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Sketched tasks:
-- M5.1 calc nodes: momentum 12-1, trend vs 200d MA + slope, realised vol (1y annualised), max drawdown (3y); ratio-based (as-of safe); exact-value tests on synthetic series, plus TA-Lib oracle tests where an equivalent exists (SMA, LINEARREG_SLOPE, STDDEV; see finance.md, Technical analysis and TA-Lib). Return/vol conventions pinned in finance.md. [parallel; needs TASK-42 for the ta-lib dev dependency]
+- M5.1 calc nodes: momentum 12-1, trend vs 200d MA + slope, realised vol (1y annualised), max drawdown (3y); ratio-based (as-of safe); exact-value tests on synthetic series, plus TA-Lib oracle tests where an equivalent exists (SMA, LINEARREG_SLOPE, STDDEV; see design/finance/lenses.md, Technical analysis and TA-Lib). Return/vol conventions pinned in finance.md. [parallel; needs TASK-42 for the ta-lib dev dependency]
 - M5.2 `price_behaviour` DeterministicLens with components and default thresholds as params. [after M5.1 contracts]
 - M5.3 finance report renderers (price chart, metrics table). [parallel]
 - M5.4 100-ticker demo run YAML + e2e (recorded fixtures in tests; live run is the demo gate).
 
-Design refs: finance.md (v1 lenses: price_behaviour).
+Design refs: design/finance/lenses.md (v1 lenses: price_behaviour).
 
 ## How to do this task (coordinator/Opus, not a worker)
 1. Re-read the milestone file, the design sections listed, and the code as it now stands.

@@ -841,7 +841,7 @@ async def test_expire_is_logged(make_store: MakeStore, clock: FakeClock) -> None
     assert record.at == clock.now()
 
 
-# -- renormalise --retract (documentation/design/core.md, Source store: the append-only exception) --
+# -- renormalise --retract (documentation/design/core/source-store.md, Source store: the append-only exception) --
 
 
 class DroppingProvider(FakeAssayProvider):

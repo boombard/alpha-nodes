@@ -1,7 +1,7 @@
 """Compare one lens's verdicts between two runs, e.g. a rubric run and a `buffett_persona` run.
 
-Offline: reads the run index and the blob store only, never the network (finance.md, v1 lenses;
-core.md, Variants). Usage:
+Offline: reads the run index and the blob store only, never the network (design/finance/lenses.md, v1 lenses;
+design/core/ai-nodes.md, Variants). Usage:
     uv run python packages/alpha_nodes/scripts/compare_variants.py RUN_A RUN_B [--lens quality_value] [--store PATH]
 
 Prints, per candidate, the lens's status, stance and conviction in each run and the input names it

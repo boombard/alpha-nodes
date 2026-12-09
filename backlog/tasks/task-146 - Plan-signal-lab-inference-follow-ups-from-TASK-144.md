@@ -43,7 +43,7 @@ Proposals (section 7 has the files and formulas):
 **Before planning item 2:** the LLSW copy read is the July 2018 working paper. Confirm the constants (1.3, 0.4, the rounding in footnote 3) against the published JBES version. The user can add it to Zotero ("finance" collection).
 
 **User rulings needed during planning:**
-- EWC alone, or EWC plus NW with fixed-b. Changing the default t is a convention change in finance.md Conventions (Inference).
+- EWC alone, or EWC plus NW with fixed-b. Changing the default t is a convention change in design/finance/evaluation.md Conventions (Inference).
 - Whether item 1 is still worth building once item 2 is in.
 - The per-month IC scaling (item 3) and the horizon basis (item 4).
 - How the multiple-testing bar is worded (item 5).

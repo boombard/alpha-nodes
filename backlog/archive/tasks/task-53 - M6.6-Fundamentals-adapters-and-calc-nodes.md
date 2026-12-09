@@ -20,7 +20,7 @@ ordinal: 53000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Fundamentals frame adapters (`alpha_nodes.statements`) and the calc nodes behind the AI lenses: the `annual_fundamentals` transform plus profitability, balance sheet, cash generation and fundamental trend. Middle and top calculation layers; all maths lives in M6.2's kernels. After M6.1 (contracts) and M6.2 (kernels); runs alongside M6.4 and M6.5 (tests use hand-built canonical frames, not provider output). Spec: `documentation/design/finance.md` (Calculation layers; "Fundamentals: ... pinned conventions").
+Fundamentals frame adapters (`alpha_nodes.statements`) and the calc nodes behind the AI lenses: the `annual_fundamentals` transform plus profitability, balance sheet, cash generation and fundamental trend. Middle and top calculation layers; all maths lives in M6.2's kernels. After M6.1 (contracts) and M6.2 (kernels); runs alongside M6.4 and M6.5 (tests use hand-built canonical frames, not provider output). Spec: `documentation/design/finance/lenses.md` (Calculation layers; "Fundamentals: ... pinned conventions").
 
 ## Files
 - Create:
@@ -89,7 +89,7 @@ Out of scope: valuation and market cap (M6.7); registering nodes (M6.10); quarte
 Worker: dispatch ctx_dc517ccb0bcf, worktree task-53 (Orca run run_09eee9a7786f)
 Review round 1 sent (HEAD 2a18420): positional trend spans across missing fiscal years, FCF inline x3, formatter artefact. Follow-up dispatch ctx_d58f3bb791f6.
 
-Round 3 (human review): document the 18-month 1y guard and 6-month 3y base tolerance in finance.md Growth bullet.
+Round 3 (human review): document the 18-month 1y guard and 6-month 3y base tolerance in design/finance/fundamentals.md Growth bullet.
 
 Round 3 done (27895f6): Growth bullet in finance.md documents the 18-month 1y guard and 6-month 3y base; constants point to it. 5 commits, squash on landing. Approved.
 <!-- SECTION:NOTES:END -->

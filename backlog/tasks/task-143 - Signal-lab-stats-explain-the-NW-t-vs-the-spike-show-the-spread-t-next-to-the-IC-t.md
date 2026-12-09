@@ -32,7 +32,7 @@ Two follow-ups on signal-lab statistics (signal-lab-momentum.md section 7, items
   - the small-sample factor
   - the kernel (Bartlett weights)
 - Find the first step where the two diverge, and quantify each step's effect on the t. A throwaway script in the scratchpad is fine; commit only the findings.
-- If the cause is a lab defect (e.g. a wrong `n`, a lag rule that doesn't match finance.md, a misaligned series), fix it test-first in the kernel or metric that owns it, and update finance.md. If the cause is a legitimate difference (e.g. the spike used another calendar or lag), document it and change no code. If the cause would need a convention change (e.g. a different lag rule), `ask` the coordinator. TASK-144 is researching the inference method, so don't change the convention here.
+- If the cause is a lab defect (e.g. a wrong `n`, a lag rule that doesn't match design/finance/evaluation.md, a misaligned series), fix it test-first in the kernel or metric that owns it, and update design/finance/evaluation.md. If the cause is a legitimate difference (e.g. the spike used another calendar or lag), document it and change no code. If the cause would need a convention change (e.g. a different lag rule), `ask` the coordinator. TASK-144 is researching the inference method, so don't change the convention here.
 - Write the findings into signal-lab-momentum.md section 6: replace "I did not isolate the cause" with the cause and the numbers. Mark section 7 item 7 done, pointing to TASK-143.
 
 **2. Spread t next to IC t in a summary.**
@@ -41,7 +41,7 @@ Two follow-ups on signal-lab statistics (signal-lab-momentum.md section 7, items
 - In `render_text`, per market, after the coverage and before the signal tables: `-- <market> summary (market ranking) --`. It has one line per signal and horizon. For each period (`all`, then `spec.periods`), it shows `IC (NW t)` and `spread % (NW t)` side by side, plus a final `flag` column.
 - `flag` is `disagree` when, in any period, exactly one of `|IC t|` and `|spread t|` is >= 2, or both are >= 2 with opposite signs. Otherwise it is blank. The threshold of 2 is a constant in `report.py` with a comment saying it is a display threshold, not a significance rule (TASK-144 covers hurdles).
 - Market ranking only (sector rows stay in the tables). Undefined values print `-`. Existing tables are unchanged.
-- finance.md, Signal lab "Running it": the report description mentions the summary block and the flag rule.
+- design/finance/evaluation.md, Signal lab "Running it": the report description mentions the summary block and the flag rule.
 - Mark signal-lab-momentum.md section 7 item 8 done, pointing to TASK-143.
 
 **Store turn:** before any lab run on the shared store, `ask` the coordinator for the store turn, even for `--offline` runs. DuckDB allows one writer and no readers alongside it, and other workers may be fetching into the same file. Tell the coordinator when you're done.
@@ -54,7 +54,7 @@ Two follow-ups on signal-lab statistics (signal-lab-momentum.md section 7, items
 - Modify:
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/report.py` (`render_text` and the new summary; not `_signal_table`)
   - `packages/alpha_nodes/tests/evaluation/test_report.py`
-  - `documentation/design/finance.md` (Signal lab "Running it": the summary; a convention bullet only if part 1 fixes a defect)
+  - `documentation/design/finance/evaluation.md` (Signal lab "Running it": the summary; a convention bullet only if part 1 fixes a defect)
   - `documentation/research/signal-lab-momentum.md` (section 6 cause; section 7 items 7 and 8)
   - Only if part 1 finds a defect: `packages/alpha_nodes/src/alpha_nodes/kernels/inference.py` or `packages/alpha_nodes/src/alpha_nodes/evaluation/metrics.py`, and its test file (`packages/alpha_nodes/tests/test_kernels_inference.py` or `packages/alpha_nodes/tests/evaluation/test_metrics.py`)
 
@@ -68,7 +68,7 @@ Two follow-ups on signal-lab statistics (signal-lab-momentum.md section 7, items
   - `test_summary_undefined_prints_dash`
   - `test_signal_tables_unchanged`
 - [ ] Implement the summary block.
-- [ ] Update finance.md and signal-lab-momentum.md.
+- [ ] Update design/finance/evaluation.md and signal-lab-momentum.md.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `feat(alpha_nodes): lab report summary with IC and spread t side by side; NW t vs spike explained (TASK-143)`. If part 1 fixed a defect, commit it separately first: `fix(alpha_nodes): <what> (TASK-143)`.
 - [ ] `worker_done` with the test output and the cause of the t difference, with numbers.
@@ -78,7 +78,7 @@ Two follow-ups on signal-lab statistics (signal-lab-momentum.md section 7, items
 <!-- AC:BEGIN -->
 - [x] #1 The cause of the lab vs spike NW t difference is found and quantified in signal-lab-momentum.md section 6; a lab defect, if any, is fixed test-first
 - [x] #2 render_text prints a per-market summary (market ranking) with IC and spread NW t side by side and a disagree flag
-- [x] #3 Existing signal tables are unchanged; finance.md describes the summary
+- [x] #3 Existing signal tables are unchanged; design/finance/evaluation.md describes the summary
 <!-- AC:END -->
 
 ## Definition of Done
@@ -102,7 +102,7 @@ store turn released by TASK-143
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: Part 1 found no lab defect, so the code is unchanged. The lab and spike NW t differ (1.960 vs 1.855; US pinned, mom_12_1, market ranking, 1m, pre_2009) because the spike formed quartiles by qcut of rank, while the lab uses floor(pct*4), the documented rule. The per-date spreads differ on 28 of 168 dates, and the mean spread moves from 0.842 to 0.884 %. The small-sample factor accounts for -0.006 of the t, as expected. Both use the same dates, the same NW lag (4) and the same Bartlett kernel. The findings are in signal-lab-momentum.md section 6, and section 7 items 7 and 8 are marked done. Part 2: render_text has a per-market summary block (market ranking) with IC (NW t) and spread % (NW t) per period and a disagree flag (DISAGREE_T = 2.0, a display threshold). It has 9 new tests, and finance.md describes it.
+Worker summary: Part 1 found no lab defect, so the code is unchanged. The lab and spike NW t differ (1.960 vs 1.855; US pinned, mom_12_1, market ranking, 1m, pre_2009) because the spike formed quartiles by qcut of rank, while the lab uses floor(pct*4), the documented rule. The per-date spreads differ on 28 of 168 dates, and the mean spread moves from 0.842 to 0.884 %. The small-sample factor accounts for -0.006 of the t, as expected. Both use the same dates, the same NW lag (4) and the same Bartlett kernel. The findings are in signal-lab-momentum.md section 6, and section 7 items 7 and 8 are marked done. Part 2: render_text has a per-market summary block (market ranking) with IC (NW t) and spread % (NW t) per period and a disagree flag (DISAGREE_T = 2.0, a display threshold). It has 9 new tests, and design/finance/evaluation.md describes it.
 Checks (worker): pytest -m '' 2148 passed; ruff and pyright clean.
 Rounds: 1 (review: no findings).
 Verdict: ready to land.

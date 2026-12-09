@@ -1,7 +1,7 @@
 /**
  * The glossary in scope for a page: fetched once from the API and shared through context, so every
  * `TermLabel` below resolves its term against the same entries. Generic: it reads only
- * `GlossaryExport`. See documentation/design/frontend.md, Views (Glossary) and core.md, Glossary.
+ * `GlossaryExport`. See documentation/design/frontend.md, Views (Glossary) and design/core/glossary-units.md, Glossary.
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { CAMPAIGN_GLOSSARY, GLOSSARY, RUN_GLOSSARY } from "../data/routes";

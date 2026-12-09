@@ -7,7 +7,7 @@
   months overlap on monthly formation dates: the t-statistic of the mean rank IC and of the quartile
   spread, the horizon comparison, and the evidence bar to call a result convincing.
 - **Covers:** `kernels/inference.py` (`nw_lag`, `naive_t`, `newey_west_t`), `kernels/cross_section.py`
-  (`forward_returns`, `rank_ic`), `evaluation/metrics.py` (`tstats`), finance.md Signal lab (Conventions,
+  (`forward_returns`, `rank_ic`), `evaluation/metrics.py` (`tstats`), design/finance/evaluation.md Signal lab (Conventions,
   Inference) and the M9 results in `signal-lab-momentum.md`. No glossary entry exists for rank IC,
   Newey-West or the lab's inference, so no glossary id is covered.
 - **Use case:** the default (long-only personal account, UK share dealing, retail costs). The research
@@ -24,7 +24,7 @@
 
 | Aspect | What the code does | Where |
 |---|---|---|
-| Formation dates | Monthly (month-end), one cross-section per date | finance.md:838-841 |
+| Formation dates | Monthly (month-end), one cross-section per date | design/finance/evaluation.md, Signal lab conventions (Formation dates) |
 | Forward return | `levels[t+h] / levels[t] - 1` on a total-return index, one per formation date, so consecutive `h`-month returns share `h - 1` months; last `h` rows NaN | `kernels/cross_section.py:55-68` |
 | Rank IC | Per date, Pearson correlation of peer percentiles of signal and forward return (Spearman for market ranking, pooled within-sector for sector ranking); NaN under `min_n` = 20 names | `kernels/cross_section.py:96-115` |
 | Spread | Top minus bottom quartile equal-weight mean forward return per date | `kernels/cross_section.py:126-141` |
@@ -33,7 +33,7 @@
 | Variance estimator | Bartlett kernel, `S/n`, times `n/(n-1)` small-sample factor; compared against nothing in code (the reader compares to 2) | `kernels/inference.py:36-58` |
 | Horizon comparison | None built in: each `h` has its own row (mean IC, NW t); no scaling by `h`, no common basis | `evaluation/metrics.py:40` |
 | Multiple testing | None: every row is reported with its own t, no count of how many rows were run, no adjusted threshold | not specified |
-| Periods | Split by formation date (pre and post 2009), so an `h`-month return can end in the next period; `n` falls with each split | finance.md:845-846 |
+| Periods | Split by formation date (pre and post 2009), so an `h`-month return can end in the next period; `n` falls with each split | design/finance/evaluation.md, Signal lab conventions (Inference) |
 | Thresholds for "convincing" | Not specified in the lab; the M9 note reads t >= 2 (e.g. "pass t 2") | `signal-lab-momentum.md:193` |
 
 ## 3. Evidence
@@ -219,9 +219,9 @@ and here the overlap is MA(h - 1) plus signal persistence). Scratch script, not 
 | Effective observations | `n` counts all dates for every `h` (`metrics.py:47-50`) | Information in an `h`-overlap series is about `n/h` | Reported `n` overstates the evidence at long `h` | weak |
 | Multiple testing | None; up to 336 cells per run (section 3, Q3) | t above 3.0 for new factors (Harvey, Liu, Zhu); replications find most fail it (Hou, Xue, Zhang) | M9 reads t above 2 as "significant" (`signal-lab-momentum.md:193`); the many-cells problem is unmentioned | **wrong** for scanning use, ok for one pre-registered signal |
 | Spread vs IC | Same lag rule on the spread series (`metrics.py:51`) | Quartile spread uses the 2 extreme buckets, noisier | The two disagree often (momentum note, section 3); not a gap in inference, a reporting gap | weak |
-| Periods | Split by formation date, overlap crosses the split (finance.md:845-846) | Split halves cut `n`, widen small-sample error | Consistent but `n` per cell is 150 to 200 | ok (flag) |
+| Periods | Split by formation date, overlap crosses the split (design/finance/evaluation.md, Signal lab conventions (Inference)) | Split halves cut `n`, widen small-sample error | Consistent but `n` per cell is 150 to 200 | ok (flag) |
 | IC and ICIR levels | None specified | No tier 1-3 threshold found | Cannot say what level counts; lab must rely on t and on stability across markets and periods | unguarded |
-| **use case:** long-only | Spread top-minus-bottom is the headline; "top excess" is reported (finance.md:856-857) | Top-only inference is noisier still | Inference exists for the spread and IC but the long-only measure (top excess) has no t of its own in the lens-facing summary | weak |
+| **use case:** long-only | Spread top-minus-bottom is the headline; "top excess" is reported (design/finance/evaluation.md, Signal lab conventions (Spread)) | Top-only inference is noisier still | Inference exists for the spread and IC but the long-only measure (top excess) has no t of its own in the lens-facing summary | weak |
 
 ## 5. Verdict
 
@@ -261,7 +261,7 @@ Newey-West variant; the papers read here cover the inference, not the IC (propos
 1. **Add a non-overlapping cross-check t to the lab.** For each `h`, report the naive t of every `h`-th
    formation date (same size as the HAC under the null in section 3, `n/h` dates) next to the NW t, and
    flag rows where they disagree. Files: `kernels/inference.py` (new `subsampled_t`),
-   `evaluation/metrics.py` (`TStats` field, `tstats`), `evaluation/report.py`, finance.md Conventions
+   `evaluation/metrics.py` (`TStats` field, `tstats`), `evaluation/report.py`, design/finance/evaluation.md Conventions
    (Inference), tests in `packages/alpha_nodes/tests/`.
 2. **Replace the 1.96 reading of the lab's t with the LLSW test.** Per Lazarus et al. (2018, read in
    full): for the mean of a per-date series, report the **EWC t** as the primary significance test:
@@ -274,18 +274,18 @@ Newey-West variant; the papers read here cover the inference, not the IC (propos
    overlap `h - 1` floor is kept as a safeguard (it was not tested or derived in LLSW). Report p-values from
    these references. Add a null-rejection test reproducing check 2 (size within 3 to 8 % at h = 12,
    n = 144). Files: `kernels/inference.py` (new `ewc_t`, `nw_lag` rule, fixed-b critical-value helper),
-   `evaluation/metrics.py` (`TStats`, `tstats`), `evaluation/report.py`, finance.md Conventions
+   `evaluation/metrics.py` (`TStats`, `tstats`), `evaluation/report.py`, design/finance/evaluation.md Conventions
    (Inference), tests in `packages/alpha_nodes/tests/`.
 3. **Report effective observations and per-month scaled IC.** Show `n_eff` about `n/h` next to `n`, and a
    per-month IC (`IC_h / sqrt(h)` is one candidate; a design decision for the task) so horizons share a
-   scale. Files: `evaluation/metrics.py`, `evaluation/report.py`, finance.md.
+   scale. Files: `evaluation/metrics.py`, `evaluation/report.py`, design/finance/evaluation.md.
 4. **Add a one-month-return horizon profile.** IC of signal at `t` against the return of month `t + k`,
    `k = 1..12`, which has no overlap and shares the per-month scale; the cumulative sum is the horizon
    view. Files: `kernels/cross_section.py` (use `forward_returns` with a lag, or a new kernel),
-   `evaluation/metrics.py`, `evaluation/report.py`, finance.md. Needs a design choice before building.
+   `evaluation/metrics.py`, `evaluation/report.py`, design/finance/evaluation.md. Needs a design choice before building.
 5. **State the multiple-testing bar and count of cells in every report.** Print "cells in this run: N;
    family bar t about 3.0 to 3.8" and mark rows under it as exploratory. Files: `evaluation/report.py`,
-   finance.md Signal lab, `signal-lab-momentum.md` readings follow-up.
+   design/finance/evaluation.md Signal lab, `signal-lab-momentum.md` readings follow-up.
 6. **Report top-excess t next to IC t and spread t** in the lens-facing summary (related to item 8 of
    `signal-lab-momentum.md` section 7, which asks for the spread t next to the IC t). Files: `evaluation/metrics.py`,
    `evaluation/report.py`.

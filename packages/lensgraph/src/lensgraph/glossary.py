@@ -1,6 +1,6 @@
 """Glossary: one Markdown file per term, validated on load; the data dictionary of AI lenses.
 
-See documentation/design/core.md, Glossary. A domain ships a directory of `<id>.md` entries
+See documentation/design/core/glossary-units.md, Glossary. A domain ships a directory of `<id>.md` entries
 (YAML frontmatter plus fixed `##` sections). Humans read the full entry; AI nodes get the short
 prompt note of every entry covering a field they see, via `Glossary.dictionary_block`, with the
 terms resolved from output contracts by `Glossary.term_for`. `Glossary.export` is the contract
@@ -72,7 +72,7 @@ class GlossaryError(ValueError):
 class GlossaryEntry(BaseModel):
     """One glossary term: frontmatter fields plus its Markdown sections.
 
-    Field meanings are in core.md, Glossary. `fields` lists result-model fields as
+    Field meanings are in design/core/glossary-units.md, Glossary. `fields` lists result-model fields as
     `Model.field`; `implemented_by` lists dotted paths checked by `Glossary.check_imports`;
     `sections` maps each fixed section key to its Markdown body.
     """
@@ -194,7 +194,7 @@ def _entry_links(entry: GlossaryEntry) -> list[str]:
 
 
 class Glossary(BaseModel):
-    """A validated set of entries by id. Build with `Glossary.load`; see core.md, Glossary."""
+    """A validated set of entries by id. Build with `Glossary.load`; see design/core/glossary-units.md, Glossary."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -242,7 +242,7 @@ class Glossary(BaseModel):
 
         Walks the model's MRO from the model itself up; at the first class that declares the
         field, the claim `Class.field`, else the whole-model claim `Class`, wins; if neither, the
-        next class up. See core.md, Glossary (Claims).
+        next class up. See design/core/glossary-units.md, Glossary (Claims).
         """
         claims = self._claims()
         for cls in model.__mro__:
@@ -280,7 +280,7 @@ class Glossary(BaseModel):
         return [self.entries[i] for i in wanted]
 
     def dictionary_block(self, paths: Mapping[str, list[str]], concepts: Iterable[str] = ()) -> str:
-        """The deterministic "## Data dictionary" prompt block (core.md, Glossary).
+        """The deterministic "## Data dictionary" prompt block (design/core/glossary-units.md, Glossary).
 
         `paths` maps entry id to the evidence paths `input.field` it covers; one line per entry in id
         order, `- <paths> (<kind>): **<name> (<abbreviations>)**: <prompt note>`, paths compacted per
@@ -390,7 +390,7 @@ def bind_dictionary(
     outputs: Mapping[str, Any],
     concepts: frozenset[str] = frozenset(),
 ) -> tuple[str, list[str]]:
-    """Derive a prompt's data dictionary from its inputs' output contracts (core.md, Glossary).
+    """Derive a prompt's data dictionary from its inputs' output contracts (design/core/glossary-units.md, Glossary).
 
     Shared by `AINode` (lens inputs) and `DossierReviewer` (evidence inputs). Loads the glossary
     at `directory`, resolves every field of every contract in `outputs` (input name -> contract)

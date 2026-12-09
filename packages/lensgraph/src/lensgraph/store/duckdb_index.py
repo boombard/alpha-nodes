@@ -1,6 +1,6 @@
 """DuckDB run index: runs, per-node results and the memo table in one local file.
 
-See documentation/design/core.md, Artifact store and run index.
+See documentation/design/core/artifact-store.md, Artifact store and run index.
 """
 
 import json
@@ -45,7 +45,7 @@ _SCHEMA = [
         target_candidate VARCHAR, kwarg VARCHAR, optional BOOLEAN)""",
     """CREATE TABLE IF NOT EXISTS memo (
         memo_key VARCHAR PRIMARY KEY, output_hash VARCHAR, created_at TIMESTAMP)""",
-    # Campaign tables (see core.md, Artifact store and run index). Portable SQL: ordering is an
+    # Campaign tables (see design/core/artifact-store.md, Artifact store and run index). Portable SQL: ordering is an
     # explicit `seq` column, never a DuckDB rowid.
     """CREATE TABLE IF NOT EXISTS campaigns (
         campaign_id VARCHAR PRIMARY KEY, config_json VARCHAR, snapshot_hash VARCHAR,
@@ -129,7 +129,7 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
         campaign tables) return empty / KeyError rather than a schema error.
 
         Raises `FileNotFoundError` if `path` does not exist and `StoreLocked` if another
-        process holds the file (an expected state for viewers; see core.md, Artifact store and run index).
+        process holds the file (an expected state for viewers; see design/core/artifact-store.md, Artifact store and run index).
         """
         path = Path(path)
         if not path.exists():
@@ -353,7 +353,7 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
                    for sn, sc, tn, tc, kw, o in edges],
         )
 
-    # -- campaigns (see core.md, Campaigns and Artifact store and run index) -----------------
+    # -- campaigns (see design/core/campaigns.md, Campaigns and Artifact store and run index) -----------------
 
     def start_campaign(self, campaign_id: str, config: Mapping[str, Any], snapshot_hash: str) -> None:
         """Record a new campaign as "running"; restarting an id discards its old rows."""

@@ -12,7 +12,7 @@ milestone: m-9
 dependencies:
   - TASK-107
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
 type: task
 ordinal: 15000
 ---
@@ -28,7 +28,7 @@ Expected shape after the evaluation: shared foundations (point-in-time price pan
 
 Open questions the lab should answer are listed in documentation/research/price-behaviour.md (proposed tasks).
 
-Design refs: finance.md (Evaluation, Calculation layers, Prices and point-in-time), overview.md D9, D20, D24.
+Design refs: design/finance/evaluation.md (Evaluation), design/finance/lenses.md (Calculation layers), design/finance/providers.md (Prices and point-in-time), overview.md D9, D20, D24.
 
 ## How to do this task (coordinator/Opus, not a worker)
 1. Re-read the milestone file, the design sections listed, the research notes in documentation/research/, and the code as it now stands.

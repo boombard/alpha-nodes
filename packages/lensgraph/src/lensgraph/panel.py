@@ -1,6 +1,6 @@
 """Panels: a named set of lenses wired to an aggregator, as a registry plus run helpers.
 
-See documentation/design/core.md, Verdicts and dossiers.
+See documentation/design/core/verdicts.md, Verdicts and dossiers.
 """
 
 from typing import ClassVar

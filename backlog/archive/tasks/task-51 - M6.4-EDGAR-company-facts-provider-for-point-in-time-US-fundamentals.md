@@ -19,7 +19,7 @@ ordinal: 51000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`EdgarProvider`: point-in-time US annual fundamentals from SEC XBRL company facts, mapped to the canonical `fundamentals` schema through a curated `us-gaap` tag map, with filing dates as `known_at`. Registered in the catalog as `edgar`. After M6.1 (contracts); runs alongside M6.5 and M6.6. Spec: `documentation/design/finance.md` ("Fundamentals: datasets, providers and pinned conventions", Providers, Provider fallback, Data quality); `documentation/design/core.md` (Source store).
+`EdgarProvider`: point-in-time US annual fundamentals from SEC XBRL company facts, mapped to the canonical `fundamentals` schema through a curated `us-gaap` tag map, with filing dates as `known_at`. Registered in the catalog as `edgar`. After M6.1 (contracts); runs alongside M6.5 and M6.6. Spec: `documentation/design/finance/fundamentals.md` ("Fundamentals: datasets, providers and pinned conventions", Providers, Provider fallback, Data quality); `documentation/design/core.md` (Source store).
 
 **Network:** the one sanctioned network use is running the new fixture recorder once. SEC requires a descriptive User-Agent: before recording, `ask` the coordinator for the value of `ALPHA_NODES_SEC_USER_AGENT` (the human provides it; never commit it, never hard-code it).
 

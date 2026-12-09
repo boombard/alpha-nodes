@@ -234,7 +234,7 @@ def test_review_context_shows_ids_as_cited(dossier):
     assert headings == review_citables(dossier)
 
 
-# --- reviewer evidence: configured nodes read next to the dossier (core.md, post-panel review) ---
+# --- reviewer evidence: configured nodes read next to the dossier (design/core/review.md, post-panel review) ---
 
 TOY_GLOSSARY = Path(__file__).parent / "toy" / "glossary"
 

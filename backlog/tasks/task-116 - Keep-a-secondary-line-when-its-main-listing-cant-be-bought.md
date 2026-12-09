@@ -10,7 +10,7 @@ labels:
 dependencies:
   - TASK-115
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/universe.md
 priority: low
 type: feature
 ordinal: 112000

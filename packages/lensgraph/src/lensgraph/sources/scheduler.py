@@ -1,7 +1,7 @@
 """Provider scheduler: batching, one shared limiter per provider, pause and give-up rules.
 
 The core knows a provider only through what it declares (`ProviderCapabilities`); this
-module turns that declaration into behaviour. See documentation/design/core.md, Source
+module turns that declaration into behaviour. See documentation/design/core/source-store.md, Source
 store (the Provider bullets: declared capabilities, core scheduling). Deciding *what* to
 fetch is the gap-filler's job and persisting outcomes is the store's; this module only
 runs work items and hands each final outcome to a callback the moment it exists.
@@ -27,7 +27,7 @@ class _Held(BaseModel):
     """A withheld `empty` outcome with the callbacks of the call that fetched it.
 
     The limiter is shared by every `ensure` call on a provider, so whichever call ends or trips
-    the streak must not hand another call's outcome to its own callbacks (core.md, Source store,
+    the streak must not hand another call's outcome to its own callbacks (design/core/source-store.md, Source store,
     Circuit breakers).
     """
 
@@ -42,7 +42,7 @@ class ProviderLimiter:
     """One per provider per store: concurrency, token-bucket pacing (per_second, burst), provider-wide pause.
 
     Also counts consecutive rate-limit episodes and unreachable outcomes and raises
-    `GlobalFailure` past the policy's thresholds (see core.md, Source store).
+    `GlobalFailure` past the policy's thresholds (see design/core/source-store.md, Source store).
     asyncio primitives are created lazily on first use, so the limiter binds to the loop that uses it.
 
     Args:

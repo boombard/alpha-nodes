@@ -22,7 +22,7 @@ ordinal: 47000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Show cited charts and metrics in the run view. A cited `LineChart` becomes a new `CitedView` kind, `chart`, drawn as a line chart, and a cited flat model (such as a price metric result) is drawn as a two-column field/value table instead of raw JSON. Both are generic core and UI features with no finance code: the finance domain only outputs `LineChart`s and models. After TASK-43 (M5.1), in parallel with M5.3/M5.4. Spec: `documentation/design/core.md`, Reporting: run view (Domain renderers, Data sources, Python users never need Node).
+Show cited charts and metrics in the run view. A cited `LineChart` becomes a new `CitedView` kind, `chart`, drawn as a line chart, and a cited flat model (such as a price metric result) is drawn as a two-column field/value table instead of raw JSON. Both are generic core and UI features with no finance code: the finance domain only outputs `LineChart`s and models. After TASK-43 (M5.1), in parallel with M5.3/M5.4. Spec: `documentation/design/core/artifact-store.md`, Reporting: run view (Domain renderers, Data sources, Python users never need Node).
 
 ## Files
 - Modify (Python):
@@ -30,7 +30,7 @@ Show cited charts and metrics in the run view. A cited `LineChart` becomes a new
   - `packages/lensgraph/src/lensgraph/view/models.py`: `CitedView.kind` gains `"chart"`; new field `chart: LineChart | None = None`
   - `packages/lensgraph/src/lensgraph/view/build.py`: `cited_view` fills `chart` (dates as ISO strings, None kept) for the chart kind
   - `packages/lensgraph/src/lensgraph/view/app/index.html`, `packages/lensgraph/src/lensgraph/view/app/BUILD_INFO.json` (rebuilt bundle)
-  - `documentation/design/core.md`: Reporting (chart kind, the model field table; replace "domains add renderers by kind in the app (e.g. a price chart) in later milestones" with what now exists)
+  - `documentation/design/core/artifact-store.md`: Reporting (chart kind, the model field table; replace "domains add renderers by kind in the app (e.g. a price chart) in later milestones" with what now exists)
 - Modify (UI, `packages/lensgraph-ui`):
   - `package.json`, `pnpm-lock.yaml`: add `@mui/x-charts` (community edition, MIT, the same major as `@mui/x-data-grid`)
   - `src/types/run-view.ts` (regenerated), `src/components/CitedValue.tsx` (register `chart`; `model` kind with only scalar fields → field/value table, else JSON as today)
@@ -71,7 +71,7 @@ Out of scope: finance chart content (M5.3 `price_chart`); new pages; interactive
 - [x] #1 A cited LineChart resolves to kind chart with CitedView.chart set; TS types regenerated and schema test green
 - [x] #2 The UI draws chart-kind cites as a line chart (MUI X Charts community) and flat models as a field/value table
 - [x] #3 pnpm test, typecheck and bundle pass; committed bundle up to date (pytest check)
-- [x] #4 core.md Reporting updated
+- [x] #4 design/core/artifact-store.md Reporting updated
 <!-- AC:END -->
 
 ## Definition of Done
@@ -91,7 +91,7 @@ Worker: dispatch ctx_2cf2685fd968, worktree task-47 (run run_3fc22c1f4db5)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker: CitedValue/CitedView kind 'chart' for any resolved LineChart (whole input or model field), CitedView.chart (ISO dates, null y kept); TS types and toy-run.json fixture regenerated; LineChartView (MUI X Charts 9.18.1, theme palette, legend, tooltip, gaps break lines); flat models (kind model, json_value with only scalars) drawn as a field/value table, nested models stay JSON; bundle rebuilt; core.md Reporting updated. pytest 770 passed, ruff/pyright clean, pnpm test 53/53, typecheck clean.
+Worker: CitedValue/CitedView kind 'chart' for any resolved LineChart (whole input or model field), CitedView.chart (ISO dates, null y kept); TS types and toy-run.json fixture regenerated; LineChartView (MUI X Charts 9.18.1, theme palette, legend, tooltip, gaps break lines); flat models (kind model, json_value with only scalars) drawn as a field/value table, nested models stay JSON; bundle rebuilt; design/core/artifact-store.md Reporting updated. pytest 770 passed, ruff/pyright clean, pnpm test 53/53, typecheck clean.
 Coordinator review: matches ACs 1-4 and Interfaces. One fix round (6c73df9): candidate.test.tsx was already failing on main (TASK-43's fixture regeneration removed the hardcoded lens_version id); I authorised editing it, and it now derives the id from the loaded fixture. Function-local test imports moved to module top.
 Open points: 2 commits, squash on landing. Out-of-Files edits: charts.py module docstring (doc only) and candidate.test.tsx (authorised). Rulings: field table only for kind 'model' with all-scalar json_value (field cites of a flat model still show JSON); numbers shown via String() at full precision; ChartHolder test model is module-level so it round-trips the blob store.
 

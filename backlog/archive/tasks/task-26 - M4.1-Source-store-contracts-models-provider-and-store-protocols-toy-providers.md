@@ -22,7 +22,7 @@ ordinal: 26000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Contracts task for M4. Sequential: every other M4 task builds on these names. Spec: `documentation/design/core.md`, Source store (layer 1 cache); `documentation/design/lessons.md` (caching lessons). Global constraints: `backlog/docs/doc-1 - Implementation-plan.md`. lensgraph only: nothing here may mention finance (no tickers, prices, currencies).
+Contracts task for M4. Sequential: every other M4 task builds on these names. Spec: `documentation/design/core/source-store.md`, Source store (layer 1 cache); `documentation/design/lessons.md` (caching lessons). Global constraints: `backlog/docs/doc-1 - Implementation-plan.md`. lensgraph only: nothing here may mention finance (no tickers, prices, currencies).
 
 ## Files
 - Create:

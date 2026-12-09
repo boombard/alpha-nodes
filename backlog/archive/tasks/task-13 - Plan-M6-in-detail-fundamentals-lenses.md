@@ -34,7 +34,7 @@ Sketched tasks:
 - M6.5 `quality_value` AINode: rubric prompt with sourced principles (default) + `buffett_persona` variant; depth `desired_periods=8, min_periods=3`.
 - M6.6 `price_vs_fundamentals` AINode (divergence framing, flag codes) + mixed UK/European/US demo run.
 
-Design refs: finance.md (Datasets, Providers, Data quality, v1 lenses 2 and 3, Known data limitations).
+Design refs: design/finance/README.md (Datasets, Providers, Data quality, v1 lenses 2 and 3, Known data limitations).
 
 ## How to do this task (coordinator/Opus, not a worker)
 1. Re-read the milestone file, the design sections listed, and the code as it now stands.

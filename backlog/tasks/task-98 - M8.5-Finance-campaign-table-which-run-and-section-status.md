@@ -13,7 +13,7 @@ dependencies:
   - TASK-112
 references:
   - documentation/design/frontend.md
-  - documentation/design/finance.md
+  - documentation/design/finance/universe.md
 type: feature
 ordinal: 94000
 ---

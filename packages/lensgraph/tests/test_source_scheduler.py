@@ -292,7 +292,7 @@ async def test_wrong_outcome_count_raises(
         await run(provider, make_items(2), make_limiter(provider, clock), Collector())
 
 
-# -- circuit breakers (core.md, Source store) ----------------------------------------------------
+# -- circuit breakers (design/core/source-store.md, Source store) ----------------------------------------------------
 
 
 def serial(provider: Provider, **policy: object) -> None:

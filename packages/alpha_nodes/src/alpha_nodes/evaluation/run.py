@@ -3,7 +3,7 @@
 `run_lab` is async because the panel loader is; `evaluate_panel` is sync with no I/O, so the
 speed benchmark (scripts/lab_bench.py) and tests can run it on a synthetic `PricePanel`.
 Stages are timed separately (`panel:<market>`, `signals:<market>`, `metrics:<market>`) so a
-regression is attributable. See documentation/design/finance.md, Evaluation, "Signal lab".
+regression is attributable. See documentation/design/finance/evaluation.md, Evaluation, "Signal lab".
 """
 
 import time

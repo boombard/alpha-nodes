@@ -1,6 +1,6 @@
 """The campaign loop: staged partial panels, reject-only review, budgets and persistence.
 
-`acampaign` is the outer loop of documentation/design/core.md, Campaigns: snapshot the
+`acampaign` is the outer loop of documentation/design/core/campaigns.md, Campaigns: snapshot the
 population, then batch by batch allocate, draw, run the cumulative stages with their gates, accept,
 review (reject-only), and record every draw and decision in the run index (Artifact store and run
 index). Per-candidate work is delegated to `arun`, so the memo cache makes reruns cheap.
@@ -467,7 +467,7 @@ async def acampaign(
     on_batch: Callable[[BatchProgress], None] | None = None,
     observer: Observer | None = None,
 ) -> CampaignResult:
-    """Run a campaign to a stop condition and return its `CampaignResult` (see core.md, Campaigns).
+    """Run a campaign to a stop condition and return its `CampaignResult` (see design/core/campaigns.md, Campaigns).
 
     Validates every registered name first (`ParamsError` names the bad one), snapshots the
     population once, then loops batches: allocate, draw, run the cumulative stages with their
@@ -485,7 +485,7 @@ async def acampaign(
         on_batch: called after each batch.
         observer: told of the campaign after each matching index write (`campaign_started`, `draws_recorded`,
             `run_linked`, `decisions_recorded`, `campaign_finished` on every exit path) and passed to every
-            `arun`; its exceptions are logged, never raised. See core.md, Campaigns (observer).
+            `arun`; its exceptions are logged, never raised. See design/core/campaigns.md, Campaigns (observer).
 
     A `RunAborted` marks the campaign "aborted" and propagates; any other error marks it "failed".
     """

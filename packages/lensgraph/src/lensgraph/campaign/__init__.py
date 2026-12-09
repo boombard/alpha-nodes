@@ -1,6 +1,6 @@
 """Campaign contracts (M7): spec, config, population, policies, registry and records.
 
-See documentation/design/core.md, Campaigns. `acampaign` (M7.5) is the loop.
+See documentation/design/core/campaigns.md, Campaigns. `acampaign` (M7.5) is the loop.
 """
 
 from .allocate import StratumState, allocate, draw_order, pass_rate, stratum_targets

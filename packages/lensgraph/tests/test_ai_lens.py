@@ -615,7 +615,7 @@ def test_fetch_without_frame_schema_contributes_nothing(glossary_registry, s1):
 
 
 def test_ai_evidence_shows_formatted_units(scripted_model, s1, toy_services, tmp_path):
-    """The user message the model sees carries the unit-formatted values (core.md, Units)."""
+    """The user message the model sees carries the unit-formatted values (design/core/glossary-units.md, Units)."""
     from toy.unit_models import CultureNode
 
     class CultureSafety(SafetyLens):

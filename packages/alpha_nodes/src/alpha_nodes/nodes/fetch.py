@@ -1,7 +1,8 @@
 """Finance fetch nodes: `prices`, `profile`, `fx`, `fundamentals` and `news`, thin subclasses of the generic dataset fetch nodes.
 
 They read through the source store (the `sources` service), which decides whether the network is
-needed. See documentation/design/finance.md (Providers, Currency) and core.md (Source store).
+needed. See documentation/design/finance/providers.md (Providers, Currency)
+and design/core/source-store.md (Source store).
 """
 
 from typing import ClassVar
@@ -39,7 +40,7 @@ class Fundamentals(DatasetFetch):
     Rejected rows are included on purpose (`include_rejected=True`): `annual_periods` drops them
     from every period window, and `valuation_on` reports them in `skipped_periods`, so a rejected
     latest year is visible rather than silently replaced by the one before. See
-    documentation/design/finance.md, Valuation (Stale and rejected periods).
+    documentation/design/finance/fundamentals.md, Valuation (Stale and rejected periods).
     """
 
     name: ClassVar[str] = "fundamentals"

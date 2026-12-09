@@ -1,7 +1,8 @@
 """`EdgarProvider`: US annual fundamentals from SEC XBRL company facts, with filing dates as `known_at`.
 
 The only code that talks to SEC. Entities are Yahoo symbols; the core sees just the declared
-capabilities. See documentation/design/finance.md (Providers; Fundamentals), and core.md, Source store.
+capabilities. See documentation/design/finance/providers.md (Providers; Fundamentals), and
+design/core/source-store.md, Source store.
 """
 
 import json
@@ -49,7 +50,7 @@ EDGAR_POLICY = RateLimitPolicy(
     max_consecutive_empty=None,
 )
 """SEC allows 10 requests/s; we use half. The empty breaker is off: a UK/European universe is all
-`empty` for EDGAR by design (finance.md, Providers)."""
+`empty` for EDGAR by design (design/finance/providers.md, Providers)."""
 
 _TIMEOUT_S = 30
 _TICKER_TTL = timedelta(days=7)

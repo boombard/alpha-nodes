@@ -2,7 +2,7 @@
 
 A verbatim local snapshot of TA-Lib's per-function documentation, for agents choosing or
 specifying technical indicators (formula, inputs, params, defaults, notes). Design context:
-[finance.md, Technical analysis and TA-Lib](../../design/finance.md). TA-Lib is also a dev
+[finance/lenses.md, Technical analysis and TA-Lib](../../design/finance/lenses.md). TA-Lib is also a dev
 dependency, used as a test oracle for our own calcs.
 
 - Source: https://github.com/TA-Lib/ta-lib/tree/6435b2adf5c51ad60d70f2912ab584de0ee86614/website/src/functions

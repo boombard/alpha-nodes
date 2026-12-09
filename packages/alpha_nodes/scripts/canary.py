@@ -1,6 +1,6 @@
 """Live canary: does Yahoo (via yfinance) still look like the recorded fixtures?
 
-Not part of the test suite and the only live code besides the recorder (finance.md, Data
+Not part of the test suite and the only live code besides the recorder (design/finance/providers.md, Data
 quality principle 5). Usage:
     uv run python packages/alpha_nodes/scripts/canary.py [--symbols BP.L AAPL ...] [--concurrency 4]
 

@@ -19,7 +19,7 @@ ordinal: 42000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Build a local research reference of TA-Lib's technical-analysis functions, so agents choosing or specifying indicators can read formulas, params, defaults and notes without fetching the web. Also add `ta-lib` as a dev dependency, which the M5 calc tests use as a test oracle. Spec: `documentation/design/finance.md` (Technical analysis and TA-Lib).
+Build a local research reference of TA-Lib's technical-analysis functions, so agents choosing or specifying indicators can read formulas, params, defaults and notes without fetching the web. Also add `ta-lib` as a dev dependency, which the M5 calc tests use as a test oracle. Spec: `documentation/design/finance/lenses.md` (Technical analysis and TA-Lib).
 
 Source: https://github.com/TA-Lib/ta-lib/tree/main/website/src/functions (248 Markdown pages, BSD-3-Clause). Snapshot the pages **verbatim**, not summarised: the formulas and conventions are the point, and an LLM rewrite could get them subtly wrong. Pin the snapshot to a commit SHA.
 

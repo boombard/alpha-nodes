@@ -1,4 +1,4 @@
-"""Campaign registry: name -> Population / DossierPolicy class (see documentation/design/core.md, Campaigns).
+"""Campaign registry: name -> Population / DossierPolicy class (see documentation/design/core/campaigns.md, Campaigns).
 
 Unknown names and bad params raise `ParamsError` when a campaign loads, so typos never pass silently.
 """

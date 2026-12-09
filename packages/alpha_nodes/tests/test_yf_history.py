@@ -275,7 +275,7 @@ def _flat_run(payload: YFHistoryPayload, start: int, length: int, volume: float 
 
 def test_stale_run_marked(yf_payload: Loader) -> None:
     """Constructed variant: 5 identical closes. With NaN volume every bar of the run is stale;
-    with zero volume (genuine no-trade on illiquid names, finance.md) none is."""
+    with zero volume (genuine no-trade on illiquid names, design/finance/providers.md) none is."""
     payload = yf_payload("prices_ASML.AS")
     _flat_run(payload, 80, 5, None)
     frame = normalise_prices(payload, "XAMS")
@@ -453,7 +453,7 @@ def test_renormalise_path_drops_filler_from_stored_payload(yf_payload: Loader, t
     """`provider.normalise` (what `renormalise` calls) on a stored JSON payload drops the filler bar.
 
     `renormalise` only appends versions for keys still produced, so rows already stored are not
-    removed (finance.md, holiday filler bars).
+    removed (design/finance/providers.md, Data quality).
     """
     from types import SimpleNamespace
 

@@ -9,7 +9,7 @@ labels:
   - core
 dependencies: []
 references:
-  - documentation/design/core.md
+  - documentation/design/core/ai-nodes.md
 priority: low
 type: enhancement
 ordinal: 106000
@@ -27,17 +27,17 @@ In TASK-80 pilot 3 (campaign-45dc4bad6ec1), 13 of 36 quality_value calls retried
    - render frame headings so the citable id is explicit;
    - make the retry message list the valid ids for that input.
 
-   Choose with care for the citation-lineage contract (core.md, Citations), and keep lensgraph generic.
-3. Update core.md.
+   Choose with care for the citation-lineage contract (design/core/ai-nodes.md, Citations), and keep lensgraph generic.
+3. Update design/core/ai-nodes.md.
 
 ## Files
-- Modify: `packages/lensgraph/src/lensgraph/ai.py`, `packages/lensgraph/src/lensgraph/context.py`, the citation-validation module the guard-rail uses, `documentation/design/core.md`; `packages/lensgraph-ui/fixtures/toy-run.json` (regenerate only)
+- Modify: `packages/lensgraph/src/lensgraph/ai.py`, `packages/lensgraph/src/lensgraph/context.py`, the citation-validation module the guard-rail uses, `documentation/design/core/ai-nodes.md`; `packages/lensgraph-ui/fixtures/toy-run.json` (regenerate only)
 - Tests: `packages/lensgraph/tests/test_ai_lens.py`, the context-rendering tests, the citation tests
 
 ## Steps
 - [ ] Classify the stored rejections (Approach 1); put the counts in the task notes via your summary.
 - [ ] Failing tests first for the chosen fix.
-- [ ] Implement; update core.md.
+- [ ] Implement; update design/core/ai-nodes.md.
 - [ ] `uv run pytest -q`, ruff, pyright.
 - [ ] Commit: `fix(lensgraph): fewer unknown-citation retries (TASK-110)`.
 <!-- SECTION:DESCRIPTION:END -->
@@ -82,7 +82,7 @@ Fix in lensgraph, which stays generic:
 - Mapping-typed model fields are citable.
 - In lineage, a column cite resolves to kind "frame" with the single-column frame, so the UI is unchanged.
 - The CITE_RULE text is extended.
-- core.md Citations is updated, and toy-run.json is regenerated (token count only).
+- design/core/ai-nodes.md Citations is updated, and toy-run.json is regenerated (token count only).
 
 Commits: adcec1d fix(lensgraph): fewer unknown-citation retries; a93e142 round 1 fixes.
 Checks: pytest 1718 passed, ruff clean, pyright 0 errors.

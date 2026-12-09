@@ -34,7 +34,7 @@ The `alpha-nodes` command line (click): `run` and `campaign` do what the lensgra
 - Modify:
   - `packages/lensgraph/src/lensgraph/cli.py`: `execute_run(...)`, `execute_campaign(...)` (public, `observer` keyword), the click commands call them
   - `packages/alpha_nodes/pyproject.toml`: `[project.scripts] alpha-nodes = "alpha_nodes.cli:main"`, click dependency; `uv.lock`
-  - `documentation/design/frontend.md` (How campaigns get run with events: the command shapes as built), `documentation/design/finance.md` (Universe campaign: run it with `alpha-nodes campaign` to watch it live)
+  - `documentation/design/frontend.md` (How campaigns get run with events: the command shapes as built), `documentation/design/finance/universe.md` (Universe campaign: run it with `alpha-nodes campaign` to watch it live)
 
 ## Interfaces
 Consumes: `Observer` (TASK-94); `EventSink` (TASK-96); `create_app`, `write_glossary_snapshot` (TASK-100); `Glossary`, `FINANCE_GLOSSARY_DIR`; the lensgraph CLI helpers.
@@ -62,7 +62,7 @@ main: click.Group   # commands: run CONFIG, campaign CONFIG, serve
   - `test_serve_builds_app_and_respects_no_open` (monkeypatch `uvicorn.run` and `webbrowser.open`; default host 127.0.0.1)
   - `test_exit_codes_match_lensgraph` (config error 2; aborted run 3)
 - [ ] Run `uv run pytest packages/alpha_nodes/tests/test_cli.py -q`. Expected: FAIL.
-- [ ] Implement. Update frontend.md and finance.md.
+- [ ] Implement. Update frontend.md and operations.md.
 - [ ] Run `uv run pytest -q`, ruff, pyright. Expected: PASS. Check `uv run alpha-nodes --help`.
 - [ ] Commit: `feat(alpha_nodes): alpha-nodes run, campaign and serve commands (TASK-<n>)`.
 
@@ -103,7 +103,7 @@ round 2 sent: 2 findings (head aeb1d72; racy serve browser tests)
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-101 review summary
 
-Worker summary: `alpha-nodes run`, `campaign` and `serve` commands. lensgraph.cli exposes execute_run/execute_campaign (observer=None) and a public store_root helper; the lensgraph click commands call them unchanged. alpha-nodes run/campaign reuse the lensgraph click params minus --no-report, write event logs + glossary sidecars, no static report, and end with a `view:` line. serve builds the web app, takes --host/--port/--no-open, falls back to the store root from settings, and opens the browser only once the port accepts connections (gives up after 15s or when uvicorn returns). frontend.md and finance.md updated.
+Worker summary: `alpha-nodes run`, `campaign` and `serve` commands. lensgraph.cli exposes execute_run/execute_campaign (observer=None) and a public store_root helper; the lensgraph click commands call them unchanged. alpha-nodes run/campaign reuse the lensgraph click params minus --no-report, write event logs + glossary sidecars, no static report, and end with a `view:` line. serve builds the web app, takes --host/--port/--no-open, falls back to the store root from settings, and opens the browser only once the port accepts connections (gives up after 15s or when uvicorn returns). frontend.md and operations.md updated.
 
 Commits: df6c513 (feature), aeb1d72 (round 1 fixes), 22d4992 (round 2 test fixes). Checks: pytest 1985 passed, ruff clean, pyright 0 errors.
 
@@ -118,7 +118,7 @@ Open points / rulings:
 1. alpha-nodes run/campaign copy click params from the lensgraph commands minus no_report (keeps the CLIs in sync).
 2. FinanceObserver builds its own FileBlobStore(root/blobs) (same dir the run uses); glossary loaded once per command.
 3. The campaign restart test exercises FinanceObserver.campaign_started twice on a toy-store record rather than re-running a campaign by id via the CLI (the CLI generates the id). Weaker than an end-to-end restart, accepted.
-4. finance.md notes `lensgraph campaign` still works, without live progress.
+4. operations.md notes `lensgraph campaign` still works, without live progress.
 5. lensgraph.cli._store_root renamed to public store_root (all 8 call sites updated).
 Uses the root workspace uv.lock (task listed packages/alpha_nodes/uv.lock).
 

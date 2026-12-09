@@ -1,6 +1,6 @@
 """yfinance news payloads: the stored raw model, and its normalisation to `news`.
 
-Items are untrusted text (finance.md, Fundamentals: datasets, providers and pinned
+Items are untrusted text (design/finance/fundamentals.md, Fundamentals: datasets, providers and pinned
 conventions); this module only maps fields, it never interprets them.
 """
 

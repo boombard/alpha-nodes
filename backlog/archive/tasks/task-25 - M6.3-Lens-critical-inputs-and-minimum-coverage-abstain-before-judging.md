@@ -20,7 +20,7 @@ ordinal: 49500
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A framework-enforced "don't judge without this": a lens may name inputs it cannot judge without, and a minimum coverage. When either isn't met, the lens returns an `abstained` verdict naming the reason **before** `assess` runs, so an AI lens spends no LLM call. Origin (2026-11-24): the toy AI safety lens said "high conviction" while its key evidence was missing. M6's AI lenses declare `annual_fundamentals` critical. No dependencies; runs alongside M6.1 and M6.2. Spec: `documentation/design/core.md` (Verdicts and dossiers: the "Planned (TASK-25)" bullet and the coverage principles).
+A framework-enforced "don't judge without this": a lens may name inputs it cannot judge without, and a minimum coverage. When either isn't met, the lens returns an `abstained` verdict naming the reason **before** `assess` runs, so an AI lens spends no LLM call. Origin (2026-11-24): the toy AI safety lens said "high conviction" while its key evidence was missing. M6's AI lenses declare `annual_fundamentals` critical. No dependencies; runs alongside M6.1 and M6.2. Spec: `documentation/design/core/verdicts.md` (Verdicts and dossiers: the "Planned (TASK-25)" bullet and the coverage principles).
 
 ## Files
 - Modify:

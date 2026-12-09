@@ -2,7 +2,7 @@
 
 Thin pandas glue. They turn the `prices` fetch frame into a total-return frame, choose
 trailing windows in bars and describe a window. All maths lives in `alpha_nodes.kernels`.
-See documentation/design/finance.md, Calculation layers and Pinned conventions.
+See documentation/design/finance/lenses.md, Calculation layers and Pinned conventions.
 """
 
 from datetime import date
@@ -73,7 +73,7 @@ def window_info(frame: pd.DataFrame) -> PriceWindow:
 def close_on(prices: pd.DataFrame, day: date) -> tuple[date, float, str] | None:
     """The last bar on or before `day` as `(date, close, currency)`; None when there is none.
 
-    Level-based: the price a valuation on `day` uses (finance.md, Prices and point-in-time).
+    Level-based: the price a valuation on `day` uses (design/finance/providers.md, Prices and point-in-time).
     """
     rows = cast(pd.DataFrame, prices[prices["date"] <= pd.Timestamp(day)])
     if rows.empty:
@@ -86,7 +86,7 @@ def bars_back(prices: pd.DataFrame, day: date, bars: int) -> date | None:
     """The date of the bar `bars` sessions before the last bar on or before `day`.
 
     None when there is no bar on or before `day` or fewer than `bars` earlier bars. Counts bars,
-    not calendar days (finance.md, Pinned conventions).
+    not calendar days (design/finance/lenses.md, Pinned conventions).
     """
     dates = sorted(d for d in prices["date"] if d <= pd.Timestamp(day))
     position = len(dates) - 1 - bars

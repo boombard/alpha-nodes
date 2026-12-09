@@ -49,7 +49,7 @@ ordinal: 137000
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/models.py` (`SignalName` only)
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/signals.py`
   - `packages/alpha_nodes/tests/evaluation/test_signals.py`
-  - `documentation/design/finance.md` (Signal lab conventions, *Signals* bullet: the TR variants exist for the basis comparison; the `Trend` node is unchanged)
+  - `documentation/design/finance/evaluation.md` (Signal lab conventions, *Signals* bullet: the TR variants exist for the basis comparison; the `Trend` node is unchanged)
 - Create: `runs/lab_trend_tr.yaml`, `documentation/research/signal-lab-trend-total-return.md`
 
 ## Steps
@@ -62,7 +62,7 @@ ordinal: 137000
 - [ ] Implement the two signals.
 - [ ] Write the config. TASK-139's `test_lab_configs_load` covers it.
 - [ ] `uv run alpha-nodes lab runs/lab_trend_tr.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph --offline`.
-- [ ] Write the note and the finance.md line.
+- [ ] Write the note and the design/finance/lenses.md line.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `feat(alpha_nodes): total-return trend signals in the lab, basis comparison (TASK-141)`.
 - [ ] `worker_done` with the test output and the note's verdict and recommendation.
@@ -113,7 +113,7 @@ round 3 review sent: 2 findings
 - The `price_chart` series key is now `tr_index`, and its title reads "total-return index vs 200-day average".
 - The price_behaviour claim text now reads "Total-return index ... vs its 200-day average".
 - Glossary: `trend-close` is renamed `trend-tr-index`, and the pct-above-ma, ma-slope, moving-average and momentum-12-1 entries are updated.
-- Docs updated: finance.md, research/price-behaviour.md and the note's section 4.
+- Docs updated: design/finance/lenses.md, research/price-behaviour.md and the note's section 4.
 - UI fixtures were regenerated; the UI source needed no change.
 - The lab signal descriptions now point the `_tr` pair at the Trend node.
 

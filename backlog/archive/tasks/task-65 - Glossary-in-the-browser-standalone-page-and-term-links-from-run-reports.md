@@ -23,7 +23,7 @@ ordinal: 65000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Sketch, parked (user, 2026-11-26). Not planned in detail; do not dispatch until planned.
 
-Bring the glossary (core.md "Glossary", TASK-63) into the browser:
+Bring the glossary (design/core/glossary-units.md "Glossary", TASK-63) into the browser:
 - a standalone glossary page in the run view app (`packages/lensgraph-ui`): entries grouped by `category`, search over name, abbreviations and aliases, KaTeX-rendered math, relative `.md` links rewritten to the app's glossary route, a status badge (draft / verified);
 - term links and `summary` tooltips on cited fields in a run report: `build_run_view` attaches the term id to each field cite (entries list `fields` as `ResultModel.field`, and the builder knows each cited output's model);
 - `run.json` embeds the subset of entries the run cited, with the glossary `content_hash`, so an old report shows the definitions as they were when it ran;

@@ -1,4 +1,4 @@
-"""`listing_screen` population and the home-listing de-dup (documentation/design/finance.md, Universe campaign)."""
+"""`listing_screen` population and the home-listing de-dup (documentation/design/finance/universe.md, Universe campaign)."""
 
 from collections.abc import Iterator
 from datetime import UTC, date, datetime

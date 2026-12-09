@@ -22,7 +22,7 @@ ordinal: 79000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The `listing_screen` population (provider-neutral: it reads the `listings`, `profile` and `fx` datasets through the source store, whichever provider the config wires to them): the full screened UK + European listing set, filtered in USD, with sector from `profile`, and dual listings de-duplicated by the home-listing rule. After M7.1 (TASK-73) and M7.3 (TASK-75). Spec: `documentation/design/finance.md`, Universe campaign (rewritten here); core.md Campaigns.
+The `listing_screen` population (provider-neutral: it reads the `listings`, `profile` and `fx` datasets through the source store, whichever provider the config wires to them): the full screened UK + European listing set, filtered in USD, with sector from `profile`, and dual listings de-duplicated by the home-listing rule. After M7.1 (TASK-73) and M7.3 (TASK-75). Spec: `documentation/design/finance/universe.md`, Universe campaign (rewritten here); core.md Campaigns.
 
 **Decisions (TASK-14 planning, 2026-11-30):**
 - **Sector comes from `profile` for every screened listing** (cached 90 days through the source store). The first snapshot of about 2,000 listings at the yfinance limit of 2/s is about 15–20 minutes; later ones hit the cache. Sector is known before any draw, which avoids alpha-capture's no-op sector filter.
@@ -36,7 +36,7 @@ The `listing_screen` population (provider-neutral: it reads the `listings`, `pro
 
 ## Files
 - Create: `packages/alpha_nodes/src/alpha_nodes/universe.py` (`ListingScreen`, `dedupe_listings`, MIC -> country map)
-- Modify: `documentation/design/finance.md` (Universe campaign section: the new YAML shape with cumulative lens stages, no stage 0, `min_adv_usd`, de-dup rule, sector from profile, no refer; the ISIN wording in Providers / Known data limitations)
+- Modify: `documentation/design/finance/universe.md` (Universe campaign section: the new YAML shape with cumulative lens stages, no stage 0, `min_adv_usd`, de-dup rule, sector from profile, no refer; the ISIN wording in Providers / Known data limitations)
 - Test: `packages/alpha_nodes/tests/test_universe.py` (replayed listings + profile + fx fixtures; small fake listings frames for the de-dup unit tests)
 - Modify only if needed: `packages/alpha_nodes/tests/yf_replay.py`, `packages/alpha_nodes/tests/conftest.py`
 
@@ -86,7 +86,7 @@ Out of scope: delisted detection (TASK-39, parked for M8); stratifying by anythi
 - [x] #1 ListingScreen snapshot members carry sector, country, exchange, mcap_usd and adv_usd; pence quotes are converted
 - [x] #2 Every excluded listing has a counted reason; profiles are fetched only after the USD filters
 - [x] #3 dedupe_listings applies the home-listing rule (ISIN, else normalised name; home country, else most liquid; ties by symbol)
-- [x] #4 finance.md Universe campaign rewritten to the M7 shape (cumulative stages, min_adv_usd, de-dup, no refer)
+- [x] #4 design/finance/universe.md Universe campaign rewritten to the M7 shape (cumulative stages, min_adv_usd, de-dup, no refer)
 - [x] #5 universe.py imports nothing from providers/; a fake non-yfinance provider yields the same snapshot shape
 <!-- AC:END -->
 
@@ -109,9 +109,9 @@ Round 2 sent 2026-12-01 (user ruling): add clock to the SourceStore protocol; un
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-alpha_nodes/universe.py: ListingScreen population (`listing_screen`; regions alpha-2, min_mcap_usd, min_adv_usd, exclude_sectors validated against SECTORS). It applies USD filters using the latest fx rate on or before the store clock's today, ensures profiles only for USD survivors, counts every exclusion reason, and de-duplicates with dedupe_listings (ISIN, else normalised name; keep the home-country listing, else the most liquid, ties by symbol). Also EXCHANGE_COUNTRY. Profile country is now ISO alpha-2, mapped in the yfinance adapter (YAHOO_COUNTRIES; unmapped -> null + suspect; PROFILE_NORMALISER_VERSION 3; ProfileSchema.country must be two upper-case letters). finance.md Universe campaign rewritten. .AQ/.XC/.IL stay unmapped, with counts in Known data limitations (coordinator ruling: .AQ is 47 micro-caps; .XC/.IL are foreign secondary lines). 1438 passed, ruff/pyright clean.
+alpha_nodes/universe.py: ListingScreen population (`listing_screen`; regions alpha-2, min_mcap_usd, min_adv_usd, exclude_sectors validated against SECTORS). It applies USD filters using the latest fx rate on or before the store clock's today, ensures profiles only for USD survivors, counts every exclusion reason, and de-duplicates with dedupe_listings (ISIN, else normalised name; keep the home-country listing, else the most liquid, ties by symbol). Also EXCHANGE_COUNTRY. Profile country is now ISO alpha-2, mapped in the yfinance adapter (YAHOO_COUNTRIES; unmapped -> null + suspect; PROFILE_NORMALISER_VERSION 3; ProfileSchema.country must be two upper-case letters). design/finance/universe.md Universe campaign rewritten. .AQ/.XC/.IL stay unmapped, with counts in Known data limitations (coordinator ruling: .AQ is 47 micro-caps; .XC/.IL are foreign secondary lines). 1438 passed, ruff/pyright clean.
 
-Review: 2 rounds. Round 1 found a units bug from TASK-75: Yahoo's screen `marketCap` is in the major unit for GBp quotes, while ListingSchema says caps are in the quoted unit, so GBp caps came out 100x too small in USD. Fixed in the adapter (multiply by the minor-unit divisor; LISTINGS_NORMALISER_VERSION 2), with a replay magnitude test (BP.L, AZN.L at USD 50-400bn). Round 1 also removed the wall-clock fallback. Round 2 (user ruling): `clock: Clock` is now declared on the SourceStore protocol (core.md Source store bullet), and universe.py reads `services["sources"].clock` directly. Accepted outside Files: providers/yfinance/profile.py, providers/yfinance/screen.py, datasets.py, lensgraph/sources/base.py, core.md, test_yf_profile.py, test_yf_screen.py. User ruling: the quality_value lens sees alpha-2 country codes (one-time AI cache miss).
+Review: 2 rounds. Round 1 found a units bug from TASK-75: Yahoo's screen `marketCap` is in the major unit for GBp quotes, while ListingSchema says caps are in the quoted unit, so GBp caps came out 100x too small in USD. Fixed in the adapter (multiply by the minor-unit divisor; LISTINGS_NORMALISER_VERSION 2), with a replay magnitude test (BP.L, AZN.L at USD 50-400bn). Round 1 also removed the wall-clock fallback. Round 2 (user ruling): `clock: Clock` is now declared on the SourceStore protocol (design/core/source-store.md Source store bullet), and universe.py reads `services["sources"].clock` directly. Accepted outside Files: providers/yfinance/profile.py, providers/yfinance/screen.py, datasets.py, lensgraph/sources/base.py, core.md, test_yf_profile.py, test_yf_screen.py. User ruling: the quality_value lens sees alpha-2 country codes (one-time AI cache miss).
 
 Verdict: good to land; 4 commits (3c2b455, a0eeddd, f2add06, 1b192d0), squash on landing. Open: after landing, renormalise stored profiles (v3) and listings (v2); reference.py keeps its own wall-clock fallback.
 

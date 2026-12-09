@@ -34,7 +34,7 @@ Only after the evidence, compare with the current implementation:
 - `kernels/cross_section.py`: `rank_ic`, `forward_returns`
 - `kernels/inference.py`: `nw_lag`, `newey_west_t`
 - `evaluation/metrics.py`: `tstats`
-- finance.md, Signal lab, Conventions (Inference)
+- design/finance/evaluation.md, Signal lab, Conventions (Inference)
 - the M9 results in documentation/research/signal-lab-momentum.md
 
 Related: TASK-143 (lab NW t vs the spike; the spread t next to the IC t), which may land first. Read its findings in signal-lab-momentum.md section 6 if it has.

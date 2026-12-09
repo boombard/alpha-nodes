@@ -1,6 +1,6 @@
 """yfinance statements payloads: the stored raw model, and its normalisation to `fundamentals`.
 
-See documentation/design/finance.md, "Fundamentals: datasets, providers and pinned
+See documentation/design/finance/fundamentals.md, "Fundamentals: datasets, providers and pinned
 conventions" and the yfinance quirk table (statement columns, capex sign, scale, `.info`).
 """
 
@@ -50,7 +50,7 @@ _COUNT_ITEMS = ("shares_diluted", "shares_outstanding")
 class YFStatementsPayload(BaseModel):
     """Verbatim yearly statements and two `.info` facts for one symbol, JSON-safe.
 
-    Stored as the raw payload; facts are rebuilt from it on renormalise (core.md, Source
+    Stored as the raw payload; facts are rebuilt from it on renormalise (design/core/source-store.md, Source
     store). Each statement is a frame dump `{"columns": [period end ISO dates], "index":
     [Yahoo line item labels], "data": [[value or None per period] per line item]}`.
     """
@@ -91,8 +91,8 @@ def payload_from_ticker_statements(
 ) -> YFStatementsPayload:
     """Capture the yearly statement frames and `.info` as a `YFStatementsPayload`.
 
-    Only `financialCurrency` and `netIncomeToCommon` are read from `.info` (finance.md,
-    data quality principle 1: never its ratios).
+    Only `financialCurrency` and `netIncomeToCommon` are read from `.info` (design/finance/providers.md,
+    Data quality principle 1: never its ratios).
     """
     currency = info.get("financialCurrency")
     return YFStatementsPayload(

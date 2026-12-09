@@ -11,7 +11,7 @@ labels:
 milestone: m-14
 dependencies: []
 references:
-  - documentation/design/core.md
+  - documentation/design/core/source-store.md
   - documentation/design/frontend.md
   - documentation/design/overview.md
   - documentation/workflow.md
@@ -25,10 +25,10 @@ ordinal: 150000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Plan M14 (Postgres storage) in detail. Scope, the direction agreed on 2026-12-09 and the demo gate are in the milestone file. Sequencing: do this once the milestone in flight has finished. It has no dependency edge because nothing in the domain plan depends on it.
 
-Design refs: core.md (Source store, Run index, CLI store root), frontend.md (F19, F22 and the DuckDB lock notes), overview.md (D16), workflow.md (Worktree setup).
+Design refs: design/core/source-store.md (Source store, Run index, CLI store root), frontend.md (F19, F22 and the DuckDB lock notes), overview.md (D16), workflow.md (Worktree setup).
 
 ## Expected task shape (adjust after reading the code)
-1. **Design and decisions.** Rewrite core.md's storage sections, supersede D16 and F19, record the decisions listed in the milestone. Human approves before code.
+1. **Design and decisions.** Rewrite the storage sections of design/core/source-store.md and design/core/artifact-store.md, supersede D16 and F19, record the decisions listed in the milestone. Human approves before code.
 2. **Infrastructure (contracts).** `compose.yaml` and its template init script, the connection setting (DSN env var beside `LENSGRAPH_STORE_ROOT`), pytest-postgresql fixtures in conftest (process mode, template per xdist worker, version check against the Compose image), and the engine plus an Alembic baseline for the fixed tables.
 3. **Run index on Postgres.** Port `duckdb_index.py` and its `CampaignIndex` behaviour; it must pass the existing index tests. The remaining `ORDER BY rowid` uses become `seq`.
 4. **Source store on Postgres.** Port `duckdb_store.py`: facts tables built from frame_schema with a schema-hash check, the versioned "latest" and `as_of` queries, COPY or staging-table writes in place of `.register`, and `ON CONFLICT` in place of `INSERT OR REPLACE`. This is the largest and riskiest task; split it if needed.

@@ -1,8 +1,8 @@
 """The `price_behaviour` deterministic lens.
 
 Scores momentum, trend, volatility and drawdown from the M5 price metric models.
-See documentation/design/finance.md, v1 lenses (price_behaviour and Pinned conventions)
-and documentation/design/core.md, Deterministic lenses.
+See documentation/design/finance/lenses.md, v1 lenses (price_behaviour and Pinned conventions)
+and documentation/design/core/verdicts.md, Deterministic lenses.
 """
 
 from typing import Any, ClassVar
@@ -18,7 +18,7 @@ _CALC_INPUTS = ("momentum", "trend", "volatility", "drawdown")
 class PriceBehaviour(DeterministicLens):
     """Absolute, price-only lens: momentum, trend, volatility and drawdown.
 
-    Reads the calc nodes' result models (finance.md, Calculation layers); the optional
+    Reads the calc nodes' result models (design/finance/lenses.md, Calculation layers); the optional
     `price_chart` is cited as evidence but carries no coverage weight. Defaults are a starting
     point for the M8 backtest to calibrate; `thresholds`, `weight_overrides` and
     `scorer_overrides` tune them per run. Raises a `data_quality` warn flag when any input's

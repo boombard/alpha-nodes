@@ -24,7 +24,7 @@ in this order, and record what each says (with `file:line`):
    in `alpha_nodes.conventions`.
 3. How it is used: the lens (`alpha_nodes.lenses.*`: thresholds, weights, direction,
    and whether it is absolute or cross-sectional) or the campaign gate config.
-4. The policy and its rationale in `documentation/design/finance.md` (v1 lenses,
+4. The policy and its rationale in `documentation/design/finance/lenses.md` (v1 lenses,
    Calculation layers, Universe campaign).
 5. For a technical indicator (moving averages, volatility, drawdown, oscillators and the
    like), the TA-Lib reference: `documentation/reference/ta-lib/README.md` indexes
@@ -107,7 +107,7 @@ from your own judgement, as quant-research requires.
    when the sources don't support our definition, and say why in the note.
    **Never put names, papers or years in the "## Prompt note" section**: it goes into AI
    lens prompts, and names prime the model (see design/overview.md and the glossary rules
-   in design/core.md).
+   in design/core/).
 3. **Gaps**: list each `wrong`, `weak` or `unguarded` gap at the end of the note as a
    proposed backlog task (title, what to change, which files). Ask the user before
    creating them as Backlog drafts. Do not change kernels, calc nodes or lenses in this

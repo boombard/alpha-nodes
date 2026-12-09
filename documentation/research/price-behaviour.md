@@ -6,9 +6,9 @@
 - **Update (TASK-141, 2026-12-09):** this note describes the lens as researched on 2026-12-08, with the trend on the split-adjusted close. The `Trend` node and the price chart now use the total-return index (section 7 task 2 is done; the basis comparison is research/signal-lab-trend-total-return.md), and the glossary id `trend-close` is now `trend-tr-index`. The sections below are left as written.
 - **Method:** the whole deterministic `price_behaviour` lens: 12-1 momentum, price vs the 200-day average plus its slope, realised volatility and maximum drawdown, scored with absolute linear thresholds and a weighted mean (no cross-sectional ranking in v1).
 - **Glossary ids covered:** `momentum-12-1`, `moving-average`, `pct-above-ma`, `ma-slope`, `trend-close` (renamed `trend-tr-index` by TASK-141), `volatility`, `max-drawdown`, `drawdown-dates`, `total-return-index`, `price-window`.
-- **Code:** `packages/alpha_nodes/src/alpha_nodes/lenses/price_behaviour.py`, `nodes/price_calcs.py`, `series.py`, `kernels/{returns,risk,rolling}.py`, `conventions.py`; scoring in `packages/lensgraph/src/lensgraph/deterministic.py`. Design: `documentation/design/finance.md`, "v1 lenses" -> "1. `price_behaviour`" and "Pinned conventions".
+- **Code:** `packages/alpha_nodes/src/alpha_nodes/lenses/price_behaviour.py`, `nodes/price_calcs.py`, `series.py`, `kernels/{returns,risk,rolling}.py`, `conventions.py`; scoring in `packages/lensgraph/src/lensgraph/deterministic.py`. Design: `documentation/design/finance/lenses.md`, "v1 lenses" -> "1. `price_behaviour`" and "Pinned conventions".
 - **Use case (default):** a long-only personal account (UK share dealing), liquid listed equities across the ~24 countries the broker covers, no shorting, no leverage, retail costs. Findings that hold only for this use case are marked **use case:**.
-- **Method's role:** the lens screens and assesses candidates in a panel; it is not a stand-alone strategy. It is also the stage-0 gate of the universe campaign (`lens_gate`, `reject_at_or_below: -1`, finance.md:1144).
+- **Method's role:** the lens screens and assesses candidates in a panel; it is not a stand-alone strategy. It is also the stage-0 gate of the universe campaign (`lens_gate`, `reject_at_or_below: -1`, design/finance/universe.md, Universe campaign).
 - **How this was researched, honestly:** no paper was read in full. Each source below was appraised from its publisher or RePEc/NBER listing, abstract and secondary summaries returned by web search, and I say so per source. The quick checks (section 3.4) are my own, on Ken French library data fetched on 2026-12-08 (series run to 2026-09 or 2026-10).
 
 ## 2. Spec as implemented
@@ -17,11 +17,11 @@
 
 | Item | Ours | Where |
 |---|---|---|
-| Window unit | bars (sessions), not calendar days; 1 month = 21, 1 year = 252, 3 years = 756; annualise with 252 for every venue | `conventions.py:6-7`, finance.md Pinned conventions |
+| Window unit | bars (sessions), not calendar days; 1 month = 21, 1 year = 252, 3 years = 756; annualise with 252 for every venue | `conventions.py:6-7`, design/finance/lenses.md, price_behaviour Pinned conventions |
 | Return basis | total-return index $TR_t = TR_{t-1}(\text{close}_t + \text{div}_t)/\text{close}_{t-1}$, dividend on the ex-date row; splits not applied (closes already split-adjusted) | `kernels/returns.py:25-39`, `series.py` `total_return` |
-| Missing / short history | the field is None and its component is skipped; lens coverage does not drop yet (TASK-25) | finance.md Pinned conventions; `deterministic.py` `assess` |
+| Missing / short history | the field is None and its component is skipped; lens coverage does not drop yet (TASK-25) | design/finance/lenses.md, price_behaviour Pinned conventions; `deterministic.py` `assess` |
 | Suspect bars | used, counted per window; the lens adds a `data_quality` warn flag | `price_behaviour.py` `assess`, `series.py` `window_info` |
-| As-of cadence | any as-of date; nothing in the lens is tied to month-ends. Backtests are planned monthly (M9) | finance.md, Lens backtests |
+| As-of cadence | any as-of date; nothing in the lens is tied to month-ends. Backtests are planned monthly (M9) | design/finance/evaluation.md, Evaluation |
 
 ### 2.2 Components
 
@@ -33,7 +33,7 @@
 | volatility | sample std ($ddof=1$) of daily **log** TR returns over the last 252 returns, x $\sqrt{252}$; None under 63 returns | `window=252`, `min_returns=63` (`price_calcs.py:135-136`, `risk.py:12-25`) | linear, reversed: 15% -> +1, 45% -> -1 (`price_behaviour.py:60`) | 0.5 |
 | drawdown | $\min_t(TR_t/\max_{s\le t}TR_s)-1$ over the last up to 756 bars of TR; None under 252 bars; 0 if it never fell | `window=756`, `min_bars=252` (`price_calcs.py:161-162`, `risk.py:36-39`) | linear, -60% -> -1, -15% -> +1 (`price_behaviour.py:67`) | 0.5 |
 
-Combination: weighted mean of the present components' scores, then stance cut points (-0.6, -0.2, 0.2, 0.6) and conviction margins (0.1, 0.3) (`deterministic.py:80-81,160-167`). finance.md says thresholds and weights are "left to the builder ... The backtest is how they get calibrated"; none is sourced.
+Combination: weighted mean of the present components' scores, then stance cut points (-0.6, -0.2, 0.2, 0.6) and conviction margins (0.1, 0.3) (`deterministic.py:80-81,160-167`). design/finance/lenses.md says thresholds and weights are "left to the builder ... The backtest is how they get calibrated"; none is sourced.
 
 ### 2.3 Against TA-Lib (`documentation/reference/ta-lib/`)
 
@@ -181,11 +181,11 @@ Left as `draft`, with reasons:
 ## 7. Proposed tasks (not created; to be confirmed before drafting in Backlog)
 
 1. **Backtest calibration of thresholds, weights and component value.** Report rank IC and decile spreads for each component alone and combined, ranked vs absolute, pre/post-2009, ex-US and Japan, with a buy/hold band and retail costs. Files: the M9 evaluation module, then `lenses/price_behaviour.py` params. Addresses: absolute scoring, uncalibrated defaults, double counting, recent decay, cost.
-2. **Consistent basis for the trend inputs.** Compute `pct_above_ma` and `ma_slope` on the total-return index (or document why price), and update `nodes/price_calcs.py` `Trend`, glossary `moving-average`, `trend-close`, `pct-above-ma`, `ma-slope`, and finance.md Pinned conventions. Addresses: the dividend bias.
+2. **Consistent basis for the trend inputs.** Compute `pct_above_ma` and `ma_slope` on the total-return index (or document why price), and update `nodes/price_calcs.py` `Trend`, glossary `moving-average`, `trend-close`, `pct-above-ma`, `ma-slope`, and design/finance/lenses.md Pinned conventions. Addresses: the dividend bias.
 3. **Reduce the redundancy between momentum, trend and slope.** Evaluate dropping `trend_slope` or replacing it with proximity to the 52-week high (George and Hwang), and re-balance weights from task 1. Files: `lenses/price_behaviour.py`, `nodes/price_calcs.py`, `metrics.py`.
-4. **Momentum-crash and market-state flag.** A warn flag when the benchmark has fallen over the prior 24 months and volatility is high, so a positive momentum stance carries lower conviction in rebound regimes. Needs a benchmark input; files: new calc node, `lenses/price_behaviour.py`, finance.md. Lower priority.
+4. **Momentum-crash and market-state flag.** A warn flag when the benchmark has fallen over the prior 24 months and volatility is high, so a positive momentum stance carries lower conviction in rebound regimes. Needs a benchmark input; files: new calc node, `lenses/price_behaviour.py`, design/finance/lenses.md. Lower priority.
 5. **Comparable drawdown window.** Require the full 756 bars (or pass `price_window.bars` into scoring or a conviction penalty) so short histories are not scored on an easier basis. Files: `nodes/price_calcs.py` `Drawdown`, `lenses/price_behaviour.py`.
-6. **Market-aware bands and a Japan caveat.** Per-market (or per-country) volatility and drawdown bands from the candidate's country, and a data-limit note for momentum on Japan-listed names. Files: `lenses/price_behaviour.py`, `listing-profile` use, finance.md.
+6. **Market-aware bands and a Japan caveat.** Per-market (or per-country) volatility and drawdown bands from the candidate's country, and a data-limit note for momentum on Japan-listed names. Files: `lenses/price_behaviour.py`, `listing-profile` use, design/finance/lenses.md.
 7. **Source the remaining draft entries** (`pct-above-ma`, `ma-slope`, `trend-close`, `total-return-index`, `price-window`) after task 2 settles the basis.
 
 ## 8. Sources

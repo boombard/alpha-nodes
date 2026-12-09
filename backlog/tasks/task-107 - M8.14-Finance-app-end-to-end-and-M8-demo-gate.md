@@ -35,7 +35,7 @@ The M8 end-to-end: a Playwright test of the served app against a replayed financ
   - `packages/alpha_nodes/tests/web/make_e2e_store.py`: builds a store at a given path with the replayed M7 campaign through `execute_campaign` and the `FinanceObserver` (events logs and glossary sidecars), plus one toy run with no campaign
   - `packages/alpha-nodes-ui/tests/e2e/global-setup.ts` (runs `make_e2e_store.py` into a temp dir, starts `uv run alpha-nodes serve --store <dir> --no-open --port <free port>`, waits for `/api/campaigns`), `global-teardown.ts`, `tests/e2e/app.spec.ts`
   - `runs/m8_demo.yaml` (only if the user confirms the default above)
-- Modify: `packages/alpha-nodes-ui/playwright.config.ts`, `packages/alpha-nodes-ui/README.md` (e2e section), `documentation/design/frontend.md` (Status), `documentation/design/finance.md` (live findings from the demo, if any)
+- Modify: `packages/alpha-nodes-ui/playwright.config.ts`, `packages/alpha-nodes-ui/README.md` (e2e section), `documentation/design/frontend.md` (Status), `documentation/research/yfinance-live-findings.md` (Live findings from the demo, if any)
 
 ## Interfaces
 Consumes: everything in M8; `m7_replay` helpers (TASK-98); `execute_campaign`, `FinanceObserver` (TASK-101).

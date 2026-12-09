@@ -3,7 +3,7 @@
 Each node exposes its windows as params, calls frame adapters from `alpha_nodes.series` and
 kernels from `alpha_nodes.kernels`, and returns a result model. They hold no maths of their
 own, and declare what they call in `code_deps`. Conventions are pinned in
-documentation/design/finance.md (Pinned conventions); the bar counts are in
+documentation/design/finance/lenses.md (Pinned conventions); the bar counts are in
 `alpha_nodes.conventions`.
 
 None of these nodes is memoized (`memoize = False`). They cost milliseconds and their outputs

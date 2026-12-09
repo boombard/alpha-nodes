@@ -3,7 +3,7 @@
 ## 1. Header
 
 - **Date:** 2026-12-08. Library facts were checked on this date (PyPI JSON, GitHub API, release notes, installs).
-- **Question:** which factor-research tooling, if any, should the signal lab (design/finance.md, Evaluation;
+- **Question:** which factor-research tooling, if any, should the signal lab (design/finance/evaluation.md, Evaluation;
   milestone m-9) use, against writing our own on numpy/scipy? A spike reproduces a known result to test the leading option.
 - **Scope:** per-market price-based signal evaluation. Out of scope: portfolio libraries (M13), UK/European demo markets
   (M9 build tasks), a full tear sheet, any change in `packages/`. Reproduce with `spikes/m9-signal-lab/README.md`.
@@ -14,7 +14,7 @@
 
 ## 2. Requirements
 
-From finance.md (Evaluation) and milestone m-9, per market:
+From design/finance/evaluation.md (Evaluation) and milestone m-9, per market:
 
 | # | Component | Requirement |
 |---|---|---|
@@ -28,7 +28,7 @@ From finance.md (Evaluation) and milestone m-9, per market:
 | R8 | Turnover and cost | Turnover of the top group with an assumed cost |
 | R9 | Splits | By period and by market |
 | R10 | Output | CLI text, notebook or HTML |
-| C | Constraints | R3-R5 reused by M10/M12; no research dependencies in the app; pydantic-first, numpy kernels (finance.md, Calculation layers); no pickle; tests offline |
+| C | Constraints | R3-R5 reused by M10/M12; no research dependencies in the app; pydantic-first, numpy kernels (design/finance/lenses.md, Calculation layers); no pickle; tests offline |
 
 ## 3. Candidates
 
@@ -45,7 +45,7 @@ for the package in a bare env; a bare pandas 3 env is 70 MB, so subtract that.
 | **ml4t-diagnostic** (alphalens-reloaded's successor, same author) | 0.2.1, 2026-11-13 (0.1.0 on 2026-08-08; betas from 2026-04) | 262 / 2: stefan-jansen 246, dependabot 16; repo created 2026-01-20; single maintainer | 6 open, none from outside users in the last 50 issues/PRs, so response time is unmeasured; IC/RAS confidence methodology corrections in Nov 2026 (#283, #287) | MIT | `>=3.12,<3.15`. Imports on 3.13 + pandas 3.1.2 (polars 2.2.0, numpy 2.5.5, scipy 1.18.1); `analyze_signal` and `compute_ic_hac_stats` ran on pandas input. Alphalens `compat` layer not import-tested | **36 pkgs, 520 MB** (polars 144, pyarrow 127, scipy 70, pandas 44, statsmodels 43, sklearn 31; mandatory: arch, joblib, pydantic, pandas-market-calendars, ml4t-specs) | IC per date = average-rank Pearson in polars (`metrics/ic.py:176`, ties averaged), correct. **`analyze_signal`'s `ic_t_stat` is naive** (`signal/signal_ic.py:254` -> `metrics/ic_inference.py:39-82`, `mean/(std/sqrt(n))`, t(n-1)); HAC is a separate function. `compute_ic_hac_stats` (`ic_inference.py:85`) = statsmodels `OLS` + `cov_hac`, lag `max(1, min(max(h-1, floor(4 (n/100)^(2/9))), n//2))`, `use_correction` default True. Quantile returns are pooled over all (date, asset) rows; the spread test is a two-sample `ttest_ind` on the pooled observations (`signal/quantile.py:482-549`), ignoring date clustering and serial dependence, so anti-conservative. Turnover = 1 - overlap of bucket sets across dates (`signal/turnover.py:412-468`), no cost model. Forward returns shift by rows (`signal/_utils.py:220-270`) | `analyze_signal` has no group/sector parameter; `group_adjust` / `by_group` exist on `compute_signal_ic` (demean the outcome within date and group, not the factor); the alphalens compat layer has `groupby` and `binning_by_group` | Polars-first (pandas accepted and converted); long-format frames, pydantic/TypedDict results; plotly tear sheets; Python capped below 3.15 |
 | **linearmodels** | 7.1, 2026-10-16 | 695 / 22 (bashtage 611) | 27 open; oldest from 2017 | NCSA (BSD-like) | Imports on 3.13 + pandas 3.1.2; `FamaMacBeth.fit(cov_type="kernel", bandwidth=5)` ran | 16 pkgs, 195 MB (statsmodels, formulaic, pyhdfe) | Fama-MacBeth: per-date cross-sectional OLS, mean of slopes, kernel (Bartlett/Parzen/QS) covariance on the slope series (`panel/covariance.py:856`), t(T-1) inference. Right inference, but regresses returns on a signal (slope), not rank IC; 7.0 changed p-value and bandwidth behaviour | n/a (groups only via extra regressors) | A different estimator (slope, not IC); useful as a robustness check, not as the lab's core |
 | **qlib (pyqlib)** | 0.9.7, 2025-08-15 (no release in 16 months; main active) | 22 / 10 | ~312 open | MIT | **Not installable on 3.13**: no cp313 wheel for 0.9.7 (only cp38-cp312) | mlflow, redis, pymongo, lightgbm, gym, cvxpy, ... | Dropped on installability (no cp313 wheel) before any code was read | n/a | Platform, not a library; invasive. Dropped |
-| **Write our own** (numpy/scipy; pandas for frame glue) | n/a | ours | n/a | ours | Runs on the workspace env (3.13, pandas 3) by construction; spike below | 0 new packages | Rank IC = Pearson of cross-sectional ranks, equal to `scipy.stats.spearmanr` to 2e-16 and to alphalens' IC to 2e-16 (section 5); Newey-West 6 lines of numpy equal to statsmodels HAC to 10 decimals | Ours by design (`groupby(date, group)` ranks) | Fits: numpy kernels, pandera frames, pydantic results (finance.md, Calculation layers) |
+| **Write our own** (numpy/scipy; pandas for frame glue) | n/a | ours | n/a | ours | Runs on the workspace env (3.13, pandas 3) by construction; spike below | 0 new packages | Rank IC = Pearson of cross-sectional ranks, equal to `scipy.stats.spearmanr` to 2e-16 and to alphalens' IC to 2e-16 (section 5); Newey-West 6 lines of numpy equal to statsmodels HAC to 10 decimals | Ours by design (`groupby(date, group)` ranks) | Fits: numpy kernels, pandera frames, pydantic results (design/finance/lenses.md, Calculation layers) |
 
 **Searched and dropped** (one line each; sources in section 9): quantrocket-moonshot (backtester tied to a vendor platform);
 alphalens-tej (data-vendor fork, stale, classifiers stop at 3.9); original `alphalens` and `pyfolio` (Quantopian, abandoned 2019-2020, break on current pandas);
@@ -128,7 +128,7 @@ current members keeps stocks that survived, which lifts both legs, but it lifts 
 are the ones that recovered, and the ones that kept falling and died are missing. A too-good loser leg shrinks top-minus-bottom. (The reverse, that today's large
 caps include stocks that grew into large caps and so were over-represented among past winners, would inflate the spread; that is speculative and nothing in the
 spike supports or measures it.) The close agreement with French (survivorship-free, mean 0.72 vs our 0.84 %/month) does not contradict the direction
-but cannot confirm it either: our universe is equal-weighted and small, and the sub-periods differ by a point or more. Every report must say it (finance.md, Evaluation).
+but cannot confirm it either: our universe is equal-weighted and small, and the sub-periods differ by a point or more. Every report must say it (design/finance/evaluation.md, Evaluation).
 
 ### Performance
 
@@ -165,7 +165,7 @@ The stage that remains after (1) is the per-date rank (pandas `rank(axis=1)`), w
 2. **A ticker with no bars in the requested range fails its batch.** Five such errors in a row trip the provider circuit breaker as a `GlobalFailure`,
    which aborts `ensure`. Late-listed and renamed tickers (8 + BK, WBA here) are normal in a universe, so the panel fetch must go ticker by ticker or tolerate "no bars".
 3. **Renamed or relisted tickers lose their history** under the new ticker (BK: BNY Mellon; GM: relisted 2010). Backtests over old periods lose these names silently. This adds to the
-   survivorship limitation in finance.md (Known data limitations) and should be stated in every lab report.
+   survivorship limitation in design/finance/providers.md (Known data limitations) and should be stated in every lab report.
 4. Total-return and `skip_return` worked unchanged on the stored frames (`total_return(slice.frame)` needs no adapter).
 
 Commands: `spikes/m9-signal-lab/README.md`.
@@ -236,4 +236,4 @@ All checked 2026-12-08.
   alphalens-reloaded README (`https://github.com/stefan-jansen/alphalens-reloaded`): maintenance-mode statement. ml4t-backtest: `https://pypi.org/project/ml4t-backtest/`, `https://github.com/ml4t/backtest`. vectorbt: `https://pypi.org/project/vectorbt/`, `https://github.com/polakowo/vectorbt`, `https://vectorbt.pro/`.
 - Newey, W. and West, K. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. *Econometrica* 55(3).
 - Ken R. French Data Library, "6 Portfolios Formed on Size and Momentum (2 x 3)": `https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html`.
-- documentation/research/price-behaviour.md (3.1, 3.4, 5, 7); documentation/design/finance.md (Evaluation, Prices and point-in-time, Known data limitations); overview.md D9, D20, D24.
+- documentation/research/price-behaviour.md (3.1, 3.4, 5, 7); documentation/design/finance/evaluation.md (Evaluation, Prices and point-in-time, Known data limitations); overview.md D9, D20, D24.

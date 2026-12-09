@@ -2,7 +2,7 @@
 
 Pure contracts: intervals, dataset declarations, provider capabilities, fetch
 outcomes, stored raw responses and the slice a fetch node reads. No behaviour
-beyond validation and interval arithmetic. See documentation/design/core.md,
+beyond validation and interval arithmetic. See documentation/design/core/source-store.md,
 Source store (layer 1 cache).
 """
 
@@ -56,7 +56,7 @@ class IntervalSet(BaseModel):
     """A set of days stored as sorted, disjoint, non-adjacent closed intervals.
 
     Used for source-store coverage: the requested ranges already fetched (see
-    documentation/design/core.md, Source store). Normalised on construction, so
+    documentation/design/core/source-store.md, Source store). Normalised on construction, so
     equal day sets compare equal.
     """
 
@@ -118,7 +118,7 @@ class Dataset(BaseModel):
     """A named dataset a domain declares: canonical schema, key, coverage axis, freshness.
 
     The store keys everything by dataset name; providers map their raw payloads to
-    `frame_schema`. See documentation/design/core.md, Source store.
+    `frame_schema`. See documentation/design/core/source-store.md, Source store.
     """
 
     model_config = _FROZEN_ARBITRARY
@@ -166,7 +166,7 @@ class ProviderCapabilities(BaseModel):
     pit_reliable: dict[str, bool] = {}  # per dataset; missing = False
     # Most history items (rows of the dataset's depth axis, e.g. annual periods) the provider can
     # supply per entity; per dataset, missing = unknown. Lets AI lenses tell a provider limit from
-    # a thin company history (core.md, Verdicts and dossiers).
+    # a thin company history (design/core/verdicts.md, Verdicts and dossiers).
     max_history: dict[str, int] = {}
 
 
@@ -185,7 +185,7 @@ OutcomeKind = Literal["ok", "empty", "error", "rate_limited", "unreachable"]
 
 
 class FetchOutcome(BaseModel):
-    """A provider's answer for one work item (see core.md, Source store, outcome classes).
+    """A provider's answer for one work item (see design/core/source-store.md, Source store, outcome classes).
 
     A non-empty `message` on an `ok` outcome is a provider note that consumers may surface; it is
     logged with the attempt and is not part of the normalised frame.

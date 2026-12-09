@@ -1,6 +1,6 @@
 """Campaign contracts: spec, population snapshot and result records.
 
-See documentation/design/core.md, Campaigns. These are pure data; allocation maths and the loop
+See documentation/design/core/campaigns.md, Campaigns. These are pure data; allocation maths and the loop
 live elsewhere (M7.2, M7.5).
 """
 
@@ -101,7 +101,7 @@ class ReviewRule(_Model):
         reviewer: registered `DossierReviewer` class name.
         reject_on_flags: review flag codes that turn an acceptance into a reject.
         evidence: names of registered nodes the reviewer reads next to the dossier (optional
-            inputs, citable as `<node>.<field>`); see core.md, Assessment brief and post-panel review.
+            inputs, citable as `<node>.<field>`); see design/core/review.md, Assessment brief and post-panel review.
     """
 
     reviewer: str
@@ -110,7 +110,7 @@ class ReviewRule(_Model):
 
 
 class CampaignSpec(_Model):
-    """The whole campaign definition; see documentation/design/core.md, Campaigns.
+    """The whole campaign definition; see documentation/design/core/campaigns.md, Campaigns.
 
     Args:
         strata: name of the `CandidateRef.attrs` key the population fills with the stratum.
@@ -260,7 +260,7 @@ class CampaignResult(_Model):
 
 
 class CampaignRecord(_Model):
-    """A campaign's own row in the run index, as read back; see core.md, Artifact store and run index.
+    """A campaign's own row in the run index, as read back; see design/core/artifact-store.md, Artifact store and run index.
 
     Args:
         config: the campaign config as stored (its JSON dump).

@@ -1,6 +1,6 @@
 """Deterministic lenses: weighted scored components mapped to a stance by thresholds.
 
-See documentation/design/core.md, Deterministic lenses.
+See documentation/design/core/verdicts.md, Deterministic lenses.
 """
 
 import math
@@ -51,7 +51,7 @@ class Component(BaseModel):
     )
     evidence: tuple[str, ...] = ()  # extra citable ids added to the claim's cites when citable
     # Formatted with `name`, `value` (formatted by the field's unit), `signed` (the same, with a
-    # sign) and `raw` (the float). See core.md, Units.
+    # sign) and `raw` (the float). See design/core/glossary-units.md, Units.
     claim_template: str = "{name}: {value}"
 
 
@@ -72,7 +72,7 @@ class DeterministicLens(LensNode):
 
     Subclasses declare `components`. The score maps to a stance via `thresholds`, to a
     conviction via its distance from the nearest threshold, and to a continuous `stance_mean`
-    by interpolating between threshold centres (see core.md, Deterministic lenses).
+    by interpolating between threshold centres (see design/core/verdicts.md, Deterministic lenses).
     """
 
     components: ClassVar[list[Component]]
@@ -109,7 +109,7 @@ class DeterministicLens(LensNode):
         return self
 
     def _unit_scope(self) -> set[str] | None:
-        """Only the component sources reach the verdict, so only they need units (core.md, Units)."""
+        """Only the component sources reach the verdict, so only they need units (design/core/glossary-units.md, Units)."""
         return {c.source for c in type(self).components if "." in c.source}
 
     def _claim_text(self, c: Component, value: float, inputs: dict[str, Any]) -> str:

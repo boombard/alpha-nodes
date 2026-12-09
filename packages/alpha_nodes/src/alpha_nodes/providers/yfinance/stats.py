@@ -1,7 +1,7 @@
 """Raggedness statistics for recorded prices payloads.
 
 Used by the fixture recorder to show how illiquid a name is, as evidence for the gap
-threshold in the source-store hardening (see documentation/design/finance.md, Data quality).
+threshold in the source-store hardening (see documentation/design/finance/providers.md, Data quality).
 """
 
 from datetime import date

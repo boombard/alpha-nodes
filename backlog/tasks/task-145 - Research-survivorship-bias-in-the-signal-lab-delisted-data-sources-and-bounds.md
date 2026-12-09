@@ -20,11 +20,11 @@ ordinal: 141000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The signal lab's universes are current listings only: `listing_screen` populations, or pinned survivor lists. Yahoo serves no delisted securities, and renamed tickers lose their earlier history (finance.md, Known data limitations: Survivorship bias, Renamed or relisted tickers). So the M9 momentum spreads are overstated by an unknown amount, and the post-2009 US zero can't be trusted until the bias is measured. Follow-up 2 in documentation/research/signal-lab-momentum.md section 7 (TASK-136). Split from TASK-140 (user, 2026-12-08); TASK-140 runs a broad US screen of current listings.
+The signal lab's universes are current listings only: `listing_screen` populations, or pinned survivor lists. Yahoo serves no delisted securities, and renamed tickers lose their earlier history (design/finance/providers.md, Known data limitations: Survivorship bias, Renamed or relisted tickers). So the M9 momentum spreads are overstated by an unknown amount, and the post-2009 US zero can't be trusted until the bias is measured. Follow-up 2 in documentation/research/signal-lab-momentum.md section 7 (TASK-136). Split from TASK-140 (user, 2026-12-08); TASK-140 runs a broad US screen of current listings.
 
 Use /quant-research. This is about data and method, not a lens component, so /lens-research's spec extraction doesn't apply. Start from the problem. Any approach is in scope, including changing what the lab measures or how its universe is built.
 
-Context: markets GB (XLON), DE (XETR) and US (XNYS/XNAS), formation from 1995, monthly. Signals of interest: momentum and trend (signal-lab-momentum.md section 1). Volatility is out of scope: it is a risk input, not a return signal (finance.md, Evaluation; user, 2026-12-08). Use case: a long-only personal account (documentation/research/README.md). Budget: free data preferred. A paid source is in scope if the note states its cost and terms. The provider layer must stay swappable (finance.md, providers).
+Context: markets GB (XLON), DE (XETR) and US (XNYS/XNAS), formation from 1995, monthly. Signals of interest: momentum and trend (signal-lab-momentum.md section 1). Volatility is out of scope: it is a risk input, not a return signal (design/finance/evaluation.md, Evaluation; user, 2026-12-08). Use case: a long-only personal account (documentation/research/README.md). Budget: free data preferred. A paid source is in scope if the note states its cost and terms. The provider layer must stay swappable (finance.md, providers).
 
 Questions:
 1. How large is survivorship bias in cross-sectional tests of these signal types on current-listing universes, by market and period, and what drives its size?

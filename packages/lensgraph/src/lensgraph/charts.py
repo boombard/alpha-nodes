@@ -1,6 +1,6 @@
 """Generic chart value types a node may output and a claim may cite.
 
-See documentation/design/core.md, Reporting. A cited chart has kind "chart" in the run view (lineage.py).
+See documentation/design/core/artifact-store.md, Reporting. A cited chart has kind "chart" in the run view (lineage.py).
 """
 
 from datetime import date

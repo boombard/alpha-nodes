@@ -1,4 +1,4 @@
-"""In-process asyncio executor; see documentation/design/core.md, Execution, Failure
+"""In-process asyncio executor; see documentation/design/core/nodes.md, Execution, Failure
 semantics and Memoization.
 """
 

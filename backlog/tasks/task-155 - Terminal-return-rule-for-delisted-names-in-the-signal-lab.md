@@ -10,7 +10,7 @@ labels:
 dependencies: []
 references:
   - documentation/research/signal-lab-survivorship.md
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
 type: feature
 ordinal: 151000
 ---
@@ -22,7 +22,7 @@ Sketch, parked (user, 2026-12-09: no paid data for the foreseeable future; park 
 
 **Problem.** `forward_returns` (`kernels/cross_section.py`) gives a series that ends a NaN forward return, so a name that delists drops out of the cross-section at the point of death and its final loss is never counted. Today this is harmless because yfinance serves no delisted names, but any delisted data would be mishandled. That data could come from our own archive of monthly snapshots, once names in it die, or from a paid source.
 
-**Sketch.** At a name's last bar, give its last forward return an explicit terminal return, or flag it as an excluded delisting. Choose the return by delisting reason where the reason is known: performance-related delistings get a negative fill, and acquisitions keep the last price. Count these names in `PanelCoverage`. The rule goes in finance.md (Signal lab conventions).
+**Sketch.** At a name's last bar, give its last forward return an explicit terminal return, or flag it as an excluded delisting. Choose the return by delisting reason where the reason is known: performance-related delistings get a negative fill, and acquisitions keep the last price. Count these names in `PanelCoverage`. The rule goes in design/finance/evaluation.md (Signal lab conventions).
 
 **Before planning.**
 - Confirm the fills (about -30% NYSE/AMEX and about -55% Nasdaq) and the delisting codes they apply to against Shumway (1997) and Shumway and Warther (1999). The TASK-145 note has these only as secondary figures.

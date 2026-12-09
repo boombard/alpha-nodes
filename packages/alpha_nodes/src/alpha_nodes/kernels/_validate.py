@@ -2,7 +2,7 @@
 
 Every kernel validates through these helpers so errors are uniform: `ValueError` naming
 the offending argument. Gaps (NaN/inf) are rejected here and handled in the frame
-adapters, never inside a kernel; see documentation/design/finance.md, Calculation layers.
+adapters, never inside a kernel; see documentation/design/finance/lenses.md, Calculation layers.
 """
 
 import numpy as np
@@ -26,7 +26,7 @@ def as_series(x: np.ndarray, name: str = "x", *, positive: bool = False) -> np.n
 def as_panel(x: np.ndarray, name: str = "x") -> np.ndarray:
     """Return `x` as a 2-D float64 `(dates, assets)` array; NaN means absent, inf raises.
 
-    The 2-D exception to the 1-D kernel rule (documentation/design/finance.md, Calculation
+    The 2-D exception to the 1-D kernel rule (documentation/design/finance/lenses.md, Calculation
     layers): cross-section kernels take a whole panel so they can vectorise across dates.
     """
     arr = np.asarray(x, dtype=np.float64)

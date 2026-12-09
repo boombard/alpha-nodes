@@ -2,7 +2,7 @@
 
 Shared by the yfinance price checks (close-to-close jumps) and the fundamentals adapters
 (share counts of one period across filings, or of neighbouring periods). Provider-neutral;
-see documentation/design/finance.md, Data quality and Fundamentals: pinned conventions.
+see documentation/design/finance/providers.md, Data quality and Fundamentals: pinned conventions.
 """
 
 SPLIT_FACTORS = (2, 3, 4, 5, 8, 10, 20)

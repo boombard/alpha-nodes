@@ -19,10 +19,10 @@ ordinal: 73000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The M7 contracts: campaign spec, config, population base, dossier policies (with two generic built-ins), the campaign registry, the campaign record models and a toy population. Everything else in M7 fans out from here. Spec: `documentation/design/core.md`, Campaigns and Assessment brief and post-panel review; milestone M7.
+The M7 contracts: campaign spec, config, population base, dossier policies (with two generic built-ins), the campaign registry, the campaign record models and a toy population. Everything else in M7 fans out from here. Spec: `documentation/design/core/campaigns.md`, Campaigns and Assessment brief and post-panel review; milestone M7.
 
 **Design decisions this task writes into core.md (TASK-14 planning, user 2026-11-30):**
-- **No "refer" outcome.** The reviewer runs only on accepted candidates and can turn an acceptance into **reject** (via `ReviewRule.reject_on_flags`), never promote. Remove "refer" / "needs human review" from core.md (Campaigns; Assessment brief) and say it may come later.
+- **No "refer" outcome.** The reviewer runs only on accepted candidates and can turn an acceptance into **reject** (via `ReviewRule.reject_on_flags`), never promote. Remove "refer" / "needs human review" from design/core/campaigns.md (Campaigns; Assessment brief) and say it may come later.
 - **A stage is a cumulative lens set.** Stage k runs the panel over the lenses of stages 0..k (earlier lenses are cache hits) and its gate reads that partial dossier. The last stage's dossier goes to acceptance. No non-lens stages: population filters run in the snapshot.
 - **Stratum = a candidate attr.** `CampaignSpec.strata` names a `CandidateRef.attrs` key that the population fills. Members without it are excluded at snapshot time with a reason. No stratum-key registry.
 - **Policies are registered pydantic classes with params** (`RegisteredRef(name, params)`). An unknown name or a bad param raises `ParamsError` when the campaign loads (no silent typos).
@@ -36,7 +36,7 @@ The M7 contracts: campaign spec, config, population base, dossier policies (with
   - `packages/lensgraph/src/lensgraph/campaign/registry.py`: `CampaignRegistry`, `default_campaign_registry`
   - `packages/lensgraph/src/lensgraph/campaign/config.py`: `CampaignConfig`
   - `packages/lensgraph/tests/toy/population.py`: `ToyPopulation` (a fixed list of strain candidates, each with a `kind` stratum attr; at least 3 strata, one with only 2 members)
-- Modify: `packages/lensgraph/src/lensgraph/__init__.py` (exports), `documentation/design/core.md` (Campaigns; Assessment brief: drop refer), `backlog/milestones/m-6 - m7-campaigns-and-universe-construction.md` (description: drop refer)
+- Modify: `packages/lensgraph/src/lensgraph/__init__.py` (exports), `documentation/design/core/campaigns.md` (Campaigns; Assessment brief: drop refer), `backlog/milestones/m-6 - m7-campaigns-and-universe-construction.md` (description: drop refer)
 - Test: `packages/lensgraph/tests/test_campaign_models.py`, `packages/lensgraph/tests/test_campaign_policies.py`
 
 ## Interfaces
@@ -134,7 +134,7 @@ Semantics:
   - `test_registry_unknown_name_lists_known`, `test_registry_bad_params_is_params_error`
   - `test_toy_population_snapshot` (members carry `kind`; the 2-member stratum is present)
 - [ ] Run `uv run pytest packages/lensgraph/tests/test_campaign_models.py packages/lensgraph/tests/test_campaign_policies.py -q`. Expected: FAIL.
-- [ ] Implement. Update core.md Campaigns (cumulative stages, stratum attr, registered policies, reject-only review, `CampaignConfig` shape) and the Assessment brief section (no refer); update the m-6 milestone description.
+- [ ] Implement. Update design/core/campaigns.md Campaigns (cumulative stages, stratum attr, registered policies, reject-only review, `CampaignConfig` shape) and the Assessment brief section (no refer); update the m-6 milestone description.
 - [ ] Run `uv run pytest -q`, ruff, pyright. Expected: PASS.
 - [ ] Commit: `feat(lensgraph): campaign contracts (TASK-73)`.
 
@@ -147,7 +147,7 @@ Out of scope: allocation maths (M7.2), the loop, persistence and CLI (M7.5/M7.6)
 - [x] #2 EvidenceFloor checks direction and evidence_share separately with numeric reasons; LensGate handles stance, failed, abstained
 - [x] #3 CampaignRegistry raises ParamsError naming unknown populations/policies or bad params
 - [x] #4 ToyPopulation gives a deterministic snapshot with a kind stratum attr
-- [x] #5 core.md Campaigns and Assessment brief updated: cumulative lens stages, stratum attr, registered policies, reject-only review (no refer)
+- [x] #5 design/core/campaigns.md Campaigns and Assessment brief updated: cumulative lens stages, stratum attr, registered policies, reject-only review (no refer)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -167,7 +167,7 @@ Worker: dispatch ctx_9a805f74c0d7, worktree task-73 (Orca run run_786c981897fd)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-lensgraph.campaign package: models (RegisteredRef, Stage, Quotas, Budget, BetaPrior, ReviewRule, CampaignSpec with stage_lenses, PopulationSnapshot with snapshot_hash, records and CampaignResult), Population base, policies (Decision, DossierPolicy, EvidenceFloor, LensGate), CampaignRegistry/default_campaign_registry (ParamsError on unknown names/bad params), CampaignConfig; ToyPopulation (bacterium 5, yeast 4, archaeon 2 by kind attr); core.md Campaigns rewritten (cumulative lens stages, stratum attr, registered policies, reject-only review, no refer). 1372 passed, ruff/pyright clean. Review: 1 round: RunWiring base in lensgraph/config.py shared by RunConfig(RunWiring, RunSpec) and CampaignConfig (config.py approved outside Files; nodes/limits/profile_override stay on CampaignConfig to keep RunConfig field order); Quotas bounds (NonNegativeInt mins, max >= 1, min <= max); Budget cost/wall > 0. All resolved. Worker rulings accepted: m-6 milestone untouched (no refer wording there), CampaignConfig standalone of RunSpec, ParamsError includes pydantic text, reason texts. Verdict: good to land; 3 commits (ecddee4, b4a9954, ad3a6ec), squash on landing. Open: references (gate/acceptance/population) are only resolved against the registry when M7.5 loads a campaign.
+lensgraph.campaign package: models (RegisteredRef, Stage, Quotas, Budget, BetaPrior, ReviewRule, CampaignSpec with stage_lenses, PopulationSnapshot with snapshot_hash, records and CampaignResult), Population base, policies (Decision, DossierPolicy, EvidenceFloor, LensGate), CampaignRegistry/default_campaign_registry (ParamsError on unknown names/bad params), CampaignConfig; ToyPopulation (bacterium 5, yeast 4, archaeon 2 by kind attr); design/core/campaigns.md Campaigns rewritten (cumulative lens stages, stratum attr, registered policies, reject-only review, no refer). 1372 passed, ruff/pyright clean. Review: 1 round: RunWiring base in lensgraph/config.py shared by RunConfig(RunWiring, RunSpec) and CampaignConfig (config.py approved outside Files; nodes/limits/profile_override stay on CampaignConfig to keep RunConfig field order); Quotas bounds (NonNegativeInt mins, max >= 1, min <= max); Budget cost/wall > 0. All resolved. Worker rulings accepted: m-6 milestone untouched (no refer wording there), CampaignConfig standalone of RunSpec, ParamsError includes pydantic text, reason texts. Verdict: good to land; 3 commits (ecddee4, b4a9954, ad3a6ec), squash on landing. Open: references (gate/acceptance/population) are only resolved against the registry when M7.5 loads a campaign.
 
 Landed 5872240..5872240 on main (squashed).
 <!-- SECTION:FINAL_SUMMARY:END -->

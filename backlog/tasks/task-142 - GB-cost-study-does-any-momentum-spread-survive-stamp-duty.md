@@ -22,7 +22,7 @@ In the M9 lab, GB costs (60 bps on buys: 50 bps stamp duty plus spread; 10 bps o
 
 **Decision (user, 2026-12-08):** an optional lab feature, not a one-off script.
 
-**Design rules (finance.md, Signal lab conventions, gets a *Band* bullet):**
+**Design rules (design/finance/evaluation.md, Signal lab conventions, gets a *Band* bullet):**
 - `BandSpec(exit_pct: float = 0.5)`. Entry is the top bucket: `pct >= (q - 1) / q`, the same rule as `bucket_of`. `exit_pct` must be in `(0, (q - 1) / q)`. `LabSpec.band: BandSpec | None = None`; None means no banded metrics, and existing output is unchanged.
 - **Membership** (kernel, 2-D like the other cross-section kernels, NaN = absent). At row `t`, a name is a member if its pct is present and either `pct >= entry`, or it was a member at `t - step` and `pct >= exit`. Rows `t < step` use the entry rule only. `step` is the horizon `h` (rebalanced every `h` months, like the existing turnover, which compares with `t - h`). So each of the `h` interleaved chains is its own portfolio.
 - **Banded excess** per date: equal-weight mean forward return of the members, minus the cross-section mean (`present_mean`). Absent when there are fewer than `min_names` names or no members. Inference: `tstats(series, h)`, as for the other series.
@@ -66,7 +66,7 @@ In the M9 lab, GB costs (60 bps on buys: 50 bps stamp duty plus spread; 10 bps o
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/report.py` (`_signal_table` columns only)
   - `packages/alpha_nodes/tests/evaluation/test_models.py`, `packages/alpha_nodes/tests/evaluation/test_metrics.py`, `packages/alpha_nodes/tests/evaluation/test_report.py`
   - `scripts/lab_bench.py` (an option to set a band)
-  - `documentation/design/finance.md` (Signal lab conventions: *Band* bullet; the report columns)
+  - `documentation/design/finance/evaluation.md` (Signal lab conventions: *Band* bullet; the report columns)
 - Create: `runs/lab_gb_costs.yaml`, `documentation/research/signal-lab-gb-costs.md`
 
 ## Steps
@@ -83,7 +83,7 @@ In the M9 lab, GB costs (60 bps on buys: 50 bps stamp duty plus spread; 10 bps o
 - [ ] Implement the kernels (vectorised over assets; looping over dates is fine, since the state depends on `t - step`).
 - [ ] Write the failing model, metrics and report tests: `BandSpec` validation against `quantiles`; band None leaves rows and report unchanged; banded net uses `buy_bps` and `sell_bps` separately (an asymmetric-cost toy case); the report shows the band columns only with a band.
 - [ ] Implement the model, metrics and report changes; add the band option to `lab_bench.py` and record its timing.
-- [ ] Write the config. TASK-139's `test_lab_configs_load` covers it. Run the study (`--offline`, exit 0.5 and the 0.25 scratch variant). Write the note and the finance.md bullet.
+- [ ] Write the config. TASK-139's `test_lab_configs_load` covers it. Run the study (`--offline`, exit 0.5 and the 0.25 scratch variant). Write the note and the design/finance/evaluation.md bullet.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `feat(alpha_nodes): holding band in the signal lab, GB stamp-duty study (TASK-142)`.
 - [ ] `worker_done` with the test output, the bench timing and the note's verdict.

@@ -18,7 +18,7 @@ ordinal: 50000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Pure numpy kernels for the fundamentals maths: ratios with non-positive denominators, growth, CAGR, mean/std, coefficient of variation, owner earnings, sum ratios and capitalised value. Bottom calculation layer; no dependencies, runs alongside M6.1 (contracts). Spec: `documentation/design/finance.md` (Calculation layers; "Fundamentals: ... pinned conventions").
+Pure numpy kernels for the fundamentals maths: ratios with non-positive denominators, growth, CAGR, mean/std, coefficient of variation, owner earnings, sum ratios and capitalised value. Bottom calculation layer; no dependencies, runs alongside M6.1 (contracts). Spec: `documentation/design/finance/lenses.md` (Calculation layers; "Fundamentals: ... pinned conventions").
 
 ## Files
 - Create: `packages/alpha_nodes/src/alpha_nodes/kernels/fundamentals.py`

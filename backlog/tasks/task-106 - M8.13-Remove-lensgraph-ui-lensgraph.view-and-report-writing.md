@@ -13,7 +13,7 @@ dependencies:
   - TASK-105
 references:
   - documentation/design/frontend.md
-  - documentation/design/core.md
+  - documentation/design/core/artifact-store.md
 type: feature
 ordinal: 102000
 ---
@@ -37,7 +37,7 @@ Remove the old viewer (F16): `packages/lensgraph-ui`, `lensgraph.view`, report w
   - `packages/alpha_nodes/src/alpha_nodes/cli.py` (no `write_report=False` argument)
   - `packages/alpha_nodes/tests/test_m5_e2e.py`, `test_m6_e2e.py` (the report assertions via `alpha_nodes.web.views`)
   - root `pyproject.toml` (workspace exclude: drop `packages/lensgraph-ui`)
-  - `documentation/design/core.md` ("Reporting: run view" replaced by a short pointer to frontend.md; CLI usage), `documentation/design/overview.md` (D10 superseded by D26), `documentation/design/frontend.md` (Status: built), `documentation/README.md`, `CLAUDE.md` (UI command line -> `packages/alpha-nodes-ui`; add `uv run alpha-nodes serve`), `backlog/docs/doc-1 - Implementation-plan.md` (Global Constraints UI line) — the coordinator applies the doc-1 change if the worker may not edit `backlog/`; the worker puts the exact text in its report
+  - `documentation/design/core/artifact-store.md` ("Reporting: run view" replaced by a short pointer to frontend.md; CLI usage), `documentation/design/overview.md` (D10 superseded by D26), `documentation/design/frontend.md` (Status: built), `documentation/README.md`, `CLAUDE.md` (UI command line -> `packages/alpha-nodes-ui`; add `uv run alpha-nodes serve`), `backlog/docs/doc-1 - Implementation-plan.md` (Global Constraints UI line) — the coordinator applies the doc-1 change if the worker may not edit `backlog/`; the worker puts the exact text in its report
 - Test: `packages/lensgraph/tests/test_no_frontend.py`
 
 ## Interfaces
@@ -64,7 +64,7 @@ Out of scope: any new feature; editing other backlog tasks' text.
 - [x] #1 packages/lensgraph-ui, lensgraph.view, the view tests and the toy Playwright e2e are gone
 - [x] #2 lensgraph run and campaign write no reports; lensgraph report, --no-report and ReportOptions are gone
 - [x] #3 The M5 and M6 e2e report assertions pass via alpha_nodes.web.views
-- [x] #4 core.md, overview.md, README, CLAUDE.md and the plan doc point at the finance app
+- [x] #4 design/core/artifact-store.md, overview.md, README, CLAUDE.md and the plan doc point at the finance app
 <!-- AC:END -->
 
 ## Definition of Done
@@ -90,7 +90,7 @@ round 2 (0ed1776): 6 fixed, no findings
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-106 review summary
 
-Worker summary: deleted packages/lensgraph-ui, lensgraph.view (models, schema, build, app bundle), the view tests and toy_view.py. Report writing is gone from the lensgraph CLI, config and campaign CLI, and from alpha_nodes cli.py. The M5/M6 e2e report tests now use alpha_nodes.web.views.build_run_view. Design docs are updated: core.md, overview.md (D10 superseded by D26), frontend.md (Status: built), README, workflow.md and CLAUDE.md. New guard tests are in test_no_frontend.py. Checks: pytest 1959 passed, ruff and pyright clean, and the alpha-nodes-ui tests pass (164).
+Worker summary: deleted packages/lensgraph-ui, lensgraph.view (models, schema, build, app bundle), the view tests and toy_view.py. Report writing is gone from the lensgraph CLI, config and campaign CLI, and from alpha_nodes cli.py. The M5/M6 e2e report tests now use alpha_nodes.web.views.build_run_view. Design docs are updated: design/core/artifact-store.md, overview.md (D10 superseded by D26), frontend.md (Status: built), README, workflow.md and CLAUDE.md. New guard tests are in test_no_frontend.py. Checks: pytest 1959 passed, ruff and pyright clean, and the alpha-nodes-ui tests pass (164).
 
 Rounds: 2.
 - Round 1 (862e9af): the reviewer accepted the edits outside Files (alpha_nodes web/views docstrings, two web tests that imported the deleted module, test_m7_e2e --no-report, the runs/*.yaml comments, the lensgraph/run.py docstring). It sent 6 findings about stale lensgraph-ui references. The important one: scripts/orca-setup.sh still installed packages/lensgraph-ui, which would have broken setup for new worktrees. The other five were .vscode/settings.json, .gitignore, the alpha-nodes-ui README and RunCandidate comment, the charts.py and campaign/report.py docstrings, and frontend.md:90.

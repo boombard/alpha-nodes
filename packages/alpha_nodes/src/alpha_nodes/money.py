@@ -1,7 +1,7 @@
 """Currency helpers that refuse to mix currencies and never invent an fx rate.
 
 Amounts in different currencies are never combined without an explicit fx factor; a missing
-rate is `None`, never 1.0. See documentation/design/finance.md, Currency and Data quality principle 2.
+rate is `None`, never 1.0. See documentation/design/finance/providers.md, Currency and Data quality principle 2.
 """
 
 from datetime import date

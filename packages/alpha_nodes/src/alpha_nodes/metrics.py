@@ -1,6 +1,6 @@
 """Result models of the price-behaviour and fundamentals calc nodes, and the news item.
 
-See documentation/design/finance.md, Calculation layers and price_behaviour.
+See documentation/design/finance/lenses.md, Calculation layers and price_behaviour.
 """
 
 from datetime import date, datetime
@@ -75,7 +75,7 @@ class DrawdownResult(PriceWindow):
 
 
 class SkippedPeriod(BaseModel):
-    """An annual period the calc left out, and why; see documentation/design/finance.md, Fundamentals pinned conventions."""
+    """An annual period the calc left out, and why; see documentation/design/finance/fundamentals.md, Fundamentals pinned conventions."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -113,7 +113,7 @@ class PeriodWindow(BaseModel):
         """Every `field_periods` key is a field of the model and every date is older than `last_period_end`.
 
         A latest-point field that fell back to an older period is recorded here so the lens sees
-        the caveat as data; see documentation/design/finance.md, Fundamentals pinned conventions.
+        the caveat as data; see documentation/design/finance/fundamentals.md, Fundamentals pinned conventions.
         """
         unknown = set(self.field_periods) - set(type(self).model_fields)
         if unknown:
@@ -136,7 +136,7 @@ class PeriodWindow(BaseModel):
         """Every `field_depth` key is a field of the model and every depth is below `periods`.
 
         Marks fields built on less history than the window reports, so the lens does not read a
-        two-period ROIC as a ten-year record; see documentation/design/finance.md, Fundamentals pinned conventions.
+        two-period ROIC as a ten-year record; see documentation/design/finance/fundamentals.md, Fundamentals pinned conventions.
         """
         unknown = set(self.field_depth) - set(type(self).model_fields)
         if unknown:
@@ -160,7 +160,7 @@ class ProfitabilityResult(PeriodWindow):
 
 
 class CapitalReturnsResult(PeriodWindow):
-    """Measurable signatures of a durable advantage; see documentation/design/finance.md, 2. quality_value calc inputs.
+    """Measurable signatures of a durable advantage; see documentation/design/finance/lenses.md, 2. quality_value calc inputs.
 
     All pre-tax (tax expense is not ingested): returns use operating income over invested capital
     (debt + equity - cash). Fields are None where they do not apply, e.g. no operating income

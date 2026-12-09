@@ -1,7 +1,7 @@
 # GB cost study: does any momentum spread survive stamp duty?
 
 Date: 2026-12-09. Task: TASK-142 (follow-up 6 of signal-lab-momentum.md, section 7). Method: the signal lab's
-holding band (finance.md, Evaluation, Signal lab, *Band*).
+holding band (design/finance/evaluation.md, Evaluation, Signal lab, *Band*).
 
 ## Setup
 

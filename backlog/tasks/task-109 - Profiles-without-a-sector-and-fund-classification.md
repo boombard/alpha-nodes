@@ -9,7 +9,7 @@ labels:
   - finance
 dependencies: []
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/providers.md
 priority: medium
 type: bug
 ordinal: 105000
@@ -30,11 +30,11 @@ Provider-neutral contracts: the taxonomy is canonical (`sectors.py`), and Yahoo'
 3. **Stale payloads.** For operating companies whose raw payload lacks a sector, list them and give the operator step: renormalise, or re-fetch if the raw response itself is incomplete. Don't fetch live in this task.
 
 ## Files
-- Modify: `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/profile.py`, `packages/alpha_nodes/src/alpha_nodes/sectors.py` (only if a canonical value is added), `documentation/design/finance.md`
+- Modify: `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/profile.py`, `packages/alpha_nodes/src/alpha_nodes/sectors.py` (only if a canonical value is added), `documentation/design/finance/providers.md`
 - Tests: `packages/alpha_nodes/tests/test_yf_profile.py`, `packages/alpha_nodes/tests/fixtures/yfinance/` (add recorded profile payloads for an investment trust if none exists)
 
 ## Steps
-- [ ] Investigation (Approach 1); write the counts into finance.md Live findings.
+- [ ] Investigation (Approach 1); write the counts into documentation/research/yfinance-live-findings.md Live findings.
 - [ ] Failing tests first: an investment trust payload maps to `Investment Funds`; an operating company is unchanged.
 - [ ] Implement; bump `PROFILE_NORMALISER_VERSION`; note the renormalise step.
 - [ ] `uv run pytest -q`, ruff, pyright.
@@ -46,7 +46,7 @@ Provider-neutral contracts: the taxonomy is canonical (`sectors.py`), and Yahoo'
 - [x] #1 The causes of the sector-less stored profiles are reported with counts per cause
 - [x] #2 Closed-end funds and investment trusts map to the canonical Investment Funds industry in the yfinance adapter where the raw payload allows it, with tests on recorded payloads
 - [x] #3 Operating companies that lack a sector only because of a stale or incomplete stored payload are listed with the operator step that fixes them (renormalise or re-fetch)
-- [x] #4 finance.md describes the mapping and the remaining gaps
+- [x] #4 design/finance/providers.md describes the mapping and the remaining gaps
 <!-- AC:END -->
 
 ## Definition of Done

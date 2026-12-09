@@ -1,6 +1,6 @@
 """Node registry: maps node names to node classes.
 
-Plan building resolves `inputs` names through a registry; see documentation/design/core.md, Graph.
+Plan building resolves `inputs` names through a registry; see documentation/design/core/nodes.md, Graph.
 """
 
 from .graph import UnknownNodeError

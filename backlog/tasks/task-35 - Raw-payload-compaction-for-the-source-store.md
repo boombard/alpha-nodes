@@ -10,7 +10,7 @@ labels:
 dependencies:
   - TASK-30
 references:
-  - documentation/design/core.md
+  - documentation/design/core/source-store.md
 type: feature
 ordinal: 35000
 ---

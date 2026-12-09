@@ -1,6 +1,6 @@
 """Citable ids: the closed set of strings a claim or flag may cite.
 
-See documentation/design/core.md, AI nodes (guard rails).
+See documentation/design/core/ai-nodes.md, AI nodes (guard rails).
 """
 
 from collections.abc import Mapping
@@ -19,7 +19,7 @@ def citable_ids(inputs: Mapping[str, Any]) -> frozenset[str]:
 
     Yields `n` for every input name, `n.<field>` for each scalar or mapping field of a model
     value, `n[<id>]` for each item of a list of models that have an `id`, and `n.<column>` for
-    each column of a frame (the whole column; see core.md, Citations).
+    each column of a frame (the whole column; see design/core/ai-nodes.md, Context assembly).
     """
     ids: set[str] = set()
     for name, value in inputs.items():

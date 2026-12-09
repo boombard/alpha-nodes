@@ -10,8 +10,8 @@ labels:
   - finance
 dependencies: []
 references:
-  - documentation/design/core.md
-  - documentation/design/finance.md
+  - documentation/design/core/source-store.md
+  - documentation/operations.md
 priority: medium
 type: chore
 ordinal: 107000
@@ -27,10 +27,10 @@ Normaliser bumps leave stored facts stale, and nothing renormalises them automat
 ## Approach
 1. Add `lensgraph sources renormalise DATASET PROVIDER [--store DIR]` to the existing `sources` group (`cli.py`). It builds the source store offline from the store's catalog config the way `campaign`/`run` do (`build_source_store`) and calls `renormalise`, printing rows written and the `renormalisations` log entry. If building the store needs a sources config, accept `--config RUN.yaml` and use its `sources:` section.
 2. Extend `sources status` to show, per dataset and provider, the row counts by `normaliser_version` and the provider's current version, and to mark the stale ones.
-3. Docs: core.md (CLI, Source store) and finance.md (operator steps for the two chores). Running the chores against the real store is the human's step: the US re-fetch is live.
+3. Docs: documentation/operations.md (CLI reference), design/core/source-store.md, and documentation/operations.md (Stale stored data, for the two chores). Running the chores against the real store is the human's step: the US re-fetch is live.
 
 ## Files
-- Modify: `packages/lensgraph/src/lensgraph/cli.py`, `packages/lensgraph/src/lensgraph/sources/duckdb_store.py` (only if status needs a query helper), `documentation/design/core.md`, `documentation/design/finance.md`
+- Modify: `packages/lensgraph/src/lensgraph/cli.py`, `packages/lensgraph/src/lensgraph/sources/duckdb_store.py` (only if status needs a query helper), `documentation/design/core/source-store.md`, `documentation/operations.md`
 - Tests: `packages/lensgraph/tests/test_cli.py` (or the existing sources CLI tests), `packages/lensgraph/tests/test_source_store.py`
 
 ## Steps
@@ -45,7 +45,7 @@ Normaliser bumps leave stored facts stale, and nothing renormalises them automat
 <!-- AC:BEGIN -->
 - [x] #1 `lensgraph sources renormalise DATASET PROVIDER [--store DIR]` rebuilds facts from stored raw responses offline and prints the rows written, with tests
 - [x] #2 `lensgraph sources status` shows stored rows per normaliser version against the provider's current version, flagging stale ones
-- [x] #3 finance.md lists the operator steps for the pending chores (listings to v4, US listings re-fetch) using the new command
+- [x] #3 operations.md lists the operator steps for the pending chores (listings to v4, US listings re-fetch) using the new command
 <!-- AC:END -->
 
 ## Definition of Done
@@ -67,9 +67,9 @@ round 1 sent: 2 findings (head 3a81d90)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: adds `lensgraph sources renormalise DATASET PROVIDER --config RUN.yaml [--store]`, which runs offline and prints the version, the raw rows read and the rows written. `sources status` now prints rows per normaliser_version and, with --config, the current version plus STALE n rows. Adds the public DuckDBSourceStore.current_normaliser_version(dataset, provider). finance.md gains an "Operator chores" section (listings to v4; US listings re-fetch then renormalise), and the core.md CLI section is updated. Tests: 4 CLI tests and 1 store test.
+Worker summary: adds `lensgraph sources renormalise DATASET PROVIDER --config RUN.yaml [--store]`, which runs offline and prints the version, the raw rows read and the rows written. `sources status` now prints rows per normaliser_version and, with --config, the current version plus STALE n rows. Adds the public DuckDBSourceStore.current_normaliser_version(dataset, provider). operations.md gains an "Operator chores" section (listings to v4; US listings re-fetch then renormalise), and the operations.md CLI section is updated. Tests: 4 CLI tests and 1 store test.
 
-Rounds: 2. Round 1 had 2 findings: a duplicate YAML parse with a dead branch in cli.py, and over-long lines in finance.md. Both were fixed in round 2, and the round-2 review found nothing.
+Rounds: 2. Round 1 had 2 findings: a duplicate YAML parse with a dead branch in cli.py, and over-long lines in operations.md. Both were fixed in round 2, and the round-2 review found nothing.
 
 Verdict: ready to land. Worker reports pytest 1780 passed, ruff and pyright clean.
 

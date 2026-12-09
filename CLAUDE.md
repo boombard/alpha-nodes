@@ -4,8 +4,11 @@ A guard-railed "panel of lenses" framework: deterministic and AI lenses assess c
 and produce auditable dossiers. There is a generic core (`lensgraph`) and a finance domain
 on top (`alpha_nodes`).
 
-**Read `documentation/README.md` first.** The design lives in `documentation/design/`.
-When code changes behaviour described there, update the doc in the same change.
+**Read `documentation/README.md` first**, then only the design files your task needs (one file
+per topic under `documentation/design/core/` and `documentation/design/finance/`; each has a
+README index). When code changes behaviour described there, update the doc in the same change.
+Design docs hold decisions and rules only: run logs and measurements go in `documentation/research/`,
+operator steps in `documentation/operations.md`.
 
 Work is tracked in `backlog/` (Backlog.md, CLI: `npx -y backlog.md@1.57.4`). The plan overview,
 global constraints and review focus are in `backlog/docs/doc-1 - Implementation-plan.md`.
@@ -15,7 +18,7 @@ a task, follow its Steps and stay inside its Files list.
 Code documentation: every module, class and public function or method gets a docstring
 that tells a human reader what it is and what it's for. Where its place in the architecture
 isn't obvious from the name and module, say where it fits and point to the design section
-(e.g. "Memo cache key; see documentation/design/core.md, Memoization"). Document params
+(e.g. "Memo cache key; see design/core/nodes.md, Memoization"). Document params
 and fields whose meaning isn't obvious from name and type. No boilerplate restating the
 signature. Tests and test-only helpers need a docstring only when the test name isn't
 self-explanatory.

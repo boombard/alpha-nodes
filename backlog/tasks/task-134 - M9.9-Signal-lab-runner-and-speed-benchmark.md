@@ -13,7 +13,7 @@ dependencies:
   - TASK-132
   - TASK-133
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
   - documentation/research/library-evaluation-signal-lab.md
 type: feature
 ordinal: 130000
@@ -22,7 +22,7 @@ ordinal: 130000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The lab runner: load each market's panel, compute every signal, assemble metrics and return a `LabReport` with per-stage timings. Plus a synthetic panel generator and the speed benchmark the report proposed (documentation/research/library-evaluation-signal-lab.md, section 5, "Proposed speed budget"). Conventions: finance.md, Evaluation, "Signal lab".
+The lab runner: load each market's panel, compute every signal, assemble metrics and return a `LabReport` with per-stage timings. Plus a synthetic panel generator and the speed benchmark the report proposed (documentation/research/library-evaluation-signal-lab.md, section 5, "Proposed speed budget"). Conventions: design/finance/evaluation.md, Evaluation, "Signal lab".
 
 **Design rules (TASK-127 planning):**
 - `run_lab` is async (the panel loader is); `evaluate_panel` is sync with no I/O, so the benchmark and tests can run it on a synthetic `PricePanel`.
@@ -103,7 +103,7 @@ round 1 sent: 1 findings (head f5958db)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: signal-lab runner (evaluation/run.py) that evaluates every market x signal x ranking x horizon x period, with coverage and per-stage timings (panel, signals, metrics). The report always notes survivorship, late starts, costs and the Newey-West rule, and created_at comes from the store clock. A synthetic panel generator (evaluation/synthetic.py) plants drift so that momentum IC is positive (NW t > 2 planted, |t| < 3 null). scripts/lab_bench.py benchmarks it. A Runner bullet was added to documentation/design/finance.md. Worker ran the full suite (2118 passed), ruff and pyright, all clean.
+Worker summary: signal-lab runner (evaluation/run.py) that evaluates every market x signal x ranking x horizon x period, with coverage and per-stage timings (panel, signals, metrics). The report always notes survivorship, late starts, costs and the Newey-West rule, and created_at comes from the store clock. A synthetic panel generator (evaluation/synthetic.py) plants drift so that momentum IC is positive (NW t > 2 planted, |t| < 3 null). scripts/lab_bench.py benchmarks it. A Runner bullet was added to documentation/design/finance/evaluation.md. Worker ran the full suite (2118 passed), ruff and pyright, all clean.
 
 Bench (after the fix): 500 symbols x 30y 1.95 s (budget 15 s), 0.36 GB; 3000 symbols x 30y 13.46 s (budget 30 s), 0.98 GB (budget 3 GB).
 
@@ -114,7 +114,7 @@ Verdict: ready to land.
 Open points:
 - StageTimer sums repeated entries of one stage name, giving three stages per market.
 - Synthetic panel assumptions: 30% annual volatility, ends 2024-12-31, sectors named sector_i, close = tr. These affect only how realistic the benchmark is.
-- The finance.md Runner bullet is outside the Files list (the CLAUDE.md doc rule). It is in a different section from TASK-121's edits.
+- The design/finance/evaluation.md Runner bullet is outside the Files list (the CLAUDE.md doc rule). It is in a different section from TASK-121's edits.
 
 Landed f1865bf..f1865bf on main
 <!-- SECTION:FINAL_SUMMARY:END -->

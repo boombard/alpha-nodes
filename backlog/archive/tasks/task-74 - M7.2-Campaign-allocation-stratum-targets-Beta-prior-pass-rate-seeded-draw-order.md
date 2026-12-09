@@ -21,7 +21,7 @@ ordinal: 74000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Allocation: pure, deterministic functions that decide how many candidates to draw from each stratum in the next batch, and in what order. No I/O. After M7.1 (TASK-73). Spec: `documentation/design/core.md`, Campaigns (loop step 2: allocate, draw).
+Allocation: pure, deterministic functions that decide how many candidates to draw from each stratum in the next batch, and in what order. No I/O. After M7.1 (TASK-73). Spec: `documentation/design/core/campaigns.md`, Campaigns (loop step 2: allocate, draw).
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/campaign/allocate.py`
@@ -100,7 +100,7 @@ Worker: dispatch ctx_2a415603bee7, worktree task-74 (Orca run run_8460d33c4346)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-lensgraph.campaign.allocate: StratumState, stratum_targets (equal/proportional by largest remainder, explicit), pass_rate (Beta posterior mean), allocate (ceil(deficit/pass_rate) capped by remaining, scaled to min(batch_size, remaining_evaluations), each requester >= 1 while the cap allows), draw_order (seeded per-stratum shuffle of sorted members); hypothesis added to the dev group; 14 tests incl. property tests. 1425 passed, ruff/pyright clean. Review: 0 rounds. Accepted outside Files: core.md Campaigns loop paragraph (DoD). Worker rulings accepted: proportional mode over an empty population raises ParamsError; when the cap is below the number of requesting strata, sorted names get the slots. Verdict: good to land; 1 commit (e090b4f). Open: allocate's request is not capped by per_stratum_max - accepted (it can draw more than needed for a capped stratum; the loop enforces the cap on acceptance).
+lensgraph.campaign.allocate: StratumState, stratum_targets (equal/proportional by largest remainder, explicit), pass_rate (Beta posterior mean), allocate (ceil(deficit/pass_rate) capped by remaining, scaled to min(batch_size, remaining_evaluations), each requester >= 1 while the cap allows), draw_order (seeded per-stratum shuffle of sorted members); hypothesis added to the dev group; 14 tests incl. property tests. 1425 passed, ruff/pyright clean. Review: 0 rounds. Accepted outside Files: design/core/campaigns.md Campaigns loop paragraph (DoD). Worker rulings accepted: proportional mode over an empty population raises ParamsError; when the cap is below the number of requesting strata, sorted names get the slots. Verdict: good to land; 1 commit (e090b4f). Open: allocate's request is not capped by per_stratum_max - accepted (it can draw more than needed for a capped stratum; the loop enforces the cap on acceptance).
 
 Landed c82ee2c on main (fast-forward, rebased onto 0ed6036; 1452 passed, ruff/pyright clean on the rebased tree). AC #2 note: per_stratum_max is enforced by the campaign loop on acceptance, not inside allocate (accepted in review).
 <!-- SECTION:FINAL_SUMMARY:END -->

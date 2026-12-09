@@ -1,4 +1,4 @@
-"""Tests for units.py: the one formatter and unit lookup (core.md, Units)."""
+"""Tests for units.py: the one formatter and unit lookup (design/core/glossary-units.md, Units)."""
 
 from typing import Annotated
 

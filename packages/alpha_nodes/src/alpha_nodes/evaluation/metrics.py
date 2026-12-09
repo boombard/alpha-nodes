@@ -1,8 +1,8 @@
 """Signal-lab metric assembly: one signal frame plus forward-return levels to `MetricRow`s.
 
 Pandas glue over the cross-section and inference kernels, with no maths of its own
-(documentation/design/finance.md, Calculation layers). Conventions (Rank IC, inference,
-spread, top excess, turnover, net of costs): finance.md, Evaluation, "Signal lab".
+(documentation/design/finance/lenses.md, Calculation layers). Conventions (Rank IC, inference,
+spread, top excess, turnover, net of costs): design/finance/evaluation.md, Evaluation, "Signal lab".
 """
 
 import math
@@ -52,7 +52,7 @@ def _finite_or_none(value: float) -> float | None:
 
 
 def tstats(series: pd.Series, horizon: int) -> TStats:
-    """Mean and t-statistics of a per-date series (finance.md, Evaluation, Inference).
+    """Mean and t-statistics of a per-date series (design/finance/evaluation.md, Evaluation, Inference).
 
     Absent (NaN) dates are dropped and `n` counts what is left. Headline: the EWC t with
     `ewc_dof(n)` degrees of freedom and its Student p. Secondary: the Newey-West t with
@@ -138,7 +138,7 @@ def _series(
         excess = member_mean(members, fwd, spec.min_names) - present_mean(pct, fwd, spec.min_names)
         buys, sells = member_turnover(members, horizon)
         # Turnover counts only on dates with a banded excess and both legs defined, so the mean
-        # buys and mean sells cover the same dates (finance.md, Signal lab conventions, Band).
+        # buys and mean sells cover the same dates (design/finance/evaluation.md, Signal lab conventions, Band).
         traded = ~np.isnan(excess) & ~np.isnan(buys) & ~np.isnan(sells)
         out["banded_excess"] = excess
         out["banded_buys"] = np.where(traded, buys, np.nan)
@@ -222,7 +222,7 @@ def evaluate_signal(
     `signal` and `levels` (total-return index sampled on the formation dates) share index and
     columns; horizons count formation rows. The per-date series are computed once per
     (ranking, horizon) over all formation dates, then sliced to each period ("all" first,
-    then `spec.periods`). Rows are ordered by ranking, horizon, period. See finance.md,
+    then `spec.periods`). Rows are ordered by ranking, horizon, period. See design/finance/evaluation.md,
     Evaluation, "Signal lab" (Net: turnover times the market's round-trip cost).
     """
     _check_aligned(signal, levels)
@@ -274,7 +274,7 @@ def evaluate_profile(
     the single-month return of month t + k, `forward_returns(levels, 1, skip=k-1)`. The IC series
     are computed once over all formation dates, then sliced per period. Rows are ordered by
     ranking, then period ("all" first); `[]` when `profile_months` is 0. At k = 1 the series is
-    that of the h = 1 IC row. See finance.md, Signal lab conventions, Horizon profile.
+    that of the h = 1 IC row. See design/finance/evaluation.md, Signal lab conventions, Horizon profile.
     """
     _check_aligned(signal, levels)
     if spec.profile_months == 0:

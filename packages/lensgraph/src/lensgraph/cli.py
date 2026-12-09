@@ -1,6 +1,6 @@
 """The `lensgraph` command line (click): run a YAML run config or campaign, inspect the source store.
 
-See documentation/design/core.md, Run configuration (CLI usage) and Campaigns. Runs write no
+See documentation/design/core/run-config.md, Run configuration (CLI usage) and Campaigns. Runs write no
 report; the finance app serves run views (documentation/design/frontend.md).
 
 Exit codes: 0 ok (failed nodes are data, not errors), 2 config or params error, 3 aborted run.
@@ -149,7 +149,7 @@ def execute_run(
 
 
 def _node_status_lines(result: RunResult) -> list[str]:
-    """The `nodes:` counts line plus one `failed:` line per failed node (see core.md, CLI).
+    """The `nodes:` counts line plus one `failed:` line per failed node (see documentation/operations.md, CLI).
 
     Zero counts are omitted. Failed lines show the node key, `name[candidate]`, and the first line
     of its error, capped at `MAX_FAILED_LINES` with an `… and N more` tail. Skipped nodes are only
@@ -183,7 +183,7 @@ def campaign_command(
 ) -> None:
     """Run the YAML campaign CONFIG: progress per batch, then the text report and campaign.json.
 
-    A shortfall is a result, not an error (exit 0); an aborted run exits 3 (core.md, Campaigns).
+    A shortfall is a result, not an error (exit 0); an aborted run exits 3 (design/core/campaigns.md, Campaigns).
     """
     sys.exit(execute_campaign(
         config, store=store, profile=profile, offline=offline, paths=paths, 
@@ -265,7 +265,7 @@ def campaign_report_command(campaign_id: str, store: Path | None) -> None:
 def glossary_command(directory: Path) -> None:
     """Validate the glossary in DIRECTORY and list `status  id  fields`, drafts first.
 
-    Exits 1 with the error on stderr when an entry is invalid (core.md, Glossary).
+    Exits 1 with the error on stderr when an entry is invalid (design/core/glossary-units.md, Glossary).
     """
     try:
         glossary = Glossary.load(directory)
@@ -445,7 +445,7 @@ def sources_renormalise_command(
 ) -> None:
     """Rebuild DATASET facts from PROVIDER's stored raw responses, offline.
 
-    Stamps the provider's current normaliser version on the rewritten rows; see core.md, Source
+    Stamps the provider's current normaliser version on the rewritten rows; see design/core/source-store.md, Source
     store; `--retract` is the opt-in, logged exception to append-only facts. Needs `--config`
     (any YAML with a `sources:` section) to build the providers.
     """
@@ -487,7 +487,7 @@ def sources_expire_command(
     """Expire stored snapshots of DATASET from PROVIDER so the next run fetches them again.
 
     Only snapshot datasets (no date axis) can expire. Raw responses and fact versions are kept;
-    see core.md, Source store. At least one entity is required, so nothing expires by accident.
+    see design/core/source-store.md, Source store. At least one entity is required, so nothing expires by accident.
     Needs `--config` (any YAML with a `sources:` section) to know the datasets. Fails if
     another process holds the DuckDB file.
     """

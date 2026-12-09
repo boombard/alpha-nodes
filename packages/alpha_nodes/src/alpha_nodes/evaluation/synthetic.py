@@ -3,7 +3,7 @@
 Lab code: the app never imports it. A random-walk total-return index with staggered listings
 and delistings, so the lab can be exercised at 3,000 symbols x 30 years without a network and
 with a known answer (planted persistent winners give 12-1 momentum a positive rank IC).
-See documentation/design/finance.md, Evaluation, "Signal lab" (speed budget: scripts/lab_bench.py).
+See documentation/design/finance/evaluation.md, Evaluation, "Signal lab" (speed budget: scripts/lab_bench.py).
 """
 
 from datetime import date

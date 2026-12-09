@@ -32,7 +32,7 @@ Fix inside `quality_value`, where the measure belongs (per-share change is part 
   - `packages/alpha_nodes/src/alpha_nodes/lenses/quality_value.py` (`required_cites`)
   - `packages/alpha_nodes/src/alpha_nodes/prompts/quality_value.md.j2`, `quality_value_buffett_persona.md.j2` (claim rule)
   - `packages/alpha_nodes/tests/test_quality_value_lens.py`
-  - `documentation/design/core.md` (AI nodes, guard rails: required cites), `documentation/design/finance.md` (`quality_value`: flag triggers / cites)
+  - `documentation/design/core/ai-nodes.md` (AI nodes, guard rails: required cites), `documentation/design/finance.md` (`quality_value`: flag triggers / cites)
 
 ## Steps
 - [ ] Check how a null field shows in the citables (is `<frame>.share_count_cagr` absent when the value is null?) and confirm the exact cite id. If a null field is still citable, make the requirement skip nulls in the lens, not in the generic rail.

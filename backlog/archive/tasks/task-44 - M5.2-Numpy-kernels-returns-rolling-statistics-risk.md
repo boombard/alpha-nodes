@@ -18,7 +18,7 @@ ordinal: 44000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The first `alpha_nodes.kernels`: atomic numpy functions for returns, rolling statistics and risk, each with its own tests (hand-computed values, edge cases, invariants, TA-Lib oracle where an equivalent exists). This is the bottom layer of the user's calculation design: kernels know nothing of pandas, dates or nodes. It has no task dependencies and runs in parallel with M5.1. Spec: `documentation/design/finance.md`, Calculation layers (read the kernel rules and NaN policy closely) and v1 lenses, price_behaviour, Pinned conventions; Technical analysis and TA-Lib; `documentation/reference/ta-lib/` for SMA, LINEARREG_SLOPE, STDDEV.
+The first `alpha_nodes.kernels`: atomic numpy functions for returns, rolling statistics and risk, each with its own tests (hand-computed values, edge cases, invariants, TA-Lib oracle where an equivalent exists). This is the bottom layer of the user's calculation design: kernels know nothing of pandas, dates or nodes. It has no task dependencies and runs in parallel with M5.1. Spec: `documentation/design/finance/lenses.md`, Calculation layers (read the kernel rules and NaN policy closely) and v1 lenses, price_behaviour, Pinned conventions; Technical analysis and TA-Lib; `documentation/reference/ta-lib/` for SMA, LINEARREG_SLOPE, STDDEV.
 
 ## Files
 - Create:

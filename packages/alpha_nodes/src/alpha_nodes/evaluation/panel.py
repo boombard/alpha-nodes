@@ -1,7 +1,7 @@
 """Panel loader of the signal lab: from a `MarketSpec` to a `PricePanel`, through the source store.
 
-See documentation/design/finance.md, Evaluation, "Signal lab" (Universe, Formation dates) and
-documentation/design/core.md, Source store. Two spike findings are fixed here rather than in the
+See documentation/design/finance/evaluation.md, Evaluation, "Signal lab" (Universe, Formation dates) and
+documentation/design/core/source-store.md, Source store. Two spike findings are fixed here rather than in the
 provider: a symbol with no bars in the requested range must not abort the fetch (each request
 starts at the symbol's listing date, and a failing chunk falls back to one request per symbol),
 and late starts are counted in the coverage, never silent.

@@ -11,7 +11,7 @@ milestone: m-13
 dependencies:
   - TASK-124
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
 type: task
 ordinal: 121000
 ---
@@ -21,7 +21,7 @@ ordinal: 121000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Plan M13 (portfolio construction and backtest) in detail. Scope and demo gate are in the milestone file. The first task to create is the **library evaluation** (research, not code): optimisation and portfolio-backtest libraries (e.g. skfolio, riskfolio-lib, PyPortfolioOpt, bt, and others the survey finds) against writing our own, on maintenance and activity, licence, Python and pandas versions, dependency weight, correctness and fit; ends with a recommendation the user approves. Expected-return inputs are deterministic (ranked scores x measured IC), never AI output.
 
-Design refs: finance.md (Evaluation), overview.md (goals).
+Design refs: design/finance/evaluation.md (Evaluation), overview.md (goals).
 
 ## How to do this task (coordinator/Opus, not a worker)
 1. Re-read the milestone file, the design sections listed, the research notes in documentation/research/, and the code as it now stands.

@@ -47,7 +47,7 @@ Unchanged: `nw_lag`, `naive_t`, `newey_west_t` (TASK-148 retires `nw_lag`).
   - `packages/alpha_nodes/src/alpha_nodes/kernels/inference.py`
   - `packages/alpha_nodes/src/alpha_nodes/kernels/__init__.py` (exports, only if the package exports the inference kernels)
   - `packages/alpha_nodes/tests/test_kernels_inference.py`
-  - `documentation/design/finance.md` (Signal lab: the sentence listing what `alpha_nodes.kernels.inference` holds; no convention change yet)
+  - `documentation/design/finance/evaluation.md` (Signal lab: the sentence listing what `alpha_nodes.kernels.inference` holds; no convention change yet)
 
 ## Steps
 - [ ] Write the failing tests:
@@ -63,13 +63,13 @@ Unchanged: `nw_lag`, `naive_t`, `newey_west_t` (TASK-148 retires `nw_lag`).
   - `test_nw_fixed_b_p_bounds_and_monotone`: in `(0, 1]`, non-increasing in `|t|`, symmetric in the sign of t
   - `test_nw_fixed_b_null_cached_and_read_only`: two calls return the same object; writing to it raises
 - [ ] Implement. Keep the whole test file under about 3 s (the fixed-b simulation at n = 288 is one 20,000 x 288 draw).
-- [ ] finance.md: name the new kernels where the inference module is listed.
+- [ ] design/finance/evaluation.md: name the new kernels where the inference module is listed.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `feat(alpha_nodes): EWC t and Newey-West fixed-b inference kernels (TASK-147)`.
 - [ ] `worker_done` with the full test output and the two simulated critical values.
 
 ## Out of scope
-Wiring into `TStats`/`tstats`, report columns and the finance.md Inference convention (TASK-148). Published Kiefer-Vogelsang tables (TASK-152).
+Wiring into `TStats`/`tstats`, report columns and the design/finance/evaluation.md Inference convention (TASK-148). Published Kiefer-Vogelsang tables (TASK-152).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -77,7 +77,7 @@ Wiring into `TStats`/`tstats`, report columns and the finance.md Inference conve
 - [x] #1 ewc_dof, ewc_t and ewc_p implement the LLSW EWC test and the EWC t is t_nu under iid normal data (test)
 - [x] #2 llsw_nw_lag gives max(ceil(1.3 sqrt n), h) - 1 clamped to [1, n-1]
 - [x] #3 nw_fixed_b_crit reproduces 2.26 (n 144, lags 15) and 2.19 (n 288, lags 22) within 0.04; the simulation is vectorised, seeded and cached
-- [x] #4 finance.md names the new kernels; nothing else in the lab changes
+- [x] #4 design/finance/evaluation.md names the new kernels; nothing else in the lab changes
 <!-- AC:END -->
 
 ## Definition of Done
@@ -97,7 +97,7 @@ Worker: dispatch ctx_353bec4e4a31, worktree task-147
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: adds ewc_dof/ewc_t/ewc_p, llsw_nw_lag and nw_fixed_b_null/crit/p in kernels/inference.py, exported from kernels/__init__.py; finance.md names the kernels. 11 new tests. Simulated fixed-b crit 2.231 (n=144, lags=15) and 2.173 (n=288, lags=22), within 0.04 of the note's 2.26/2.19. pytest -m '' 2244 passed, ruff clean, pyright 0 errors. One commit, e136c43.
+Worker summary: adds ewc_dof/ewc_t/ewc_p, llsw_nw_lag and nw_fixed_b_null/crit/p in kernels/inference.py, exported from kernels/__init__.py; design/finance/evaluation.md names the kernels. 11 new tests. Simulated fixed-b crit 2.231 (n=144, lags=15) and 2.173 (n=288, lags=22), within 0.04 of the note's 2.26/2.19. pytest -m '' 2244 passed, ruff clean, pyright 0 errors. One commit, e136c43.
 
 Rounds: 1. Verdict: NO FINDINGS.
 

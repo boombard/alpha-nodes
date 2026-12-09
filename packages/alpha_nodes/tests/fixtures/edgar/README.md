@@ -17,7 +17,7 @@ the script (`--force` to overwrite) and re-commit to refresh. Tests read them th
 URLs: `https://www.sec.gov/files/company_tickers.json`,
 `https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json` (and `CIK0000021344`, `CIK0000798081`).
 
-## Findings (confirm or correct finance.md)
+## Findings (confirm or correct design/finance/fundamentals.md)
 
 Rows below are `normalise_companyfacts` output (annual 10-K/10-K/A facts, flow items 350-380 days).
 

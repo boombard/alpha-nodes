@@ -15,7 +15,7 @@ dependencies:
   - TASK-98
 references:
   - documentation/design/frontend.md
-  - documentation/design/finance.md
+  - documentation/design/finance/README.md
 type: feature
 ordinal: 95000
 ---
@@ -46,7 +46,7 @@ The finance `CompanyView` builder: header, verdict strip and the Financials, Pri
   - `packages/alpha_nodes/src/alpha_nodes/web/finance/__init__.py` (exports)
   - `packages/lensgraph/src/lensgraph/sources/duckdb_store.py`: `read_only: bool = False` on `DuckDBSourceStore` (DuckDB `read_only=True` connection, no schema statements, `StoreLocked` when held, `FileNotFoundError` when missing; `ensure` and every write raise `RuntimeError("read-only source store")`)
   - `packages/lensgraph/src/lensgraph/sources/catalog.py`: `build_source_store(..., read_only: bool = False)` passes it through
-  - `documentation/design/core.md`: Source store (read-only open)
+  - `documentation/design/core/source-store.md`: Source store (read-only open)
 - Test (lensgraph): `packages/lensgraph/tests/test_source_store_read_only.py`
 
 ## Interfaces
@@ -128,7 +128,7 @@ round 3 sent: 1 finding (user: make table.py helpers public)
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-99 review summary (head 831da59, 4 commits ahead of main)
 
-Worker summary: Finance company view (header, verdict strip, financials pivot/scale/caveats, price and valuation history, verdicts, review, data), a read-only lensgraph source store (generic, writes and expire refused), and core.md and frontend.md updates. All 6 ACs met. pytest 1937 passed, ruff and pyright clean.
+Worker summary: Finance company view (header, verdict strip, financials pivot/scale/caveats, price and valuation history, verdicts, review, data), a read-only lensgraph source store (generic, writes and expire refused), and design/core/source-store.md and frontend.md updates. All 6 ACs met. pytest 1937 passed, ruff and pyright clean.
 
 Rounds: 2. Round 1 had 3 findings: the profile read now narrows the sources config to the profile provider, so EDGAR without credentials no longer marks the profile unavailable and no cache dirs are created; the profile as_of is normalised to UTC; the valuation history test asserts a non-None earnings_yield point. Round 2: all resolved, no new findings. Round 3 (the user's call): table.py's private helpers were made public (stored_output, cell_raw, display_value, column_source, ColumnSource) with docstrings, and table.py was edited outside Files by the user's authorisation. Behaviour is unchanged; reviewed with no findings.
 

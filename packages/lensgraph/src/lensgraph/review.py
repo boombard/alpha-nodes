@@ -1,6 +1,6 @@
 """Post-panel dossier reviewer: a guard-railed narrative read of a finished dossier.
 
-See documentation/design/core.md, Assessment brief and post-panel review. The reviewer is a
+See documentation/design/core/review.md, Assessment brief and post-panel review. The reviewer is a
 separate tier from the panel: it reads the dossier (and the brief, which lenses never see),
 produces a `DossierReview` with no stance and no score, and its output never feeds the
 aggregator, so it can flag or demote a candidate but never promote one.
@@ -24,7 +24,7 @@ from .units import Unit, frame_index_of, unit_of
 from .verdict import AssessmentBrief, Dossier, DossierReview, Flag, Provenance, ReviewPoint
 
 # Appended to every reviewer system prompt; templates must not restate it. The review-side
-# counterpart of `ai.CITE_RULE` (see documentation/design/core.md, Assessment brief).
+# counterpart of `ai.CITE_RULE` (see documentation/design/core/review.md, Assessment brief).
 REVIEW_CITE_RULE = (
     "Citations: each piece of evidence has a heading `### [id]`. Cite the id inside the brackets, "
     "without the brackets (e.g. verdict.growth, not [verdict.growth]). The ids have three forms: "
@@ -79,7 +79,7 @@ def render_review_context(
 
     With `show_stances=False` every stance-derived value (stance, stance_mean, direction,
     overall_stance, agreement) is omitted, leaving claims, flags, coverage and status: the
-    anchoring guard from core.md, for a fit judgement that should not echo the lenses.
+    anchoring guard from design/core/review.md, for a fit judgement that should not echo the lenses.
 
     `evidence` (input name -> value) is appended after the dossier through the lens renderer
     (`render_context`, with `units` and `frame_index`), so its blocks look exactly as a lens sees them.
@@ -150,7 +150,7 @@ class DossierReviewer(Node):
     inputs: ClassVar[dict[str, str]] = {"dossier": "dossier"}
     prompt: ClassVar[Path]
     flag_codes: ClassVar[frozenset[str]] = frozenset({"brief_conflict", "evidence_gap"})
-    glossary: ClassVar[Path | None] = None  # glossary directory for the evidence fields; see core.md, Glossary
+    glossary: ClassVar[Path | None] = None  # glossary directory for the evidence fields; see design/core/glossary-units.md, Glossary
 
     brief: AssessmentBrief | None = None
     profile: str = "dev"  # model profile name; see llm.py
@@ -165,7 +165,7 @@ class DossierReviewer(Node):
         """Bind the evidence inputs' units, frame indexes and glossary dictionary (the dossier is skipped).
 
         Mirrors `LensNode`/`AINode` binding for the evidence only; with a `glossary`, an
-        evidence field without an entry raises `GlossaryError`. See core.md, Glossary and Units.
+        evidence field without an entry raises `GlossaryError`. See design/core/glossary-units.md, Glossary and Units.
         """
         super().bind_upstream(outputs)
         evidence = {n: o for n, o in outputs.items() if n not in self.inputs}
@@ -186,7 +186,7 @@ class DossierReviewer(Node):
         return content_hash([self.prompt.read_text(), self._dictionary])
 
     def memo_salt(self, services: Mapping[str, Any]) -> str:
-        """Profile fingerprint, prompt and dictionary hash, and the evidence unit map; core.md, Memoization."""
+        """Profile fingerprint, prompt and dictionary hash, and the evidence unit map; design/core/nodes.md, Memoization."""
         presentation = [
             {p: u.model_dump() for p, u in sorted(self._units.items())},
             sorted(self._frame_index.items()),

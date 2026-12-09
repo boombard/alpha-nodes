@@ -1,7 +1,7 @@
 """Plan graph: the execution plan flattened to plain data (nodes with kinds, edges).
 
 Persisted by the run index at run start for reports and live run views; see
-documentation/design/core.md, Artifact store and run index. Lives apart from plan.py because
+documentation/design/core/artifact-store.md, Artifact store and run index. Lives apart from plan.py because
 computing node kinds needs the lens and aggregator classes, which plan.py must not import.
 """
 
@@ -57,7 +57,7 @@ class PlanEdge(BaseModel):
 class PlanGraph(BaseModel):
     """The plan's DAG in plain data, persisted at run start for reports and live run views.
 
-    See documentation/design/core.md, Artifact store and run index. Shared nodes appear once;
+    See documentation/design/core/artifact-store.md, Artifact store and run index. Shared nodes appear once;
     `nodes` keeps the plan's topological order.
     """
 

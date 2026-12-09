@@ -1,4 +1,4 @@
-"""`Population`: where a campaign's candidates come from (see documentation/design/core.md, Campaigns)."""
+"""`Population`: where a campaign's candidates come from (see documentation/design/core/campaigns.md, Campaigns)."""
 
 from collections.abc import Mapping
 from typing import Any, ClassVar

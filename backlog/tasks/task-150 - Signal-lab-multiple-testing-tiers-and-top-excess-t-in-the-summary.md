@@ -48,7 +48,7 @@ No model changes.
 - Modify:
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/report.py`
   - `packages/alpha_nodes/tests/evaluation/test_report.py`
-  - `documentation/design/finance.md` (Signal lab: a *Multiple testing* convention bullet; Running it: the header line, markers and the summary's top-excess column)
+  - `documentation/design/finance/evaluation.md` (Signal lab: a *Multiple testing* convention bullet; Running it: the header line, markers and the summary's top-excess column)
 
 ## Steps
 - [ ] Write the failing tests:
@@ -60,7 +60,7 @@ No model changes.
   - `test_summary_has_top_excess_per_period`
   - `test_disagree_flag_unchanged_by_top_excess`
 - [ ] Implement.
-- [ ] finance.md: the *Multiple testing* bullet (family definition, tiers, sources: Harvey-Liu-Zhu via Hou-Xue-Zhang, the research note) and the report text.
+- [ ] design/finance/evaluation.md: the *Multiple testing* bullet (family definition, tiers, sources: Harvey-Liu-Zhu via Hou-Xue-Zhang, the research note) and the report text.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `feat(alpha_nodes): multiple-testing tiers and top-excess t in the lab report (TASK-150)`.
 - [ ] `worker_done` with the test output and a rendered report excerpt from a test fixture.
@@ -74,7 +74,7 @@ Per-signal pre-registration (not chosen). Rerunning lab configs or rewriting not
 - [x] #1 family_size counts every defined EWC p in the report (IC, spread, top excess per row, plus profile points)
 - [x] #2 tier marks strong (p < min(0.05/N, P_T3)), t3 (p < P_T3) and exploratory, shown as ** / * / none on every t cell
 - [x] #3 The report header states N and both bars; the summary shows top excess % (EWC t) per period
-- [x] #4 finance.md has a Multiple testing convention bullet
+- [x] #4 design/finance/evaluation.md has a Multiple testing convention bullet
 <!-- AC:END -->
 
 ## Definition of Done
@@ -98,9 +98,9 @@ round 2 sent: 1 finding (header/docs must note tests counted in N but only in th
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: multiple-testing tiers in the signal lab report. family_size counts the defined EWC p-values over IC, spread and top excess of every row, plus the profile-point ICs. Every t cell (signal table, summary, profile) carries ** (Bonferroni 5 % and t 3), * (t 3 only) or nothing (exploratory). The header states N and both bars, and when some counted tests are not printed it says how many and which (e.g. "720 tests (180 of them sector-ranking profile points, in the JSON only)"). That count uses the same _profile_printed predicate that picks the printed profile tables. The summary gained top excess % (EWC t) per period. finance.md has a Multiple testing bullet and an updated Running it section.
+Worker summary: multiple-testing tiers in the signal lab report. family_size counts the defined EWC p-values over IC, spread and top excess of every row, plus the profile-point ICs. Every t cell (signal table, summary, profile) carries ** (Bonferroni 5 % and t 3), * (t 3 only) or nothing (exploratory). The header states N and both bars, and when some counted tests are not printed it says how many and which (e.g. "720 tests (180 of them sector-ranking profile points, in the JSON only)"). That count uses the same _profile_printed predicate that picks the printed profile tables. The summary gained top excess % (EWC t) per period. design/finance/evaluation.md has a Multiple testing bullet and an updated Running it section.
 Commits: 4bbccad, 571a129. Checks (worker): pytest -m '' 2281 passed; ruff and pyright clean.
-Rounds: 2. Round 1: no findings. After review, the user asked for a real render: the worker rendered a US-only copy of runs/lab_trend_tr.yaml offline (5 signals, 720 tests). N was correct and the layout was fine, but N did not reconcile with the printed tables (180 sector-ranking profile points were in the JSON only). Round 2 fixed that in the header and finance.md, with a test for each case; review found no findings.
+Rounds: 2. Round 1: no findings. After review, the user asked for a real render: the worker rendered a US-only copy of runs/lab_trend_tr.yaml offline (5 signals, 720 tests). N was correct and the layout was fine, but N did not reconcile with the printed tables (180 sector-ranking profile points were in the JSON only). Round 2 fixed that in the header and design/finance/evaluation.md, with a test for each case; review found no findings.
 Verdict: ready to land.
 Open points:
 - Banded excess is outside the family and the strong bar, but its cell is still marked from the same tier (user: keep).

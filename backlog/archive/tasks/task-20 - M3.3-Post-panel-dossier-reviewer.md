@@ -19,7 +19,7 @@ ordinal: 20000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Post-panel reviewer. Runs in parallel with M3.2. Spec: `documentation/design/core.md`, Assessment brief and post-panel review (demote-only, no stance or score, lenses never see the brief).
+Post-panel reviewer. Runs in parallel with M3.2. Spec: `documentation/design/core/review.md`, Assessment brief and post-panel review (demote-only, no stance or score, lenses never see the brief).
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/review.py`, `packages/lensgraph/tests/toy/reviewer.py` (toy `DossierReviewer` subclass named `toy_reviewer`), `packages/lensgraph/tests/toy/prompts/reviewer.md.j2`

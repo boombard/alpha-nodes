@@ -19,7 +19,7 @@ ordinal: 28000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The core's provider scheduler: group work items by the provider's declared `max_batch`, run them through one shared limiter per provider, pause the whole provider on a rate limit, give up with `GlobalFailure` past the declared thresholds, and hand every final outcome to a callback as soon as it exists (so the store can persist it at once). Parallel with M4.2 and M4.4. Spec: `documentation/design/core.md`, Source store (the Provider bullets: declared capabilities, core scheduling). The core assumes nothing provider-specific: tests run the same scenarios against both toy fake providers.
+The core's provider scheduler: group work items by the provider's declared `max_batch`, run them through one shared limiter per provider, pause the whole provider on a rate limit, give up with `GlobalFailure` past the declared thresholds, and hand every final outcome to a callback as soon as it exists (so the store can persist it at once). Parallel with M4.2 and M4.4. Spec: `documentation/design/core/source-store.md`, Source store (the Provider bullets: declared capabilities, core scheduling). The core assumes nothing provider-specific: tests run the same scenarios against both toy fake providers.
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/sources/scheduler.py`

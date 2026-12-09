@@ -1,8 +1,8 @@
 """`YFinanceProvider`: prices, fx, profile, fundamentals and news from Yahoo via yfinance 1.8.0.
 
 The only code that knows yfinance names, Yahoo symbols and Yahoo quirks. The core sees
-just the declared capabilities. See documentation/design/finance.md, "yfinance fetching
-and throttling", and core.md, Source store.
+just the declared capabilities. See documentation/design/finance/providers.md, "yfinance fetching
+and throttling", and design/core/source-store.md, Source store.
 """
 
 import json
@@ -104,9 +104,9 @@ YF_POLICY = RateLimitPolicy(
     max_consecutive_errors=5,
     max_consecutive_empty=20,
 )
-"""Starting limits; Yahoo publishes none, so tune from the attempt log (finance.md).
+"""Starting limits; Yahoo publishes none, so tune from the attempt log (design/finance/providers.md).
 
-The consecutive error/empty limits are the core breakers (core.md, Source store): a run of
+The consecutive error/empty limits are the core breakers (design/core/source-store.md, Source store): a run of
 distinct entities all failing or all empty means Yahoo is broken, not that every entity is.
 """
 
@@ -180,10 +180,10 @@ class YFinanceProvider:
 
     Entities are Yahoo symbols for prices and profile (e.g. "BP.L") and currency codes for
     fx ("GBP"). Prices and fx fetch one `Ticker.history` and store a `YFHistoryPayload`;
-    profile reads `Ticker.info` and `.isin` (about 3 requests, finance.md "Profile cost") and
+    profile reads `Ticker.info` and `.isin` (about 3 requests, design/finance/providers.md "Profile cost") and
     stores a `YFProfilePayload`; listings takes an upper-case ISO alpha-2 country, or `CC:MIC`
     for one venue (the entity), and pages through that country's (or venue's) whole equity
-    screen (`YFScreenPayload`, finance.md "yfinance screen"); fundamentals reads the yearly
+    screen (`YFScreenPayload`, design/finance/providers.md "yfinance screen"); fundamentals reads the yearly
     statements plus two `.info` facts (`YFStatementsPayload`); news reads `get_news`
     (`YFNewsPayload`). Payloads are stored verbatim and normalised by `normalise`.
 
@@ -296,7 +296,7 @@ class YFinanceProvider:
         line), so it raises and the fetch is a retryable error. A candidate whose own `.info`
         fails with a per-symbol verdict (unknown symbol, 404, no currency) is skipped; a rate
         limit, auth or connection failure propagates, so a failed lookup is never stored as "no
-        primary" (finance.md, "Sector-less profiles"). Note that the search does not return the
+        primary" (design/finance/providers.md, "Sector-less profiles"). Note that the search does not return the
         listing's own `0XXX.L` symbol, so its absence is not a signal.
         """
         quotes = yf.Search(
@@ -317,7 +317,7 @@ class YFinanceProvider:
 
         `.info` goes first: Yahoo's stub answer (no `currency`) marks an unknown symbol, which is
         `empty` as for profile. For a known symbol, all three statements empty is a transient
-        Yahoo failure (finance.md quirk table), so a retryable `error`, never cached as empty.
+        Yahoo failure (design/finance/providers.md, Data quality quirk table), so a retryable `error`, never cached as empty.
         """
         symbol = item.entity
         try:
@@ -520,7 +520,7 @@ def _cap_settled(payload: YFHistoryPayload, mic: str | None, settled: date | Non
     """Cap `settled_through` at the last bar when the newest settled sessions lack bars.
 
     Yahoo lags on small caps and fx; a missing tail stays a gap and is asked again next run
-    (finance.md, Settled tail). A last bar older than the last `_SETTLED_TAIL_SESSIONS`
+    (design/finance/providers.md, Settled tail). A last bar older than the last `_SETTLED_TAIL_SESSIONS`
     settled sessions (suspended, delisted) does not cap. Fx counts weekdays; a settled date on
     a weekend is compared with the last weekday, so a Friday bar is complete.
     """
@@ -539,7 +539,7 @@ def _restated_before(payload: YFHistoryPayload) -> date | None:
     """Latest split inside the requested interval that makes earlier stored closes stale.
 
     Only requests that start within two years before the split count: a top-up or recent
-    window may sit on closes adjusted differently now (finance.md, Prices and point-in-time).
+    window may sit on closes adjusted differently now (design/finance/providers.md, Prices and point-in-time).
     """
     if "Stock Splits" not in payload.columns:
         return None

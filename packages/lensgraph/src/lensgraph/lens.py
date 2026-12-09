@@ -1,6 +1,6 @@
 """LensNode: template for lenses, with framework-computed coverage and citation checks.
 
-See documentation/design/core.md, Verdicts and dossiers.
+See documentation/design/core/verdicts.md, Verdicts and dossiers.
 """
 
 import asyncio
@@ -33,7 +33,7 @@ class DepthRequirement(BaseModel):
     desired: int  # at or above this, the input is fully sufficient
     minimum: int = 1  # below this, the input counts as absent
     # Source dataset the input is drawn from. When the provider serving it declares a history
-    # limit, an AI lens's depth note names it (core.md, Verdicts and dossiers); coverage is unchanged.
+    # limit, an AI lens's depth note names it (design/core/verdicts.md, Verdicts and dossiers); coverage is unchanged.
     source_dataset: str | None = None
 
 
@@ -75,11 +75,11 @@ class LensNode(Node):
     """Base of every lens. Subclasses implement `assess`; `run` is a template method.
 
     `run` computes coverage and citable ids, calls `assess`, enforces citations and builds the
-    `LensVerdict` (see documentation/design/core.md, Verdicts and dossiers).
+    `LensVerdict` (see documentation/design/core/verdicts.md, Verdicts and dossiers).
 
     Two params let a lens refuse to judge on thin evidence: `critical_inputs` and `min_coverage`.
     If either is unmet, `run` returns an `abstained` verdict before `assess` (so an AI lens makes
-    no model call); see core.md, Verdicts and dossiers, "critical inputs and minimum coverage".
+    no model call); see design/core/verdicts.md, Verdicts and dossiers, "critical inputs and minimum coverage".
     """
 
     critical_inputs: frozenset[str] = frozenset()  # input names the lens can't judge without
@@ -100,7 +100,7 @@ class LensNode(Node):
 
         A numeric field (int or float, not bool) in scope without a unit raises `UnitError` naming
         this lens, the input and the field. The map feeds claim and evidence formatting, the memo
-        salt and the verdict's `cite_units`. See core.md, Units.
+        salt and the verdict's `cite_units`. See design/core/glossary-units.md, Units.
         """
         bound: dict[str, Unit] = {}
         indexes: dict[str, str] = {}
@@ -130,7 +130,7 @@ class LensNode(Node):
                 raise UnitError(errors[0] + (f" (+{len(errors) - 1} more)" if len(errors) > 1 else ""))
 
     def memo_salt(self, services: Mapping[str, Any]) -> str:
-        """Presentation fingerprint: the bound unit map and the renderer source (core.md, Units).
+        """Presentation fingerprint: the bound unit map and the renderer source (design/core/glossary-units.md, Units).
 
         Changing a unit this lens sees, or `units`/`context`, reruns it; other lenses keep their cache.
         """
@@ -162,7 +162,7 @@ class LensNode(Node):
         """Pre-check hook: a reason this lens does not apply to the candidate, else None.
 
         Runs in `run` before coverage and before `assess`, so an AI lens makes no model call
-        when it abstains. The default never abstains. See core.md, Verdicts and dossiers.
+        when it abstains. The default never abstains. See design/core/verdicts.md, Verdicts and dossiers.
         """
         return None
 

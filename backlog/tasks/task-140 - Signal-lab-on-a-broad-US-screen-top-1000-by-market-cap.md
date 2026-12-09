@@ -34,18 +34,18 @@ The M9 US leg is the spike's 99 hand-picked large caps (pinned `symbols` in `run
   - one table with every signal's 3m and 12m IC and spread (NW t) per period, side by side with the pinned-99 numbers from TASK-136
   - a short "what changed" list
   - limits: survivorship, renamed tickers, late starts
-  Facts only. No scoring decisions. Leave `vol_252` out of the config: volatility is a risk input, not a return signal (finance.md, Evaluation; user, 2026-12-08).
+  Facts only. No scoring decisions. Leave `vol_252` out of the config: volatility is a risk input, not a return signal (design/finance/evaluation.md, Evaluation; user, 2026-12-08).
 
 **Running on the shared store:** `ask` the coordinator for the store turn before the first live run (other workers may be reading the same DuckDB file; DuckDB allows one writer and no readers alongside it). Tell the coordinator when you're done. Then rerun with `--offline` and confirm the rows are identical.
 
 ## Files
 - Create: `runs/lab_us_broad.yaml`, `documentation/research/signal-lab-us-broad.md`
-- Modify: `documentation/design/finance.md` (Signal lab, "Running it": one sentence naming the US broad config)
+- Modify: `documentation/design/finance/evaluation.md` (Signal lab, "Running it": one sentence naming the US broad config)
 
 ## Steps
 - [ ] Write the config. TASK-139's `test_lab_configs_load` (test_report.py) covers every `runs/*lab*.yaml`; run it.
 - [ ] Ask for the store turn. Run `uv run alpha-nodes lab runs/lab_us_broad.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`, then the same with `--offline`.
-- [ ] Write the note, and the finance.md sentence.
+- [ ] Write the note, and the design/finance/evaluation.md sentence.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `docs(research): signal lab on a broad US screen (TASK-140)`.
 - [ ] `worker_done` with the test output, the fetch and run times, and the note's "what changed" list.
@@ -82,7 +82,7 @@ round 1 sent: 6 findings
 **Worker summary.**
 - `runs/lab_us_broad.yaml` takes the top 1000 US listings by today's market cap (`top_n_by_mcap` is a MarketSpec key).
 - Run first online (49m50s, panel fetch 2983 s), then offline on the shared store. All 144 report rows are identical between the two.
-- `documentation/research/signal-lab-us-broad.md` compares the result with the pinned 99, and finance.md gets one sentence.
+- `documentation/research/signal-lab-us-broad.md` compares the result with the pinned 99, and design/finance/evaluation.md gets one sentence.
 - Last checks: pytest -m "" 2167 passed, ruff clean, pyright 0 errors.
 
 **Verdict.**

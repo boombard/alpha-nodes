@@ -3,7 +3,7 @@
 The finance `Unit` values (money prefixed from a currency field, per-share money, shares) that
 canonical datasets and result models declare; generic units come from `lensgraph.units`.
 Canonical datasets store money in major units only; providers normalise with `to_major`.
-See documentation/design/finance.md, Units and currency are data, and Currency.
+See documentation/design/finance/providers.md, Units and currency are data, and Currency.
 """
 
 import re

@@ -1,6 +1,6 @@
 """Named bar-count conventions shared by kernels and calc nodes.
 
-Windows count bars (sessions), not calendar days; see documentation/design/finance.md,
+Windows count bars (sessions), not calendar days; see documentation/design/finance/lenses.md,
 Pinned conventions.
 """
 

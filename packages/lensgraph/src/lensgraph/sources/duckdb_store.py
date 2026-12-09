@@ -3,7 +3,7 @@
 `DuckDBSourceStore` implements `SourceStore` (base.py): it composes coverage planning
 (coverage.py) and the provider scheduler (scheduler.py) over one DuckDB file for
 records and facts, and a `BlobStore` for the verbatim raw payloads. See
-documentation/design/core.md, Source store (all of it), and lessons.md (caching lessons).
+documentation/design/core/source-store.md, Source store (all of it), and lessons.md (caching lessons).
 
 Tables (all in the one DuckDB file; `params` is canonical JSON of the request params,
 timestamps are naive UTC, intervals are stored as `*_start`/`*_end` DATE columns):
@@ -189,7 +189,7 @@ class DuckDBSourceStore(SourceStore):
     """Point-in-time source store over DuckDB (records, facts, coverage, attempts) and a `BlobStore`.
 
     Implements the `SourceStore` protocol; see the module docstring for the table layouts and
-    documentation/design/core.md, Source store, for the semantics. Holds one connection:
+    documentation/design/core/source-store.md, Source store, for the semantics. Holds one connection:
     use it from the event-loop thread only, and `close()` it before another store opens the file.
 
     Args:
@@ -202,7 +202,7 @@ class DuckDBSourceStore(SourceStore):
         offline: never call a provider; a gap (or due snapshot) raises `SourceUnavailable`.
         policy_overrides: provider name -> `RateLimitPolicy` replacing the declared one.
         read_only: open the file for `query` and the log reads only, for viewers that must not take
-            the write lock (documentation/design/core.md, Source store). Runs no schema statement;
+            the write lock (documentation/design/core/source-store.md, Source store). Runs no schema statement;
             `FileNotFoundError` if the file is missing, `StoreLocked` if another process holds it,
             and `ensure`, `get`, `expire` and `renormalise` raise `RuntimeError("read-only source store")`.
     """
@@ -315,7 +315,7 @@ class DuckDBSourceStore(SourceStore):
         self._add_missing_columns(dataset)
 
     def _add_missing_columns(self, dataset: str) -> None:
-        """Add schema columns an older facts table lacks (additive only; documentation/design/core.md).
+        """Add schema columns an older facts table lacks (additive only; documentation/design/core/source-store.md).
 
         Existing rows read NULL in an added column until `renormalise` rewrites them. Columns are
         never dropped or retyped. Plain SQL (`information_schema`, `ALTER TABLE ... ADD COLUMN`).
@@ -954,7 +954,7 @@ class DuckDBSourceStore(SourceStore):
         With `retract=True`, every version of a key that is in the facts table for an
         (entity, params) group but is produced by none of that group's raw responses under the
         current normaliser (after the settled-only cut) is deleted too: the one exception to
-        append-only facts (documentation/design/core.md, Source store). A group without stored
+        append-only facts (documentation/design/core/source-store.md, Source store). A group without stored
         raw responses is left alone, and keyless snapshot datasets are never retracted. Coverage
         is untouched. The count of deleted rows is logged as `rows_retracted`.
         """

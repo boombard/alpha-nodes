@@ -22,14 +22,14 @@ ordinal: 77000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The campaign loop and its persistence: snapshot the population, then batch by batch allocate, draw, run the staged partial panels, gate, accept, review (reject-only), record every draw and decision, and stop on quotas, budget or exhaustion. After M7.1 (TASK-73) and M7.2 (TASK-74). Spec: `documentation/design/core.md`, Campaigns (as updated by TASK-73); Run configuration; Artifact store and run index.
+The campaign loop and its persistence: snapshot the population, then batch by batch allocate, draw, run the staged partial panels, gate, accept, review (reject-only), record every draw and decision, and stop on quotas, budget or exhaustion. After M7.1 (TASK-73) and M7.2 (TASK-74). Spec: `documentation/design/core/campaigns.md`, Campaigns (as updated by TASK-73); Run configuration; Artifact store and run index.
 
 ## Files
 - Create: `packages/lensgraph/src/lensgraph/campaign/loop.py`
 - Modify:
   - `packages/lensgraph/src/lensgraph/store/duckdb_index.py` and `packages/lensgraph/src/lensgraph/store/base.py` (campaign tables and methods)
   - `packages/lensgraph/src/lensgraph/campaign/__init__.py`, `packages/lensgraph/src/lensgraph/__init__.py` (exports)
-  - `documentation/design/core.md` (Campaigns: loop details, budget semantics; Artifact store and run index: the campaign tables)
+  - `documentation/design/core/campaigns.md` (Campaigns: loop details, budget semantics; Artifact store and run index: the campaign tables)
 - Test: `packages/lensgraph/tests/test_campaign_loop.py`, extend `packages/lensgraph/tests/test_duckdb_index.py`
 
 ## Interfaces
@@ -123,7 +123,7 @@ Worker: dispatch ctx_fdff03396437, worktree task-77
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker: acampaign + BatchProgress (campaign/loop.py): validate names, snapshot once (blob), batch loop with allocate/draw_order, cumulative stage runs with gates, acceptance, reject-only review, cost/evaluated/wall/cost_unknown/exhausted stops, shortfall exhausted|stopped. Campaign tables campaigns/campaign_runs/campaign_draws/campaign_decisions with explicit seq (portable SQL) behind a new CampaignIndex protocol (store/base.py). core.md Campaigns loop, budget semantics (one-batch overshoot) and campaign tables. Commits e476401, 8ea7f99, 5b94b58. pytest 1499 passed, ruff and pyright clean.
+Worker: acampaign + BatchProgress (campaign/loop.py): validate names, snapshot once (blob), batch loop with allocate/draw_order, cumulative stage runs with gates, acceptance, reject-only review, cost/evaluated/wall/cost_unknown/exhausted stops, shortfall exhausted|stopped. Campaign tables campaigns/campaign_runs/campaign_draws/campaign_decisions with explicit seq (portable SQL) behind a new CampaignIndex protocol (store/base.py). design/core/campaigns.md Campaigns loop, budget semantics (one-batch overshoot) and campaign tables. Commits e476401, 8ea7f99, 5b94b58. pytest 1499 passed, ruff and pyright clean.
 Review: 2 rounds. R1 (4 findings, all fixed): _usable keeps every other snapshot field (TASK-85 notes); wall clock starts at acampaign entry (snapshot counts); explicit quotas with sum(per_stratum_min) < total_min raise ParamsError; executemany inserts. R2 (1 finding caused by R1's executemany, fixed): empty record batches return early (an all-rejected last stage crashed the flush).
 Verdict: approve.
 Open points / rulings: campaign methods in a separate CampaignIndex protocol (InMemoryRunIndex untouched); default campaign_id = campaign-<hash(config, snapshot)>, reusing an id discards its rows; zero-based batches; a stage with no gate records a pass (rule no_gate); review passes are recorded as decisions; cost_unknown finishes the batch then stops; per-stage nodes params are filtered to the run's graph; a stratum can end slightly above target. core.md also edited by TASK-85 (separate hunks); converge resolves.

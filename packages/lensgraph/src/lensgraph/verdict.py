@@ -1,6 +1,6 @@
 """Verdict and dossier models: the auditable output contract of every lens.
 
-See documentation/design/core.md, Verdicts and dossiers.
+See documentation/design/core/verdicts.md, Verdicts and dossiers.
 """
 
 from datetime import date
@@ -60,7 +60,7 @@ class Provenance(_Model):
     variant: str | None = None
     attempts: int = 0
     # AI lenses: why each retry was sent back (schema errors, guard-rail messages), in order; each text
-    # is bounded (ai.REJECTION_CHARS). Empty when the first answer passed. See core.md, AI nodes.
+    # is bounded (ai.REJECTION_CHARS). Empty when the first answer passed. See design/core/ai-nodes.md, AI nodes.
     rejections: list[str] = []
     input_tokens: int = 0
     output_tokens: int = 0
@@ -68,7 +68,7 @@ class Provenance(_Model):
     backtest_valid: bool = True  # False if inputs may leak information from after `as_of`
     stance_samples: list[Stance] = []  # AI lenses: the stance of each sampled run, in order
     # Cited field path (`input.field`; for a cited frame `input.column`) -> its unit, so the run
-    # view formats cited values from the index alone (core.md, Units).
+    # view formats cited values from the index alone (design/core/glossary-units.md, Units).
     cite_units: dict[str, Unit] = {}
     glossary_terms: list[str] = []  # AI lenses: glossary entry ids injected into the prompt, sorted; empty when use_glossary is off
 
@@ -93,7 +93,7 @@ class LensVerdict(_Model):
     claims: list[Claim] = []
     flags: list[Flag] = []
     # AI lenses: plain statements of data limits (short history, stale or missing inputs). No
-    # citations, no direction; never part of stance, weights or aggregation. See core.md, AI nodes.
+    # citations, no direction; never part of stance, weights or aggregation. See design/core/ai-nodes.md, AI nodes.
     data_notes: list[str] = []
     error: str | None = None  # failure message, or the abstain reason
     provenance: Provenance
@@ -133,7 +133,7 @@ class Dossier(_Model):
 class AssessmentBrief(_Model):
     """What the human wants from an assessment, passed to the post-panel reviewer.
 
-    See documentation/design/core.md, Assessment brief and post-panel review.
+    See documentation/design/core/review.md, Assessment brief and post-panel review.
 
     Args:
         purpose: why the candidates are being assessed.
@@ -165,7 +165,7 @@ class ReviewPoint(_Model):
 class DossierReview(_Model):
     """The reviewer's read of a dossier against the brief (never a number used in scoring).
 
-    See documentation/design/core.md, Assessment brief and post-panel review.
+    See documentation/design/core/review.md, Assessment brief and post-panel review.
 
     Args:
         fit: how the dossier fits the brief.

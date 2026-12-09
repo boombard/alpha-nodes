@@ -1,7 +1,8 @@
 """The finance glossary: Markdown entries, one per term, shipped as package data.
 
 The AI lenses set `glossary = FINANCE_GLOSSARY_DIR`; their data dictionary is derived from their
-inputs at plan build. See documentation/design/finance.md, Glossary, and core.md, Glossary.
+inputs at plan build. See documentation/design/finance/lenses.md, Glossary, and
+documentation/design/core/glossary-units.md, Glossary.
 """
 
 from pathlib import Path

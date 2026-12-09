@@ -1,7 +1,7 @@
 """Pure source-coverage planning: what to fetch, and how an outcome updates coverage.
 
 No I/O and no asyncio. The store (M4.5) persists `CoverageState`; the scheduler (M4.3)
-turns a `GapPlan` into work items. See documentation/design/core.md, Source store
+turns a `GapPlan` into work items. See documentation/design/core/source-store.md, Source store
 (Coverage, Fetch-attempt log, TTL, Settled data only).
 """
 
@@ -19,7 +19,7 @@ class CoverageState(BaseModel):
     """What the store knows for one (dataset, entity, provider, params).
 
     Settled coverage of a date axis never expires; `ttl` governs only the unsettled
-    tail and snapshots, `empty_ttl` the `empty` outcomes (core.md, Source store, TTL).
+    tail and snapshots, `empty_ttl` the `empty` outcomes (design/core/source-store.md, Source store, TTL).
     """
 
     model_config = _FROZEN

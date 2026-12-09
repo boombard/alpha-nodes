@@ -1,6 +1,6 @@
 """Observer hook: callbacks that mirror the run index writes, for live viewers and logs.
 
-See documentation/design/core.md, Execution (observer) and Campaigns (observer). Each callback
+See documentation/design/core/nodes.md, Execution (observer) and Campaigns (observer). Each callback
 fires right after the matching index write and receives what the index stored, read back from
 it, so a log of the callbacks can answer the same reads as the index. Callbacks get lensgraph
 models only; lensgraph has no event models, sinks or files.

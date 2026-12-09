@@ -13,7 +13,7 @@ dependencies:
   - TASK-100
 references:
   - documentation/design/frontend.md
-  - documentation/design/core.md
+  - documentation/design/core/glossary-units.md
 type: feature
 ordinal: 101000
 ---
@@ -21,7 +21,7 @@ ordinal: 101000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The glossary in the app (absorbs the archived sketch TASK-65): a Glossary page (grouped by category, searchable, KaTeX maths, draft / verified badge) and, wherever a metric is labelled, a link to its entry with the entry's summary on hover, resolved against the campaign's glossary snapshot. Spec: `documentation/design/frontend.md`, Goals 5; Views (Glossary); milestone M8; core.md Glossary.
+The glossary in the app (absorbs the archived sketch TASK-65): a Glossary page (grouped by category, searchable, KaTeX maths, draft / verified badge) and, wherever a metric is labelled, a link to its entry with the entry's summary on hover, resolved against the campaign's glossary snapshot. Spec: `documentation/design/frontend.md`, Goals 5; Views (Glossary); milestone M8; design/core/glossary-units.md Glossary.
 
 **Design rules:**
 - **Glossary page** `#/glossary` (current glossary, `/api/glossary`) and `#/campaigns/<id>/glossary` (that campaign's, `/api/campaigns/<id>/glossary`, with a note "current glossary (this campaign has no snapshot)" when `X-Glossary-Origin: current`). Entries grouped by `category`, search over name, abbreviations and aliases, a status badge, sections rendered as Markdown with KaTeX maths (`react-markdown` + `remark-math` + `rehype-katex`, no raw HTML: `skipHtml`), relative `<id>.md` links rewritten to the glossary route, `#/…/glossary/<term>` scrolls to and highlights the entry.
@@ -41,7 +41,7 @@ The glossary in the app (absorbs the archived sketch TASK-65): a Glossary page (
   - `packages/alpha_nodes/src/alpha_nodes/web/routes.py` (`RUN_GLOSSARY`), `web/server/generic.py` (its handler), `packages/alpha_nodes/tests/web/test_server.py` (its test), `packages/alpha-nodes-ui/fixtures/routes.json`, `src/generic/data/routes.ts`
   - `packages/alpha_nodes/tests/web/make_ui_fixtures.py`, `test_ui_fixtures.py` (glossary fixture: the finance glossary export)
   - `packages/alpha_nodes/src/alpha_nodes/web/app/index.html`, `BUILD_INFO.json` (rebuilt)
-  - `documentation/design/core.md` (Glossary: the browser view now lives in the finance app)
+  - `documentation/design/core/glossary-units.md` (Glossary: the browser view now lives in the finance app)
 
 ## Interfaces
 Consumes: `GlossaryExport`; glossary routes and `read_glossary_snapshot` (TASK-100); `Column.term`, `Fact.term`, `StatementLine.term`, `CitedView.terms` (TASK-95); company and campaign pages (TASK-103, TASK-104).
@@ -99,7 +99,7 @@ round 3 sent (user feedback): 1 finding, run glossary page (head 16f7613)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: glossary page (grouped by category, search over name/abbreviation/alias, status badges, KaTeX, safe Markdown with .md links rewritten to glossary routes), TermLabel term links with summary tooltips on company headers, statement lines, facts, cited fields and campaign table headers, glossary scopes (current, per-campaign snapshot, run snapshot) and the Python run glossary route (sidecar snapshot, else current, unknown 404). Glossary links in every app bar; routes #/glossary[/term], #/campaigns/<id>/glossary[/term] and #/runs/<id>/glossary[/term]. Docs updated in core.md and frontend.md.
+Worker summary: glossary page (grouped by category, search over name/abbreviation/alias, status badges, KaTeX, safe Markdown with .md links rewritten to glossary routes), TermLabel term links with summary tooltips on company headers, statement lines, facts, cited fields and campaign table headers, glossary scopes (current, per-campaign snapshot, run snapshot) and the Python run glossary route (sidecar snapshot, else current, unknown 404). Glossary links in every app bar; routes #/glossary[/term], #/campaigns/<id>/glossary[/term] and #/runs/<id>/glossary[/term]. Docs updated in design/core/glossary-units.md and frontend.md.
 
 Rounds: 3.
 - Round 1 had 4 findings, all fixed in 16f7613: a silently swallowed glossary load error, a plain fetch duplicating getJson, no test for cited-field term links, and an undocumented run-page link mismatch.

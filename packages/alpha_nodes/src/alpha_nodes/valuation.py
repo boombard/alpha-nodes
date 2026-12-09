@@ -3,7 +3,7 @@
 Thin pandas glue between the fetch frames and the `Valuation` / `ValuationChange` nodes in
 `alpha_nodes.nodes.valuation_calcs`: pick the price and the periods known on a day, convert
 market cap into the reporting currency through `fx`, and apply the kernels. All maths lives in
-`alpha_nodes.kernels`. See documentation/design/finance.md, Fundamentals: pinned conventions
+`alpha_nodes.kernels`. See documentation/design/finance/fundamentals.md, Fundamentals: pinned conventions
 (Market cap, Valuation) and Currency.
 """
 
@@ -63,7 +63,7 @@ def valuation_on(
     None, with the reason in `field_notes`, when the period they rest on ends more than
     `max_period_age_months` before the price date. Rejected periods are not periods; they are
     listed in `skipped_periods`. With no known period the result has `periods=0` and no money
-    fields. See documentation/design/finance.md, Valuation.
+    fields. See documentation/design/finance/fundamentals.md, Valuation.
 
     Args:
         hurdle_low: required yield at the optimistic end (gives `value_high`).

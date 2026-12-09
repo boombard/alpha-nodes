@@ -13,7 +13,7 @@ dependencies:
   - TASK-128
   - TASK-130
 references:
-  - documentation/design/finance.md
+  - documentation/design/finance/evaluation.md
 type: feature
 ordinal: 127000
 ---
@@ -21,7 +21,7 @@ ordinal: 127000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The lab's signals: rolling versions of the price calc nodes' maths as kernels, and `alpha_nodes.evaluation.signals`, which turns a `PricePanel` into one `(formation dates x symbols)` frame per signal. The research questions the lab must answer (documentation/research/price-behaviour.md, section 7 task 1) need each `price_behaviour` component alone, so the set is the lens's components plus two classic controls. Conventions: finance.md, Evaluation, "Signal lab" (Signals, Formation dates).
+The lab's signals: rolling versions of the price calc nodes' maths as kernels, and `alpha_nodes.evaluation.signals`, which turns a `PricePanel` into one `(formation dates x symbols)` frame per signal. The research questions the lab must answer (documentation/research/price-behaviour.md, section 7 task 1) need each `price_behaviour` component alone, so the set is the lens's components plus two classic controls. Conventions: design/finance/evaluation.md, Evaluation, "Signal lab" (Signals, Formation dates).
 
 **Design rules (TASK-127 planning):**
 - A signal is computed on each symbol's **own bars** (drop NaN rows of its column first) with the same windows and kernels as the calc node, then sampled at formation dates: the value at the symbol's last bar on or before the date, if that bar is at most `bar_tolerance_days` calendar days earlier.
@@ -122,7 +122,7 @@ Worker summary: rolling price kernels (rolling_skip_return, rolling_volatility, 
 
 Rounds: 2. Round 1: bars_needed only tested for one signal and windows duplicated as literals; fixed with a test parametrized over all SignalName values and shared window constants. Round 2: NO FINDINGS.
 
-Rulings reviewed: private _windows import from kernels/rolling.py in kernels/risk.py (accepted, same package); rolling_volatility requires window >= 2 (accepted); bars_needed 253/127/22/253/200/219/756 verified correct; max_drawdown_at raises ValueError on bad 'at' (accepted); design docs unchanged (finance.md already covers it).
+Rulings reviewed: private _windows import from kernels/rolling.py in kernels/risk.py (accepted, same package); rolling_volatility requires window >= 2 (accepted); bars_needed 253/127/22/253/200/219/756 verified correct; max_drawdown_at raises ValueError on bad 'at' (accepted); design docs unchanged (design/finance/evaluation.md already covers it).
 
 Incident: the worker accidentally swept a repo-wide ruff format into its first commit and undid it; the reviewer confirmed the diff touches only the 9 task files. A worker command that would have run rmdir on the workspaces parent and git reset --hard was denied by the coordinator.
 

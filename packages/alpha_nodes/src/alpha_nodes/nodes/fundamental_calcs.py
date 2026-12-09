@@ -4,7 +4,7 @@
 metric nodes read that frame through the adapters in `alpha_nodes.statements` and the kernels
 in `alpha_nodes.kernels`, and return result models whose fields the lenses cite. They hold no
 maths of their own, and declare what they call in `code_deps`. Conventions are pinned in
-documentation/design/finance.md (Fundamentals: pinned conventions).
+documentation/design/finance/fundamentals.md (Fundamentals: pinned conventions).
 
 A line item missing from the periods gives a None field, never a failure; an empty frame gives
 `periods=0` results. Like the price calc nodes, none is memoized (`memoize = False`): they cost
@@ -59,8 +59,8 @@ from alpha_nodes.statements import (
 )
 
 _WINDOW_DEPS = (values, period_window)
-_MAX_STEP_YEARS = 1.5  # a "1y" step across more than 18 months is None; finance.md, Fundamentals pinned conventions (Growth)
-_BASE_TOLERANCE_DAYS = 183  # the 3y base may sit up to 6 months off three years back; finance.md, Fundamentals pinned conventions (Growth)
+_MAX_STEP_YEARS = 1.5  # a "1y" step across more than 18 months is None; design/finance/fundamentals.md, Fundamentals pinned conventions (Growth)
+_BASE_TOLERANCE_DAYS = 183  # the 3y base may sit up to 6 months off three years back; design/finance/fundamentals.md, Fundamentals pinned conventions (Growth)
 _OE_COLUMNS = ("net_income", "depreciation_amortization", "capex")
 _TREND_YEARS = 3  # revenue_cagr_3y base: the period about 3 years before the latest
 _LONG_BASE_YEARS = 5  # incremental ROIC prefers a base this far back, else _TREND_YEARS
@@ -124,7 +124,7 @@ def _excluded(den_name: str, den: np.ndarray, scale: np.ndarray) -> str:
 
 
 def _fcf(frame: pd.DataFrame) -> np.ndarray:
-    """Free cash flow per row, `operating_cash_flow - capex` (finance.md, Pinned conventions); `nan` where either is missing."""
+    """Free cash flow per row, `operating_cash_flow - capex` (design/finance/fundamentals.md, Fundamentals pinned conventions); `nan` where either is missing."""
     return _col(frame, "operating_cash_flow") - _col(frame, "capex")
 
 
@@ -463,7 +463,7 @@ class CapitalReturns(CalcNode):
     than `MIN_INCREMENTAL_CAPITAL_SHARE` of its starting level.
     Banks and insurers lack operating income and get None. The reported window is the widest of
     the fields' period sets, as in `Profitability`; a field computed over fewer periods is listed
-    in `field_depth`. See documentation/design/finance.md.
+    in `field_depth`. See documentation/design/finance/fundamentals.md.
     """
 
     name: ClassVar[str] = "capital_returns"

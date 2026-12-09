@@ -20,7 +20,7 @@ ordinal: 32000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Add `profile` to `YFinanceProvider` and write the live canary script. After M4.6. Spec: `documentation/design/finance.md`, "yfinance fetching and throttling" (Profile cost), Data quality (principles 1, 2, 5; the `.info`, share-count and currency rows), market focus (dual listings: ISIN).
+Add `profile` to `YFinanceProvider` and write the live canary script. After M4.6. Spec: `documentation/design/finance/providers.md`, "yfinance fetching and throttling" (Profile cost), Data quality (principles 1, 2, 5; the `.info`, share-count and currency rows), market focus (dual listings: ISIN).
 
 Network: as in M4.6, the recorder and the canary are the only live code; tests use the committed fixtures.
 
@@ -32,7 +32,7 @@ Network: as in M4.6, the recorder and the canary are the only live code; tests u
   - `packages/alpha_nodes/src/alpha_nodes/providers/yfinance/provider.py`: `profile` in capabilities and `fetch`/`normalise`
   - `packages/alpha_nodes/scripts/record_yfinance_fixtures.py`: also records profiles
   - `packages/alpha_nodes/tests/fixtures/yfinance/` (+ README)
-  - `documentation/design/finance.md`: "Verified by recorded fixtures" notes from the canary probes below
+  - `documentation/research/yfinance-live-findings.md`: "Verified by recorded fixtures" notes from the canary probes below
 - Test: `packages/alpha_nodes/tests/test_yf_profile.py`
 
 ## Interfaces
