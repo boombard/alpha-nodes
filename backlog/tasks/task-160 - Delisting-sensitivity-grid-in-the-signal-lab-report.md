@@ -4,7 +4,7 @@ title: Delisting sensitivity grid in the signal lab report
 status: In Review
 assignee: []
 created_date: '2026-12-09T02:22:39Z'
-updated_date: '2026-12-09T06:24:13Z'
+updated_date: '2026-12-09T06:24:41Z'
 labels:
   - finance
   - signal-lab
@@ -128,14 +128,17 @@ round 3 sent: 1 finding (cosmetic wrap)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: delisting sensitivity grid (bounds.py) computed in run_lab from MetricRows, one grid per row in JSON, compact text section (market ranking, period all). Adds TStats.se_ewc and MetricRow bottom/top/universe means. DelistGridSpec with validated overrides; turned on in runs/m9_lab.yaml (delist_grid: {}). One commit afefd2d. pytest -m "" 2337 passed, ruff and pyright clean.
+Worker summary: delisting sensitivity grid (bounds.py) computed in run_lab from MetricRows, one grid per row in JSON, compact text section (market ranking, period all). Adds TStats.se_ewc and MetricRow bottom/top/universe means. DelistGridSpec with validated overrides; turned on in runs/m9_lab.yaml (delist_grid: {}). pytest -m "" 2340 passed, ruff and pyright clean. Commits afefd2d, c9d4b7e (two in round 2), and a re-wrap commit.
 
-Rounds: 1 (review: no findings).
+Rounds: 3.
+- Round 1: review, no findings.
+- Round 2 (user feedback on rulings): top-row break-even now includes the paired universe term (universe share tied to top share by the cells' share ratio, so the change stays linear and the closed form se/coef holds; one BreakEven per return value and share kind, new BreakEven.share_kind; test_break_even_top_matches_cell_changes checks every top cell). lab_bench 3000-symbol budget re-baselined to 33 s (main median 28.55 s + 15%; branch 28.61 s; 500 budget stays 15 s). Banded-excess t printed without a tier marker (outside the multiple-testing family), noted in the report.
+- Round 3: cosmetic re-wrap of DELIST_GRID_NOTE.
 
 Verdict: ready to land.
 
 Open points:
-- Break-even uses each bucket's own delta; for top rows it ignores the paired universe term that is in the cell change (closed form with one unknown). Documented in docstrings and evaluation.md.
-- Two test files outside the Files list (test_metrics.py, test_run.py) test the new fields; justified.
-- lab_bench 3000 symbols: 30.09 s vs 30 s budget; unmodified baseline 30.97 s, so pre-existing, needs its own look.
+- Two test files (test_metrics.py, test_run.py) and scripts/lab_bench.py edited outside the Files list (justified / approved).
+- Break-even share is not capped: it can exceed 1 and extrapolates along the path beyond the cell's share (stated in the docs).
+- Easy overlap with TASK-153 on documentation/design/finance/evaluation.md.
 <!-- SECTION:FINAL_SUMMARY:END -->
