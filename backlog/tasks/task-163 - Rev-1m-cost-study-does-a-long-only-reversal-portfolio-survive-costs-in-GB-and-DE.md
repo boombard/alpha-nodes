@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:11Z'
-updated_date: '2026-12-09T09:29:06Z'
+updated_date: '2026-12-09T09:29:17Z'
 labels:
   - finance
   - signal-lab
@@ -86,9 +86,10 @@ Worker summary: registered rev_1m_neg (= -rev_1m) with test_rev_1m_neg_is_negate
 
 Result: market-ranked reversal does not survive costs in GB or DE. The best case is GB sector-ranked 3m: top net 0.13% and banded net 0.27% per quarter, with an exploratory gross t (not at a tier). GB sector 1m breaks even only with the band and is negative after 2009. DE survives only before 2009. Family: N=432, D=136, 6 Holm and 19 BHY discoveries.
 
-Rounds: 2.
+Rounds: 3.
 - Round 1 (3 findings, all fixed): two mom_12_1 comparison figures disagreed with the tables. The sells = buys assumption was described as wider than it is; banded sells are now implied from the banded net, within 0.02 of buys, and move break-evens by at most 1 bps. The banded-run recipe was not exact; the band line placement and the second command are now given.
 - Round 2: fixes checked against the delta (docs and comments only).
+- Round 3 (user feedback, 1 finding, fixed): the GB sector 3m verdict now states both cost margins, about 19 bps round trip for the plain portfolio and 54 bps on the buy for the banded one.
 
 Verdict: ready for human review.
 
