@@ -4,6 +4,7 @@ title: Delisting sensitivity grid in the signal lab report
 status: To Do
 assignee: []
 created_date: '2026-12-09T02:22:39Z'
+updated_date: '2026-12-09T02:43:51Z'
 labels:
   - finance
   - signal-lab
@@ -23,62 +24,87 @@ ordinal: 156000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Print, per signal and horizon, how large the missing-delisting effect would have to be to move the result. This is a free bound on survivorship bias (TASK-145 note, documentation/research/signal-lab-survivorship.md, section 5 item 2 and proposed task 4). The user decided on 2026-12-09 not to buy data, so the grid is one of the two planned workarounds.
+Add a delisting sensitivity grid to the signal lab report. For each signal and horizon it prints how large the missing-delisting effect would have to be to move the result. This is a free bound on survivorship bias. User decision 2026-12-09: no paid data, so this is one of the two planned workarounds.
 
-**What it bounds, and what it doesn't.** It covers one effect only: delisted losers missing from the bottom bucket, which makes the spread look smaller. It says nothing about selection on later success, which makes the spread and the top bucket look larger. The report must say so. It shows how large the bias *would have to be*, not how large it is.
+**The spec is section 7 item 4 of documentation/research/signal-lab-survivorship.md (TASK-145).** It was checked against the full papers (Shumway 1997, Shumway and Warther 1999, Eisdorfer 2008). Implement it as written. In short:
+- **Formula.** For each bucket b in {bottom quartile, top quartile, universe} and each horizon h: `delta_b = share_b(h) x (R_hp,b - m_b)`.
+  - `m_b` is the survivors' mean forward return over h, which the lab already computes.
+  - `R_hp = (1 + drift)(1 + terminal) - 1`, with zero return after delisting.
+  - The restored mean is `m_b + delta_b`.
+- **Spread change.** Report the bottom side alone, `-delta_bottom`, as the headline. The top side is shown in the top rows.
+- **Top-excess change.** `delta_top - delta_universe`, with the pairing rule in the note.
+- **Terminal returns.**
+  - Failures: -30%, -55%, -100%.
+  - Mergers: +1.94% (NYSE/AMEX) and +2.31% (Nasdaq).
+- **Drift.** Four points, `k` in {0, 1/3, 2/3, 1}, times a cap.
+  - `cap_fail(h) = -63% x min(h, 24)/24`.
+  - `cap_merge(h) = +47% x min(h, 24)/24`.
+- **Shares per bucket.** Anchors from Eisdorfer Table 2:
+  - bottom: 11.1% at h=6, 20.0% at h=12;
+  - top: 8.4% and 11.2%;
+  - universe: 3.3% and 6.6%.
 
-**Design rules (finance.md, Signal lab conventions, a new *Delisting grid* bullet):**
-- `DelistGridSpec(annual_shares: list[float], terminal_returns: list[float])` on `LabSpec.delist_grid: DelistGridSpec | None = None`. `None` means no grid, and the existing output is unchanged.
-  - `annual_shares`: the assumed share of bottom-bucket names that delist per year. Each value is in (0, 1).
-  - `terminal_returns`: the assumed return of a delisted name over its holding period. Each value is in [-1, 0).
-  - The defaults come from Step 1 and cannot be set before it.
-- **Share per holding period.** `p_h = 1 - (1 - s) ** (h / 12)` for an annual share `s` and horizon `h` months.
-- **Spread adjustment** per row and grid cell: `delta = p_h * (m_bottom - R)`, where `m_bottom` is the mean bottom-bucket forward return over the formation dates. This is the amount by which the spread would have been *smaller*.
-  - `m_bottom` and `R` must be on the same basis. If the lab's bucket means are excess over the cross-section mean, convert `R` to that basis, or state the approximation in the bullet. Check `bucket_means` first and say which basis applies.
-- **Break-even share.** Per row and per terminal return, give the smallest annual share at which `delta` reaches one standard error of the spread (the spread's EWC se after TASK-148). Solve for it in closed form, not by searching the grid. Report "none" when `m_bottom <= R`.
-- **Report.** A compact table under each market, shown only when a grid is set. Columns: signal, horizon, spread, se, then `delta` per grid cell, then the break-even share per `R`. The header line states the one-sided scope above.
+  Interpolate linearly through (0, 0) and between the anchors, and use `anchor_12 x h/12` beyond 12. The low cases are per year, scaled by h/12: 0.5%, 1.2% and 5.6%. The top bucket gets only the anchor and 0.5%.
+- **Row sets per h.** Each grid cell is one return value combined with one share:
+
+  | Row set | Return values | Shares | Cells |
+  |---|---|---|---|
+  | Bottom (failures only) | 12 | 4 | 48 |
+  | Top, merger-only | 8 | 2 | 16 |
+  | Top, mixed (`0.85 R_merger(k) + 0.15 R_fail(t, 0)`) | 12 | 2 | 24 |
+  | Universe (`0.56 R_merger(k) + 0.44 R_fail(t, k)`) | 12 | 4 | 48 |
+
+  The universe row is an independent assumption. The decile anchors are applied to quartiles as an upper-side assumption.
+- **Break-even share.** For each row set and return value, give the smallest share at which the change reaches one standard error of the statistic: the spread's EWC se for the spread, and the top excess's se for the top excess. Solve it in closed form; report "none" when the sign can't get there.
+- **Report wording.** The grid bounds only the dropped-delisting effect. It says nothing about selection on later success, which is the other effect. It shows the bias required to move the result, not a measured bias, and every value is an assumption. The report must say all of this.
+
+**Config.** `DelistGridSpec` on `LabSpec.delist_grid: DelistGridSpec | None = None`. `None` means no grid, and the existing output is unchanged. The defaults are the note's values. Allow overriding the terminal values, the drift points and the low-case shares. Keep the anchors as module constants that cite the note.
 
 ## Files
 - Modify:
-  - `packages/alpha_nodes/src/alpha_nodes/evaluation/models.py` (`DelistGridSpec`, `LabSpec.delist_grid`, the per-row grid fields or a separate result model)
-  - `packages/alpha_nodes/src/alpha_nodes/evaluation/metrics.py`, or a new `evaluation/bounds.py` (pure numpy, its own tests)
-  - `packages/alpha_nodes/src/alpha_nodes/evaluation/report.py` (the grid table only)
+  - `packages/alpha_nodes/src/alpha_nodes/evaluation/models.py` (`DelistGridSpec`, `LabSpec.delist_grid`, a grid result model)
+  - a new `packages/alpha_nodes/src/alpha_nodes/evaluation/bounds.py` (pure numpy and Python; the grid and the closed-form break-even)
+  - `packages/alpha_nodes/src/alpha_nodes/evaluation/metrics.py` (expose the bottom, top and universe survivor means and the ses the grid needs, if they are not already on `MetricRow`)
+  - `packages/alpha_nodes/src/alpha_nodes/evaluation/report.py` (the grid section only; compact, one summary line per row set, with ranges and break-evens; full cells in the JSON)
+  - `packages/alpha_nodes/src/alpha_nodes/evaluation/run.py` (wiring)
   - `packages/alpha_nodes/src/alpha_nodes/evaluation/__init__.py` (export `DelistGridSpec`)
-  - `packages/alpha_nodes/tests/evaluation/test_models.py`, `test_metrics.py` (or a new `test_bounds.py`), `test_report.py`
-  - `documentation/design/finance.md` (the *Delisting grid* bullet)
-  - `documentation/research/signal-lab-survivorship.md` (section 6: the grid's defaults, with the confirmed sources)
-  - `runs/m9_lab.yaml` (turn the grid on with the defaults)
+  - `packages/alpha_nodes/tests/evaluation/test_bounds.py` (new), `test_models.py`, `test_report.py`
+  - `documentation/design/finance.md` (a *Delisting grid* bullet in Signal lab conventions)
+  - `runs/m9_lab.yaml` (turn the grid on)
 
 ## Steps
-- [ ] **Step 1, confirm the fills.** Read Shumway (1997), "The delisting bias in CRSP data" (JF 52(1)), and Shumway and Warther (1999), JF 54(6), from the user's Zotero "finance" collection (PDFs under ~/Zotero/storage/<KEY>/). Confirm the about -30% (NYSE/AMEX) and about -55% (Nasdaq) performance-delisting returns, and the delisting codes they apply to. If either PDF is missing, `ask` and do not guess. Use the confirmed values as the default `terminal_returns`.
-  - For `annual_shares`, use 0.005, 0.01, 0.02 and 0.04, the note's grid. Mark it as an assumption, not a measurement.
+- [ ] Read section 7 item 4 of the note. If anything is ambiguous to implement, `ask` before guessing.
 - [ ] Write the failing tests:
-  - `p_h` at h = 12 equals `s`, and the h = 1 value checks by hand.
-  - `delta` on a toy case.
-  - The break-even share in closed form equals the share that gives `delta == se`.
-  - "none" when `m_bottom <= R`.
+  - The share interpolation: h=6 and h=12 give the anchors; h=3 gives half the 6-month anchor; h=24 gives twice the 12-month anchor.
+  - The drift-cap scaling.
+  - `R_hp` and the tied mixes on hand values.
+  - `delta` sign per bucket.
+  - Each row set's cell count.
+  - The top-excess pairing.
+  - The closed-form break-even equals the share that makes the change equal one se, and "none" when the sign is wrong.
   - Grid `None` leaves rows and the report unchanged.
-  - The report shows the grid only with a grid, and the header states the one-sided scope.
+  - The report header states the scope.
   - `DelistGridSpec` validation.
 - [ ] Implement.
-- [ ] finance.md bullet; the note's section 6 defaults; turn the grid on in `runs/m9_lab.yaml`. `test_lab_configs_load` covers the config.
-- [ ] Run `uv run python scripts/lab_bench.py` and check it is still within the TASK-134 budget. The grid is arithmetic on per-row means, so it should cost nothing measurable.
+- [ ] Add the finance.md bullet. Turn the grid on in `runs/m9_lab.yaml`; `test_lab_configs_load` covers it.
+- [ ] Run `uv run python scripts/lab_bench.py` and check the result is within the TASK-134 budget.
 - [ ] Run `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
 - [ ] Commit: `feat(alpha_nodes): delisting sensitivity grid in the lab report (TASK-160)`.
-- [ ] `worker_done` with the test output, the confirmed fills with page references, and a rendered grid excerpt from a test fixture.
+- [ ] `worker_done` with the test output, the bench timing and a rendered grid excerpt from a test fixture.
 
 ## Out of scope
-- Rerunning the lab on the shared store, or rewriting research-note conclusions (TASK-151).
+- Rerunning the lab on the shared store, and rewriting research-note conclusions (TASK-151).
 - A terminal-return rule in the panel (TASK-155, parked).
-- Selection-on-success bounds, and the Ken French and AQR benchmark (an option, not planned).
+- Bounds on selection on later success.
+- The Ken French and AQR benchmark (an option, not planned).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Default terminal returns are confirmed against Shumway (1997) and Shumway-Warther (1999) with page references, or the worker asked
+- [ ] #1 The grid implements section 7 item 4 of signal-lab-survivorship.md: formula, terminal and drift axes, per-bucket shares with interpolation, tied mixes, row sets and pairing
 - [ ] #2 With delist_grid None, rows and report are unchanged
-- [ ] #3 The grid table gives delta per (annual share, terminal return) and a closed-form break-even share per terminal return, against the spread's se
-- [ ] #4 The report and the finance.md bullet state that the grid bounds only the dropped-loser effect and shows required, not measured, bias
+- [ ] #3 Break-even shares are closed-form per row set and value, against the statistic's se, with none when unreachable
+- [ ] #4 The report and the finance.md bullet state the grid bounds only the dropped-delisting effect and shows required, not measured, bias; all values are assumptions
 <!-- AC:END -->
 
 ## Definition of Done
