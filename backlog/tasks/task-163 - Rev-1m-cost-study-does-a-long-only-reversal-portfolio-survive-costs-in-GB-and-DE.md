@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-09T09:10:11Z'
-updated_date: '2026-12-09T09:12:04Z'
+updated_date: '2026-12-09T09:17:15Z'
 labels:
   - finance
   - signal-lab
@@ -69,4 +69,6 @@ Short-term reversal is the one M9 result that survives the family-wise bar. GB s
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_8c9527941e88, worktree task-163
+
+round 1 sent: 3 findings
 <!-- SECTION:NOTES:END -->
