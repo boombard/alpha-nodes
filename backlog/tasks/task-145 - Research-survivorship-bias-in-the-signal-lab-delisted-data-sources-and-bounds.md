@@ -3,10 +3,10 @@ id: TASK-145
 title: >-
   Research: survivorship bias in the signal lab, delisted-data sources and
   bounds
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T13:42:19Z'
-updated_date: '2026-12-09T02:44:03Z'
+updated_date: '2026-12-09T02:46:17Z'
 labels:
   - research
   - signal-lab
@@ -62,17 +62,17 @@ Proposed, not implemented, and not created in the backlog.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 documentation/research/signal-lab-survivorship.md answers questions 1 to 3 from the evidence before comparing with our code
-- [ ] #2 Each data source has coverage, cost, terms and Python access, with date and URL
-- [ ] #3 The note recommends a path for a delisting-aware or point-in-time universe (US first), says what can be bounded now, and proposes tasks
+- [x] #1 documentation/research/signal-lab-survivorship.md answers questions 1 to 3 from the evidence before comparing with our code
+- [x] #2 Each data source has coverage, cost, terms and Python access, with date and URL
+- [x] #3 The note recommends a path for a delisting-aware or point-in-time universe (US first), says what can be bounded now, and proposes tasks
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -138,4 +138,6 @@ The sensitivity grid in section 7 item 4 now replaces the whole holding-period r
 - The coordinator's grid edit (69a8719) was not reviewed by a separate pass.
 - Vendor prices and terms were not rechecked; they only matter if paid data is ever approved.
 - No data quick check was run.
+
+Landed 521f4e7..521f4e7 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
