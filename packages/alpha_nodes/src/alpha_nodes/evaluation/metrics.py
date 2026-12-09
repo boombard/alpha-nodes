@@ -21,9 +21,12 @@ from alpha_nodes.evaluation.models import (
     TStats,
 )
 from alpha_nodes.kernels.cross_section import (
+    banded_members,
     bucket_means,
     bucket_turnover,
     forward_returns,
+    member_mean,
+    member_turnover,
     peer_percentile,
     present_mean,
     rank_ic,
@@ -78,7 +81,7 @@ def _net(gross: float | None, turnovers: list[float | None], round_trip: float) 
 
 
 _Series = dict[str, pd.Series]
-"""Per-date series of one (ranking, horizon): ic, spread, top_excess, turnovers, names."""
+"""Per-date series of one (ranking, horizon): ic, spread, top_excess, turnovers, names, and with a band banded_*."""
 
 
 def _series(
@@ -106,6 +109,16 @@ def _series(
         "bottom_turnover": bucket_turnover(pct, spec.quantiles, 0, horizon),
         "names": both.sum(axis=1).astype(float),
     }
+    if spec.band is not None:
+        members = banded_members(pct, spec.quantiles, spec.band.exit_pct, horizon)
+        excess = member_mean(members, fwd, spec.min_names) - present_mean(pct, fwd, spec.min_names)
+        buys, sells = member_turnover(members, horizon)
+        # Turnover counts only on dates with a banded excess and both legs defined, so the mean
+        # buys and mean sells cover the same dates (finance.md, Signal lab conventions, Band).
+        traded = ~np.isnan(excess) & ~np.isnan(buys) & ~np.isnan(sells)
+        out["banded_excess"] = excess
+        out["banded_buys"] = np.where(traded, buys, np.nan)
+        out["banded_sells"] = np.where(traded, sells, np.nan)
     result: _Series = {k: pd.Series(v, index=signal.index) for k, v in out.items()}
     return result
 
@@ -133,6 +146,15 @@ def _row(
     spread, excess = tstats(s["spread"], horizon), tstats(s["top_excess"], horizon)
     top_turn, bottom_turn = _mean_or_none(s["top_turnover"]), _mean_or_none(s["bottom_turnover"])
     cost = market.cost.round_trip()
+    banded_excess: TStats | None = None
+    banded_buys: float | None = None
+    banded_net: float | None = None
+    if "banded_excess" in s:
+        banded_excess = tstats(s["banded_excess"], horizon)
+        banded_buys, banded_sells = _mean_or_none(s["banded_buys"]), _mean_or_none(s["banded_sells"])
+        if banded_excess.mean is not None and banded_buys is not None and banded_sells is not None:
+            costs = banded_buys * market.cost.buy_bps + banded_sells * market.cost.sell_bps
+            banded_net = banded_excess.mean - costs / 1e4  # stamp duty is on buys only
     return MetricRow(
         market=market.name,
         signal=name,
@@ -146,6 +168,9 @@ def _row(
         top_turnover=top_turn,
         spread_net=_net(spread.mean, [top_turn, bottom_turn], cost),
         top_excess_net=_net(excess.mean, [top_turn], cost),
+        banded_excess=banded_excess,
+        banded_buy_turnover=banded_buys,
+        banded_excess_net=banded_net,
     )
 
 

@@ -6,10 +6,13 @@ nodes build on them; see documentation/design/finance.md, Calculation layers.
 """
 
 from alpha_nodes.kernels.cross_section import (
+    banded_members,
     bucket_means,
     bucket_of,
     bucket_turnover,
     forward_returns,
+    member_mean,
+    member_turnover,
     peer_percentile,
     present_mean,
     rank_ic,
@@ -49,6 +52,7 @@ from alpha_nodes.kernels.rolling import linreg_slope, ma_log_slope, pct_above_ma
 from alpha_nodes.kernels.splits import split_factor
 
 __all__ = [
+    "banded_members",
     "bucket_means",
     "bucket_of",
     "bucket_turnover",
@@ -70,6 +74,8 @@ __all__ = [
     "max_drawdown_at",
     "mean_std",
     "median_tail",
+    "member_mean",
+    "member_turnover",
     "naive_t",
     "newey_west_t",
     "nw_lag",

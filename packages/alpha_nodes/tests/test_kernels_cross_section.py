@@ -6,10 +6,13 @@ import numpy as np
 import pandas as pd
 import pytest
 from alpha_nodes.kernels.cross_section import (
+    banded_members,
     bucket_means,
     bucket_of,
     bucket_turnover,
     forward_returns,
+    member_mean,
+    member_turnover,
     peer_percentile,
     present_mean,
     rank_ic,
@@ -138,3 +141,129 @@ def test_bucket_turnover_rejects_bad_bucket():
     for bad in (4, -1):
         with pytest.raises(ValueError, match="bucket"):
             bucket_turnover(pct, 4, bad, 1)
+
+
+# --- holding band: banded_members, member_mean, member_turnover ---
+
+
+def column(*values: float) -> np.ndarray:
+    """A `(T, 1)` percentile panel for one name."""
+    return np.array(values, dtype=float).reshape(-1, 1)
+
+
+def test_banded_members_enters_at_top_bucket():
+    pct = column(0.74, 0.75, 1.0)  # q=4: entry at 0.75
+    out = banded_members(pct, 4, 0.5, 1)
+    assert out[:, 0].tolist() == [False, True, True]
+
+
+def test_banded_members_holds_above_exit():
+    pct = column(0.8, 0.6, 0.5)  # enters, then stays while pct >= 0.5
+    assert banded_members(pct, 4, 0.5, 1)[:, 0].tolist() == [True, True, True]
+
+
+def test_banded_members_drops_below_exit():
+    pct = column(0.8, 0.49, 0.6)  # dropped at t=1; 0.6 is below entry so it does not re-enter
+    assert banded_members(pct, 4, 0.5, 1)[:, 0].tolist() == [True, False, False]
+
+
+def test_banded_members_chains_are_independent():
+    # step 3: row 3 looks at row 0 only. Rows 1 and 2 hold a top value that rows 4 and 5 must not see.
+    pct = column(0.8, 0.9, 0.9, 0.6, 0.6, 0.6, 0.6, 0.6)
+    out = banded_members(pct, 4, 0.5, 3)[:, 0]
+    # chain 0: rows 0, 3, 6 -> member, held, held. chain 1: rows 1, 4, 7 -> member, held, held.
+    assert out.tolist() == [True, True, True, True, True, True, True, True]
+    pct2 = column(0.1, 0.9, 0.1, 0.6, 0.6, 0.6, 0.6, 0.6)
+    out2 = banded_members(pct2, 4, 0.5, 3)[:, 0]
+    # chain 0 never enters (0.1, 0.6, 0.6): 0.6 is below entry. chain 1 enters at row 1 and holds.
+    assert out2.tolist() == [False, True, False, False, True, False, False, True]
+
+
+def test_banded_members_absent_is_not_member():
+    pct = column(0.9, NAN, 0.9)
+    out = banded_members(pct, 4, 0.5, 1)[:, 0]
+    assert out.tolist() == [True, False, True]  # the gap breaks the hold chain too
+
+
+def test_banded_members_shape_and_dtype():
+    out = banded_members(random_panel(0, (12, 30)), 4, 0.5, 2)
+    assert out.shape == (12, 30) and out.dtype == bool
+
+
+@pytest.mark.parametrize("exit_pct", [0.0, -0.1, 0.75, 0.9, NAN])
+def test_banded_members_rejects_bad_exit(exit_pct):
+    with pytest.raises(ValueError, match="exit_pct"):
+        banded_members(column(0.5), 4, exit_pct, 1)
+
+
+@pytest.mark.parametrize("step", [0, -1, 1.5])
+def test_banded_members_rejects_bad_step(step):
+    with pytest.raises(ValueError, match="step"):
+        banded_members(column(0.5), 4, 0.5, step)
+
+
+def test_banded_members_rejects_bad_quantiles():
+    with pytest.raises(ValueError, match="quantiles"):
+        banded_members(column(0.5), 1, 0.5, 1)
+
+
+def test_member_mean_hand_values():
+    members = np.array([[True, True, False, False]])
+    fwd = np.array([[0.10, 0.30, -0.5, NAN]])
+    np.testing.assert_allclose(member_mean(members, fwd, min_n=3), [0.2])
+
+
+def test_member_mean_min_n():
+    members = np.array([[True, False, False], [True, False, False], [False, False, False]])
+    fwd = np.array([[0.1, 0.2, 0.3], [0.1, 0.2, NAN], [0.1, 0.2, 0.3]])
+    out = member_mean(members, fwd, min_n=3)
+    np.testing.assert_allclose(out, [0.1, NAN, NAN], equal_nan=True)  # row 1: 2 names; row 2: no members
+
+
+def test_member_mean_ignores_members_without_a_return():
+    members = np.array([[True, True, False]])
+    fwd = np.array([[NAN, 0.2, 0.0]])
+    np.testing.assert_allclose(member_mean(members, fwd, min_n=2), [0.2])
+
+
+def test_member_turnover_buys_and_sells():
+    members = np.array(
+        [
+            [True, True, False, False],  # t=0: no lag-1 history
+            [True, False, True, False],  # sold b (1 of 2 held), bought c (1 of 2 now)
+            [False, False, False, False],  # empty: sold all, buys undefined
+            [True, False, False, False],  # nothing held before: sells undefined, all bought
+        ]
+    )
+    buys, sells = member_turnover(members, 1)
+    np.testing.assert_allclose(buys, [NAN, 0.5, NAN, 1.0], equal_nan=True)
+    np.testing.assert_allclose(sells, [NAN, 0.5, 1.0, NAN], equal_nan=True)
+
+
+def test_member_turnover_uses_the_lag():
+    members = np.array([[True], [False], [True], [True]])
+    buys, sells = member_turnover(members, 2)
+    np.testing.assert_allclose(buys, [NAN, NAN, 0.0, 1.0], equal_nan=True)
+    np.testing.assert_allclose(sells, [NAN, NAN, 0.0, NAN], equal_nan=True)
+
+
+def test_member_turnover_lag_longer_than_data():
+    buys, sells = member_turnover(np.ones((2, 3), dtype=bool), 5)
+    assert np.isnan(buys).all() and np.isnan(sells).all()
+
+
+def test_member_turnover_rejects_bad_lag():
+    with pytest.raises(ValueError, match="lag"):
+        member_turnover(np.ones((2, 3), dtype=bool), 0)
+
+
+def test_band_exit_at_entry_equals_top_bucket():
+    pct = peer_percentile(random_panel(3, (40, 60), 0.1))
+    exit_pct = np.nextafter(0.75, 0.0)  # just under entry: the hold rule adds nothing new
+    for step in (1, 3):
+        members = banded_members(pct, 4, exit_pct, step)
+        top = bucket_of(pct, 4) == 3
+        np.testing.assert_array_equal(members, top)
+        buys, sells = member_turnover(members, step)
+        np.testing.assert_allclose(buys, bucket_turnover(pct, 4, 3, step), equal_nan=True)
+        assert sells.shape == buys.shape

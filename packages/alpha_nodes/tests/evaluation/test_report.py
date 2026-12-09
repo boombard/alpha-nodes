@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 from alpha_nodes.evaluation.models import (
+    BandSpec,
     LabReport,
     LabSpec,
     MetricRow,
@@ -212,3 +213,18 @@ def test_signal_tables_unchanged(report: LabReport) -> None:
     table = text.split("-- TOY / mom_12_1 --\n")[1].split("\n\n")[0].splitlines()
     assert table[0].split()[:3] == ["ranking", "horizon", "period"]
     assert table[1].split() == ["market", "3m", "all", "30", "0.031", "(1.95)", "1.95", "3", "0.84", "(1.85)", "0.40", "0.21", "0.40"]
+
+
+def test_band_columns_only_with_a_band(report: LabReport) -> None:
+    assert "banded" not in render_text(report)
+    banded_spec = report.spec.model_copy(update={"band": BandSpec()})
+    rows = [
+        _row("mom_12_1", banded_excess=_stats(0.0052, 2.31), banded_buy_turnover=0.18, banded_excess_net=0.0031),
+        _row("rev_1m"),  # a row without band numbers prints dashes
+    ]
+    text = render_text(report.model_copy(update={"spec": banded_spec, "rows": rows}))
+    table = text.split("-- TOY / mom_12_1 --\n")[1].split("\n\n")[0].splitlines()
+    assert table[0].split()[-10:] == ["turnover", "banded", "%", "(NW", "t)", "banded", "net", "%", "banded", "buys"]
+    assert table[1].split()[-4:] == ["0.52", "(2.31)", "0.31", "0.18"]
+    other = text.split("-- TOY / rev_1m --\n")[1].split("\n\n")[0].splitlines()
+    assert other[1].split()[-3:] == ["-", "-", "-"]

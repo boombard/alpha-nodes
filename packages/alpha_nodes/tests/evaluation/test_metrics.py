@@ -14,7 +14,7 @@ def make_spec(
     *, horizons: tuple[int, ...] = (1,), rankings: tuple[str, ...] = ("market",),
     periods: tuple[dict, ...] = (),
     buy_bps: float = 5, sell_bps: float = 5, quantiles: int = 4, min_group: int = 5,
-    min_names: int = 4,
+    min_names: int = 4, band: dict | None = None,
 ) -> tuple[LabSpec, MarketSpec]:  # fmt: skip
     """A lab spec and its only market (symbols are placeholders; metrics never read them)."""
     spec = LabSpec.model_validate(
@@ -34,6 +34,7 @@ def make_spec(
             "quantiles": quantiles,
             "min_group": min_group,
             "min_names": min_names,
+            "band": band,
             "history_start": date(2000, 1, 1),
             "formation_start": date(2000, 1, 1),
         }
@@ -176,3 +177,73 @@ def test_overlapping_horizon_lag() -> None:
     assert (h1.horizon, h3.horizon) == (1, 3)
     assert h3.ic.nw_lag is not None and h3.ic.nw_lag >= 2
     assert h3.ic.n == 27
+
+
+def test_band_none_leaves_rows_unchanged() -> None:
+    idx = index_of(12)
+    levels = panel_from_returns(np.random.default_rng(1).normal(0.01, 0.05, (12, 6)), idx)
+    signal = pd.DataFrame(np.random.default_rng(2).normal(size=(12, 6)), index=idx, columns=levels.columns)
+    spec, market = make_spec(quantiles=2)
+    (row,) = evaluate_signal(signal, levels, {}, spec=spec, market=market, name="mom_12_1")
+    assert row.banded_excess is None and row.banded_buy_turnover is None and row.banded_excess_net is None
+
+
+def _band_case(buy_bps: float, sell_bps: float):
+    """Flip-flopping ranking with exit 0.25: from t=1 the portfolio is {s0, s1, s2} for good.
+
+    Even rows rank s0 > s1 > s2 > s3, odd rows s0 > s2 > s1 > s3 (percentiles 1, 2/3, 1/3, 0 and
+    q=2 enters at >= 0.5). s2 enters on row 1 (1 of 3 members is a buy, no sells); s1 is held at
+    1/3 >= 0.25 instead of being sold. After that nothing trades, so mean buys over the 18 dates
+    with a forward return and a lag is (1/3) / 18 and mean sells is 0.
+    """
+    idx = index_of(20)
+    levels = panel_from_returns(np.random.default_rng(5).normal(0.01, 0.05, (20, 4)), idx)
+    even, odd = [4.0, 3.0, 2.0, 1.0], [4.0, 2.0, 3.0, 1.0]
+    flip = pd.DataFrame([even if i % 2 == 0 else odd for i in range(20)], index=idx, columns=levels.columns)
+    spec, market = make_spec(quantiles=2, buy_bps=buy_bps, sell_bps=sell_bps, band={"exit_pct": 0.25})
+    (row,) = evaluate_signal(flip, levels, {}, spec=spec, market=market, name="mom_12_1")
+    return row
+
+
+def test_banded_net_charges_buys_and_sells_separately() -> None:
+    buy_only = _band_case(buy_bps=60, sell_bps=0)
+    sell_only = _band_case(buy_bps=0, sell_bps=60)
+    assert buy_only.banded_excess is not None and buy_only.banded_excess.mean is not None
+    gross = buy_only.banded_excess.mean
+    assert buy_only.banded_buy_turnover == pytest.approx(1 / 54)
+    assert buy_only.banded_excess_net == pytest.approx(gross - (1 / 54) * 60 / 1e4)
+    assert sell_only.banded_excess_net == pytest.approx(gross)  # no sells: sell cost is free
+    both = _band_case(buy_bps=60, sell_bps=10)
+    assert both.banded_excess_net == pytest.approx(gross - (1 / 54) * 60 / 1e4)
+
+
+def test_banded_turnover_below_top_bucket_turnover() -> None:
+    row = _band_case(buy_bps=60, sell_bps=10)
+    assert row.top_turnover is not None and row.banded_buy_turnover is not None
+    assert row.banded_buy_turnover < row.top_turnover  # the band holds what the top bucket churns
+
+
+def test_banded_excess_is_member_mean_less_cross_section_mean() -> None:
+    idx = index_of(6)
+    fwd = np.tile([0.10, 0.04, 0.02, 0.0], (6, 1))  # cross-section mean 0.04
+    levels = panel_from_returns(fwd, idx)
+    steady = pd.DataFrame(np.tile([4.0, 3.0, 2.0, 1.0], (6, 1)), index=idx, columns=levels.columns)
+    spec, market = make_spec(quantiles=2, band={"exit_pct": 0.25})
+    (row,) = evaluate_signal(steady, levels, {}, spec=spec, market=market, name="mom_12_1")
+    # Members: top two names (pct 1 and 2/3): mean 0.07, excess 0.03; nothing trades after the start.
+    assert row.banded_excess is not None and row.banded_excess.mean == pytest.approx(0.03)
+    assert row.banded_buy_turnover == 0 and row.banded_excess_net == pytest.approx(0.03)
+
+
+def test_banded_turnover_skips_dates_without_banded_excess() -> None:
+    """Row 5 has 6 forward returns but only 3 names with a signal: below min_names, so no excess, no turnover."""
+    idx = index_of(20)
+    levels = panel_from_returns(np.random.default_rng(9).normal(0.01, 0.05, (20, 6)), idx)
+    values = np.tile([6.0, 5.0, 4.0, 3.0, 2.0, 1.0], (20, 1))
+    values[5, :3] = np.nan  # the remaining three names would all trade on this row
+    signal = pd.DataFrame(values, index=idx, columns=levels.columns)
+    spec, market = make_spec(quantiles=2, band={"exit_pct": 0.25}, min_names=4)
+    (row,) = evaluate_signal(signal, levels, {}, spec=spec, market=market, name="mom_12_1")
+    assert row.banded_excess is not None and row.banded_excess.n == 18  # rows 0-18 less row 5
+    # Row 5 (buys 1.0) is skipped; row 6 holds s3 and re-buys s0-s2 (3 of 4); 16 dates trade nothing.
+    assert row.banded_buy_turnover == pytest.approx(0.75 / 17)

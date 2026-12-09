@@ -1,0 +1,32 @@
+# GB cost study (TASK-142): does any momentum spread survive stamp duty? Long-only view with a holding band
+# (finance.md, Signal lab conventions, Band). GB exactly as in m9_lab.yaml (same universe, same costs: 60 bps buys, 10 bps sells).
+#   uv run alpha-nodes lab runs/lab_gb_costs.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph --offline
+# Results: documentation/research/signal-lab-gb-costs.md. Survivorship-biased like every lab run.
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    listings: [yfinance]
+    prices: [yfinance]
+    profile: [yfinance]
+    fx: [yfinance]
+lab:
+  markets:
+    - name: GB
+      calendar_mic: XLON
+      population:
+        countries: [GB]
+        broker: ig_uk_share_dealing  # restricts the screen to the venue entity, not the whole country
+        min_mcap_usd: 3.0e8
+        min_adv_usd: 1.0e6
+      cost:  # assumption: 50 bps stamp duty on buys plus about 10 bps spread each way
+        buy_bps: 60
+        sell_bps: 10
+  signals: [mom_12_1, mom_6_1, pct_above_ma_200, ma_slope_200_20]
+  horizons: [3, 6, 12]
+  rankings: [market, sector]
+  band: {exit_pct: 0.5}  # enter in the top quartile, hold while still in the upper half
+  history_start: 1993-06-01
+  formation_start: 1995-01-01
+  periods:
+    - {name: pre_2009, start: 1995-01-01, end: 2008-12-31}
+    - {name: post_2009, start: 2009-01-01, end: 2100-01-01}  # to the end of the window

@@ -5,7 +5,9 @@ panel with monthly formation, 5 signals x 4 horizons x (market + sector) ranking
 finish in under 30 s and 3 GB peak RSS, 500 symbols in under 15 s. Exits 1 when over budget.
 Not a suite test: timing tests are flaky and 30 s is too long for every run.
 
-    uv run python scripts/lab_bench.py [--symbols 500 --symbols 3000] [--years 30]
+    uv run python scripts/lab_bench.py [--symbols 500 --symbols 3000] [--years 30] [--band 0.5]
+
+--band EXIT_PCT adds a holding band (LabSpec.band) so its extra kernels count against the same budget.
 """
 
 import argparse
@@ -28,7 +30,7 @@ def _peak_rss_gb() -> float:
     return peak / (1024**3 if sys.platform == "darwin" else 1024**2)  # bytes on macOS, KiB on Linux
 
 
-def _spec() -> LabSpec:
+def _spec(band: float | None) -> LabSpec:
     return LabSpec.model_validate(
         {
             "markets": [
@@ -38,13 +40,14 @@ def _spec() -> LabSpec:
             "horizons": [1, 3, 6, 12],
             "history_start": date(1995, 1, 1),
             "formation_start": date(1995, 1, 1),
+            "band": None if band is None else {"exit_pct": band},
         }
     )
 
 
-def run(symbols: int, years: int) -> bool:
+def run(symbols: int, years: int, band: float | None = None) -> bool:
     """Benchmark one size; print per-stage seconds and peak RSS; True when within budget."""
-    spec = _spec()
+    spec = _spec(band)
     t0 = time.perf_counter()
     panel = synthetic_panel(symbols, years, seed=0, drift_dispersion=0.3)
     build = time.perf_counter() - t0
@@ -53,7 +56,8 @@ def run(symbols: int, years: int) -> bool:
     rows = evaluate_panel(spec, spec.markets[0], panel, timer)
     total = time.perf_counter() - t0
     rss = _peak_rss_gb()
-    print(f"{symbols} symbols x {years} years, {panel.tr.shape[0]} bars, {len(panel.formation)} formations")
+    label = "no band" if band is None else f"band exit {band}"
+    print(f"{symbols} symbols x {years} years, {panel.tr.shape[0]} bars, {len(panel.formation)} formations, {label}")
     print(f"  panel build (not budgeted): {build:6.2f} s")
     for t in timer.timings:
         print(f"  {t.stage:<14}: {t.seconds:6.2f} s")
@@ -69,8 +73,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("--symbols", type=int, action="append", help="panel size (repeatable); default 500 and 3000")
     parser.add_argument("--years", type=int, default=30)
+    parser.add_argument("--band", type=float, default=None, help="exit percentile of a holding band (default: none)")
     args = parser.parse_args()
-    results = [run(n, args.years) for n in args.symbols or [500, 3000]]
+    results = [run(n, args.years, args.band) for n in args.symbols or [500, 3000]]
     sys.exit(0 if all(results) else 1)
 
 

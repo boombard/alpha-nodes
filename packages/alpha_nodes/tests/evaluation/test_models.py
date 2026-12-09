@@ -6,7 +6,7 @@ from typing import Any
 import pandas as pd
 import pandera.errors as pa_errors
 import pytest
-from alpha_nodes.evaluation.models import PANEL_SCHEMA, CostSpec, LabSpec, PricePanel
+from alpha_nodes.evaluation.models import PANEL_SCHEMA, BandSpec, CostSpec, LabSpec, PricePanel
 from lensgraph.sources import DateInterval, SourceUnavailable
 from pydantic import ValidationError
 
@@ -80,6 +80,32 @@ def test_period_named_all_rejected() -> None:
     period = {"name": "all", "start": date(2021, 1, 1), "end": date(2022, 1, 1)}
     with pytest.raises(ValidationError):
         LabSpec.model_validate(_spec(periods=[period]))
+
+
+def test_band_defaults_to_none_and_half() -> None:
+    assert LabSpec.model_validate(_spec()).band is None
+    assert BandSpec().exit_pct == 0.5
+    spec = LabSpec.model_validate(_spec(band={"exit_pct": 0.25}))
+    assert spec.band == BandSpec(exit_pct=0.25)
+
+
+@pytest.mark.parametrize(
+    ("quantiles", "exit_pct", "ok"),
+    [(4, 0.5, True), (4, 0.74, True), (4, 0.75, False), (4, 0.0, False), (4, -0.1, False),
+     (2, 0.5, False), (2, 0.4, True), (5, 0.8, False), (5, 0.79, True)],
+)  # fmt: skip
+def test_band_exit_must_lie_below_entry(quantiles: int, exit_pct: float, ok: bool) -> None:
+    over = _spec(quantiles=quantiles, band={"exit_pct": exit_pct})
+    if ok:
+        LabSpec.model_validate(over)
+    else:
+        with pytest.raises(ValidationError):
+            LabSpec.model_validate(over)
+
+
+def test_band_rejects_unknown_key() -> None:
+    with pytest.raises(ValidationError):
+        LabSpec.model_validate(_spec(band={"exit_pct": 0.5, "entry_pct": 0.8}))
 
 
 def test_cost_round_trip() -> None:

@@ -83,6 +83,8 @@ def _signal_table(rows: list[MetricRow], spec: LabSpec) -> list[str]:
     )
     header = ["ranking", "horizon", "period", "names", "IC (NW t)", "t naive", "lag",
               "spread % (NW t)", "top excess %", "net %", "turnover"]  # fmt: skip
+    if spec.band is not None:
+        header += ["banded % (NW t)", "banded net %", "banded buys"]
     body = [
         [
             r.ranking, f"{r.horizon}m", r.period, _num(r.names_median, 0), _with_t(r.ic, 3),
@@ -92,6 +94,10 @@ def _signal_table(rows: list[MetricRow], spec: LabSpec) -> list[str]:
         ]
         for r in order
     ]  # fmt: skip
+    if spec.band is not None:
+        for line, r in zip(body, order, strict=True):
+            banded = NONE if r.banded_excess is None else _with_t(r.banded_excess, 2, 100)
+            line += [banded, _num(r.banded_excess_net, 2, 100), _num(r.banded_buy_turnover, 2)]
     return _table(header, body)
 
 
@@ -136,7 +142,8 @@ def render_text(report: LabReport) -> str:
     """The report as text: header, per market coverage and a table per signal, timings, notes.
 
     Table cells: IC and spread as `mean (Newey-West t)`; spread and top excess are percentages per
-    horizon (two decimals), the latter gross and net of costs; undefined values print as `-`. Before a
+    horizon (two decimals), the latter gross and net of costs; undefined values print as `-`. With `spec.band` the signal tables add
+    `banded % (NW t)`, `banded net %` and `banded buys` (holding-band excess, its net and mean buy share). Before a
     market's signal tables comes its summary (`_summary_table`).
     """
     spec = report.spec

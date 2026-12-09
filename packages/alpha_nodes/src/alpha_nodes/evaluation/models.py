@@ -104,6 +104,18 @@ class MarketSpec(BaseModel):
         return self
 
 
+class BandSpec(BaseModel):
+    """A holding band for the long-only view: enter at the top bucket, stay while `pct >= exit_pct`.
+
+    See documentation/design/finance.md, Signal lab conventions (Band). `LabSpec` checks `exit_pct`
+    against `quantiles`: it must lie below the entry percentile `(q - 1) / q`.
+    """
+
+    model_config = _FROZEN
+
+    exit_pct: float = Field(default=0.5, gt=0, lt=1)  # peer percentile below which a holding is sold
+
+
 class LabSpec(BaseModel):
     """A whole lab run: markets, signals, horizons and the formation window."""
 
@@ -121,6 +133,7 @@ class LabSpec(BaseModel):
     min_names: int = Field(default=20, ge=2)  # fewer names on a date: that date is absent
     min_group: int = Field(default=5, ge=1)  # sector ranking: smaller sectors absent that date
     bar_tolerance_days: int = Field(default=7, ge=0)  # slack when matching a date to a bar
+    band: BandSpec | None = None  # None: no banded metrics (MetricRow's banded fields stay None)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -138,6 +151,8 @@ class LabSpec(BaseModel):
         _unique(names, "period names")
         if "all" in names:
             raise ValueError('period name "all" is reserved for the whole window')
+        if self.band is not None and self.band.exit_pct >= (self.quantiles - 1) / self.quantiles:
+            raise ValueError(f"band.exit_pct must be below the entry percentile {(self.quantiles - 1) / self.quantiles}")
         return self
 
 
@@ -222,6 +237,10 @@ class MetricRow(BaseModel):
     top_turnover: float | None  # mean share of the top bucket new since t - h
     spread_net: float | None  # spread.mean - (top + bottom turnover) * round_trip
     top_excess_net: float | None  # top_excess.mean - top_turnover * round_trip
+    # Holding-band view (LabSpec.band); all None without a band.
+    banded_excess: TStats | None = None  # band members minus the cross-section mean, per horizon
+    banded_buy_turnover: float | None = None  # mean share of members new since t - h
+    banded_excess_net: float | None = None  # banded_excess.mean - (buys * buy_bps + sells * sell_bps) / 1e4
 
 
 class StageTiming(BaseModel):

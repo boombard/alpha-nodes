@@ -823,7 +823,7 @@ Backtesters (ml4t-backtest, vectorbt) are evaluated in M12.
 
 **Where the code lives.**
 - `alpha_nodes.kernels.cross_section` (peer percentile, forward returns, rank IC, quantile
-  means, bucket turnover) and `alpha_nodes.kernels.inference` (Newey-West t, its lag rule, naive
+  means, bucket turnover, holding-band membership) and `alpha_nodes.kernels.inference` (Newey-West t, its lag rule, naive
   t): kernels, reused by M10 (peer ranking in lenses) and M12.
 - `alpha_nodes.evaluation`: lab models, the panel loader, signal definitions, metrics, the
   runner and the text report; CLI `alpha-nodes lab`. The lens path (`registry`, `nodes`,
@@ -862,6 +862,20 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   bucket = share of its names at `t` not in it at `t - h`. *Net* = gross minus turnover x
   (`buy_bps` + `sell_bps`) per `h`-month holding period, both legs for the spread. Costs are
   assumptions stated in the run config (e.g. UK stamp duty on buys).
+- *Band* (optional, `LabSpec.band = BandSpec(exit_pct=0.5)`; None means no banded metrics and unchanged
+  output): the long-only view with fewer trades. A name enters at the top bucket (`pct >= (q - 1) / q`, the
+  `bucket_of` rule) and stays while present with `pct >= exit_pct`; `exit_pct` must lie in `(0, (q - 1) / q)`.
+  Membership at row `t` looks back only at `t - h` (the portfolio rebalances every `h` months, like
+  turnover), so the `h` interleaved chains are separate portfolios; rows `t < h` use the entry rule.
+  A name with no signal or no forward return at `t` is not a member. *Banded excess* = equal-weight mean
+  forward return of the members minus the cross-section mean (absent below `min_names` or with no members;
+  Newey-West t as for the other series). *Turnover*: buys = members at `t` not members at `t - h`, over the
+  members at `t`; sells = members at `t - h` not members at `t` (a vanished name is sold), over the members
+  at `t - h`. Only dates with a banded excess and both turnover legs defined count towards turnover, so mean buys and mean sells cover the same dates. The excess needs `min_names` names with both a signal and a forward return (`present_mean`'s rule; `member_mean` alone counts forward returns only, and the difference is absent if either is). *Banded net* = mean banded excess
+  minus (mean buys x `buy_bps` + mean sells x `sell_bps`) / 1e4: buys and sells are costed separately because
+  stamp duty is buy-only. Kernels: `banded_members`, `member_mean`, `member_turnover`. `MetricRow` carries
+  `banded_excess`, `banded_buy_turnover`, `banded_excess_net` (all None without a band). The first use is
+  the GB cost study (research/signal-lab-gb-costs.md, `runs/lab_gb_costs.yaml`).
 - *Universe:* a `listing_screen` population (current listings, so survivorship-biased) or a
   pinned symbol list. Each symbol's history request starts no earlier than its profile
   `listing_date`; a symbol listed after the window, with no bars, or whose fetch fails, is a
@@ -880,14 +894,14 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   (sync, no I/O); stages are timed as `panel:<market>`, `signals:<market>`, `metrics:<market>`;
   `created_at` is the store clock's now. `scripts/lab_bench.py` times `evaluate_panel` on
   `evaluation.synthetic` panels against the speed budget (3,000 symbols x 30 years, 5 signals x 4
-  horizons x 2 rankings: under 30 s and 3 GB; 500 symbols under 15 s). It is a script, not a suite test.
+  horizons x 2 rankings: under 30 s and 3 GB; 500 symbols under 15 s; `--band EXIT_PCT` adds a holding band). It is a script, not a suite test.
 - *Running it* (`evaluation.report`, CLI `alpha-nodes lab`): `uv run alpha-nodes lab runs/m9_lab.yaml
   [--store PATH] [--out PATH] [--offline]`. The YAML has a `sources:` block (`SourcesConfig`) and a
   `lab:` block (`LabSpec`) and nothing else (`LabConfig`; unknown keys raise). The store is `--store`, else
   `LENSGRAPH_STORE_ROOT`, else `.lensgraph`, the same one the app uses, so prices fetched by campaigns are
   reused; `--offline` never calls a provider. The text report (`render_text`) goes to stdout: a header, then
   per market its coverage, a summary block (`-- <market> summary (market ranking) --`: one line per signal and horizon with `IC (NW t)` and `spread % (NW t)` side by side for `all` and each period, and a `flag` column that reads `disagree` when, in any period, exactly one of |IC t| and |spread t| is >= 2 (`DISAGREE_T`, a display threshold, not a significance rule) or both are >= 2 with opposite signs; market ranking only), then one table per signal (ranking x horizon x period; names, IC and spread as
-  mean with Newey-West t, naive t, lag, top excess gross and net, turnover; percentages per horizon, `-`
+  mean with Newey-West t, naive t, lag, top excess gross and net, turnover, and with `lab.band` also `banded % (NW t)`, `banded net %` and `banded buys`; percentages per horizon, `-`
   for undefined), then timings and notes. Coverage reports suspect bars as a total and by reason (`PanelCoverage.suspect_reasons`, printed as `suspect reasons: <reason> x<n>; ...`). The `LabReport` JSON is written to `--out`, default
   `<store>/lab/<config stem>-<created_at as YYYYmmddTHHMMSSZ>.json`, and its path is printed last.
   The M9 demo is one config, `runs/m9_lab.yaml` (GB and DE screens and the 99 pinned US large caps), on the
