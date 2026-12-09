@@ -20,8 +20,17 @@ from alpha_nodes.evaluation.models import (
     StageTiming,
     TStats,
 )
-from alpha_nodes.evaluation.report import DISAGREE_P, LabConfig, load_lab_config, render_text
+from alpha_nodes.evaluation.report import (
+    DISAGREE_P,
+    P_T3,
+    LabConfig,
+    family_size,
+    load_lab_config,
+    render_text,
+    tier,
+)
 from pydantic import ValidationError
+from scipy.stats import norm
 from scipy.stats import t as student_t
 
 from .conftest import NOW
@@ -103,8 +112,15 @@ def report(lab_spec: LabSpec) -> LabReport:
     undefined = _stats(None)
     rows = [
         _row("mom_12_1"),
-        _row("rev_1m", ic=undefined, spread=undefined, top_excess=undefined, top_turnover=None,
-             top_excess_net=None, names_median=None),
+        _row(
+            "rev_1m",
+            ic=undefined,
+            spread=undefined,
+            top_excess=undefined,
+            top_turnover=None,
+            top_excess_net=None,
+            names_median=None,
+        ),
     ]
     return LabReport(
         spec=lab_spec, created_at=NOW, coverage=[coverage], rows=rows,
@@ -170,7 +186,10 @@ def test_summary_block_per_market(report: LabReport) -> None:
     assert header_at > next(i for i, ln in enumerate(lines) if ln.startswith("coverage:"))
     assert header_at < lines.index("-- TOY / mom_12_1 --")
     block = _summary(report)
-    assert block[1].split() == ["signal", "horizon", "all", "IC", "(EWC", "t)", "all", "spread", "%", "(EWC", "t)", "flag"]
+    assert block[1].split() == [
+        "signal", "horizon", "all", "IC", "(EWC", "t)", "all", "spread", "%", "(EWC", "t)",
+        "all", "top", "excess", "%", "(EWC", "t)", "flag",
+    ]  # fmt: skip
     assert len(block) == 2 + 2  # header, column line, one line per signal and horizon
     assert block[2].startswith("mom_12_1") and block[3].startswith("rev_1m")
 
@@ -183,9 +202,13 @@ def test_summary_market_ranking_only(report: LabReport) -> None:
 
 def test_summary_columns_per_period(report: LabReport) -> None:
     period = "pre"
-    rows = [_row("mom_12_1"), _row("mom_12_1", period=period, ic=_stats(0.01, 0.5), spread=_stats(0.002, 0.4))]
+    rows = [
+        _row("mom_12_1"),
+        _row("mom_12_1", period=period, ic=_stats(0.01, 0.5), spread=_stats(0.002, 0.4)),
+    ]
     block = _summary(_with_rows(report, rows, period))
     assert "pre IC (EWC t)" in block[1] and "pre spread % (EWC t)" in block[1]
+    assert "pre top excess % (EWC t)" in block[1]
     assert "0.031 (1.95)" in block[2] and "0.010 (0.50)" in block[2] and "0.20 (0.40)" in block[2]
 
 
@@ -207,14 +230,17 @@ def test_summary_no_flag_when_both_agree(report: LabReport) -> None:
 
 
 def test_summary_flags_any_period(report: LabReport) -> None:
-    rows = [_row("mom_12_1"), _row("mom_12_1", period="pre", ic=_stats(0.03, 3.0), spread=_stats(0.008, 0.5))]
+    rows = [
+        _row("mom_12_1"),
+        _row("mom_12_1", period="pre", ic=_stats(0.03, 3.0), spread=_stats(0.008, 0.5)),
+    ]
     assert _summary(_with_rows(report, rows, "pre"))[2].endswith("disagree")
 
 
 def test_summary_undefined_prints_dash(report: LabReport) -> None:
     line = _summary(report)[3]  # rev_1m, all undefined
     assert line.split()[:2] == ["rev_1m", "3m"]
-    assert line.split()[2:] == ["-", "-"]
+    assert line.split()[2:] == ["-", "-", "-"]
     assert not line.endswith("disagree")
 
 
@@ -241,7 +267,12 @@ def test_signal_table_columns(report: LabReport) -> None:
 
 
 def test_cells_show_ewc_t(report: LabReport) -> None:
-    row = _row("mom_12_1", ic=_stats(0.0309, 2.41), spread=_stats(0.00842, 1.5), top_excess=_stats(0.004, 3.2))
+    row = _row(
+        "mom_12_1",
+        ic=_stats(0.0309, 2.41),
+        spread=_stats(0.00842, 1.5),
+        top_excess=_stats(0.004, 3.2),
+    )
     line = _table_of(_with_rows(report, [row]))[1]
     assert "0.031 (2.41)" in line and "0.84 (1.50)" in line and "0.40 (3.20)" in line
 
@@ -260,12 +291,28 @@ def test_band_columns_only_with_a_band(report: LabReport) -> None:
     assert "banded" not in render_text(report)
     banded_spec = report.spec.model_copy(update={"band": BandSpec()})
     rows = [
-        _row("mom_12_1", banded_excess=_stats(0.0052, 2.31), banded_buy_turnover=0.18, banded_excess_net=0.0031),
+        _row(
+            "mom_12_1",
+            banded_excess=_stats(0.0052, 2.31),
+            banded_buy_turnover=0.18,
+            banded_excess_net=0.0031,
+        ),
         _row("rev_1m"),  # a row without band numbers prints dashes
     ]
     text = render_text(report.model_copy(update={"spec": banded_spec, "rows": rows}))
     table = text.split("-- TOY / mom_12_1 --\n")[1].split("\n\n")[0].splitlines()
-    assert table[0].split()[-10:] == ["turnover", "banded", "%", "(EWC", "t)", "banded", "net", "%", "banded", "buys"]
+    assert table[0].split()[-10:] == [
+        "turnover",
+        "banded",
+        "%",
+        "(EWC",
+        "t)",
+        "banded",
+        "net",
+        "%",
+        "banded",
+        "buys",
+    ]
     assert table[1].split()[-4:] == ["0.52", "(2.31)", "0.31", "0.18"]
     other = text.split("-- TOY / rev_1m --\n")[1].split("\n\n")[0].splitlines()
     assert other[1].split()[-3:] == ["-", "-", "-"]
@@ -300,3 +347,125 @@ def test_report_prints_profile_market_ranking_only(report: LabReport) -> None:
 def test_report_no_profile_when_disabled(report: LabReport) -> None:
     assert report.profiles == []
     assert "one-month profile" not in render_text(report)
+
+
+# --- multiple testing (TASK-150) ---
+
+
+def test_p_t3_is_three_sigma() -> None:
+    assert P_T3 == pytest.approx(0.0026998, rel=1e-4)
+
+
+def test_family_size_counts_defined_ewc_p(report: LabReport) -> None:
+    """Rows x (IC, spread, top excess) with a defined p, plus every profile point's IC."""
+    assert family_size(report) == 3  # mom_12_1 only; rev_1m is all undefined
+    no_p = _row(
+        "mom_12_1",
+        ic=_stats(0.03, 2.0).model_copy(update={"p_ewc": None}),
+        spread=_stats(0.008, 1.0),
+        top_excess=_stats(0.004, 1.0),
+    )
+    sector = _row("mom_12_1", ranking="sector")
+    assert family_size(_with_rows(report, [no_p, sector])) == 2 + 3
+    assert (
+        family_size(report.model_copy(update={"profiles": [_profile(k_max=4), _profile(ranking="sector")]}))
+        == 3 + 4 + 3
+    )
+
+
+@pytest.mark.parametrize(
+    ("p", "family", "expected"),
+    [
+        (4e-5, 1000, "strong"),  # below 0.05 / 1000 = 5e-5, which is below P_T3
+        (1e-5, 1000, "strong"),
+        (1e-4, 1000, "t3"),
+        (5e-5, 1000, "t3"),  # not below the Bonferroni bar
+        (0.002, 1000, "t3"),
+        (P_T3, 1000, "exploratory"),  # strict
+        (0.01, 1000, "exploratory"),
+        (0.002, 5, "strong"),  # small family: 0.05 / 5 = 0.01 > P_T3, so the t 3 bar decides
+        (0.003, 5, "exploratory"),
+        (P_T3 / 2, 1, "strong"),
+    ],
+)
+def test_tier_boundaries(p: float, family: int, expected: str) -> None:
+    assert tier(p, family) == expected
+
+
+def test_tier_none_is_exploratory() -> None:
+    assert tier(None, 100) == "exploratory"
+
+
+def test_header_states_family_and_bars(report: LabReport) -> None:
+    lines = render_text(report).splitlines()
+    formation = next(i for i, ln in enumerate(lines) if ln.startswith("formation:"))
+    n = family_size(report)
+    x = f"{0.05 / n:.3g}"
+    y = f"{norm.isf(0.05 / n / 2):.3g}"
+    assert lines[formation + 1] == (
+        f"multiple testing: {n} tests; ** = Bonferroni 5 % (p < {x}, about |z| {y}; an upper bound, "
+        "the tests are correlated) and t 3; * = t 3 (p < 0.0027); unmarked = exploratory"
+    )
+
+
+def _header_line(report: LabReport) -> str:
+    return next(ln for ln in render_text(report).splitlines() if ln.startswith("multiple testing:"))
+
+
+def test_header_says_which_tests_are_not_printed(report: LabReport) -> None:
+    """Sector-ranking profile points count in N but have no table: the header says how many."""
+    withp = report.model_copy(update={"profiles": [_profile(), _profile(ranking="sector", k_max=4)]})
+    assert family_size(withp) == 3 + 3 + 4
+    assert _header_line(withp).startswith(
+        "multiple testing: 10 tests (4 of them sector-ranking profile points, in the JSON only); ** ="
+    )
+
+
+def test_header_unchanged_when_everything_is_printed(report: LabReport) -> None:
+    printed = report.model_copy(update={"profiles": [_profile()]})
+    assert _header_line(printed).startswith("multiple testing: 6 tests; ** =")
+    assert "JSON only" not in _header_line(report)
+
+
+def _marked_report(report: LabReport) -> LabReport:
+    """A report whose IC is strong, spread t3 and top excess exploratory, with matching profile points."""
+    row = _row("mom_12_1", ic=_stats(0.03, 5.0, p=1e-7), spread=_stats(0.008, 3.1, p=0.002),
+               top_excess=_stats(0.004, 1.0, p=0.3))  # fmt: skip
+    points = [ProfilePoint(k=k, ic=_stats(0.02, 4.0, p=1e-6), cum_ic=0.02) for k in range(1, 31)]
+    profile = ProfileRow(market="TOY", signal="mom_12_1", ranking="market", period="all", points=points)
+    return report.model_copy(update={"rows": [row], "profiles": [profile]})
+
+
+def test_cells_carry_markers(report: LabReport) -> None:
+    marked = _marked_report(report)
+    assert family_size(marked) == 33  # 3 row tests + 30 profile points: 0.05 / 33 = 0.0015 < P_T3
+    line = _table_of(marked)[1]
+    assert "0.030 (5.00)**" in line
+    assert "0.80 (3.10)*" in line and "0.80 (3.10)**" not in line
+    assert "0.40 (1.00)" in line and "0.40 (1.00)*" not in line
+    summary = _summary(marked)[2]
+    assert "0.030 (5.00)**" in summary and "0.80 (3.10)*" in summary and "0.40 (1.00)" in summary
+    assert "0.40 (1.00)*" not in summary
+    text = render_text(marked)
+    assert "0.020 (4.00)**" in text.split("one-month profile (market ranking) --\n")[1]
+
+
+def test_undefined_cells_have_no_marker(report: LabReport) -> None:
+    assert "-*" not in render_text(report)
+
+
+def test_summary_has_top_excess_per_period(report: LabReport) -> None:
+    rows = [_row("mom_12_1"), _row("mom_12_1", period="pre", top_excess=_stats(0.002, 2.2))]
+    block = _summary(_with_rows(report, rows, "pre"))
+    assert block[1].split().count("top") == 2
+    assert block[2].split()[2:8] == ["0.031", "(1.95)", "0.84", "(1.85)", "0.40", "(1.00)"]
+    assert "0.20 (2.20)" in block[2]
+
+
+def test_disagree_flag_unchanged_by_top_excess(report: LabReport) -> None:
+    agree = {"ic": _stats(0.03, 1.0), "spread": _stats(0.008, 1.5)}
+    for top in (_stats(0.004, 9.0, p=1e-9), _stats(0.004, 0.1), _stats(None)):
+        assert not _summary(_with_rows(report, [_row("mom_12_1", top_excess=top, **agree)]))[2].endswith("disagree")
+    split = {"ic": _stats(0.03, 2.5), "spread": _stats(0.008, 1.0)}
+    for top in (_stats(0.004, 9.0, p=1e-9), _stats(0.004, 0.1), _stats(None)):
+        assert _summary(_with_rows(report, [_row("mom_12_1", top_excess=top, **split)]))[2].endswith("disagree")

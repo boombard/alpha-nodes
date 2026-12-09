@@ -901,8 +901,19 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   is the running sum of the mean ICs over `1..k` (the horizon view); it is None from the first k whose mean is
   undefined onward. The series are computed once over all formation dates per ranking, then sliced per period
   like the rows. At k = 1 the series is the h = 1 IC row's, so the `TStats` are equal (a test); the h-month
-  rows are unchanged. The profile is not counted in the multiple-testing family (TASK-150). The cost is K more
+  rows are unchanged. Every profile point's IC counts in the multiple-testing family (*Multiple testing*). The cost is K more
   rank-IC passes per signal and ranking (`scripts/lab_bench.py`: 3,000 symbols about 28 s of the 30 s budget).
+- *Multiple testing* (`evaluation.report`: `family_size`, `tier`, `P_T3`; user decision 2026-12-09, research note
+  `documentation/research/signal-lab-inference.md`, section 3 Q3 and section 7 items 5 and 6): a full run prints
+  hundreds of t-statistics, so t = 2 means little on its own and every report states the number of tests. The family
+  size `N` is the number of defined EWC p-values (`p_ewc` not None) in the report: the IC, spread and top excess of
+  every `MetricRow` (all rankings and periods) plus every profile point's IC, including the points of rankings whose profile table the text report does not print (only the market ranking's is). Every test the run made counts;
+  Bonferroni over correlated tests is an upper bound, and the header says so. Each t cell is judged on its `p_ewc`:
+  `strong` (`**`) when `p < min(0.05 / N, P_T3)`, clearing Bonferroni at 5 % family-wise and t 3; `t3` (`*`) when
+  `p < P_T3 = 2 * norm.sf(3)`, about 0.0027, the Harvey-Liu-Zhu (2016) bar for a new factor as quoted by
+  Hou-Xue-Zhang (2017); otherwise (including an undefined p) `exploratory`, unmarked. For a small family
+  (`0.05 / N > P_T3`) `strong` needs `P_T3`, so the `t3` tier is then empty. The marker follows the t, e.g. `0.031 (4.12)**`. When N includes tests the text does not print, the header says so (`N tests (180 of them sector-ranking profile points, in the JSON only)`), so N reconciles with the page.
+  Per-signal pre-registration was not chosen.
 - *Universe:* a `listing_screen` population (current listings, so survivorship-biased; direction: see research/signal-lab-survivorship.md) or a
   pinned symbol list. Each symbol's history request starts no earlier than its profile
   `listing_date`; a symbol listed after the window, with no bars, or whose fetch fails, is a
@@ -926,8 +937,8 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   [--store PATH] [--out PATH] [--offline]`. The YAML has a `sources:` block (`SourcesConfig`) and a
   `lab:` block (`LabSpec`) and nothing else (`LabConfig`; unknown keys raise). The store is `--store`, else
   `LENSGRAPH_STORE_ROOT`, else `.lensgraph`, the same one the app uses, so prices fetched by campaigns are
-  reused; `--offline` never calls a provider. The text report (`render_text`) goes to stdout: a header, then
-  per market its coverage, a summary block (`-- <market> summary (market ranking) --`: one line per signal and horizon with `IC (EWC t)` and `spread % (EWC t)` side by side for `all` and each period, and a `flag` column that reads `disagree` when, in any period, exactly one of the IC and the spread has `p_ewc < 0.05` (`DISAGREE_P`, a display threshold, not a significance rule; the multiple-testing bar is TASK-150) or both do with opposite signs; market ranking only), then one table per signal (ranking x horizon x period; names, then `IC (EWC t)` (mean and EWC t),
+  reused; `--offline` never calls a provider. The text report (`render_text`) goes to stdout: a header (including, after the formation line, `multiple testing: N tests[ (n of them <ranking>-ranking profile points, in the JSON only)]; ** = Bonferroni 5 % (p < X, about |z| Y; an upper bound, the tests are correlated) and t 3; * = t 3 (p < 0.0027); unmarked = exploratory`, with X = 0.05 / N and Y its two-sided normal equivalent; every `(EWC t)` cell carries `**` or `*` by *Multiple testing*), then
+  per market its coverage, a summary block (`-- <market> summary (market ranking) --`: one line per signal and horizon with `IC (EWC t)`, `spread % (EWC t)` and `top excess % (EWC t)` (the long-only view, top bucket against the cross-section mean) side by side for `all` and each period, and a `flag` column that reads `disagree` when, in any period, exactly one of the IC and the spread has `p_ewc < 0.05` (`DISAGREE_P`, a display threshold, not a significance rule; the multiple-testing bar is the tier markers) or both do with opposite signs (top excess does not enter the flag); market ranking only), then one table per signal (ranking x horizon x period; names, then `IC (EWC t)` (mean and EWC t),
   `IC p`, `nu`, `IC NW t`, `IC NW p` (fixed-b), `lag`, `t naive`, `spread % (EWC t)`, `top excess % (EWC t)`, net, turnover (p-values print with 3 significant digits; the JSON also carries the NW and naive values of the spread and top excess),
   and with `lab.band` also `banded % (EWC t)`, `banded net %` and `banded buys`; percentages per horizon, `-`
   for undefined), and after each signal's table (with `profile_months > 0`) `-- <market> / <signal> one-month profile (market ranking) --`: one line per k with, per period, `<period> IC (EWC t)` and `<period> cum IC` (see *Horizon profile*), then timings and notes. Coverage reports suspect bars as a total and by reason (`PanelCoverage.suspect_reasons`, printed as `suspect reasons: <reason> x<n>; ...`). The `LabReport` JSON is written to `--out`, default
