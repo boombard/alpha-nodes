@@ -25,14 +25,18 @@ from alpha_nodes.evaluation.models import (
 from alpha_nodes.evaluation.report import (
     DISAGREE_P,
     P_T3,
+    Family,
     LabConfig,
-    family_size,
+    bhy_discoveries,
+    build_family,
+    distinct_pvalues,
+    holm_adjusted,
     load_lab_config,
     render_text,
+    t3_equivalents,
     tier,
 )
 from pydantic import ValidationError
-from scipy.stats import norm
 from scipy.stats import t as student_t
 
 from .conftest import NOW
@@ -358,9 +362,9 @@ def test_p_t3_is_three_sigma() -> None:
     assert P_T3 == pytest.approx(0.0026998, rel=1e-4)
 
 
-def test_family_size_counts_defined_ewc_p(report: LabReport) -> None:
+def test_family_n_counts_defined_ewc_p(report: LabReport) -> None:
     """Rows x (IC, spread, top excess) with a defined p, plus every profile point's IC."""
-    assert family_size(report) == 3  # mom_12_1 only; rev_1m is all undefined
+    assert build_family(report).n == 3  # mom_12_1 only; rev_1m is all undefined
     no_p = _row(
         "mom_12_1",
         ic=_stats(0.03, 2.0).model_copy(update={"p_ewc": None}),
@@ -368,46 +372,126 @@ def test_family_size_counts_defined_ewc_p(report: LabReport) -> None:
         top_excess=_stats(0.004, 1.0),
     )
     sector = _row("mom_12_1", ranking="sector")
-    assert family_size(_with_rows(report, [no_p, sector])) == 2 + 3
+    assert build_family(_with_rows(report, [no_p, sector])).n == 2 + 3
     assert (
-        family_size(report.model_copy(update={"profiles": [_profile(k_max=4), _profile(ranking="sector")]}))
+        build_family(
+            report.model_copy(update={"profiles": [_profile(k_max=4), _profile(ranking="sector")]})
+        ).n
         == 3 + 4 + 3
     )
 
 
+def _filler(n: int) -> tuple[float, ...]:
+    """`n` unremarkable p-values, to pad a family to a size."""
+    return (0.9,) * n
+
+
 @pytest.mark.parametrize(
-    ("p", "family", "expected"),
+    ("p", "others", "expected"),
     [
-        (4e-5, 1000, "strong"),  # below 0.05 / 1000 = 5e-5, which is below P_T3
-        (1e-5, 1000, "strong"),
-        (1e-4, 1000, "t3"),
-        (5e-5, 1000, "t3"),  # not below the Bonferroni bar
-        (0.002, 1000, "t3"),
-        (P_T3, 1000, "exploratory"),  # strict
-        (0.01, 1000, "exploratory"),
-        (0.002, 5, "strong"),  # small family: 0.05 / 5 = 0.01 > P_T3, so the t 3 bar decides
-        (0.003, 5, "exploratory"),
-        (P_T3 / 2, 1, "strong"),
+        (4e-5, _filler(999), "strong"),  # Holm adj = 1000 * 4e-5 = 0.04 < 0.05, p < P_T3
+        (6e-5, _filler(999), "t3"),  # adj 0.06
+        (0.002, _filler(999), "t3"),
+        (P_T3, _filler(999), "exploratory"),  # strict
+        (0.01, _filler(999), "exploratory"),
+        (0.002, _filler(4), "strong"),  # adj 5 * 0.002 = 0.01
+        (0.003, _filler(4), "exploratory"),  # above P_T3
+        (P_T3 / 2, (), "strong"),  # family of 1
     ],
 )
-def test_tier_boundaries(p: float, family: int, expected: str) -> None:
-    assert tier(p, family) == expected
+def test_tier_boundaries(p: float, others: tuple[float, ...], expected: str) -> None:
+    assert tier(p, Family(pvalues=(p, *others))) == expected
+
+
+def test_holm_step_down_order() -> None:
+    """Sorted p: (M + 1 - j) p(j), made monotone by a running max, capped at 1."""
+    assert holm_adjusted([0.04, 0.001, 0.01, 0.02]) == pytest.approx([0.004, 0.03, 0.04, 0.04])
+    assert holm_adjusted([0.5, 0.9]) == pytest.approx([1.0, 1.0])
+    assert holm_adjusted([0.3]) == [0.3]
+
+
+def test_holm_ties_share_an_adjusted_value() -> None:
+    assert holm_adjusted([0.01, 0.01, 0.2]) == pytest.approx([0.03, 0.03, 0.2])
+
+
+def test_holm_beats_bonferroni_on_a_mixed_family() -> None:
+    """A second discovery needs only adj = 19 p < 0.05 in a family of 20; Bonferroni needs 20 p < 0.05."""
+    family = Family(pvalues=(1e-6, 0.0026, *_filler(18)))
+    assert family.holm_p(0.0026) == pytest.approx(0.0494)
+    assert tier(0.0026, family) == "strong"  # Bonferroni: 0.0026 > 0.05 / 20 = 0.0025, so `t3` before
+    assert tier(0.0026, Family(pvalues=(1e-6, 0.0026, *_filler(19)))) == "t3"  # adj 0.052
+
+
+def test_tier_rejects_a_non_member() -> None:
+    """A probe between members has no Holm rank: adj 0.02 would wrongly borrow 0.003 from 0.001."""
+    family = Family(pvalues=(0.001, 0.5, 0.5))
+    with pytest.raises(ValueError, match="not a p-value of the family"):
+        family.holm_p(0.02)
+    with pytest.raises(ValueError, match="not a p-value"):
+        family.holm_p(1e-9)
+    with pytest.raises(ValueError, match="not a p-value"):
+        tier(0.0005, family)
+    assert family.holm_p(0.001) == pytest.approx(0.003)
 
 
 def test_tier_none_is_exploratory() -> None:
-    assert tier(None, 100) == "exploratory"
+    assert tier(None, Family(pvalues=(0.001,))) == "exploratory"
 
 
-def test_header_states_family_and_bars(report: LabReport) -> None:
-    lines = render_text(report).splitlines()
-    formation = next(i for i, ln in enumerate(lines) if ln.startswith("formation:"))
-    n = family_size(report)
-    x = f"{0.05 / n:.3g}"
-    y = f"{norm.isf(0.05 / n / 2):.3g}"
-    assert lines[formation + 1] == (
-        f"multiple testing: {n} tests; ** = Bonferroni 5 % (p < {x}, about |z| {y}; an upper bound, "
-        "the tests are correlated) and t 3; * = t 3 (p < 0.0027); unmarked = exploratory"
-    )
+def test_bhy_counts_with_harmonic_constant() -> None:
+    """M = 4: c = 25/12, thresholds b * 0.05 / (4 c) = 0.006, 0.012, 0.018, 0.024."""
+    assert bhy_discoveries([0.005, 0.011, 0.3, 0.9]) == 2
+    assert bhy_discoveries([0.007, 0.3, 0.9, 0.95]) == 0
+    assert bhy_discoveries([0.02, 0.019, 0.017, 0.016]) == 4  # step-up: the largest b that passes counts all below
+    assert bhy_discoveries([]) == 0
+
+
+def test_distinct_count_drops_period_slices_and_duplicate_k1(report: LabReport) -> None:
+    """Counts `all` rows once, not pre/post, and not the k = 1 point that is the h = 1 IC row."""
+    pre = _row("mom_12_1", period="pre")
+    sector = _row("mom_12_1", ranking="sector")
+    withs = _with_rows(report, [*report.rows, pre, sector])
+    base = len(distinct_pvalues(report))
+    assert len(distinct_pvalues(withs)) == base + 3  # the sector row (3 tests); pre is not counted
+    assert build_family(withs).n == build_family(report).n + 6  # N counts both
+    with_h1 = _with_rows(withs, [*withs.rows, _row("mom_12_1", horizon=1)])
+    assert len(distinct_pvalues(with_h1)) == len(distinct_pvalues(withs)) + 3
+    point_rows = with_h1.model_copy(update={"profiles": [_profile(k_max=4)]})
+    # The k = 1 point is the h = 1 row's IC: only k = 2..4 are new.
+    assert len(distinct_pvalues(point_rows)) == len(distinct_pvalues(with_h1)) + 3
+    assert build_family(point_rows).n == build_family(with_h1).n + 4
+
+
+def test_distinct_count_keeps_k1_without_an_h1_row(report: LabReport) -> None:
+    no_h1 = _with_rows(report, [_row("mom_12_1", horizon=3)])
+    with_profile = no_h1.model_copy(update={"profiles": [_profile(k_max=4)]})
+    assert len(distinct_pvalues(with_profile)) == len(distinct_pvalues(no_h1)) + 4
+
+
+def test_build_family_discovery_counts(report: LabReport) -> None:
+    family = build_family(_marked_report(report))
+    assert family.n == build_family(_marked_report(report)).n == 33
+    assert family.holm_discoveries == 11  # IC and ten profile points; the spread's adjusted p is 0.057
+    assert len(family.distinct) == 33  # `all` period, no h = 1 row: every cell counts
+    assert family.bhy_discoveries == 12  # BHY also keeps the spread: 0.0026 <= 12 * 0.05 / (33 c(33))
+
+
+def test_t3_equivalents_follow_the_rows_nu(report: LabReport) -> None:
+    lo, hi = t3_equivalents(_marked_report(report)) or (0.0, 0.0)
+    assert lo == hi == pytest.approx(student_t.isf(P_T3 / 2, 20))
+    assert lo > 3
+    assert t3_equivalents(report.model_copy(update={"rows": [], "profiles": []})) is None
+
+
+def test_header_states_family_counts_and_bars(report: LabReport) -> None:
+    line = _header_line(report)
+    family = build_family(report)
+    t = student_t.isf(P_T3 / 2, 20)
+    assert line.startswith(f"multiple testing: {family.n} tests, {len(family.distinct)} distinct hypotheses")
+    assert f"Holm 5 % discoveries {family.holm_discoveries} of {family.n}" in line
+    assert f"BHY (FDR 5 %) discoveries {family.bhy_discoveries} of {len(family.distinct)}" in line
+    assert "** = Holm-adjusted p < 0.05 and p < 0.0027" in line
+    assert f"* = p < 0.0027, an EWC t of about {t:.3g} at the reported nu, not t 3" in line
 
 
 def _header_line(report: LabReport) -> str:
@@ -417,30 +501,36 @@ def _header_line(report: LabReport) -> str:
 def test_header_says_which_tests_are_not_printed(report: LabReport) -> None:
     """Sector-ranking profile points count in N but have no table: the header says how many."""
     withp = report.model_copy(update={"profiles": [_profile(), _profile(ranking="sector", k_max=4)]})
-    assert family_size(withp) == 3 + 3 + 4
+    assert build_family(withp).n == 3 + 3 + 4
     assert _header_line(withp).startswith(
-        "multiple testing: 10 tests (4 of them sector-ranking profile points, in the JSON only); ** ="
+        "multiple testing: 10 tests (4 of them sector-ranking profile points, in the JSON only), "
     )
 
 
 def test_header_unchanged_when_everything_is_printed(report: LabReport) -> None:
     printed = report.model_copy(update={"profiles": [_profile()]})
-    assert _header_line(printed).startswith("multiple testing: 6 tests; ** =")
+    assert _header_line(printed).startswith("multiple testing: 6 tests, ")
     assert "JSON only" not in _header_line(report)
 
 
 def _marked_report(report: LabReport) -> LabReport:
-    """A report whose IC is strong, spread t3 and top excess exploratory, with matching profile points."""
-    row = _row("mom_12_1", ic=_stats(0.03, 5.0, p=1e-7), spread=_stats(0.008, 3.1, p=0.002),
+    """A report whose IC is strong, spread t3 (Holm-adjusted 0.057) and top excess exploratory.
+
+    N = 33: the three row tests, ten strong profile points (k 1..10) and twenty with p = 0.5.
+    """
+    row = _row("mom_12_1", ic=_stats(0.03, 5.0, p=1e-7), spread=_stats(0.008, 3.1, p=0.0026),
                top_excess=_stats(0.004, 1.0, p=0.3))  # fmt: skip
-    points = [ProfilePoint(k=k, ic=_stats(0.02, 4.0, p=1e-6), cum_ic=0.02) for k in range(1, 31)]
+    points = [
+        ProfilePoint(k=k, ic=_stats(0.02, 4.0, p=1e-6) if k <= 10 else _stats(0.02, 0.7, p=0.5), cum_ic=0.02)
+        for k in range(1, 31)
+    ]
     profile = ProfileRow(market="TOY", signal="mom_12_1", ranking="market", period="all", points=points)
     return report.model_copy(update={"rows": [row], "profiles": [profile]})
 
 
 def test_cells_carry_markers(report: LabReport) -> None:
     marked = _marked_report(report)
-    assert family_size(marked) == 33  # 3 row tests + 30 profile points: 0.05 / 33 = 0.0015 < P_T3
+    assert build_family(marked).n == 33
     line = _table_of(marked)[1]
     assert "0.030 (5.00)**" in line
     assert "0.80 (3.10)*" in line and "0.80 (3.10)**" not in line
@@ -521,7 +611,7 @@ def test_banded_t_beyond_the_bar_is_not_starred(report: LabReport) -> None:
     row = _row("mom_12_1", banded_excess=_stats(0.0052, 9.0), banded_buy_turnover=0.18, banded_excess_net=0.0031,
                ic=_stats(0.03, 9.0), spread=_stats(0.01, 9.0))  # fmt: skip
     marked = report.model_copy(update={"spec": banded_spec, "rows": [row]})
-    assert tier(marked.rows[0].banded_excess.p_ewc, family_size(marked)) == "strong"  # type: ignore[union-attr]
+    assert tier(marked.rows[0].banded_excess.p_ewc, build_family(marked)) == "strong"  # type: ignore[union-attr]
     text = render_text(marked)
     table = text.split("-- TOY / mom_12_1 --\n")[1].split("\n\n")[0].splitlines()
     assert "0.52 (9.00)" in table[1] and "0.52 (9.00)*" not in table[1]

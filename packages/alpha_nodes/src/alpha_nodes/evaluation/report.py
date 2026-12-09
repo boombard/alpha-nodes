@@ -5,7 +5,9 @@ block); `render_text` turns a `LabReport` into the report printed on stdout. See
 documentation/design/finance/evaluation.md, Evaluation, "Signal lab", Running it.
 """
 
+from bisect import bisect_right
 from collections.abc import Sequence
+from functools import cached_property
 from pathlib import Path
 from typing import Literal
 
@@ -13,6 +15,7 @@ import yaml
 from lensgraph.sources import SourcesConfig
 from pydantic import BaseModel, ConfigDict
 from scipy.stats import norm
+from scipy.stats import t as student_t
 
 from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE
 from alpha_nodes.evaluation.models import (
@@ -34,7 +37,7 @@ DISAGREE_P = 0.05
 threshold for spotting IC/spread disagreement, not a significance rule (the multiple-testing bar is `tier`)."""
 
 FWER = 0.05
-"""Family-wise error rate the `strong` tier's Bonferroni bar targets."""
+"""Family-wise error rate the `strong` tier's Holm step-down targets, and the FDR of the BHY view."""
 
 P_T3 = float(2 * norm.sf(3))
 """Two-sided p of |z| = 3, about 0.0027: the Harvey-Liu-Zhu (2016) bar for a new factor, as quoted by
@@ -64,15 +67,117 @@ def _num(value: float | None, decimals: int, scale: float = 1.0) -> str:
     return NONE if value is None else f"{value * scale:.{decimals}f}"
 
 
-def family_size(report: LabReport) -> int:
-    """`N`, the multiple-testing family: the defined EWC p-values in `report`.
+def _defined_p(stats: Sequence[TStats]) -> list[float]:
+    return [s.p_ewc for s in stats if s.p_ewc is not None]
+
+
+def family_pvalues(report: LabReport) -> list[float]:
+    """The defined EWC p-values of every test in `report`: the family Holm runs over.
 
     Counts the IC, spread and top excess of every `MetricRow` (all rankings and periods) and the IC of
     every profile point. See documentation/design/finance/evaluation.md, Signal lab, Multiple testing.
     """
     stats = [s for r in report.rows for s in (r.ic, r.spread, r.top_excess)]
     stats += [pt.ic for row in report.profiles for pt in row.points]
-    return sum(s.p_ewc is not None for s in stats)
+    return _defined_p(stats)
+
+
+def distinct_pvalues(report: LabReport) -> list[float]:
+    """The defined EWC p-values of the distinct hypotheses: each cell counted once.
+
+    Only the `all` period counts (it contains `pre` and `post`). A profile point at k = 1 is dropped when
+    the same market, signal and ranking has an `all` h = 1 row with a defined IC p, since it is that row's
+    IC (design/finance/evaluation.md, Horizon profile). Rankings and horizons still count separately.
+    """
+    rows = [r for r in report.rows if r.period == "all"]
+    stats = [s for r in rows for s in (r.ic, r.spread, r.top_excess)]
+    h1 = {(r.market, r.signal, r.ranking) for r in rows if r.horizon == 1 and r.ic.p_ewc is not None}
+    for row in report.profiles:
+        if row.period != "all":
+            continue
+        duplicated = (row.market, row.signal, row.ranking) in h1
+        stats += [pt.ic for pt in row.points if not (pt.k == 1 and duplicated)]
+    return _defined_p(stats)
+
+
+def holm_adjusted(pvalues: Sequence[float]) -> list[float]:
+    """Holm step-down adjusted p-values, in ascending order of `pvalues` (sorted copy), capped at 1.
+
+    `adj(b) = max_{j <= b} (M + 1 - j) p(j)`; rejecting `adj < alpha` is Holm's procedure, which controls
+    the family-wise error under any dependence and dominates Bonferroni (Harvey-Liu-Zhu 2016, Table 3).
+    Tied p-values get the same adjusted value.
+    """
+    ordered = sorted(pvalues)
+    m = len(ordered)
+    out: list[float] = []
+    running = 0.0
+    for j, p in enumerate(ordered):
+        running = max(running, (m - j) * p)
+        out.append(min(1.0, running))
+    return out
+
+
+def bhy_discoveries(pvalues: Sequence[float], fdr: float = FWER) -> int:
+    """Number of discoveries of the Benjamini-Hochberg-Yekutieli step-up at FDR `fdr`.
+
+    Rejects the `b` smallest p-values for the largest `b` with `p(b) <= b * fdr / (M c(M))` and
+    `c(M) = sum_{j <= M} 1/j`, valid under arbitrary dependence (HLZ 2016, pp. 20-22).
+    """
+    ordered = sorted(pvalues)
+    m = len(ordered)
+    c = sum(1 / j for j in range(1, m + 1))
+    return max((b for b, p in enumerate(ordered, start=1) if p <= b * fdr / (m * c)), default=0)
+
+
+class Family(BaseModel):
+    """The multiple-testing family of one report; see design/finance/evaluation.md, Multiple testing.
+
+    `pvalues` is every defined EWC p in the run (N of them; Holm tiers run over these); `distinct` is the
+    p-values of the distinct hypotheses (each cell once), the base of the BHY view.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    pvalues: tuple[float, ...]
+    distinct: tuple[float, ...] = ()
+
+    @cached_property
+    def _sorted(self) -> list[float]:
+        return sorted(self.pvalues)
+
+    @cached_property
+    def _adjusted(self) -> list[float]:
+        return holm_adjusted(self.pvalues)
+
+    @property
+    def n(self) -> int:
+        """`N`: the number of tests."""
+        return len(self.pvalues)
+
+    def holm_p(self, p: float) -> float:
+        """Holm-adjusted p of the family member `p`; `ValueError` when `p` is not in the family.
+
+        A non-member has no rank, so no adjusted value is defined (borrowing a neighbour's would be too small).
+        """
+        rank = bisect_right(self._sorted, p)
+        if not rank or self._sorted[rank - 1] != p:
+            raise ValueError(f"{p} is not a p-value of the family")
+        return self._adjusted[rank - 1]
+
+    @property
+    def holm_discoveries(self) -> int:
+        """Tests with Holm-adjusted p below `FWER` over all N."""
+        return sum(a < FWER for a in self._adjusted)
+
+    @property
+    def bhy_discoveries(self) -> int:
+        """BHY discoveries at FDR `FWER` over the distinct hypotheses."""
+        return bhy_discoveries(self.distinct)
+
+
+def build_family(report: LabReport) -> Family:
+    """The `Family` of `report`: all defined EWC p-values plus the distinct-hypothesis p-values."""
+    return Family(pvalues=tuple(family_pvalues(report)), distinct=tuple(distinct_pvalues(report)))
 
 
 PRINTED_PROFILE_RANKING = "market"
@@ -106,20 +211,35 @@ def _unprinted_note(report: LabReport) -> str:
     return f" ({parts} profile points, in the JSON only)"
 
 
-def tier(p: float | None, family: int) -> Tier:
-    """Classify an EWC p-value against a family of `family` tests.
+def tier(p: float | None, family: Family) -> Tier:
+    """Classify an EWC p-value against `family`.
 
-    `strong`: `p < min(0.05 / family, P_T3)` (Bonferroni at 5 % and t 3); `t3`: `p < P_T3`; else (also
-    for an undefined p) `exploratory`.
+    `strong`: Holm-adjusted `p < 0.05` over the family and `p < P_T3`; `t3`: `p < P_T3`; else (also
+    for an undefined p) `exploratory`. `p` must be a family member (`ValueError` otherwise).
     """
     if p is None:
         return "exploratory"
-    if p < min(FWER / max(family, 1), P_T3):
+    if p < P_T3 and family.holm_p(p) < FWER:
         return "strong"
     return "t3" if p < P_T3 else "exploratory"
 
 
-def _with_t(stats: TStats, decimals: int, family: int, scale: float = 1.0, *, marked: bool = True) -> str:
+def t3_equivalents(report: LabReport) -> tuple[float, float] | None:
+    """Min and max EWC t that `P_T3` is equivalent to, over the distinct `nu` of the report's rows.
+
+    The `*` bar is a p-value; at the row's `nu` it is `t_nu.isf(P_T3 / 2)`, above 3 for finite `nu`.
+    None when no row has a defined `nu`.
+    """
+    stats = [s for r in report.rows for s in (r.ic, r.spread, r.top_excess)]
+    stats += [pt.ic for row in report.profiles for pt in row.points]
+    nus = {s.ewc_dof for s in stats if s.ewc_dof}
+    if not nus:
+        return None
+    ts = [float(student_t.isf(P_T3 / 2, nu)) for nu in nus]
+    return min(ts), max(ts)
+
+
+def _with_t(stats: TStats, decimals: int, family: Family, scale: float = 1.0, *, marked: bool = True) -> str:
     """`mean (EWC t)` plus the tier marker, e.g. `0.031 (4.12)**`; `-` when the mean is undefined.
 
     `marked=False` omits the marker, for statistics outside the multiple-testing family (the banded excess).
@@ -163,7 +283,7 @@ def _coverage_lines(cov: PanelCoverage) -> list[str]:
     return lines
 
 
-def _signal_table(rows: list[MetricRow], spec: LabSpec, family: int) -> list[str]:
+def _signal_table(rows: list[MetricRow], spec: LabSpec, family: Family) -> list[str]:
     periods = ["all", *(p.name for p in spec.periods)]
     order = sorted(
         rows,
@@ -206,7 +326,7 @@ def _disagree(row: MetricRow) -> bool:
     return ic_big and (ic_t > 0) != (spread_t > 0)
 
 
-def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str, family: int) -> list[str]:
+def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str, family: Family) -> list[str]:
     """Per signal and horizon, IC, spread and top excess EWC t side by side for every period, market ranking only.
 
     The `flag` column says `disagree` if `_disagree` holds in any period (IC against spread; top excess
@@ -241,7 +361,7 @@ def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str, family: in
     return [f"-- {market} summary (market ranking) --", *_table(header, body)]
 
 
-def _profile_table(profiles: list[ProfileRow], spec: LabSpec, family: int) -> list[str]:
+def _profile_table(profiles: list[ProfileRow], spec: LabSpec, family: Family) -> list[str]:
     """One line per k: per period the mean IC with its EWC t, and the running `cum IC`.
 
     `profiles` are one signal's market-ranking rows; see design/finance/evaluation.md, Signal lab conventions, Horizon profile.
@@ -328,6 +448,24 @@ def _grid_section(report: LabReport) -> list[str]:
     return out
 
 
+def _multiple_testing_line(report: LabReport, family: Family) -> str:
+    """The header's multiple-testing line: counts, the tier legend and the `*` bar's t-equivalent."""
+    t3 = t3_equivalents(report)
+    equivalent = (
+        "" if t3 is None
+        else f", an EWC t of about {t3[0]:.3g}" + (f" to {t3[1]:.3g}" if round(t3[1], 3) != round(t3[0], 3) else "")
+        + " at the reported nu, not t 3"
+    )  # fmt: skip
+    return (
+        f"multiple testing: {family.n} tests{_unprinted_note(report)}, {len(family.distinct)} distinct "
+        f"hypotheses (all period; k = 1 profile points not repeated); Holm 5 % discoveries "
+        f"{family.holm_discoveries} of {family.n}, BHY (FDR 5 %) discoveries {family.bhy_discoveries} "
+        f"of {len(family.distinct)}; ** = Holm-adjusted p < 0.05 and p < {_p(P_T3)} (an upper bound, the tests are "
+        f"correlated); * = p < {_p(P_T3)}{equivalent}; unmarked = exploratory"
+        + ("; banded t is outside the family and never marked" if report.spec.band is not None else "")
+    )
+
+
 def render_text(report: LabReport) -> str:
     """The report as text: header, per market coverage and a table per signal, timings, notes.
 
@@ -341,18 +479,12 @@ def render_text(report: LabReport) -> str:
     signal, horizon and row set (`_grid_section`); the full cells are in the JSON.
     """
     spec = report.spec
-    family = family_size(report)
-    bonferroni = FWER / max(family, 1)
+    family = build_family(report)
     out = [
         f"Signal lab report, {report.created_at:%Y-%m-%d}",
         f"markets: {', '.join(m.name for m in spec.markets)}",
         f"formation: {spec.formation_start} to {spec.formation_end or 'last month-end with data'}",
-        (
-            f"multiple testing: {family} tests{_unprinted_note(report)}; ** = Bonferroni 5 % (p < {_p(bonferroni)}, about |z| "
-            f"{norm.isf(bonferroni / 2):.3g}; an upper bound, the tests are correlated) and t 3; "
-            f"* = t 3 (p < {_p(P_T3)}); unmarked = exploratory"
-            + ("; banded t is outside the family and never marked" if spec.band is not None else "")
-        ),
+        _multiple_testing_line(report, family),
     ]
     coverage = {c.market: c for c in report.coverage}
     for market in spec.markets:

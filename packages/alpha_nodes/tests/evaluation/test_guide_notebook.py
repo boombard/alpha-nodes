@@ -19,7 +19,7 @@ GUIDE = Path(__file__).resolve().parents[4] / "notebooks" / "signal_lab_guide.py
 LAB_KERNEL_NAMES = {
     "rank_ic", "peer_percentile", "forward_returns", "bucket_of", "bucket_means", "present_mean",
     "naive_t", "newey_west_t", "ewc_t", "ewc_p", "ewc_dof", "llsw_nw_lag", "nw_fixed_b_null",
-    "nw_fixed_b_p", "nw_fixed_b_crit", "tstats", "tier", "family_size", "evaluate_signal",
+    "nw_fixed_b_p", "nw_fixed_b_crit", "tstats", "tier", "evaluate_signal",
     "evaluate_profile", "render_text",
 }  # fmt: skip
 """Names of lab functions: the guide must import them, never define its own."""

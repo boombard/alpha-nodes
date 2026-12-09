@@ -40,7 +40,7 @@ def _():
     import pandas as pd
     from alpha_nodes.evaluation import LabReport, LabSpec
     from alpha_nodes.evaluation.metrics import evaluate_profile, evaluate_signal
-    from alpha_nodes.evaluation.report import FWER, MARKERS, P_T3, render_text, tier
+    from alpha_nodes.evaluation.report import FWER, MARKERS, P_T3, Family, render_text, tier
     from alpha_nodes.evaluation.run import SURVIVORSHIP_NOTE, StageTimer, evaluate_panel
     from alpha_nodes.evaluation.signals import compute_signal, sample_levels
     from alpha_nodes.evaluation.synthetic import synthetic_panel
@@ -74,6 +74,7 @@ def _():
     return (
         FIXED_B_REPS,
         FWER,
+        Family,
         LabReport,
         LabSpec,
         MARKERS,
@@ -1400,10 +1401,19 @@ def _(mo):
         size is N. The chance that *at least one* null test exceeds a threshold is the
         **family-wise error rate**.
 
-        **Bonferroni.** To keep the family-wise error rate at 5 %, require each test to have p below
-        $0.05/N$. It is conservative when the tests are correlated (they are), so it is an upper bound on
-        the needed bar. A second bar, **t = 3** (p = 0.0027), is the one Harvey, Liu and Zhu (2016)
-        argue a *new* factor should clear (as quoted in research/signal-lab-inference.md, section 3).
+        **Bonferroni and Holm.** To keep the family-wise error rate at 5 %, Bonferroni requires each test
+        to have p below $0.05/N$. **Holm** (the lab's rule) sorts the p-values and requires the $b$-th
+        smallest to be below $0.05/(N+1-b)$, stopping at the first failure: same guarantee under any
+        dependence, never less powerful. Both are conservative when the tests are correlated (they are),
+        and N overcounts the *distinct* hypotheses (the same signal at several horizons, in `all` and in
+        its pre and post halves), so the bar is an upper bound on what is needed. A second bar,
+        **p < 0.0027**, is the p-value of t = 3 that Harvey, Liu and Zhu (2016) argue a *new* factor should
+        clear (research/signal-lab-inference.md, section 9.2). With a finite $\nu$ the same p needs a
+        larger EWC t (about 3.4 to 4.0 at $\nu$ 10 to 20), so `*` is **not** "EWC t above 3".
+
+        **BHY.** The report also counts discoveries at a false discovery rate of 5 % with the
+        Benjamini-Hochberg-Yekutieli step-up (valid under any dependence), over the distinct hypotheses:
+        it tolerates a stated share of false leads, which suits a shortlist.
 
         The simulation draws null EWC t-statistics (`ewc_t` on independent normal series) and takes the
         maximum $|t|$ over N of them, again and again.
@@ -1477,12 +1487,12 @@ def _(SIZES, alt, ewc_dof, ewc_t, mo, n_many, np, pd, stats):
 
 
 @app.cell
-def _(FWER, MARKERS, P_T3, ewc_dof, ewc_p, mo, n_many, pd, tier):
+def _(FWER, MARKERS, P_T3, Family, ewc_dof, ewc_p, mo, n_many, pd, stats, tier):
     _nu, _n = ewc_dof(120), n_many.value
     _rows = []
     for _t in (2.0, 2.5, 3.0, 3.5, 4.0, 5.0):
         _p = ewc_p(_t, _nu)
-        _tier = tier(_p, _n)
+        _tier = tier(_p, Family(pvalues=(_p, *[0.5] * (_n - 1))))  # the best of N tests
         _rows.append(
             {"EWC t": _t, "p": f"{_p:.2g}", "tier": _tier, "marker": MARKERS[_tier] or "(none)"}
         )
@@ -1490,10 +1500,13 @@ def _(FWER, MARKERS, P_T3, ewc_dof, ewc_p, mo, n_many, pd, tier):
         [
             mo.md(
                 f"""
-                **The lab's tiers** (`tier(p, N)`, here N = {_n}, nu = {_nu}). `**` (**strong**) needs
-                p < min({FWER}/N, {P_T3:.4f}) = {min(FWER / _n, P_T3):.2g}: Bonferroni at 5 % *and* t 3. `*` (**t3**)
-                needs only p < {P_T3:.4f} (t 3). Everything else is **exploratory** and unmarked. Every report
-                states N and the markers' meaning in its header. Slide N above to watch the bar rise.
+                **The lab's tiers** (`tier(p, family)`; here the row is the best of N = {_n} tests and the
+                other N - 1 are unremarkable, nu = {_nu}). `**` (**strong**) needs Holm-adjusted p < {FWER}
+                (for the best test, p < {FWER}/N = {FWER / _n:.2g}) *and* p < {P_T3:.4f}. `*` (**t3**) needs only
+                p < {P_T3:.4f}, which at nu = {_nu} is an EWC t of {stats.t.isf(P_T3 / 2, _nu):.2f}, not 3.
+                Everything else is **exploratory** and unmarked. Every report states N, the distinct-hypothesis
+                count, the Holm and BHY discovery counts and the markers' meaning in its header. Slide N above
+                to watch the bar rise.
                 """
             ),
             pd.DataFrame(_rows),
@@ -1659,7 +1672,7 @@ def _(mo):
         - **EWC (equal-weighted cosine)**: the lab's headline test, built from slow cosine projections and referred to Student $t_\nu$. [Section 7](#sec-7)
         - **Degrees of freedom ($\nu$)**: the number of cosine projections averaged; sets the reference t distribution. [Section 7](#sec-7)
         - **Family-wise error**: the chance that at least one of many null tests passes. [Section 10](#sec-10)
-        - **Bonferroni**: requiring p below 0.05/N to keep the family-wise error at 5 %. [Section 10](#sec-10)
+        - **Bonferroni, Holm, BHY**: Bonferroni requires p below 0.05/N to keep the family-wise error at 5 %; Holm is its step-down, never weaker; BHY controls the false discovery rate instead. [Section 10](#sec-10)
         """
     )
     return
