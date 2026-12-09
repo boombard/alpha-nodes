@@ -3,10 +3,10 @@ id: TASK-163
 title: >-
   Rev-1m cost study: does a long-only reversal portfolio survive costs in GB and
   DE?
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:11Z'
-updated_date: '2026-12-09T09:17:41Z'
+updated_date: '2026-12-09T09:17:42Z'
 labels:
   - finance
   - signal-lab
@@ -74,3 +74,24 @@ round 1 sent: 3 findings
 
 round 2: all 3 findings fixed, no new findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-163 review summary
+
+Worker summary: registered rev_1m_neg (= -rev_1m) with test_rev_1m_neg_is_negated_rev_1m. Added runs/lab_rev_costs.yaml (GB and DE, mom_12_1 as the reference, 1m and 3m horizons, market and sector ranking). Ran it offline on the shared store twice, plain and with band exit 0.5 from a documented scratch copy. Wrote documentation/research/signal-lab-rev-costs.md and added a signal-list bullet to evaluation.md. pytest -m '' 2355 passed; ruff and pyright clean.
+
+Result: market-ranked reversal does not survive costs in GB or DE. The best case is GB sector-ranked 3m: top net 0.13% and banded net 0.27% per quarter, with an exploratory gross t (not at a tier). GB sector 1m breaks even only with the band and is negative after 2009. DE survives only before 2009. Family: N=432, D=136, 6 Holm and 19 BHY discoveries.
+
+Rounds: 2.
+- Round 1 (3 findings, all fixed): two mom_12_1 comparison figures disagreed with the tables. The sells = buys assumption was described as wider than it is; banded sells are now implied from the banded net, within 0.02 of buys, and move break-evens by at most 1 bps. The banded-run recipe was not exact; the band line placement and the second command are now given.
+- Round 2: fixes checked against the delta (docs and comments only).
+
+Verdict: ready for human review.
+
+Open points:
+- The 6 Holm and 19 BHY counts, and the N=432 and D=136 totals, were not independently rederived by the reviewer.
+- Bid-ask bounce and survivorship bias are open questions with no number. The note proposes a one-day-skipped rerun as the bounce test.
+- The banded report JSON is in the shared .lensgraph and its scratch YAML is not committed, by the TASK-142 convention.
+<!-- SECTION:FINAL_SUMMARY:END -->
