@@ -3,7 +3,7 @@ id: TASK-162
 title: >-
   Research: which other price signals deserve a lab run (technical indicators,
   mean reversion)? Pre-registered shortlist
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:10Z'
 updated_date: '2026-12-09T09:32:09Z'
@@ -73,3 +73,31 @@ round 2 sent: 3 findings (round 1 all resolved); TASK-164 needs amending to matc
 
 round 3: 3 findings fixed, delta checked
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-162 review summary
+
+Worker summary: documentation/research/signal-lab-candidates.md answers open questions 1-5 with marked sources: full text, abstract, search summary or memory. It pre-registers 3 signals:
+- season_1y and season_2_5 (Heston-Sadka seasonality) are the primary family P: 6 tests over GB, DE and US_broad at h = 1, market ranking, read with Holm over 6.
+- ltrev_60_13 is a registered secondary.
+
+The proposed runs/lab_candidates.yaml has N = 1,134 and D ≈ 360. A registered power statement gives about 20% power at IC 0.02 and a detectable IC of 0.038, so a null is registered as a result. TA-Lib indicators are rejected as short-return proxies (rank corr 0.4-0.9 with rev_1m). Deferred candidates:
+- Residual momentum: rank corr 0.89/0.90 with mom_12_1 using the equal-weight universe mean as the market series. It joins P if a stored index series per market gives a correlation below 0.8.
+- Frog-in-the-pan: deferred, not evaluated.
+The 52-week high is rejected on weak replication plus cost failure. Volume signals are rejected on replication evidence; stored bars carry OHLCV, but the lab's PricePanel keeps only tr and close. pytest -m '' 2351 passed; ruff and pyright clean.
+
+Rounds: 3.
+- Round 1 (7 findings, all fixed): ltrev demoted from P. Signal definitions made implementable (absent rules, calendar, first valid months, index arithmetic). Residual momentum feasibility checked and deferred with a join condition. Frog-in-the-pan searched and deferred. 52-week-high reason strengthened. Volume wording corrected. Registered power statement and null rate of the "supportive" rule added.
+- Round 2 (3 small findings, all fixed): output note name aligned with TASK-164 (signal-lab-candidates-run.md); join-condition statistic named; bar_tolerance_days named.
+- Round 3: delta checked.
+
+Verdict: ready for human review.
+
+Open points:
+- TASK-164 contradicts the registration. It uses GB, DE and US pinned 99 rather than US_broad, reruns mom_12_1 and rev_1m as references, and doesn't name the shortlist, P = 6 or Holm over 6. It needs amending before it starts.
+- Seasonality rests on HXZ full text plus abstracts. These papers are not in Zotero: Heston & Sadka 2008 and 2010, Jacobs & Müller 2020, Medhat & Schmeling 2022, Novy-Marx & Velikov 2016.
+- No index row was added to documentation/research/README.md (outside the Files list).
+- The throwaway computations (French factors, rank correlations on stored panels) are not committed.
+<!-- SECTION:FINAL_SUMMARY:END -->
