@@ -908,6 +908,7 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   shared store: `uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`.
   The shared store's pre-TASK-138 holiday filler bars (see Data quality) were removed with
   `lensgraph sources renormalise prices yfinance --retract --config runs/m9_lab.yaml` (TASK-139).
+  `runs/lab_us_broad.yaml` runs the lab on the top 1000 US listings by market cap (`top_n_by_mcap`) beside the pinned 99 (TASK-140; results in `documentation/research/signal-lab-us-broad.md`).
 
 ### 2. `quality_value` (AI)
 
