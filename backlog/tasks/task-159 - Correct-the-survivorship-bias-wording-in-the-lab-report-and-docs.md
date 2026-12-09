@@ -1,10 +1,10 @@
 ---
 id: TASK-159
 title: Correct the survivorship-bias wording in the lab report and docs
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T02:22:17Z'
-updated_date: '2026-12-09T03:11:23Z'
+updated_date: '2026-12-09T03:11:58Z'
 labels:
   - finance
   - signal-lab
@@ -64,17 +64,17 @@ The net sign of the spread is unknown. The long-only top bucket is likely overst
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 SURVIVORSHIP_NOTE is the decided text: both directions, net sign of the spread unknown, top bucket likely overstated with size not measured, citing the survivorship research note
-- [ ] #2 signal-lab-momentum.md Limits no longer says the spread is overstated
-- [ ] #3 finance.md survivorship bullets point to the note and the parked tasks TASK-155..158, not to TASK-39 or M12
+- [x] #1 SURVIVORSHIP_NOTE is the decided text: both directions, net sign of the spread unknown, top bucket likely overstated with size not measured, citing the survivorship research note
+- [x] #2 signal-lab-momentum.md Limits no longer says the spread is overstated
+- [x] #3 finance.md survivorship bullets point to the note and the parked tasks TASK-155..158, not to TASK-39 or M12
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -98,4 +98,6 @@ Open points (wording only, cheap to change):
 - The new test was not run red first (the old note lacked "overstates", so it would have failed).
 - Item 2 of section 7 in signal-lab-momentum.md also says the work stays parked (TASK-155..158).
 - The branch is 1 behind main and overlaps TASK-149 on run.py, test_run.py and finance.md, so expect a small rebase on landing.
+
+Landed 01960b3..01960b3 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
