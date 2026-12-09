@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:11Z'
-updated_date: '2026-12-09T09:17:42Z'
+updated_date: '2026-12-09T09:29:06Z'
 labels:
   - finance
   - signal-lab
@@ -73,6 +73,8 @@ Worker: dispatch ctx_8c9527941e88, worktree task-163
 round 1 sent: 3 findings
 
 round 2: all 3 findings fixed, no new findings
+
+round 3 sent (user feedback): 1 finding, 54 bps headroom applies to banded only
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
