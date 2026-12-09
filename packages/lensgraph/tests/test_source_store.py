@@ -839,3 +839,164 @@ async def test_expire_is_logged(make_store: MakeStore, clock: FakeClock) -> None
         "strain_info", "fake", 1, ("NOPE",),
     )
     assert record.at == clock.now()
+
+
+# -- renormalise --retract (documentation/design/core.md, Source store: the append-only exception) --
+
+
+class DroppingProvider(FakeAssayProvider):
+    """A normaliser that stops producing `drop_days` (a fixed rule that now calls them non-data)."""
+
+    def __init__(self, name: str = "fake") -> None:
+        super().__init__(name)
+        self.drop_days: set[date] = set()
+
+    def normalise(self, dataset: Dataset, raw: RawResponse, payload: Any) -> pd.DataFrame:
+        frame = super().normalise(dataset, raw, payload)
+        if dataset.name == ASSAYS.name:
+            frame = pd.DataFrame(frame.loc[~frame["day"].dt.date.isin(self.drop_days)])
+        return frame
+
+
+def stored_days(store: DuckDBSourceStore, entity: str) -> list[int]:
+    rows = store._con.execute(
+        'SELECT day FROM "facts_assays" WHERE entity = ? ORDER BY day, version_seq', [entity]
+    ).fetchall()
+    return [r[0].day for r in rows]
+
+
+async def seeded_dropping(
+    make_store: MakeStore, clock: FakeClock, **kwargs: Any
+) -> tuple[DuckDBSourceStore, DroppingProvider]:
+    """A store holding S1 and S2 for days 1-5, then a normaliser that drops day 3 and a new version."""
+    provider = DroppingProvider()
+    store = make_store(assays=[provider], **kwargs)
+    await get(store, "S1", 1, 5)
+    await get(store, "S2", 1, 5)
+    clock.advance(86400)
+    provider.drop_days, provider.normaliser_version_value = {day(3)}, "2"
+    return store, provider
+
+
+async def test_renormalise_retract_deletes_unproduced_keys(make_store: MakeStore, clock: FakeClock) -> None:
+    store, _ = await seeded_dropping(make_store, clock)
+    store.renormalise("assays", "fake", retract=True)
+    assert stored_days(store, "S1") == stored_days(store, "S2") == [1, 2, 4, 5]
+    assert days_of(store.query("assays", "S1", march(1, 5))) == [1, 2, 4, 5]
+    assert store.coverage("assays", "S1", "fake").intervals == (march(1, 5),)  # coverage unchanged
+
+
+async def test_renormalise_retract_deletes_every_version(
+    make_store: MakeStore, fake: FakeAssayProvider, clock: FakeClock
+) -> None:
+    provider = DroppingProvider()
+    store = make_store(assays=[provider])
+    await get(store, "S1", 1, 3)
+    provider.drop_days = {day(2)}
+    provider.normaliser_version_value = "2"
+    assert store.renormalise("assays", "fake") == 0
+    store._con.execute(  # a second stored version of day 2 (as a restatement would leave)
+        'INSERT INTO "facts_assays" SELECT * REPLACE (nextval(\'fact_version_seq\') AS version_seq) '
+        'FROM "facts_assays" WHERE day = DATE \'2026-03-02\''
+    )
+    assert stored_days(store, "S1").count(2) == 2
+    store.renormalise("assays", "fake", retract=True)
+    assert stored_days(store, "S1") == [1, 3]
+    (record,) = store.renormalisations()[-1:]
+    assert record.rows_retracted == 2
+
+
+async def test_renormalise_without_retract_keeps_unproduced_keys(
+    make_store: MakeStore, clock: FakeClock
+) -> None:
+    store, _ = await seeded_dropping(make_store, clock)
+    store.renormalise("assays", "fake")
+    assert stored_days(store, "S1") == [1, 2, 3, 4, 5]
+    assert store.renormalisations()[-1].rows_retracted == 0
+
+
+async def test_renormalise_retract_logs_count(make_store: MakeStore, clock: FakeClock) -> None:
+    store, _ = await seeded_dropping(make_store, clock)
+    written = store.renormalise("assays", "fake", retract=True)
+    (record,) = store.renormalisations()
+    assert (record.rows_retracted, record.rows_written) == (2, written)  # day 3 of S1 and of S2
+
+
+async def test_renormalise_retract_keeps_group_without_raw(make_store: MakeStore, clock: FakeClock) -> None:
+    store, _ = await seeded_dropping(make_store, clock)
+    store._con.execute("DELETE FROM raw_responses WHERE entity = 'S2'")
+    store.renormalise("assays", "fake", retract=True)
+    assert stored_days(store, "S1") == [1, 2, 4, 5]
+    assert stored_days(store, "S2") == [1, 2, 3, 4, 5]
+
+
+async def test_renormalise_retract_is_atomic(
+    make_store: MakeStore, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, provider = await seeded_dropping(make_store, clock)
+    original = provider.normalise
+
+    def failing(dataset: Dataset, raw: RawResponse, payload: Any) -> pd.DataFrame:
+        if raw.entity == "S2":
+            raise ValueError("boom")
+        return original(dataset, raw, payload)
+
+    monkeypatch.setattr(provider, "normalise", failing)
+    with pytest.raises(ValueError, match="boom"):
+        store.renormalise("assays", "fake", retract=True)
+    assert stored_days(store, "S1") == [1, 2, 3, 4, 5]
+    assert store.renormalisations() == []
+
+
+async def test_renormalise_retract_missing_blob_deletes_nothing(
+    make_store: MakeStore, clock: FakeClock, blobs: InMemoryBlobStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, _ = await seeded_dropping(make_store, clock)
+    real_get = blobs.get
+
+    def missing_for_s2(h: str) -> Any:
+        if h == store.raw_responses("assays", "fake")[-1].payload_hash:
+            raise KeyError(h)
+        return real_get(h)
+
+    monkeypatch.setattr(blobs, "get", missing_for_s2)
+    with pytest.raises(KeyError):
+        store.renormalise("assays", "fake", retract=True)
+    assert stored_days(store, "S1") == [1, 2, 3, 4, 5]
+
+
+async def test_renormalise_retract_respects_settled_cut(
+    make_store: MakeStore, fake: FakeAssayProvider, clock: FakeClock
+) -> None:
+    """Rows after `settled_through` are never facts, so retract does not resurrect or protect them."""
+    provider = DroppingProvider()
+    provider.settled_through = day(3)
+    store = make_store(assays=[provider])
+    await get(store, "S1", 1, 5)
+    assert stored_days(store, "S1") == [1, 2, 3]
+    store._con.execute(  # a stray fact past the settled day (the normaliser would cut it)
+        'INSERT INTO "facts_assays" SELECT * REPLACE (nextval(\'fact_version_seq\') AS version_seq, '
+        "DATE '2026-03-05' AS day) FROM \"facts_assays\" WHERE day = DATE '2026-03-03'"
+    )
+    store.renormalise("assays", "fake", retract=True)
+    assert stored_days(store, "S1") == [1, 2, 3]
+
+
+async def test_renormalise_retract_when_normaliser_produces_nothing(
+    make_store: MakeStore, clock: FakeClock
+) -> None:
+    """A group the normaliser now yields nothing for loses every key; other groups are untouched."""
+    store, provider = await seeded_dropping(make_store, clock)
+    provider.drop_days = {day(d) for d in range(1, 6)}
+    original = provider.normalise
+
+    def only_s1_empty(dataset: Dataset, raw: RawResponse, payload: Any) -> pd.DataFrame:
+        frame = original(dataset, raw, payload)
+        return frame if raw.entity != "S2" else FakeAssayProvider.normalise(provider, dataset, raw, payload)
+
+    provider.normalise = only_s1_empty  # type: ignore[method-assign]
+    store.renormalise("assays", "fake", retract=True)
+    assert stored_days(store, "S1") == []
+    assert stored_days(store, "S2") == [1, 2, 3, 4, 5]
+    assert store.coverage("assays", "S1", "fake").intervals == (march(1, 5),)
+    assert store.renormalisations()[-1].rows_retracted == 5

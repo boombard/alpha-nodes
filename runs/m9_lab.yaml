@@ -1,15 +1,15 @@
-# M9 demo: the signal lab over GB and a pinned US set (DE is runs/m9_lab_de.yaml, on its own store) (finance.md, Evaluation, Signal lab).
+# M9 demo: the signal lab over GB, DE and a pinned US set, one config on the shared store (finance.md, Evaluation, Signal lab).
 #   uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph
-#   uv run alpha-nodes lab runs/m9_lab_de.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph-m9-de
-# DE has its own store: the shared one holds holiday filler bars from before TASK-138 (finance.md, Data quality).
+# The shared store's pre-TASK-138 holiday filler bars were removed with
+# `lensgraph sources renormalise prices yfinance --retract` (TASK-139; finance.md, Data quality).
 # Expected fetch time: the first run downloads about 30 years of daily prices for every screened
-# GB listing at yfinance's rate limit (tens of minutes); later runs read the source store.
+# GB and DE listing at yfinance's rate limit (tens of minutes); later runs read the source store.
 # Add --offline to use only what the store already holds.
 # The universes are survivorship-biased: current listings only, so delisted names are missing and a
 # momentum spread is overstated. Every report says so.
 # GB screens one venue (XLON), which the store already holds from the M7/M8 runs; a
 # whole-country screen is about 77k quotes. Only the broker field restricts a ListingScreen to venues, so
-# the broker filter (ig_uk_share_dealing) is used, and it also drops listings IG UK does not offer.
+# the broker filter (ig_uk_share_dealing) is used, and it also drops listings IG UK does not offer. DE screens XETR the same way.
 sources:
   catalog: alpha_nodes.catalog:CATALOG
   providers:
@@ -134,6 +134,16 @@ lab:
         - WFC
         - WMT
         - XOM
+    - name: DE
+      calendar_mic: XETR
+      population:
+        countries: [DE]
+        broker: ig_uk_share_dealing  # restricts the screen to the venue entity (below), not the whole country
+        min_mcap_usd: 3.0e8
+        min_adv_usd: 1.0e6
+      cost:  # assumption: no stamp duty (a financial transaction tax applies to few names); spread and fees only
+        buy_bps: 15
+        sell_bps: 15
   signals: [mom_12_1, mom_6_1, rev_1m, vol_252, pct_above_ma_200, ma_slope_200_20, max_dd_756]
   horizons: [1, 3, 6, 12]
   rankings: [market, sector]

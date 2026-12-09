@@ -111,8 +111,12 @@ class SourceStore(Protocol):
         Raises `ValueError` for an unknown dataset."""
         ...
 
-    def renormalise(self, dataset: str, provider: str) -> int:
-        """Rebuild facts from stored raw responses; returns rows written."""
+    def renormalise(self, dataset: str, provider: str, *, retract: bool = False) -> int:
+        """Rebuild facts from stored raw responses; returns rows written.
+
+        `retract=True` also deletes every version of a fact key that no stored raw response
+        produces under the current normaliser (core.md, Source store); the count is logged.
+        """
         ...
 
     def expire(self, dataset: str, provider: str, entities: Sequence[str]) -> int:

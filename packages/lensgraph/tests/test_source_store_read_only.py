@@ -49,6 +49,8 @@ def test_read_only_store_queries_and_refuses_writes(tmp_path: Path) -> None:
             reader.expire("strain_info", "fake", ["S1"])
         with pytest.raises(RuntimeError, match="read-only source store"):
             reader.renormalise("assays", "fake")
+        with pytest.raises(RuntimeError, match="read-only source store"):
+            reader.renormalise("assays", "fake", retract=True)
     finally:
         reader.close()
 

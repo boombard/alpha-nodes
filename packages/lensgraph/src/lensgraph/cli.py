@@ -17,7 +17,7 @@ import click
 import duckdb
 import yaml
 from dotenv import load_dotenv
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from .ai import PROMPT_DUMP_SERVICE, AINode
 from .campaign import (
@@ -27,7 +27,7 @@ from .campaign import (
     default_campaign_registry,
 )
 from .campaign.report import progress_line, render_campaign_text, write_campaign_json
-from .config import RunConfig, RunWiring, Settings, load_object
+from .config import RunConfig, RunWiring, Settings, load_object, load_sources_config
 from .executor.base import RunAborted
 from .glossary import Glossary, GlossaryError
 from .graph import GraphError, ParamsError, resolve_classes
@@ -65,7 +65,7 @@ _STORE = click.option(
 
 _SOURCES_CONFIG = click.option(
     "--config", type=click.Path(path_type=Path),
-    help="Run YAML whose `sources:` section names the catalog and providers (their current normaliser versions).",
+    help="Any YAML with a `sources:` section (a run or a lab config); it names the catalog and providers.",
 )
 
 
@@ -409,14 +409,12 @@ def _open_source_store(root: Path, config: Path) -> tuple[DuckDBSourceStore, Sou
 
     Returns the store and that section; `CliError` on any problem.
     """
-    cfg = _read_yaml_config(RunConfig.from_yaml, config)
-    if cfg.sources is None:
-        raise CliError(f"{config} has no `sources:` section")
+    sources = _read_yaml_config(load_sources_config, config)
     try:
-        store = build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), offline=True)
+        store = build_source_store(sources, root, FileBlobStore(root / "blobs"), offline=True)
     except (ParamsError, duckdb.Error) as exc:
         raise CliError(str(exc)) from exc
-    return store, cfg.sources
+    return store, sources
 
 
 def _current_versions(root: Path, config: Path) -> dict[tuple[str, str], str]:
@@ -435,22 +433,30 @@ def _current_versions(root: Path, config: Path) -> dict[tuple[str, str], str]:
 @sources_group.command("renormalise")
 @click.argument("dataset")
 @click.argument("provider")
+@click.option(
+    "--retract",
+    is_flag=True,
+    help="Also delete fact keys that no stored raw response produces under the current normaliser.",
+)
 @_STORE
 @_SOURCES_CONFIG
-def sources_renormalise_command(dataset: str, provider: str, store: Path | None, config: Path | None) -> None:
+def sources_renormalise_command(
+    dataset: str, provider: str, retract: bool, store: Path | None, config: Path | None
+) -> None:
     """Rebuild DATASET facts from PROVIDER's stored raw responses, offline.
 
     Stamps the provider's current normaliser version on the rewritten rows; see core.md, Source
-    store. Needs `--config` (a run YAML with a `sources:` section) to build the providers.
+    store; `--retract` is the opt-in, logged exception to append-only facts. Needs `--config`
+    (any YAML with a `sources:` section) to build the providers.
     """
     root = store_root(store)
     if not (root / "sources.duckdb").exists():
         raise CliError(f"no source store in {root}")
     if config is None:
-        raise CliError("sources renormalise needs --config RUN.yaml (its `sources:` section builds the providers)")
+        raise CliError("sources renormalise needs --config YAML (any YAML with a `sources:` section builds the providers)")
     source_store, _ = _open_source_store(root, config)
     try:
-        written = source_store.renormalise(dataset, provider)
+        written = source_store.renormalise(dataset, provider, retract=retract)
         record = source_store.renormalisations()[-1]
     except ValueError as exc:
         raise CliError(str(exc)) from exc
@@ -460,6 +466,8 @@ def sources_renormalise_command(dataset: str, provider: str, store: Path | None,
     click.echo(f"normaliser version: {record.normaliser_version}")
     click.echo(f"raw responses read: {record.raw_responses_read}")
     click.echo(f"rows written: {written}")
+    if retract:
+        click.echo(f"rows retracted: {record.rows_retracted}")
 
 
 @sources_group.command("expire")
@@ -480,7 +488,7 @@ def sources_expire_command(
 
     Only snapshot datasets (no date axis) can expire. Raw responses and fact versions are kept;
     see core.md, Source store. At least one entity is required, so nothing expires by accident.
-    Needs `--config` (a run YAML with a `sources:` section) to know the datasets. Fails if
+    Needs `--config` (any YAML with a `sources:` section) to know the datasets. Fails if
     another process holds the DuckDB file.
     """
     names = list(entities)
@@ -492,7 +500,7 @@ def sources_expire_command(
     if not (root / "sources.duckdb").exists():
         raise CliError(f"no source store in {root}")
     if config is None:
-        raise CliError("sources expire needs --config RUN.yaml (its `sources:` section names the datasets)")
+        raise CliError("sources expire needs --config YAML (any YAML with a `sources:` section names the datasets)")
     source_store, _ = _open_source_store(root, config)
     try:
         expired = source_store.expire(dataset, provider, names)
@@ -528,7 +536,7 @@ def _load_config(
     return config.model_copy(update={**update, **_wiring_overrides(config, profile, offline)})
 
 
-def _read_yaml_config[C: RunWiring](load: Callable[[Path], C], path: Path) -> C:
+def _read_yaml_config[C: BaseModel](load: Callable[[Path], C], path: Path) -> C:
     """Load a YAML config with `load` (a `from_yaml`); every failure becomes a one-line `CliError`."""
     try:
         return load(path)
@@ -538,6 +546,8 @@ def _read_yaml_config[C: RunWiring](load: Callable[[Path], C], path: Path) -> C:
         raise CliError(f"{path} is not valid YAML: {exc}".replace("\n", " ")) from exc
     except ValidationError as exc:
         raise CliError(_one_line(exc)) from exc
+    except ValueError as exc:  # e.g. `load_sources_config` on a file without `sources:`
+        raise CliError(str(exc)) from exc
 
 
 def _wiring_overrides(config: RunWiring, profile: str | None, offline: bool) -> dict[str, Any]:

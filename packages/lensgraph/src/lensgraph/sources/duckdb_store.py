@@ -83,7 +83,9 @@ _SCHEMA = [
     """CREATE TABLE IF NOT EXISTS renormalisations (
         dataset VARCHAR, provider VARCHAR, normaliser_version VARCHAR, started_at TIMESTAMP,
         finished_at TIMESTAMP, raw_responses_read BIGINT, rows_written BIGINT,
-        seq BIGINT DEFAULT nextval('log_seq'))""",
+        rows_retracted BIGINT DEFAULT 0, seq BIGINT DEFAULT nextval('log_seq'))""",
+    # logs written before `renormalise --retract` lack the column: added once, old rows read 0
+    "ALTER TABLE renormalisations ADD COLUMN IF NOT EXISTS rows_retracted BIGINT DEFAULT 0",
     """CREATE TABLE IF NOT EXISTS expirations (
         dataset VARCHAR, provider VARCHAR, expired_at TIMESTAMP, expired BIGINT, unknown VARCHAR,
         seq BIGINT DEFAULT nextval('log_seq'))""",
@@ -102,6 +104,7 @@ class RenormalisationRecord(BaseModel):
     finished_at: datetime
     raw_responses_read: int
     rows_written: int  # new versions appended (rows whose values and labels were unchanged add none)
+    rows_retracted: int = 0  # fact versions deleted by `retract=True` (0 on runs without it)
 
 
 class ExpirationRecord(BaseModel):
@@ -414,9 +417,14 @@ class DuckDBSourceStore(SourceStore):
 
     def renormalisations(self) -> list[RenormalisationRecord]:
         """The `renormalise` run log, oldest first."""
+        has_column = self._con.execute(  # a read-only open of an older file can't add the column
+            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'renormalisations'"
+            " AND column_name = 'rows_retracted'"
+        ).fetchone()
+        retracted = "rows_retracted" if has_column and has_column[0] else "0"
         rows = self._con.execute(
             "SELECT dataset, provider, normaliser_version, started_at, finished_at, "
-            "raw_responses_read, rows_written FROM renormalisations ORDER BY seq"
+            f"raw_responses_read, rows_written, {retracted} FROM renormalisations ORDER BY seq"
         ).fetchall()
         return [
             RenormalisationRecord(
@@ -427,8 +435,9 @@ class DuckDBSourceStore(SourceStore):
                 finished_at=_aware(fa),
                 raw_responses_read=n,
                 rows_written=w,
+                rows_retracted=r,
             )
-            for d, p, nv, sa, fa, n, w in rows
+            for d, p, nv, sa, fa, n, w, r in rows
         ]
 
     def expirations(self) -> list[ExpirationRecord]:
@@ -933,7 +942,7 @@ class DuckDBSourceStore(SourceStore):
         except KeyError:
             raise ValueError(f"unknown provider {provider!r}") from None
 
-    def renormalise(self, dataset: str, provider: str) -> int:
+    def renormalise(self, dataset: str, provider: str, *, retract: bool = False) -> int:
         """Rebuild facts for (dataset, provider) from stored raw responses; never calls `fetch`.
 
         Re-runs `provider.normalise` over every raw response, oldest first, keeps per key the
@@ -941,6 +950,13 @@ class DuckDBSourceStore(SourceStore):
         value), and appends a version wherever that differs in values or labels from the key's
         latest version, stamped with the provider's current `normaliser_version`. All appends
         and the `renormalisations` log row are one transaction. Returns the rows written.
+
+        With `retract=True`, every version of a key that is in the facts table for an
+        (entity, params) group but is produced by none of that group's raw responses under the
+        current normaliser (after the settled-only cut) is deleted too: the one exception to
+        append-only facts (documentation/design/core.md, Source store). A group without stored
+        raw responses is left alone, and keyless snapshot datasets are never retracted. Coverage
+        is untouched. The count of deleted rows is logged as `rows_retracted`.
         """
         self._require_writable()
         ds = self._dataset(dataset)
@@ -965,7 +981,7 @@ class DuckDBSourceStore(SourceStore):
             groups.setdefault((raw.entity, _params_key(raw.params)), []).append(
                 frame.assign(fetch_id=raw.raw_id)
             )
-        written = 0
+        written = retracted = 0
         with self._txn():
             for (entity, params_key), frames in groups.items():
                 merged = pd.concat(frames, ignore_index=True)
@@ -977,9 +993,44 @@ class DuckDBSourceStore(SourceStore):
                 written += self._append_versions(
                     ds, provider, entity, params_key, merged, "", version, started
                 )
+                if retract and ds.key_columns:
+                    retracted += self._retract_unproduced(ds, provider, entity, params_key, merged)
             self._con.execute(
-                "INSERT INTO renormalisations (dataset, provider, normaliser_version, started_at, finished_at, raw_responses_read, rows_written) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO renormalisations (dataset, provider, normaliser_version, started_at, finished_at, raw_responses_read, rows_written, rows_retracted) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [dataset, provider, version, _naive_utc(started), _naive_utc(self._clock.now()),
-                 len(raws), written],
+                 len(raws), written, retracted],
             )  # fmt: skip
         return written
+
+    def _retract_unproduced(
+        self, ds: Dataset, provider: str, entity: str, params_key: str, produced: pd.DataFrame
+    ) -> int:
+        """Delete every version of the group's keys that are not in `produced`; returns rows deleted.
+
+        Must run inside a transaction. `produced` is the group's merged normaliser output.
+        """
+        table, keys = self._facts(ds.name), list(ds.key_columns)
+        group = [entity, provider, params_key]
+        where = "entity = ? AND provider = ? AND params = ?"
+        if produced.empty or any(k not in produced.columns for k in keys):
+            self._con.register("produced_keys", pd.DataFrame({k: [] for k in keys}))
+        else:
+            self._con.register("produced_keys", produced[keys].copy())
+        try:
+            absent = (
+                "NOT EXISTS (SELECT 1 FROM produced_keys p WHERE "
+                + " AND ".join(f"p.{_q(k)} IS NOT DISTINCT FROM {table}.{_q(k)}" for k in keys)
+                + ")"
+            )
+            # fetchall, not fetchone: a result left open blocks `unregister` below
+            (row,) = self._con.execute(f"SELECT count(*) FROM {table} WHERE {where} AND {absent}", group).fetchall()
+            count = int(row[0])
+            if count:
+                # fetched so the connection has no open result when `produced_keys` is unregistered
+                self._con.execute(f"DELETE FROM {table} WHERE {where} AND {absent}", group).fetchall()
+        except BaseException:
+            with suppress(duckdb.Error):  # an aborted transaction can't unregister (see _append_versions)
+                self._con.unregister("produced_keys")
+            raise
+        self._con.unregister("produced_keys")
+        return count

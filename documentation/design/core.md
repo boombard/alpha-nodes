@@ -712,17 +712,22 @@ Recorded 2026-11-23 after a research pass; see TASK-16 for the related aggregati
   - `lensgraph run CONFIG.yaml [--store PATH] [--invalidate NODE]... [--no-cache] [--profile NAME] [--offline] [--dump-prompts DIR] [--path DIR]...`
   - `--offline` overrides `sources.offline` for the run (an error when the config has no `sources`).
   - `--dump-prompts DIR` writes each AI call's prompt, schema and answer (AI nodes, Prompt dump).
-  - `lensgraph sources status [--store PATH] [--dataset NAME] [--suspect] [--config RUN.yaml]` reads
+  - `lensgraph sources status [--store PATH] [--dataset NAME] [--suspect] [--config YAML]` reads
     `<store>/sources.duckdb` and prints, per dataset and provider: entities, covered ranges per entity, attempts by
     kind, suspect and rejected row counts and rows per `normaliser_version` (all over every stored version);
-    `--suspect` also lists each suspect row (entity, key columns, reasons). With `--config` (a run YAML whose
-    `sources:` section builds the providers, offline) it also shows the provider's current version and flags the
+    `--suspect` also lists each suspect row (entity, key columns, reasons). With `--config` (any YAML with a `sources:` section, a run or a lab config; it builds the
+    providers, offline) it also shows the provider's current version and flags the
     stale rows (`STALE n rows`); a row a `renormalise` left unchanged keeps its old stamp, so staleness is
     cleared once a run at the current version is logged. Exit 0; exit 2 if there is no source store.
-  - `lensgraph sources renormalise DATASET PROVIDER --config RUN.yaml [--store PATH]` calls the source store's
-    `renormalise` (Source store) offline and prints the normaliser version, raw responses read and rows written.
-    The store keeps no catalog config, so `--config` is required. Exit 2 for an unknown dataset or provider.
-  - `lensgraph sources expire DATASET PROVIDER [ENTITY ...] [--entities-file F] --config RUN.yaml [--store PATH]`
+  - `lensgraph sources renormalise DATASET PROVIDER [--retract] --config YAML [--store PATH]` calls the source store's
+    `renormalise` (Source store) offline and prints the normaliser version, raw responses read and rows written;
+    `--retract` also deletes fact keys the current normaliser no longer produces and prints `rows retracted: <n>`.
+    The store keeps no catalog config, so `--config` is required. Every `sources` subcommand
+    reads only the `sources:` section of that file (`config.load_sources_config`: validated as
+    strictly as in a run, other top-level blocks ignored), so a lab config such as
+    `runs/m9_lab.yaml` works; a file without one exits 2 naming it. Exit 2 for an unknown dataset
+    or provider.
+  - `lensgraph sources expire DATASET PROVIDER [ENTITY ...] [--entities-file F] --config YAML [--store PATH]`
     calls the source store's `expire` (Source store, TTL semantics) and prints the count expired and the unknown
     entities. `--entities-file` takes one entity per line and adds to the arguments; with none at all it exits 2,
     so nothing expires by accident. Exit 2 too for a date-axis dataset, an unknown dataset or provider, or a
@@ -794,13 +799,13 @@ identity, never by code. The core provides the mechanics. Domains define dataset
     latest *settled* point (e.g. the last completed trading day in the exchange's
     timezone). Rows after it are not stored as facts and coverage stops there, so a live,
     still-changing bar never becomes an append-only version.
-- **Facts are append-only.** Each row carries `provider`, `fetch_id`, `first_seen_at`, and
+- **Facts are append-only, with one exception.** Each row carries `provider`, `fetch_id`, `first_seen_at`, and
   `known_at`: the provider-reported publication time (e.g. filing date) when available,
   else `first_seen_at`. A re-fetch or renormalise that changes a row's canonical values **or
   its labels** (`repairs`, `quality`, `quality_reasons`) adds a new version, so restatements
   and relabels are both kept. Facts live in one DuckDB table per dataset, built from
   `Dataset.frame_schema` with typed columns (never JSON rows); bookkeeping columns (`fetch_id`, `first_seen_at`,
-  `normaliser_version`, `version_seq`) don't count as a change. The latest version of a key is the one with the greatest `version_seq`, drawn from a store-wide sequence. Each `renormalise` run is logged; it keeps, per key, the row from the newest raw response, so restated keys add nothing when the normaliser is unchanged. `query` serves the first provider in the chain that holds any fact for the request, then applies `as_of` and quality filters (never falling through to a fallback because of them).
+  `normaliser_version`, `version_seq`) don't count as a change. The latest version of a key is the one with the greatest `version_seq`, drawn from a store-wide sequence. Each `renormalise` run is logged; it keeps, per key, the row from the newest raw response, so restated keys add nothing when the normaliser is unchanged. The one exception is `renormalise(..., retract=True)` (CLI `--retract`, opt-in, never implied): it deletes every version of a fact key that no stored raw response produces under the current normaliser (after the settled-only cut), per (entity, params) group. It exists because a normaliser fix that stops emitting a key (a provider's fake bar, say) cannot otherwise remove the rows an older version stored, and nothing is re-downloaded. Groups without stored raw responses are left alone, coverage is unchanged, and the deletions, appends and a `renormalisations` log row (`rows_retracted`) are one transaction. `query` serves the first provider in the chain that holds any fact for the request, then applies `as_of` and quality filters (never falling through to a fallback because of them).
 - **Facts tables gain columns, never lose them.** Opening a store adds any schema column a dataset's
   existing facts table lacks (`ALTER TABLE ... ADD COLUMN`, plain SQL; NULL on old rows until
   `renormalise` rewrites them). Columns are never dropped or retyped.

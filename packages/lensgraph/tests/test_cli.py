@@ -392,6 +392,24 @@ def test_cli_sources_renormalise_rewrites_stale_rows(tmp_path, monkeypatch):
     assert again.exit_code == 0 and "rows written: 0" in again.stdout
 
 
+def test_cli_sources_renormalise_retract_prints_count(tmp_path, monkeypatch):
+    from toy import sources_catalog
+
+    _seeded_sources(tmp_path)
+    plain = _renormalise(tmp_path, "assays", "fake")
+    assert "rows retracted" not in plain.stdout
+    original = sources_catalog._FakeProvider.normalise
+
+    def dropping(self, dataset, raw, payload):
+        frame = original(self, dataset, raw, payload)
+        return frame.loc[frame["day"].dt.day != 2].reset_index(drop=True) if "day" in frame else frame
+
+    monkeypatch.setattr(sources_catalog._FakeProvider, "normalise", dropping)
+    result = _renormalise(tmp_path, "assays", "fake", "--retract")
+    assert result.exit_code == 0, result.output
+    assert "rows retracted: 1" in result.stdout and "rows written: 0" in result.stdout
+
+
 def test_cli_sources_renormalise_unknown_names_exit_2(tmp_path):
     _seeded_sources(tmp_path)
     for args, word in (("nope fake", "dataset"), ("assays nope", "provider")):
@@ -548,3 +566,43 @@ def test_cli_loads_dotenv_without_overriding(tmp_path, monkeypatch):
     assert os.environ["FROM_DOTENV"] == "file"
     assert os.environ["ALREADY_SET"] == "environment"
     monkeypatch.delenv("FROM_DOTENV")  # loaded outside monkeypatch's tracking
+
+
+def _extra_block_config(tmp_path: Path) -> Path:
+    """The sources run config plus an arbitrary top-level block (as a lab config has)."""
+    path = tmp_path / "extra.yaml"
+    path.write_text(
+        "sources:\n  catalog: toy.sources_nodes:CATALOG\n  providers:\n    assays: [fake]\n    strain_info: [fake]\n"
+        "extra_block:\n  anything: 1\n"
+    )
+    return path
+
+
+def test_cli_sources_renormalise_retract_accepts_config_with_extra_block(tmp_path):
+    _seeded_sources(tmp_path)
+    cfg = _extra_block_config(tmp_path)
+    result = CliRunner().invoke(
+        main, ["sources", "renormalise", "assays", "fake", "--retract", "--store", str(tmp_path), "--config", str(cfg)]
+    )
+    assert result.exit_code == 0, result.output
+    assert "rows retracted: 0" in result.stdout
+
+
+def test_cli_sources_expire_accepts_config_with_extra_block(tmp_path):
+    _seeded_sources(tmp_path)
+    cfg = _extra_block_config(tmp_path)
+    result = CliRunner().invoke(
+        main, ["sources", "expire", "strain_info", "fake", "S1", "--store", str(tmp_path), "--config", str(cfg)]
+    )
+    assert result.exit_code == 0, result.output
+
+
+def test_cli_sources_config_without_sources_section_exits_2(tmp_path):
+    _seeded_sources(tmp_path)
+    cfg = tmp_path / "nosources.yaml"
+    cfg.write_text("registry: x:y\n")
+    result = CliRunner().invoke(
+        main, ["sources", "renormalise", "assays", "fake", "--store", str(tmp_path), "--config", str(cfg)]
+    )
+    assert result.exit_code == 2
+    assert "nosources.yaml" in result.stderr and "sources" in result.stderr

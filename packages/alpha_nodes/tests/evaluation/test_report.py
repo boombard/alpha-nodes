@@ -37,14 +37,24 @@ def test_load_lab_config_rejects_unknown_key(tmp_path: Path, lab_spec: LabSpec) 
         load_lab_config(_write(tmp_path, {**doc, "extra": 1}))
 
 
-def test_m9_lab_yaml_loads() -> None:
-    """The demo configs (GB and US on the shared store, DE on its own) load and screen the right venues."""
+LAB_CONFIGS = sorted((REPO / "runs").glob("*lab*.yaml"))
+
+
+def test_there_are_lab_configs() -> None:
+    assert LAB_CONFIGS, "no runs/*lab*.yaml found: the parametrized load test would be empty"
+
+
+@pytest.mark.parametrize("path", LAB_CONFIGS, ids=lambda p: p.name)
+def test_lab_configs_load(path: Path) -> None:
+    """Every lab config under runs/ loads, so a new one is covered without editing this test."""
+    assert isinstance(load_lab_config(path), LabConfig)
+
+
+def test_m9_lab_yaml_screens_gb_de_and_us() -> None:
+    """The M9 demo config holds GB, DE (one venue each) and the 99 pinned US large caps."""
     config = load_lab_config(REPO / "runs" / "m9_lab.yaml")
-    de_config = load_lab_config(REPO / "runs" / "m9_lab_de.yaml")
-    markets = {m.name: m for m in [*config.lab.markets, *de_config.lab.markets]}
-    assert [m.name for m in config.lab.markets] == ["GB", "US"]
-    assert [m.name for m in de_config.lab.markets] == ["DE"]
-    assert config.lab.model_dump(exclude={"markets"}) == de_config.lab.model_dump(exclude={"markets"})
+    markets = {m.name: m for m in config.lab.markets}
+    assert list(markets) == ["GB", "US", "DE"]
     assert markets["US"].symbols is not None and len(markets["US"].symbols) == 99
     assert markets["GB"].cost.buy_bps == 60
     assert len(config.lab.signals) == 7

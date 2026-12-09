@@ -8,7 +8,7 @@
 - **Stores and reports (JSON, kept in the stores, not the repo):**
   - GB and US: store `/Users/guy/projects/alpha-nodes/.lensgraph`, report `/Users/guy/projects/alpha-nodes/.lensgraph/lab/m9_lab-20261208T110237Z.json` (offline rerun `...T110821Z.json`).
   - DE: store `/Users/guy/projects/alpha-nodes/.lensgraph-m9-de`, report `/Users/guy/projects/alpha-nodes/.lensgraph-m9-de/lab/m9_lab_de-20261208T110811Z.json` (offline rerun `...T112916Z.json`).
-- **Why DE has its own store:** the shared store holds holiday filler bars from before TASK-138 (finance.md, Data quality), and the store only appends versions, so they cannot be removed from it.
+- **Why DE had its own store:** the shared store held holiday filler bars from before TASK-138 (finance.md, Data quality), and a store that only appends versions could not drop them. TASK-139 added `sources renormalise --retract` and cleaned the shared store (below), so DE now runs from `runs/m9_lab.yaml` on the shared store (`runs/m9_lab_de.yaml` is gone; `.lensgraph-m9-de` is left for the user to delete). Reports after the cleanup: `/Users/guy/projects/alpha-nodes/.lensgraph/lab/m9_lab-20261208T141133Z.json` (online) and `...T141152Z.json` (offline rerun).
 - **Filler-bar check (AC 7).** A raw payload always contains the fillers; what matters is whether the stored price rows do. For each filler day `filler_bar_days` finds in the stored raw payloads, I looked for a `facts_prices` row on that entity and date:
 
 | store | venue | filler days in raw payloads | present as stored rows |
@@ -20,7 +20,20 @@
 | shared | XPAR | 1 (1 symbol) | 1 |
 | DE store | XETR | 4,803 | **0** |
 
-  So GB and US are clean in the shared store and the DE store holds none. The shared store's stale DE rows are why DE was run elsewhere. (My first count, run before the GB fetch and over raw payloads only, gave the same XETR, XWBO and XPAR numbers; the table above is the proper check.) Nothing was deleted from the shared store.
+  So GB and US are clean in the shared store and the DE store holds none. The shared store's stale DE rows are why DE was run elsewhere. (My first count, run before the GB fetch and over raw payloads only, gave the same XETR, XWBO and XPAR numbers; the table above is the proper check.) Nothing was deleted from the shared store at that point.
+
+- **Cleanup (TASK-139, 2026-12-08).** Backup `.lensgraph/sources.duckdb.bak-task139` (local), then `lensgraph sources renormalise prices yfinance --retract --config runs/m9_lab.yaml` (normaliser v3, 794 raw responses read, 0 rows written, **255 rows retracted**: DE 182, VI 72, PA 1). GB (`.L`) and US fact counts are unchanged. The same filler check afterwards:
+
+| store | venue | filler days in raw payloads | present as stored rows |
+|---|---|---|---|
+| shared | XLON (GB) | 13,285 | 0 |
+| shared | XNYS (US) | 0 | 0 |
+| shared | XETR (DE) | 182 (47 symbols) | **0** |
+| shared | XWBO | 72 (6 symbols) | **0** |
+| shared | XPAR | 1 (1 symbol) | **0** |
+| shared | XAMS, XASX, XCSE, XSWX | 0 | 0 |
+
+- **DE on the shared store, compared with the first DE report.** GB and US: all 168 rows each identical to the first report (max difference 0). DE: 168 rows, 50 differ in IC by more than 0.003 and 81 in spread by more than 0.1 % (largest 0.032 IC, 1.9 % spread; median 0.0014 and 0.09 %). The signs and the story are unchanged (for example mom_12_1, market ranking, 3m, all: IC 0.0693 against 0.0683; mom_6_1 0.0528 against 0.0520), but the small-IC signals move most (vol_252 3m all 0.0025 against -0.0007). The likely cause is the universe: the screen now gives 203 members (205 before). I1V.DE and NA9.DE are in, 1INN.DE, CCC3.DE, SNG.DE and BNP.DE are out, because the shared store's listing and profile snapshots were fetched on a different run than the DE store's, and DE suspect bars fell from 507 to 498 (`missing_sessions:1` 452 to 443). I did not isolate it further (for example by pinning the DE members).
 
 ## 2. Universe and coverage
 
@@ -234,7 +247,7 @@ The synthetic and real results differ at one stage: the **panel stage** (loading
 
 ## 7. Proposed follow-ups (not created)
 
-1. **Clean the shared store of stale filler bars.** XETR 182 bars in 47 of 61 raw payloads (47 symbols), XWBO 72 in 6 of 6, XPAR 1 in 1, all present as stored price rows in `/Users/guy/projects/alpha-nodes/.lensgraph`. Campaigns share that store; the options are deleting those rows or rebuilding it. GB and US are clean. After a cleanup DE can move back onto the shared store and `runs/m9_lab_de.yaml` can be merged into `runs/m9_lab.yaml`.
+1. **Clean the shared store of stale filler bars.** XETR 182 bars in 47 of 61 raw payloads (47 symbols), XWBO 72 in 6 of 6, XPAR 1 in 1, all present as stored price rows in `/Users/guy/projects/alpha-nodes/.lensgraph`. Campaigns share that store; the options are deleting those rows or rebuilding it. GB and US are clean. After a cleanup DE can move back onto the shared store and `runs/m9_lab_de.yaml` can be merged into `runs/m9_lab.yaml`. **Done in TASK-139:** `sources renormalise prices yfinance --retract` removed them (255 rows), DE is on the shared store and `runs/m9_lab_de.yaml` is merged into `runs/m9_lab.yaml` (section 1).
 2. **Point-in-time or delisting-aware universe** so the survivorship bias can be measured, starting with the US set (a broader US screen than 99 hand-picked survivors).
 3. **A larger US universe**, since the zero post-2009 result may partly be the small set.
 4. **Total-return basis for `pct_above_ma_200` and `ma_slope_200_20`** (price-behaviour.md, task 2), now that these two are the strongest technical components in GB and DE.

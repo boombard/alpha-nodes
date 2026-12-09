@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from lensgraph.config import RunConfig, Settings, load_object
+from lensgraph.config import RunConfig, Settings, load_object, load_sources_config
 from pydantic import ValidationError
 
 TOY_YAML = Path(__file__).parent / "toy" / "toy_run.yaml"
@@ -59,3 +59,24 @@ def test_settings_env_prefix(monkeypatch, tmp_path):
     monkeypatch.setenv("LENSGRAPH_LOCAL_MODEL", "ollama:x")
     settings = Settings()
     assert settings.store_root == tmp_path and settings.local_model == "ollama:x"
+
+
+def test_load_sources_config_ignores_other_blocks(tmp_path):
+    path = tmp_path / "lab.yaml"
+    path.write_text("sources:\n  catalog: toy.sources_nodes:CATALOG\n  providers:\n    assays: [fake]\nextra_block:\n  anything: [1, 2]\n")
+    cfg = load_sources_config(path)
+    assert cfg.catalog == "toy.sources_nodes:CATALOG" and cfg.providers == {"assays": ["fake"]}
+
+
+def test_load_sources_config_still_strict_inside_sources(tmp_path):
+    path = tmp_path / "lab.yaml"
+    path.write_text("sources:\n  catalog: toy.sources_nodes:CATALOG\n  providrs:\n    assays: [fake]\nextra_block: 1\n")
+    with pytest.raises(ValidationError, match="providrs"):
+        load_sources_config(path)
+
+
+def test_load_sources_config_without_section_names_the_file(tmp_path):
+    path = tmp_path / "nosources.yaml"
+    path.write_text("registry: x:y\n")
+    with pytest.raises(ValueError, match="nosources.yaml.*sources"):
+        load_sources_config(path)

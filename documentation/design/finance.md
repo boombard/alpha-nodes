@@ -142,9 +142,10 @@ fetched again; renormalising is not enough. Suffix symbols (e.g. `.VI`) go throu
 not affected. See Operator chores below.
 
 **Operator chores (stale stored data).** Nothing renormalises automatically: the store stamps
-`normaliser_version` on write and never compares it on read. `lensgraph sources status --config RUN.yaml`
+`normaliser_version` on write and never compares it on read. `lensgraph sources status --config YAML`
 shows rows per version against each provider's current one and flags the stale (`STALE n rows`).
-`RUN.yaml` is any run config whose `sources:` section wires the finance catalog; for listings use
+`YAML` is any file with a `sources:` section that wires the finance catalog (a run config or a lab config such as
+`runs/m9_lab.yaml`); for listings use
 `runs/sources_listings.yaml` (no credentials needed). The chores:
 
 1. **Listings to v4** (done 2026-12-06): `lensgraph sources renormalise listings yfinance --config runs/sources_listings.yaml`
@@ -325,7 +326,7 @@ of this task):
   store.close()  # the CLI below needs the DuckDB lock
   ```
 
-  `lensgraph sources expire profile yfinance --entities-file expire.txt --config RUN.yaml` (after
+  `lensgraph sources expire profile yfinance --entities-file expire.txt --config YAML` (after
   `store.close()`). Entities never stored are reported as unknown. Run
   `lensgraph sources renormalise` too, for the v6 fund classification.
   Cost: up to 1 search plus 4 `.info` calls per eligible listing (about 46 of 760 stored profiles, 4 of
@@ -638,7 +639,7 @@ Five principles:
 | Empty statement frames (transient) | yfinance #2790/#2791 | classify as `error` (retry), not `empty` |
 | Capex reported negative | *verified 2026-11-26*: `Capital Expenditure` is negative on all nine canaries | canonical schema fixes the sign (capex stored positive = cash spent); adapter maps it explicitly; contract test on a canary |
 | Share counts: multi-class / dual-listed (`sharesOutstanding` vs `impliedSharesOutstanding`) | Yahoo AU feedback (weak) | check: price × shares vs reported market cap within tolerance ⇒ else suspect |
-| Holiday filler bars: Yahoo fills some exchange holidays with a fake bar (before 2006 on XLON, XETR, XWBO; also 2011-04-29). Seen live 2026-12-08: 726 of 759 suspect GB bars | 30 FTSE large caps from 2003: zero volume on 720, flat bars equal to the previous close on 657 | adapter drops a bar on a non-session day (`markets.is_session`) with zero or missing volume, open = high = low = close = the previous kept bar's close, and no dividend or split (normaliser v3). It is not a bar, so it is not stored; the fetch attempt message records `dropped <n> holiday filler bars` (`filler_bar_days`). A non-session bar with volume, a price change, a dividend or a split stays and is `non_session_bar` suspect. **Stores that already hold filler bars keep them**: `renormalise` and later fetches only append versions for keys still produced, and settled date-axis coverage is never re-fetched. Delete those rows or rebuild the store with a fresh DB |
+| Holiday filler bars: Yahoo fills some exchange holidays with a fake bar (before 2006 on XLON, XETR, XWBO; also 2011-04-29). Seen live 2026-12-08: 726 of 759 suspect GB bars | 30 FTSE large caps from 2003: zero volume on 720, flat bars equal to the previous close on 657 | adapter drops a bar on a non-session day (`markets.is_session`) with zero or missing volume, open = high = low = close = the previous kept bar's close, and no dividend or split (normaliser v3). It is not a bar, so it is not stored; the fetch attempt message records `dropped <n> holiday filler bars` (`filler_bar_days`). A non-session bar with volume, a price change, a dividend or a split stays and is `non_session_bar` suspect. **Stores that already hold filler bars keep them** until cleaned: plain `renormalise` and later fetches only append versions for keys still produced, and settled date-axis coverage is never re-fetched. On an older store run `lensgraph sources renormalise prices yfinance --retract --config runs/m9_lab.yaml` (core.md, Source store; any YAML with a `sources:` section works): it deletes the bars the v3 normaliser no longer produces, offline |
 | Duplicate bars (two bars on one local date) | yfinance chart quirk | collapse to one row per date: the last with a non-NaN close, carrying non-zero dividends/splits from any row; reason `duplicate_bar` |
 | Single missing sessions | fixtures have none, even for illiquid BMT.L (Yahoo carries the close forward) | reason `missing_sessions:<n>` for n ≥ 1 (was ≥ 3) |
 | Split not applied to closes (closes are already split-adjusted, so a correct split shows no jump) | yfinance price-repair docs | a close/previous close within 3% of 2, 3, 4, 5, 8, 10 or 20, or their inverses: `unadjusted_split` if that day has a split row, else `split_like_jump` |
@@ -886,12 +887,10 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   mean with Newey-West t, naive t, lag, top excess gross and net, turnover; percentages per horizon, `-`
   for undefined), then timings and notes. Coverage reports suspect bars as a total and by reason (`PanelCoverage.suspect_reasons`, printed as `suspect reasons: <reason> x<n>; ...`). The `LabReport` JSON is written to `--out`, default
   `<store>/lab/<config stem>-<created_at as YYYYmmddTHHMMSSZ>.json`, and its path is printed last.
-  The M9 demo is split over two configs and two stores: `runs/m9_lab.yaml` (GB screen and the 99 pinned US
-  large caps) on the shared store, `uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`,
-  and `runs/m9_lab_de.yaml` (DE screen, same settings) on its own store,
-  `uv run alpha-nodes lab runs/m9_lab_de.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph-m9-de`.
-  DE has its own store because the shared one holds holiday filler bars fetched before TASK-138 (see Data
-  quality), which a store that only appends versions cannot drop.
+  The M9 demo is one config, `runs/m9_lab.yaml` (GB and DE screens and the 99 pinned US large caps), on the
+  shared store: `uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`.
+  The shared store's pre-TASK-138 holiday filler bars (see Data quality) were removed with
+  `lensgraph sources renormalise prices yfinance --retract --config runs/m9_lab.yaml` (TASK-139).
 
 ### 2. `quality_value` (AI)
 
@@ -915,7 +914,7 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   profiles need `renormalise`: nothing does it automatically, since the store stamps `normaliser_version`
   on write but never compares it on read and profiles have a 90-day TTL, so without the step
   `quality_value` silently never abstains on stored profiles. The operator step is
-  `lensgraph sources renormalise profile yfinance --config RUN.yaml`); other industries keep Yahoo's
+  `lensgraph sources renormalise profile yfinance --config YAML`); other industries keep Yahoo's
   label. Without a profile, or with no industry, it does not abstain.
 - **Default prompt**: a rubric of seven principles stated neutrally and operationally, with
   no investor, company, letter, year or book names, so the model isn't primed to recall

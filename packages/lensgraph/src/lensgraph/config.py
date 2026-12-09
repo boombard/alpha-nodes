@@ -56,6 +56,20 @@ class RunConfig(RunWiring, RunSpec):
         return cls.model_validate(yaml.safe_load(Path(path).read_text()))
 
 
+def load_sources_config(path: Path) -> SourcesConfig:
+    """Load only the `sources:` section of a YAML file, validated as strictly as `RunConfig` does.
+
+    Other top-level blocks (a run's panel, a lab's `lab:`) are ignored, so store-maintenance
+    commands accept any config that wires sources. Raises `ValueError` naming `path` when there is
+    no `sources:` section, and `ValidationError` for a bad one. See documentation/design/core.md,
+    Run configuration.
+    """
+    doc = yaml.safe_load(Path(path).read_text())
+    if not isinstance(doc, dict) or doc.get("sources") is None:
+        raise ValueError(f"{path} has no `sources:` section")
+    return SourcesConfig.model_validate(doc["sources"])
+
+
 def load_object(ref: str) -> Any:
     """Import "pkg.mod:attr" and return it, calling it first if it is a zero-arg non-class callable.
 
