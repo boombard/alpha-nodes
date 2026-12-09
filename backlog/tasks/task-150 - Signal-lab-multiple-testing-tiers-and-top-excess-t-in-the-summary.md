@@ -4,7 +4,7 @@ title: Signal lab multiple-testing tiers and top-excess t in the summary
 status: In Review
 assignee: []
 created_date: '2026-12-09T00:23:26Z'
-updated_date: '2026-12-09T03:24:14Z'
+updated_date: '2026-12-09T03:56:44Z'
 labels:
   - finance
   - signal-lab
@@ -89,6 +89,8 @@ Per-signal pre-registration (not chosen). Rerunning lab configs or rewriting not
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_36d341b7d3fe, worktree task-150
+
+post-review: asked worker to render a small real lab report and check it
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
