@@ -1,10 +1,10 @@
 ---
 id: TASK-151
 title: Re-read signal-lab research notes under the new inference
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T00:23:27Z'
-updated_date: '2026-12-09T05:00:57Z'
+updated_date: '2026-12-09T06:42:28Z'
 labels:
   - finance
   - signal-lab
@@ -65,18 +65,18 @@ New signals, configs or code. Survivorship (TASK-145).
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each signal-lab note on main is rerun from its config (store turn) and its readings rewritten in place with EWC t, p, tier and family size
-- [ ] #2 Horizon comparisons use the one-month profile; long-only readings quote the top-excess t
-- [ ] #3 signal-lab-inference.md section 7 items 1-6 carry their outcome and section 5 says what the re-read found
-- [ ] #4 No code changes
+- [x] #1 Each signal-lab note on main is rerun from its config (store turn) and its readings rewritten in place with EWC t, p, tier and family size
+- [x] #2 Horizon comparisons use the one-month profile; long-only readings quote the top-excess t
+- [x] #3 signal-lab-inference.md section 7 items 1-6 carry their outcome and section 5 says what the re-read found
+- [x] #4 No code changes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -104,4 +104,6 @@ Open points:
 - Exit-0.25 GB-costs table comes from an uncommitted scratch copy of runs/lab_gb_costs.yaml (exit_pct 0.25); the note says how to reproduce it.
 - DE rows in the momentum note now come from the shared-store run (203 members), slightly different from the 2026-12-08 DE-store run; noted in the note.
 - Code quirk (not this task): the gb-costs report marks banded-excess t against the 504 family although banded statistics are not in that family. No cell is marked, so no claim changes.
+
+Landed 01ef43d..01ef43d on main
 <!-- SECTION:FINAL_SUMMARY:END -->
