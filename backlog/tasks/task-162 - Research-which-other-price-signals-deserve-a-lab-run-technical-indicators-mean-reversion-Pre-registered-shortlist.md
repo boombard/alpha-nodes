@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:10Z'
-updated_date: '2026-12-09T10:34:04Z'
+updated_date: '2026-12-09T10:36:43Z'
 labels:
   - research
   - signal-lab
@@ -76,6 +76,8 @@ round 3: 3 findings fixed, delta checked
 round 4 sent (user ruling): full-text check of seasonality against Heston-Sadka 2008/2010, Medhat-Schmeling, Novy-Marx-Velikov
 
 round 5 sent: user ruling season_2_5 demoted (P = season_1y x 3 markets, Holm over 3); 6 findings (season_2_5 IC derivation, Q5 range, power bounds, US discount window, placebo, cost evidence in run proposal)
+
+round 5 fixed; delta checked, no stale counts
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
