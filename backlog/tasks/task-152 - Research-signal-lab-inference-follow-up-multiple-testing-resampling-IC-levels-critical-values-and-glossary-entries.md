@@ -3,10 +3,10 @@ id: TASK-152
 title: >-
   Research: signal-lab inference follow-up (multiple testing, resampling, IC
   levels, critical values) and glossary entries
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T00:23:27Z'
-updated_date: '2026-12-09T08:33:50Z'
+updated_date: '2026-12-09T08:34:23Z'
 labels:
   - research
   - signal-lab
@@ -56,17 +56,17 @@ Code changes to the lab.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 signal-lab-inference.md has a dated TASK-152 follow-up section answering questions 1-5 from sources, with a comparison to the lab and proposed tasks
-- [ ] #2 Glossary entries exist for the lab's rank IC and its significance tests and the glossary tests pass
-- [ ] #3 Section 8 (Sources) lists what was read in full and what only in excerpt
+- [x] #1 signal-lab-inference.md has a dated TASK-152 follow-up section answering questions 1-5 from sources, with a comparison to the lab and proposed tasks
+- [x] #2 Glossary entries exist for the lab's rank IC and its significance tests and the glossary tests pass
+- [x] #3 Section 8 (Sources) lists what was read in full and what only in excerpt
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -95,4 +95,6 @@ Rulings: hac-t-tests kept verified on the July 2018 manuscript (user: keep). Sec
 Open points:
 - Q5 parked (7f106eb): the user has no access to the published JBES Lazarus et al.; note 9.6/9.9/9.10 and the hac-t-tests Sources say so. hac-t-tests stays verified on the July 2018 manuscript (user ruling). TASK-161 no longer includes the check.
 - Papers the user could add to Zotero for a full read: Lazarus et al. JBES 36(4) published version, Goncalves-Vogelsang 2011, Ding-Martin 2017, Romano-Wolf 2005.
+
+Landed b439a00..b439a00 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
