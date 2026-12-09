@@ -1,10 +1,10 @@
 ---
 id: TASK-148
 title: Signal lab reports the EWC t and a fixed-b Newey-West t
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T00:23:16Z'
-updated_date: '2026-12-09T03:01:16Z'
+updated_date: '2026-12-09T03:06:37Z'
 labels:
   - finance
   - signal-lab
@@ -98,3 +98,16 @@ Rerunning the lab or editing research notes (TASK-151). Tiers and the multiple-t
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_34a4560ce0cd, worktree task-148
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: all 4 ACs met. TStats now carries the EWC t, p and dof, the fixed-b Newey-West t, p, critical value and lag, and the naive t. The old nw_lag kernel is deleted. The report headlines the EWC t, and the summary flag uses the EWC p. finance.md Inference is rewritten. Single commit 027c281. Full suite 2246 passed; ruff and pyright clean.
+Null-rejection test (seeded, 300 reps): EWC 7.7 %, NW fixed-b 10.3 %, against bounds of 2-11 %.
+lab_bench: 3000x30y 13.68 s -> 13.47 s (1.04 GB); 500x30y 1.90 s -> 2.89 s (budget 15 s).
+Rounds: 1. Reviewer: NO FINDINGS. It confirmed that nothing was lost when the worker accidentally reverted uncommitted edits mid-task and re-applied them.
+Verdict: ready to land.
+Open points:
+- The NW fixed-b rejection rate (10.3 %) sits close to the 11 % cap. The test is deterministic (seeded), but changing the seed, rep count or draw order could push it over. If it trips later, re-check the rate before widening the bound.
+- The JSON carries NW and naive t for the spread and the top excess. The text table shows them only for the IC.
+<!-- SECTION:FINAL_SUMMARY:END -->
