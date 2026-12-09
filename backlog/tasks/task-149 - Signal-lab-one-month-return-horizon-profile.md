@@ -1,10 +1,10 @@
 ---
 id: TASK-149
 title: Signal lab one-month-return horizon profile
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T00:23:26Z'
-updated_date: '2026-12-09T03:14:09Z'
+updated_date: '2026-12-09T03:15:49Z'
 labels:
   - finance
   - signal-lab
@@ -77,18 +77,18 @@ Spread or top-excess profiles. Counting the profile tests in the multiple-testin
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 forward_returns takes skip (default 0, unchanged behaviour) and the profile uses forward_returns(levels, 1, skip=k-1)
-- [ ] #2 LabReport.profiles holds per market, signal, ranking and period the IC TStats and cum IC for k = 1..profile_months (default 12, 0 disables)
-- [ ] #3 The k = 1 profile point equals the h = 1 IC row; a planted month-3 effect peaks at k = 3 (tests)
-- [ ] #4 The text report prints the profile for the market ranking; finance.md has a Horizon profile bullet; lab_bench within budget
+- [x] #1 forward_returns takes skip (default 0, unchanged behaviour) and the profile uses forward_returns(levels, 1, skip=k-1)
+- [x] #2 LabReport.profiles holds per market, signal, ranking and period the IC TStats and cum IC for k = 1..profile_months (default 12, 0 disables)
+- [x] #3 The k = 1 profile point equals the h = 1 IC row; a planted month-3 effect peaks at k = 3 (tests)
+- [x] #4 The text report prints the profile for the market ranking; finance.md has a Horizon profile bullet; lab_bench within budget
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -117,4 +117,6 @@ Open points:
 - ProfilePoint and ProfileRow are exported from evaluation/__init__.py.
 - The tests were written first but not run red.
 - The branch is 4 commits behind main, and TASK-159 changed run.py, test_run.py and finance.md there, so expect a small rebase on landing.
+
+Landed 211e0d8..211e0d8 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
