@@ -883,7 +883,7 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   `lab:` block (`LabSpec`) and nothing else (`LabConfig`; unknown keys raise). The store is `--store`, else
   `LENSGRAPH_STORE_ROOT`, else `.lensgraph`, the same one the app uses, so prices fetched by campaigns are
   reused; `--offline` never calls a provider. The text report (`render_text`) goes to stdout: a header, then
-  per market its coverage and one table per signal (ranking x horizon x period; names, IC and spread as
+  per market its coverage, a summary block (`-- <market> summary (market ranking) --`: one line per signal and horizon with `IC (NW t)` and `spread % (NW t)` side by side for `all` and each period, and a `flag` column that reads `disagree` when, in any period, exactly one of |IC t| and |spread t| is >= 2 (`DISAGREE_T`, a display threshold, not a significance rule) or both are >= 2 with opposite signs; market ranking only), then one table per signal (ranking x horizon x period; names, IC and spread as
   mean with Newey-West t, naive t, lag, top excess gross and net, turnover; percentages per horizon, `-`
   for undefined), then timings and notes. Coverage reports suspect bars as a total and by reason (`PanelCoverage.suspect_reasons`, printed as `suspect reasons: <reason> x<n>; ...`). The `LabReport` JSON is written to `--out`, default
   `<store>/lab/<config stem>-<created_at as YYYYmmddTHHMMSSZ>.json`, and its path is printed last.

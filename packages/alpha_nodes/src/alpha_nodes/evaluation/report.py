@@ -17,6 +17,10 @@ from alpha_nodes.evaluation.models import LabReport, LabSpec, MetricRow, PanelCo
 NONE = "-"
 """How an undefined value prints."""
 
+DISAGREE_T = 2.0
+"""|t| at which the summary's `flag` column treats an IC or spread t as large. A display threshold for
+spotting IC/spread disagreement, not a significance rule (hurdles are TASK-144's question)."""
+
 
 class LabConfig(BaseModel):
     """The lab YAML file: where the data comes from and what to evaluate; nothing else is allowed."""
@@ -91,11 +95,49 @@ def _signal_table(rows: list[MetricRow], spec: LabSpec) -> list[str]:
     return _table(header, body)
 
 
+def _disagree(row: MetricRow) -> bool:
+    """True when the IC t and the spread t of `row` split: exactly one is large, or both are large with opposite signs."""
+    ic_t, spread_t = row.ic.t_nw, row.spread.t_nw
+    if ic_t is None or spread_t is None:
+        return False
+    ic_big, spread_big = abs(ic_t) >= DISAGREE_T, abs(spread_t) >= DISAGREE_T
+    if ic_big != spread_big:
+        return True
+    return ic_big and (ic_t > 0) != (spread_t > 0)
+
+
+def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str) -> list[str]:
+    """Per signal and horizon, IC and spread NW t side by side for every period, market ranking only.
+
+    The `flag` column says `disagree` if `_disagree` holds in any period. See
+    documentation/design/finance.md, Evaluation, "Signal lab", Running it.
+    """
+    periods = ["all", *(p.name for p in spec.periods)]
+    cells = {(r.signal, r.horizon, r.period): r for r in rows if r.market == market and r.ranking == "market"}
+    header = ["signal", "horizon"]
+    for p in periods:
+        header += [f"{p} IC (NW t)", f"{p} spread % (NW t)"]
+    header.append("flag")
+    body = []
+    for signal in spec.signals:
+        for horizon in spec.horizons:
+            by_period = [cells.get((signal, horizon, p)) for p in periods]
+            if not any(by_period):
+                continue
+            line = [signal, f"{horizon}m"]
+            for r in by_period:
+                line += [NONE, NONE] if r is None else [_with_t(r.ic, 3), _with_t(r.spread, 2, 100)]
+            line.append("disagree" if any(r is not None and _disagree(r) for r in by_period) else "")
+            body.append(line)
+    return [f"-- {market} summary (market ranking) --", *_table(header, body)]
+
+
 def render_text(report: LabReport) -> str:
     """The report as text: header, per market coverage and a table per signal, timings, notes.
 
     Table cells: IC and spread as `mean (Newey-West t)`; spread and top excess are percentages per
-    horizon (two decimals), the latter gross and net of costs; undefined values print as `-`.
+    horizon (two decimals), the latter gross and net of costs; undefined values print as `-`. Before a
+    market's signal tables comes its summary (`_summary_table`).
     """
     spec = report.spec
     out = [
@@ -108,6 +150,8 @@ def render_text(report: LabReport) -> str:
         out += ["", f"== {market.name} =="]
         if market.name in coverage:
             out += _coverage_lines(coverage[market.name])
+        if any(r.market == market.name and r.ranking == "market" for r in report.rows):
+            out += ["", *_summary_table(report.rows, spec, market.name)]
         for signal in spec.signals:
             rows = [r for r in report.rows if r.market == market.name and r.signal == signal]
             if rows:

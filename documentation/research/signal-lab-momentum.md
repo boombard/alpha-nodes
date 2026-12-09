@@ -231,7 +231,17 @@ The question: which components carry signal in which market and period, ranked v
 | 3m IC | 0.0418 | 0.0420 | 0.0002 (limit 0.003) |
 | 3m IC NW t | 1.78 | 1.77 | -0.01 |
 
-IC and spread agree within the limits. The t values do not show the expected drop of about 0.3 % from the small-sample factor (the 1m spread t is 0.10 higher); I did not isolate the cause (the lag rule and the formation calendar are candidates). The means, which the criteria test, match, so I treat the lab as reproducing the spike.
+IC and spread agree within the limits. The 1m spread t is 0.10 higher in the lab, not 0.3 % lower. **Cause (TASK-143): the two quartile definitions put names in different buckets on 28 of the 168 dates; nothing else differs.** Compared step by step on the same US pinned panel (`--offline`, shared store, `mom_12_1`, market ranking, 1m, pre_2009):
+
+| step | spike | lab | effect on the t |
+|---|---|---|---|
+| formation dates (`n`) | 168 (1995-01..2008-12) | 168, same dates | none |
+| dates absent (NaN spread) | 0 | 0 | none |
+| NW lag | `nw_lag(168, 1)` = 4 | 4 | none |
+| kernel | Bartlett, no small-sample factor | Bartlett, `n/(n-1)` factor | -0.006 (1.960 to 1.954 on the lab series, -0.3 %, as TASK-136 expected) |
+| quartile buckets | `qcut` of the rank (near-equal sizes) | `floor(pct * 4)`, `pct = (r-1)/(n-1)` | mean 0.842 % to 0.884 %; t 1.855 to 1.960 (+0.105) |
+
+Per-date spreads are identical on 140 dates and differ on 28 (largest gap 1.98 percentage points); the names per date are 71 to 81, so most months are not a multiple of 4 and the two rules move the boundary names differently. Applying the spike's kernel to the lab's series gives 1.960, and the lab's kernel to the spike's series gives 1.849, so the whole gap is the bucket rule and the kernel is right. The lab's rule is the one finance.md documents (Rank IC and buckets, `min(floor(pct * q), q - 1)`), so this is a legitimate difference, not a defect; no code changed. The IC rows match because the rank IC does not use buckets. The means test in the criteria is looser than this (0.1 percentage points), which is why it passed.
 
 **Speed (AC 5).** Budget: 3,000 symbols x 30 years under 30 s and 3 GB, 500 symbols under 15 s (library evaluation, section 5).
 
@@ -253,5 +263,5 @@ The synthetic and real results differ at one stage: the **panel stage** (loading
 4. **Total-return basis for `pct_above_ma_200` and `ma_slope_200_20`** (price-behaviour.md, task 2), now that these two are the strongest technical components in GB and DE.
 5. **Check `vol_252` sign flip** with a delisting-aware universe before any scoring decision; do not score for low volatility on this evidence. *Superseded (user, 2026-12-08): volatility is a risk input, not a return signal, so it is not rechecked as one (finance.md, Evaluation).*
 6. **A GB-specific cost study:** stamp duty decides whether any GB spread survives; test a long-only variant with a holding band at 6 to 12 months.
-7. **Explain why the lab's NW t isn't lower than the spike's** (NW lag rule, small-sample factor, formation calendar); section 6 shows the 1m spread t about 0.10 higher, not lower. No further lab runs were spent on it here.
-8. **Report the quartile-spread NW t next to IC t in the lens-facing summary**, since they disagree often.
+7. ~~**Explain why the lab's NW t isn't lower than the spike's**~~ Done in TASK-143: the lab and spike differ only in the quartile bucket rule (section 6); the NW lag, `n` and kernel agree.
+8. ~~**Report the quartile-spread NW t next to IC t in the lens-facing summary**, since they disagree often.~~ Done in TASK-143: the text report has a per-market summary block with a `disagree` flag (finance.md, Signal lab, Running it).

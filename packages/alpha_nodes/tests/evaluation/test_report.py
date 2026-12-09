@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -12,10 +13,11 @@ from alpha_nodes.evaluation.models import (
     MetricRow,
     PanelCoverage,
     PanelExclusion,
+    PeriodSpec,
     StageTiming,
     TStats,
 )
-from alpha_nodes.evaluation.report import LabConfig, load_lab_config, render_text
+from alpha_nodes.evaluation.report import DISAGREE_T, LabConfig, load_lab_config, render_text
 from pydantic import ValidationError
 
 from .conftest import NOW
@@ -130,3 +132,83 @@ def test_render_text_numbers(report: LabReport) -> None:
 def test_cli_import_does_not_load_evaluation() -> None:
     code = "import sys, alpha_nodes.cli; sys.exit('alpha_nodes.evaluation' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+def _summary(report: LabReport) -> list[str]:
+    """Lines of the first market summary block (header excluded), up to the next blank line."""
+    lines = render_text(report).splitlines()
+    start = next(i for i, ln in enumerate(lines) if ln.startswith("-- TOY summary"))
+    end = next(i for i in range(start, len(lines)) if lines[i] == "")
+    return lines[start:end]
+
+
+def _with_rows(report: LabReport, rows: list[MetricRow], period: str | None = None) -> LabReport:
+    """`report` with `rows`, and (if given) a spec that declares the period `period`."""
+    update: dict = {"rows": rows}
+    if period:
+        spec = report.spec.model_copy(
+            update={"periods": [PeriodSpec(name=period, start=date(2021, 1, 1), end=date(2021, 12, 31))]}
+        )
+        update["spec"] = spec
+    return report.model_copy(update=update)
+
+
+def test_summary_block_per_market(report: LabReport) -> None:
+    lines = render_text(report).splitlines()
+    header_at = lines.index("-- TOY summary (market ranking) --")
+    assert header_at > next(i for i, ln in enumerate(lines) if ln.startswith("coverage:"))
+    assert header_at < lines.index("-- TOY / mom_12_1 --")
+    block = _summary(report)
+    assert block[1].split() == ["signal", "horizon", "all", "IC", "(NW", "t)", "all", "spread", "%", "(NW", "t)", "flag"]
+    assert len(block) == 2 + 2  # header, column line, one line per signal and horizon
+    assert block[2].startswith("mom_12_1") and block[3].startswith("rev_1m")
+
+
+def test_summary_market_ranking_only(report: LabReport) -> None:
+    sector = _row("mom_12_1", ranking="sector")
+    block = _summary(_with_rows(report, [*report.rows, sector]))
+    assert len(block) == 4
+
+
+def test_summary_columns_per_period(report: LabReport) -> None:
+    period = "pre"
+    rows = [_row("mom_12_1"), _row("mom_12_1", period=period, ic=_stats(0.01, 0.5), spread=_stats(0.002, 0.4))]
+    block = _summary(_with_rows(report, rows, period))
+    assert "pre IC (NW t)" in block[1] and "pre spread % (NW t)" in block[1]
+    assert "0.031 (1.95)" in block[2] and "0.010 (0.50)" in block[2] and "0.20 (0.40)" in block[2]
+
+
+def test_summary_flags_disagree_one_significant(report: LabReport) -> None:
+    row = _row("mom_12_1", ic=_stats(0.03, 2.5), spread=_stats(0.008, 1.0))
+    assert _summary(_with_rows(report, [row]))[2].endswith("disagree")
+
+
+def test_summary_flags_disagree_opposite_signs(report: LabReport) -> None:
+    row = _row("mom_12_1", ic=_stats(0.03, 2.5), spread=_stats(-0.008, -2.5))
+    assert _summary(_with_rows(report, [row]))[2].endswith("disagree")
+
+
+def test_summary_no_flag_when_both_agree(report: LabReport) -> None:
+    for ic_t, sp_t in [(2.5, 2.2), (-2.5, -2.2), (1.0, 1.5)]:
+        row = _row("mom_12_1", ic=_stats(0.03, ic_t), spread=_stats(0.008, sp_t))
+        assert not _summary(_with_rows(report, [row]))[2].endswith("disagree")
+    assert DISAGREE_T == 2.0
+
+
+def test_summary_flags_any_period(report: LabReport) -> None:
+    rows = [_row("mom_12_1"), _row("mom_12_1", period="pre", ic=_stats(0.03, 3.0), spread=_stats(0.008, 0.5))]
+    assert _summary(_with_rows(report, rows, "pre"))[2].endswith("disagree")
+
+
+def test_summary_undefined_prints_dash(report: LabReport) -> None:
+    line = _summary(report)[3]  # rev_1m, all undefined
+    assert line.split()[:2] == ["rev_1m", "3m"]
+    assert line.split()[2:] == ["-", "-"]
+    assert not line.endswith("disagree")
+
+
+def test_signal_tables_unchanged(report: LabReport) -> None:
+    text = render_text(report)
+    table = text.split("-- TOY / mom_12_1 --\n")[1].split("\n\n")[0].splitlines()
+    assert table[0].split()[:3] == ["ranking", "horizon", "period"]
+    assert table[1].split() == ["market", "3m", "all", "30", "0.031", "(1.95)", "1.95", "3", "0.84", "(1.85)", "0.40", "0.21", "0.40"]
