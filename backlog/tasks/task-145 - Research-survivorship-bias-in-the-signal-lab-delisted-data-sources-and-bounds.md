@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-08T13:42:19Z'
-updated_date: '2026-12-09T02:40:26Z'
+updated_date: '2026-12-09T02:44:03Z'
 labels:
   - research
   - signal-lab
@@ -118,14 +118,24 @@ round 5 sent: 6 findings (grid share/drift axes, sign convention, Eisdorfer size
 - `SURVIVORSHIP_NOTE` (`evaluation/run.py`) says "understates", while signal-lab-momentum.md says "overstated". Both are one-sided; TASK-159 fixes them.
 - `forward_returns` gives an ended series NaN, so a delisted loser drops out silently. TASK-155 fixes this, parked.
 
-**Rounds.** 3 rounds of fixes:
+**Full papers (round 4 on).** The user added Shumway 1997, Shumway-Warther 1999, Eisdorfer 2008, Henker-Henker-Huynh 2010 and Asness-Moskowitz-Pedersen 2013 to Zotero. All five were read in full and every cited figure was verified against them. Key corrections:
+- Eisdorfer's effect is mostly the pre-delisting drift, not the delisting return.
+- The -55% Nasdaq fill is a liquidity-adjusted change in shareholder wealth.
+- The AQR series does not document how it treats delisted stocks.
+
+The sensitivity grid in section 7 item 4 now replaces the whole holding-period return, with per-bucket shares and positive rows for the top bucket. TASK-160 copies it.
+
+**Rounds.** 6 rounds of fixes:
 - Round 1: ordering against TASK-148 to 150, the explicit indeterminate sign, clearer wording on missing terminal returns, and the Shumway fills to be confirmed.
 - Round 2: the user's free-data rework, plus the correction that top-excess emphasis does not reduce the bias.
 - Round 3: consistency fixes and naming TASK-159 and TASK-160.
+- Rounds 4 to 6: checking against the full papers and specifying the grid.
+- The last grid gaps were fixed by the coordinator after the user's escalation, commit 69a8719: stale section 5 text, tied mixes, row sets and pairing, the universe as an independent assumption, and deciles applied to quartiles.
 
 **Open points**
-- Only the Eisdorfer and Landis-Skouras abstracts were read. Everything else is secondary, including the Shumway -30% and -55% fills. TASK-160 confirms those from Zotero before coding.
-- The user is to add to Zotero: Shumway 1997, Shumway-Warther 1999, Eisdorfer 2008, Henker and Henker (SSRN 1663495), and optionally Asness-Moskowitz-Pedersen 2013.
+- Still secondary: Beaver et al., Ince and Porter, Hanauer and Windmüller, Rouwenhorst, Huynh and Smith, and the fund literature.
+- The grid's drift axis and its decile-to-quartile anchors are assumptions; the papers give no single value.
+- The coordinator's grid edit (69a8719) was not reviewed by a separate pass.
 - Vendor prices and terms were not rechecked; they only matter if paid data is ever approved.
 - No data quick check was run.
 <!-- SECTION:FINAL_SUMMARY:END -->
