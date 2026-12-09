@@ -21,10 +21,10 @@ Follow-up to TASK-152 (documentation/research/signal-lab-inference.md section 9.
 
 ## Files
 
-- Modify: packages/alpha_nodes/src/alpha_nodes/evaluation/report.py
-- Modify: documentation/design/finance/evaluation.md
-- Modify: notebooks/signal_lab_guide.py
-- Modify: packages/alpha_nodes/tests/evaluation/
+- Modify: `packages/alpha_nodes/src/alpha_nodes/evaluation/report.py`
+- Modify: `documentation/design/finance/evaluation.md`
+- Modify: `notebooks/signal_lab_guide.py`
+- Modify: `packages/alpha_nodes/tests/evaluation/`
 
 ## Steps
 
