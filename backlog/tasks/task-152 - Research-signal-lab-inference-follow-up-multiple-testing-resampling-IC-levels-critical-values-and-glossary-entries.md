@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-09T00:23:27Z'
-updated_date: '2026-12-09T08:28:41Z'
+updated_date: '2026-12-09T08:31:57Z'
 labels:
   - research
   - signal-lab
@@ -88,10 +88,11 @@ Rounds: 2. Round 1: 2 findings (verified-status contradiction for hac-t-tests; r
 
 Verdict: ready to land.
 
+Coordinator fixes after review (user-approved rulings): 11e40ad research README index row now lists rank-ic and hac-t-tests; ebb4bf0 drops the arbitrary 60-entry upper bound in test_glossary_finance.py (floor of 40 kept; glossary tests 18 passed).
+
+Rulings: hac-t-tests kept verified on the July 2018 manuscript (user: keep). Section 9.9 items 1, 2, 3 and 5 created as one task, TASK-161; items 4 and 6 stay in the note.
+
 Open points:
-- Q5 still open: published JBES Lazarus et al. not obtainable; hac-t-tests demotes to draft if the published constants differ (proposed task 5).
-- Glossary now at the 60-entry cap asserted by test_glossary_finance.py; the next entry needs that test edited.
-- documentation/research/README.md index row for this note still says "no glossary entries" (outside Files; fix on landing or as a follow-up).
-- Six proposed follow-up tasks in section 9.9 are not yet created in backlog/.
+- Q5 still open: published JBES Lazarus et al. not obtainable; TASK-161 step 6 checks it and demotes hac-t-tests to draft if a constant differs.
 - Papers the user could add to Zotero for a full read: Lazarus et al. JBES 36(4) published version, Goncalves-Vogelsang 2011, Ding-Martin 2017, Romano-Wolf 2005.
 <!-- SECTION:FINAL_SUMMARY:END -->
