@@ -46,7 +46,7 @@ def lens_contracts() -> dict[str, dict[str, object]]:
 
 
 def test_finance_glossary_loads(glossary: Glossary) -> None:
-    assert 40 <= len(glossary.entries) <= 60
+    assert len(glossary.entries) >= 40  # floor only: the glossary grows as research adds terms
     # entries start as draft; research (/lens-research) upgrades them to verified, and the loader
     # already requires sources for those
     assert all(e.status in ("draft", "verified") for e in glossary.entries.values())

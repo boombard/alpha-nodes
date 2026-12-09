@@ -8,15 +8,16 @@
   spread, the horizon comparison, and the evidence bar to call a result convincing.
 - **Covers:** `kernels/inference.py` (`nw_lag`, `naive_t`, `newey_west_t`), `kernels/cross_section.py`
   (`forward_returns`, `rank_ic`), `evaluation/metrics.py` (`tstats`), design/finance/evaluation.md Signal lab (Conventions,
-  Inference) and the M9 results in `signal-lab-momentum.md`. No glossary entry exists for rank IC,
-  Newey-West or the lab's inference, so no glossary id is covered.
+  Inference) and the M9 results in `signal-lab-momentum.md`. Glossary ids covered (added by TASK-152, section 9):
+  `rank-ic`, `hac-t-tests`.
 - **Use case:** the default (long-only personal account, UK share dealing, retail costs). The research
   questions are about statistics and apply to any use case; only the closing verdict is use-case specific.
 - **Data:** about 25 to 30 years of monthly formation dates per market (GB, DE, US); cross-sections of 80 to
   350 names (about 1000 for a broad US screen); several signals x horizons x rankings x periods per run.
 - **Method of work:** the evidence (section 3) was answered first, then our code was read (section 2).
   Hodrick (1992), Lazarus et al. (2018) and Hou, Xue and Zhang (2017 working paper) were read in full
-  (verified 2026-12-09, section 8); Harvey, Liu and Zhu (2016) and the secondary sources were not.
+  (verified 2026-12-09, section 8); Harvey, Liu and Zhu (2016) and the secondary sources were not
+  (Harvey, Liu and Zhu were read in full later, in the TASK-152 follow-up, section 9).
   Two simulations were run locally (section 3, Quick checks). TASK-143 had not landed when this was written
   (`signal-lab-momentum.md` section 7 item 7 is still a proposal), so nothing here uses its findings.
 
@@ -253,10 +254,8 @@ momentum or the M9 JSON reports would need the stored panels, which this task do
 
 ## 6. Glossary changes
 
-None. No glossary entry covers rank IC, Newey-West or the lab's inference (the only related entry,
-`momentum-12-1`, is about the signal, not its inference and is already verified). A rank-IC / Newey-West
-entry is worth writing, but it needs a source for the rank-IC definition and a fixed-b table for the
-Newey-West variant; the papers read here cover the inference, not the IC (proposed task 7).
+None at the time of writing (2026-12-08). Entries for rank IC and the lab's tests were written by
+TASK-152: see section 9.10.
 
 ## 7. Proposed tasks (outcomes added by TASK-151, 2026-12-09)
 
@@ -291,7 +290,7 @@ Newey-West variant; the papers read here cover the inference, not the IC (propos
 6. **Done in TASK-150.** *Original proposal:* **Report top-excess t next to IC t and spread t** in the lens-facing summary (related to item 8 of
    `signal-lab-momentum.md` section 7, which asks for the spread t next to the IC t). Files: `evaluation/metrics.py`,
    `evaluation/report.py`.
-7. **Open; tracked as TASK-152.** *Original proposal:* **Research follow-up (what is still open):** read Harvey, Liu and Zhu (2016) in full; find a tier 1-3
+7. **Answered by TASK-152 (2026-12-09, section 9); one part still open (the published LLSW check).** *Original proposal:* **Research follow-up (what is still open):** read Harvey, Liu and Zhu (2016) in full; find a tier 1-3
    source for block bootstrap inference with overlapping returns; look for tier 1-3 sources on IC and ICIR
    levels; and, if the Newey-West variant is kept, a published fixed-b table for it (Kiefer and Vogelsang
    2002, 2005; LLSW give none) to check the simulated critical values against. Then write a rank-IC and
@@ -300,11 +299,18 @@ Newey-West variant; the papers read here cover the inference, not the IC (propos
 ## 8. Sources
 
 Read in full on 2026-12-09 (PDFs supplied by the user, not committed): Hodrick (1992), Lazarus et al.
-(2018) and Hou, Xue and Zhang (2017). Others from abstract or search excerpts only; none of those in full.
+(2018) and Hou, Xue and Zhang (2017). Added by TASK-152 (2026-12-09, section 9; open-access copies
+downloaded for the session, not committed): Harvey, Liu and Zhu (2016) read in full except Appendices A and B
+(skimmed); Kiefer and Vogelsang (2005) read for the introduction, the critical-value section and Table I;
+Zhang and Shao (2013) read for the introduction and the bootstrap discussion (Section 3); Zhang, Guo and Cao
+(2020) read in full. Others from abstract or search excerpts only; none of those in full.
 
 - Harvey, C. R., Liu, Y., Zhu, H. (2016). "... and the Cross-Section of Expected Returns." *Review of
-  Financial Studies* 29(1), 5-68. https://nber.org/papers/w20592 (abstract and summaries, not read in
-  full; tier 1). The t > 3 figure is as quoted by Hou, Xue and Zhang (2017, abstract, p. 2; p. 3).
+  Financial Studies* 29(1), 5-68, doi:10.1093/rfs/hhv059. **Read in full, published RFS text** (author copy,
+  https://people.duke.edu/~charvey/Research/Published_Papers/P118_and_the_cross.PDF; page numbers in
+  section 9 are the printed RFS pages), except Appendices A and B (skimmed through the main text's
+  summary of them). Tier 1. The earlier line in this note, that the t > 3 figure is as quoted by Hou, Xue and
+  Zhang, is replaced by section 9.2.
 - Hou, K., Xue, C., Zhang, L. (2017). "Replicating Anomalies." Fisher College of Business WP 2017-03-010,
   June 2017 version, https://ssrn.com/abstract=2961979 (also NBER w23394; later *Review of Financial
   Studies* 33(5), 2020, whose counts may differ). **Read in full, 2017 working-paper version.** Tier 2.
@@ -320,3 +326,284 @@ Read in full on 2026-12-09 (PDFs supplied by the user, not committed): Hodrick (
 - Secondary only (cited inside the pages above, not read): Hansen and Hodrick (1980); Newey and West
   (1987); Ang and Bekaert (2001); Boudoukh, Richardson and Whitelaw (2008); Andrews (1991).
 - Local simulation: scratch script using `alpha_nodes.kernels` (section 3, Quick checks 1 and 2); not committed.
+- **Added by TASK-152 (section 9).**
+- Kiefer, N. M., Vogelsang, T. J. (2005). "A New Asymptotic Theory for Heteroskedasticity-Autocorrelation
+  Robust Tests." *Econometric Theory* 21(6), 1130-1164. **Working-paper version read in part** (CAE Working
+  Paper 05-08, January 2005, https://cae.economics.cornell.edu/05-08.pdf): abstract, Section 3.3 and Table I
+  (Bartlett critical values), not the proofs. Tier 1. The published version was not read.
+- Zhang, X., Shao, X. (2013). "Fixed-smoothing asymptotics for time series." *Annals of Statistics* 41(3),
+  1329-1349, https://arxiv.org/abs/1204.4228 (arXiv version; read in part: introduction and the bootstrap
+  discussion in Section 3, not the Edgeworth proofs). Tier 1. Used as the review of the bootstrap-for-HAC
+  literature (Gonçalves-Vogelsang, Lahiri, Götze-Künsch, Hall-Horowitz, Andrews).
+- Gonçalves, S., Vogelsang, T. J. (2011). "Block Bootstrap HAC Robust Tests: The Sophistication of the Naive
+  Bootstrap." *Econometric Theory* 27(4), 745-791, https://econpapers.repec.org/RePEc:cup:etheor:v:27:y:2011:i:04:p:745-791_00
+  (**abstract and the Zhang-Shao description only; no open full text found**). Tier 1.
+- Zhang, F., Guo, R., Cao, H. (2020). "Information Coefficient as a Performance Measure of Stock Selection
+  Models." arXiv:2010.08601, https://arxiv.org/abs/2010.08601 (**read in full**; unrefereed practitioner
+  working paper from a bank's research team; tier 4, used only for what practitioners believe and for its
+  simulations).
+- Ding, Z., Martin, R. D. (2017). "The fundamental law of active management: Redux." *Journal of Empirical
+  Finance* 43, 91-114, https://econpapers.repec.org/RePEc:eee:empfin:v:43:y:2017:i:c:p:91-114 (**abstract and
+  search summaries only**; paywalled). Tier 1-2.
+- Romano, J. P., Wolf, M. (2005). "Stepwise Multiple Testing as Formalized Data Snooping." *Econometrica*
+  73(4), 1237-1282, https://econpapers.repec.org/RePEc:ecm:emetrp:v:73:y:2005:i:4:p:1237-1282 (**abstract only**). Tier 1.
+- Harvey, C. R., Liu, Y. (2020). "False (and Missed) Discoveries in Financial Economics." *Journal of Finance*
+  75(5), 2503-2553, https://arxiv.org/abs/2006.04269 (**abstract only**). Tier 1.
+- Not obtained: the published JBES 36(4) version of Lazarus et al. (2018). The Harvard author page returned
+  403 and the UCL repository copy (https://discovery.ucl.ac.uk/10160486/1/har_JBES_v8.pdf) is the same
+  July 14, 2018 manuscript as the Zotero copy (text identical). Question 5 therefore stays open.
+- Local simulations (scratch scripts, not committed): section 9.3 (check 3, studentized block bootstrap) and
+  section 9.5 (the lab's critical values against Kiefer-Vogelsang Table I).
+
+## 9. Follow-up, TASK-152 (2026-12-09)
+
+Questions left open by section 7 item 7. Method of work as in section 1: the evidence was answered first
+(9.2 to 9.6), then the lab as built by TASK-147 to 150 was compared with it (9.7). Use case: the default
+(long-only personal account), as in section 1. The lab's conventions are in
+design/finance/evaluation.md, Signal lab (Inference, Multiple testing). **Trust: moderate to good** for
+questions 1 and 4 (primary sources read; one simulation agrees with a published table), **moderate** for
+question 2 (theory read at second hand, one small simulation), **low** for question 3 (no tier 1-3 threshold exists
+in what was found), and question 5 is **still open**.
+
+### 9.1 What was and was not available
+
+Zotero ("finance" collection) had none of the new papers, so the user chose open-access copies. Read in full:
+Harvey, Liu and Zhu (2016, published RFS text, except Appendices A and B), Zhang, Guo and Cao (2020). Read in
+part: Kiefer and Vogelsang (2005, Table I and the critical-value section), Zhang and Shao (2013, the
+bootstrap discussion). Abstract only: Gonçalves and Vogelsang (2011), Ding and Martin (2017), Romano and Wolf
+(2005), Harvey and Liu (2020). No open full text was found for those four. Section 8 lists each.
+
+### 9.2 Q1. Multiple testing: what Harvey, Liu and Zhu (HLZ) propose
+
+Page numbers are the printed RFS pages.
+
+- **The question they ask.** 316 factors from 313 papers (250 published) have been proposed to explain the
+  cross-section of expected returns, and many more were tried and never published (pp. 6, 8). With that many
+  looks, the single-test cutoff (t = 2) is not a valid criterion (abstract, p. 5). Their object is the
+  community-wide hurdle for a *newly proposed factor*, and it rises over time as the count of tried
+  factors rises (Figure 3, p. 25; conclusion, p. 36).
+- **What kind of test they adjust.** A two-sided single test of one factor (footnote 26, p. 23: p-values are
+  two-sided; t is converted to a p-value with the normal as an approximation to the t, p. 24). The t-statistics
+  are the published ones, **taken as given**, "econometrically sound with respect to the usual suspects
+  (heteroscedasticity, autocorrelation, clustering, outliers, etc.)" (p. 23). So HLZ say nothing about *how* to
+  compute a t from an overlapping series; that is the HAC question of section 3.
+- **Three p-value adjustments for M tests** (pp. 17-22, Table 3):
+  - **Bonferroni**: multiply each p by M (or test at `alpha / M`); controls the family-wise error rate (FWER,
+    the chance of at least one false discovery); valid under **any** dependence.
+  - **Holm**: step-down on the sorted p-values, reject `p(b) <= alpha / (M + 1 - b)` until the first failure;
+    controls FWER under any dependence and "is uniformly more powerful than Bonferroni" (p. 20). Bonferroni's
+    only merit is simplicity.
+  - **Benjamini-Hochberg-Yekutieli (BHY)**: step-up, reject up to the largest `b` with
+    `p(b) <= b alpha / (M c(M))`; controls the false discovery rate (FDR, the expected share of false
+    discoveries among the discoveries). With `c(M) = sum_{j<=M} 1/j` it is valid under **arbitrary**
+    dependence; with `c(M) = 1` only under independence or positive dependence (pp. 20-22). They do not say which
+    of FWER and FDR is right and report both (p. 17).
+- **Hurdles they find** (t-equivalents, normal approximation; 5 % unless stated).
+  If all tried factors were the 316 published ones (M = R; pp. 24-26): Bonferroni 3.78 in 2012 (4.00 by 2032),
+  Holm 3.64 at 316 factors (3.29 at 113), BHY at 1 % FDR 3.39, at 5 % FDR 2.78.
+  Allowing for hidden tests (Appendix A, a simulation that assumes **independent** t-statistics; 71 % of tried
+  factors estimated missing; p. 28): Bonferroni 4.01, Holm 3.96, BHY 3.68 (1 %) and 3.18 (5 %); with
+  `c(M) = 1`, 3.17 and 3.05.
+  With a model that lets the strategy returns correlate (Section 4, pp. 29-35, Table 5): across correlation
+  `rho` from 0 to 0.8 the FWER (5 %) hurdle runs 3.35 to 3.91 (baseline, `r = 1/2`) and 3.44 to 4.17 (more
+  hidden tests), the FDR (1 %) hurdle 2.88 to 3.25 and 3.30 to 3.55; the estimated number of tests tried is
+  1,297 to 5,392. They read the evidence as `rho` about 0.2 (0.15 in S&P Capital IQ data for 1985-2014; 0.05
+  in McLean and Pontiff; p. 35), and summarise "3.9 and 3.0 to control FWER at 5 % and FDR at 1 %" (p. 35).
+- **The recommendation is "t > 3.0 for a new factor"** (p. 37; p-value 0.27 %), with two stated softenings
+  and one hardening: a factor derived from first principles may use a lower hurdle, but "2.0 is no longer
+  appropriate" even for those (pp. 7, 37); 3.0 is "likely too low" because published factors undercount
+  the tests (p. 37). Other stated limits: the tests are unconditional (p. 7), the hidden-test count is
+  unobservable and enters through a model (p. 28), and a statistical hurdle cannot rule out
+  economic non-factors that clear it (p. 36).
+- **Dependence.** Under positive dependence all three procedures become conservative; in the limit of perfectly
+  correlated tests no adjustment is needed (Section 3.7.1, p. 27). HLZ handle it by a parametric model of
+  the contemporaneous correlation (Section 4) and point to resampling approaches (permutation and bootstrap
+  tests that "take the correlation structure into account and no model is needed", p. 29, citing Westfall 1993
+  and Ge et al. 2003) without using them.
+
+**How it applies to a single research lab.** The machinery is generic and fits our case: a set of p-values
+from many tests on the same data, some dependent. Three things do not carry over.
+(a) HLZ's 3.0 is a hurdle for a *community* that has tried over a thousand factors on the same US data; it is
+not the family-wise bar for a lab's own 336 or 3,024 cells. It is the right order of magnitude as a lower
+bound, not a derivation for our N.
+(b) Our cells are not 3,024 distinct hypotheses. The same signal is read at several horizons, in two rankings,
+in `all` and in the pre and post periods (`all` contains both halves), and the profile's k = 1 point equals
+the h = 1 IC row (evaluation.md, Horizon profile). That is the strong positive dependence in which HLZ say
+Bonferroni and Holm are conservative and perfect dependence needs no correction. The number of distinct
+economic hypotheses is nearer signals x markets (about 20) than N.
+(c) Holm is free: same assumptions and guarantee as Bonferroni, and more powerful. BHY with `c(M)` is the
+dependence-proof FDR view and fits a lab whose product is a shortlist, not a proof (it tolerates a stated
+share of false leads). Resampling the dates jointly across all cells, as Romano and Wolf (2005; abstract only:
+stepwise FWER control that "implicitly captures the joint dependence structure of the test statistics") and
+HLZ's own pointer describe, would take our dependence into account without a model. The lab keeps every
+per-date series, so the inputs exist; whether the gain is worth building is a judgement for 9.7.
+Harvey and Liu (2020, abstract only) add a double bootstrap that sets a hurdle for a given FDR and weighs missed
+discoveries against false ones; not read.
+
+### 9.3 Q2. Resampling for the mean of a series built from overlapping returns
+
+- **Theory found (tier 1, second hand).** Gonçalves and Vogelsang (2011; abstract and the description in Zhang
+  and Shao 2013): block bootstrap tests of the mean scaled by a HAC variance (the "naive" block bootstrap, with
+  the i.i.d. bootstrap as the special case) share the fixed-b limit distribution and are "much more accurate than
+  the standard normal approximation", increasingly so for a larger bandwidth. Zhang and Shao (2013, read in
+  part): in the Gaussian location model the fixed-b approximation has error of order `1/T` for two-sided tests,
+  against a worse order for the small-b (normal) approximation; they prove second-order correctness only for a
+  new Gaussian dependent bootstrap, and for the moving block bootstrap "rigorous theoretical justification seems
+  very difficult", the block length being "an important problem" not solved (end of Section 3). The older
+  block-bootstrap refinements (Lahiri; Götze and Künsch; Hall and Horowitz; Andrews, as cited there) are for
+  increasing-bandwidth asymptotics, and whether a bootstrap beats `o(1/T)` when studentised by a HAC
+  estimator was an open problem before Zhang and Shao. I found **no tier 1-3 simulation at n of 144 to 360 with
+  `MA(h - 1)` overlap** (the closest are the papers above, which use AR-type designs).
+- **Check 3 (run, not from a paper).** Same null design as checks 1 and 2 of section 3 (150 names, normal 6 %
+  monthly returns, AR(1) signal phi = 0.9 with zero true IC, the lab's `forward_returns` and `rank_ic`, 156
+  dates so `n` = 144 to 155 after the last `h` are dropped, 5 % two-sided, 1,000 replications per row, standard
+  error about 0.7 percentage points). The lab's two tests as built, plus a studentised moving block bootstrap in
+  the Gonçalves-Vogelsang style: resample blocks of the IC series (399 draws, block length `l`), recompute the
+  Newey-West t (lag `S - 1` as in the lab, no small-sample factor) about the original mean, and reject when
+  the original `|t|` exceeds the 95th percentile of the draws.
+
+  | n | h | EWC `t_nu` | NW, fixed-b value | block bootstrap `l = max(h, 4)` | block bootstrap `l = 2 max(h, 4)` | NW read against 1.96 |
+  |---|---|---|---|---|---|---|
+  | 155 | 1 | 0.048 | 0.057 | 0.057 | 0.055 | 0.088 |
+  | 150 | 6 | 0.046 | 0.058 | 0.045 | 0.043 | 0.092 |
+  | 144 | 12 | 0.062 | 0.088 | 0.053 | 0.064 | 0.134 |
+
+  Read: all three corrected tests are within about 1 to 4 points of 5 % here; the fixed-b NW t is the least
+  accurate at h = 12 (8.8 %, as in check 2) and the bootstrap and EWC are the best, with no measurable gap
+  between them. Caveats: one data-generating process; the IC series is near-normal, which is the case where
+  the bootstrap has least to add; block length was not tuned.
+- **What a bootstrap would add next to the HAC tests.** For the mean of one series: not much on this
+  evidence. The EWC test is already near nominal and needs no tuning (`nu` and `t_nu` follow from `n`); a
+  block bootstrap adds a block-length choice and cost. Where it could earn its place is (i) series with
+  heavy tails or heteroskedasticity (spread and top excess more than IC), which no check here covers, and
+  (ii) **joint resampling across all cells for multiple testing** (9.2), where it is the standard route to a
+  dependence-aware family bar.
+
+### 9.4 Q3. IC and ICIR levels that are economically meaningful
+
+- **Tier 1-3: nothing found** that fixes a threshold for a monthly rank IC or for the information ratio of an IC
+  series. What exists is theory. Grinold's fundamental law (1989; not read) and Ding and Martin (2017, abstract
+  only) relate the ex-ante information ratio of an optimal portfolio to the mean IC, the number of assets and the
+  **volatility of the IC over time**: it rises with the first two and falls with the third. That makes ICIR
+  (mean IC over its standard deviation) the right summary of consistency, but it is a relationship, not a
+  threshold, and it is for an unconstrained optimal portfolio (a long-only account with costs gets less).
+- **Tier 4 (read in full, Zhang, Guo and Cao 2020):** "it is well accepted that a realistic stock selection
+  model can hardly have an IC materially different from 0 ... a stellar model, for example, may often have an
+  IC of 0.05 or 0.1" (p. 1, citing Ding and Martin and a vendor model review, neither a threshold study). Their
+  simulations show a cross-sectional IC from N names has a static sampling error of about `1/sqrt(N - 3)` (so
+  about 0.1 at N = 100) and that the time-varying part dominates the variability of realised ICs: of about two
+  dozen published models, all but one had a standard deviation at least three times the mean (up to 11 times;
+  Table 5 and the text after it). They also say the IC maps to a quintile spread but give no mapping to
+  returns. This agrees with the lab's use of the mean over dates and its t, and is no basis for a cut-off.
+- **My arithmetic, not a source.** Under a bivariate normal signal and return, the expected return of the top
+  quartile minus the cross-section mean is `IC x sigma_cs x 1.27` (1.27 is the mean of a standard normal given it
+  is in the top 25 %), with `sigma_cs` the cross-sectional standard deviation of the horizon return. For
+  `sigma_cs` of about 8 % a month (an assumption; the lab's panels could measure it) an IC of 0.03 is about
+  0.3 % a month, 3 to 4 % a year **before costs**, which a long-only account loses largely to turnover and
+  spreads. So an IC level is worth reading only through the quantity the lab already reports (net top excess,
+  with its own t); the IC adds the consistency story.
+- **Verdict Q3:** no threshold can be quoted. The defensible reading is t (at the family tier), stability across
+  markets and periods, and net top excess in return units. The question stays "unguarded" in section 4, and
+  guarding it by a published number is not possible with this evidence.
+
+### 9.5 Q4. Fixed-b critical values for the Bartlett kernel
+
+Kiefer and Vogelsang (2005, Table I) tabulate right-tail critical values of the Bartlett-kernel `t_b` for
+`b = M/T = 0.02, 0.04, ..., 1.0` at 90, 95, 97.5 and 99 %, simulated with 50,000 replications and 1,000-step
+Brownian-motion approximations, and recommend using the value for `b = M/T` and interpolating between grid
+points (Section 3.3). Their Bartlett weights are `1 - |j|/M`, so `M` is our `S` (our `lags + 1`). The two-sided
+5 % value is the 97.5 % column. The lab's simulated null (`nw_fixed_b_crit`, 20,000 iid normal series,
+no small-sample factor, `lags = S - 1`) against the table, linearly interpolated:
+
+| n | S | b = S/n | Kiefer-Vogelsang 97.5 % | lab (current code) | difference |
+|---|---|---|---|---|---|
+| 100 | 13 | 0.130 | 2.325 | 2.323 | -0.003 |
+| 144 | 16 | 0.111 | 2.269 | 2.231 | -0.037 |
+| 200 | 19 | 0.095 | 2.221 | 2.209 | -0.012 |
+| 288 | 23 | 0.080 | 2.179 | 2.173 | -0.005 |
+| 360 | 25 | 0.069 | 2.151 | 2.159 | +0.008 |
+
+**They agree.** Differences are within what the two simulations' own noise allows (a quantile standard error of
+about 0.02 for either, plus the grid interpolation and the finite `n` of the lab against the asymptotic table).
+The values quoted in section 3 and in TASK-152 (about 2.26 at n = 144 and 2.19 at n = 288) came from an earlier
+20,000-draw run; the cached values the lab uses now are 2.23 and 2.17, and all of them lie within 0.04 of the
+published numbers. The published values are 1.96 plus roughly 0.2 to 0.3 here, so reading NW against 1.96 is
+too lenient exactly as section 3 found. Table I is tier 1 and is a table of simulated quantiles; no closed form
+exists except at `b = 1`. This also supports the choice of fixed-b over small-b asymptotics: Zhang and Shao
+(2013, introduction) report that Jansson and Sun, Phillips and Jin (cited there) prove the fixed-b
+approximation has a smaller error order than the normal one in the Gaussian location model.
+
+### 9.6 Q5. LLSW constants against the published JBES version: parked
+
+The Zotero PDF is the July 14, 2018 manuscript ("har_JBES_v8"). The only other copy found online (UCL
+repository, "har_JBES_v8.pdf") has identical text. The published JBES 36(4), 541-559 (doi
+10.1080/07350015.2018.1506926) could not be fetched (the Harvard author page returned 403). So the constants
+`S = ceil(1.3 sqrt(T))`, `nu = floor(0.4 T^(2/3))` and the rounding of footnote 3 are checked only against the
+manuscript, where they appear as in section 3 (abstract; eq. 3; the text after eq. 4). **Parked: the user has no access to the
+published version (2026-12-09); reopen if a copy becomes available.** The risk is probably small (the indexed abstract of the published version gives the same
+`S = 1.3 T^(1/2)` rule and the EWC recommendation; a search summary does not show the `nu` constant) but that
+is not a check.
+
+### 9.7 Ours vs evidence (TASK-152 additions)
+
+| Aspect | Ours | Evidence | Gap | Severity |
+|---|---|---|---|---|
+| Family-wise bar | Bonferroni over every defined EWC p in the run (N up to 3,024), tier `**` also needs t 3 (evaluation.md, Multiple testing) | Holm dominates Bonferroni with the same guarantee (HLZ p. 20); BHY gives the dependence-proof FDR view (pp. 20-22) | Bonferroni is the weakest FWER choice, and N counts nested and duplicate cells, so the bar is too high for the distinct hypotheses; the header already says "upper bound" | weak (conservative, lost power only) |
+| Family size | Counts all, pre and post, both rankings, every profile point (incl. k = 1 = the h = 1 row) | HLZ: dependence makes Bonferroni and Holm conservative (p. 27); a lab has about signals x markets distinct hypotheses | N is an overcount of distinct tests by one to two orders of magnitude | weak |
+| Dependence-aware bar | None; stated as an upper bound | Resampling dates jointly captures dependence without a model (HLZ p. 29; Romano and Wolf 2005, abstract) | Not built; inputs exist | optional |
+| "t 3" tier | `*` when `p_ewc < 2 norm.sf(3)` (about 0.0027), which is HLZ's 3.0 as a p-value | HLZ's t is normal-approximated (p. 24); our p comes from `t_nu` | In EWC-t units the `*` bar is about 3.4 to 4.0 (nu 10 to 20; n 144 to 360), `**` at N = 3,024 about 5.6 to 7.7. The p-based rule is the correct translation; the "t 3" label misleads | weak (wording) |
+| Pre-registered signal | One tier set for all signals | HLZ: lower hurdle for theory-derived factors, but 2.0 is too low (pp. 7, 37) | The doc treats every test alike, so 12-1 momentum is graded like a scan | ok (use-case choice) |
+| Resampling | None | Studentised block bootstrap near nominal, no better than EWC (check 3); theory second-hand | No gap for single-series inference | none |
+| Critical values | Simulated fixed-b, 20,000 draws | Kiefer-Vogelsang Table I agrees within 0.04 (9.5) | None | ok |
+| IC level | No threshold, t and net top excess carry the verdict | No tier 1-3 threshold exists (9.4) | None to close with this evidence | ok |
+| Constants | Manuscript values | Published version not read | Check open (9.6) | open |
+| **use case:** long-only | Top excess has its own t and tier | IC to return conversion is `IC x sigma_cs x 1.27` before costs (my arithmetic, 9.4) | Read the verdict from net top excess, not IC | ok |
+
+### 9.8 Verdict
+
+**In general.** The follow-up confirms the lab's choices where it could check them: the fixed-b critical
+values agree with the published table, resampling would not improve the single-series test, and no source
+supports an IC threshold the lab lacks. The one real change is multiple testing: the lab uses the crudest
+sound bar (Bonferroni on an overcounted family) where Holm costs nothing and a distinct-hypothesis count, or a
+resampled bar, would be more honest. Direction: the lab errs on the side of too few discoveries, which suits a
+research gate before M10 and M12 trust a weight.
+
+**use case:** long-only personal account: act on net top excess at the holding horizon, with its EWC t read
+against the family tier. Most pre-2009 momentum rows are exploratory under the lab's tiers (section 5, TASK-151
+reading); the changes above could move a few rows from exploratory to `*` (Holm, distinct-hypothesis count) but would
+not lift post-2009 rows, whose EWC t are 1.3 to 2.2.
+
+**As one lens input.** No change to the lens path: inference is a research-gate matter.
+
+### 9.9 Proposed tasks (not created)
+
+1. **Holm adjustment in the report tiers.** Replace the Bonferroni test in `tier` by Holm over the family's
+   p-values (`**` when the Holm-adjusted p is below 0.05 and p < P_T3), keep the `*` tier, report both counts.
+   Files: `evaluation/report.py`, design/finance/evaluation.md (Multiple testing), `notebooks/signal_lab_guide.py`
+   (same change, per CLAUDE.md), tests in `packages/alpha_nodes/tests/evaluation/`.
+2. **State the distinct-hypothesis count beside N.** Count cells once (drop the duplicate k = 1 point,
+   count `all` but not `pre` and `post`, or count signal x market), print it and the BHY (FDR 5 %) count of
+   discoveries next to the Bonferroni and Holm ones as a second view. Same files as 1.
+3. **Reword the `*` tier as a p-value bar with its t-equivalent.** "p < 0.0027, t about 3.4 to 4.0 at the
+   row's `nu`", so a reader does not read it as EWC t 3. Files: `evaluation/report.py`, evaluation.md.
+4. **Spike (optional, after 1 and 2): resampled family-wise bar.** A joint date-resampling (Romano-Wolf style
+   stepdown, reading the full paper first) over the market-ranked cells; compare with Holm on the M9 JSON
+   series; build only if it changes which rows are `**`. Files: a spike under `spikes/` and a note.
+5. **Check LLSW constants against the published JBES version.** Parked: the published version is not
+   accessible (2026-12-09). If a copy becomes available, add one paragraph to section 9.6. `hac-t-tests` stays `verified`
+   (against the July 2018 manuscript); this check only confirms the LLSW constants against the published
+   JBES text, and the entry is demoted to `draft` if any of them differ. No code.
+6. **Optional: fat-tailed null for spread and top excess.** The checks here use near-normal IC series; run
+   check 2 and check 3 on heavy-tailed return series to see whether the EWC and fixed-b sizes hold for the
+   spread and top-excess series. Files: a note in this file only.
+
+### 9.10 Glossary changes
+
+Two entries written, in `packages/alpha_nodes/src/alpha_nodes/glossary/`:
+- `hac-t-tests` (EWC and Newey-West fixed-b tests, naive t as foil): **verified** against the Lazarus et al.
+  July 2018 manuscript (read in full), Kiefer-Vogelsang (2005) Table I (the paper was read in part: Section 3.3
+  and the table) and Hodrick (1992). The check of the LLSW constants against the published JBES text is parked
+  (9.6, 9.9 item 5: no access to the published version): it only confirms them, and the entry is demoted to `draft` if any differ.
+- `rank-ic`: left **draft**. The definition is our own code's and textbook; no tier 1-3 source for the rank
+  (Spearman) form was read in full, and Zhang, Guo and Cao (2020) is tier 4. Promote when a source for the
+  definition is read.
