@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:11Z'
-updated_date: '2026-12-09T09:29:17Z'
+updated_date: '2026-12-09T09:34:06Z'
 labels:
   - finance
   - signal-lab
@@ -94,6 +94,7 @@ Rounds: 3.
 Verdict: ready for human review.
 
 Open points:
+- Index row in documentation/research/README.md added by the coordinator (fix commit 9dc9ec0).
 - The 6 Holm and 19 BHY counts, and the N=432 and D=136 totals, were not independently rederived by the reviewer.
 - Bid-ask bounce and survivorship bias are open questions with no number. The note proposes a one-day-skipped rerun as the bounce test.
 - The banded report JSON is in the shared .lensgraph and its scratch YAML is not committed, by the TASK-142 convention.
