@@ -1,10 +1,10 @@
 ---
 id: TASK-147
 title: 'Signal lab inference kernels: EWC t and Newey-West fixed-b p-values'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T00:23:15Z'
-updated_date: '2026-12-09T02:55:55Z'
+updated_date: '2026-12-09T02:58:30Z'
 labels:
   - finance
   - signal-lab
@@ -74,18 +74,18 @@ Wiring into `TStats`/`tstats`, report columns and the finance.md Inference conve
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 ewc_dof, ewc_t and ewc_p implement the LLSW EWC test and the EWC t is t_nu under iid normal data (test)
-- [ ] #2 llsw_nw_lag gives max(ceil(1.3 sqrt n), h) - 1 clamped to [1, n-1]
-- [ ] #3 nw_fixed_b_crit reproduces 2.26 (n 144, lags 15) and 2.19 (n 288, lags 22) within 0.04; the simulation is vectorised, seeded and cached
-- [ ] #4 finance.md names the new kernels; nothing else in the lab changes
+- [x] #1 ewc_dof, ewc_t and ewc_p implement the LLSW EWC test and the EWC t is t_nu under iid normal data (test)
+- [x] #2 llsw_nw_lag gives max(ceil(1.3 sqrt n), h) - 1 clamped to [1, n-1]
+- [x] #3 nw_fixed_b_crit reproduces 2.26 (n 144, lags 15) and 2.19 (n 288, lags 22) within 0.04; the simulation is vectorised, seeded and cached
+- [x] #4 finance.md names the new kernels; nothing else in the lab changes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -104,4 +104,6 @@ Rounds: 1. Verdict: NO FINDINGS.
 Rulings: FIXED_B_SEED = 20181014 (any fixed value). nw_fixed_b_null drops NaN draws (zero-variance rows, never seen in practice) before sorting.
 
 Open points: nw_fixed_b_p divides by FIXED_B_REPS + 1 rather than null.size + 1. These differ only if a draw is dropped, so it's cosmetic, not worth a round. Both simulated critical values sit slightly below the note's values but within Monte Carlo noise (SE about 0.02); TASK-152 rechecks them against published tables.
+
+Landed 975b100..975b100 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
