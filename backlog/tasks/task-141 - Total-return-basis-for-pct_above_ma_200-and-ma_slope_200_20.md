@@ -4,7 +4,7 @@ title: Total-return basis for pct_above_ma_200 and ma_slope_200_20
 status: In Review
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-09T01:46:13Z'
+updated_date: '2026-12-09T01:51:19Z'
 labels:
   - finance
   - signal-lab
@@ -94,6 +94,8 @@ round 1 sent: 3 findings
 round 2 sent: 2 findings
 
 round 3 sent: user decision, Trend node and price chart on total-return index
+
+round 3 review sent: 2 findings
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
