@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:10Z'
-updated_date: '2026-12-09T10:36:43Z'
+updated_date: '2026-12-09T10:36:44Z'
 labels:
   - research
   - signal-lab
@@ -86,24 +86,27 @@ round 5 fixed; delta checked, no stale counts
 TASK-162 review summary
 
 Worker summary: documentation/research/signal-lab-candidates.md answers open questions 1-5 with marked sources: full text, abstract, search summary or memory. It pre-registers 3 signals:
-- season_1y and season_2_5 (Heston-Sadka seasonality) are the primary family P: 6 tests over GB, DE and US_broad at h = 1, market ranking, read with Holm over 6.
-- ltrev_60_13 is a registered secondary.
+- season_1y (Heston-Sadka lag 12) is the primary family P: 3 tests over GB, DE and US_broad at h = 1, market ranking, read with Holm over 3 (bar t about 2.6-2.65; power about 16% at IC 0.015, 30% at 0.02).
+- season_2_5 (demoted by user ruling in round 5) and ltrev_60_13 are registered secondaries.
 
-The proposed runs/lab_candidates.yaml has N = 1,134 and D ≈ 360. A registered power statement gives about 20% power at IC 0.02 and a detectable IC of 0.038, so a null is registered as a result. TA-Lib indicators are rejected as short-return proxies (rank corr 0.4-0.9 with rev_1m). Deferred candidates:
+The proposed runs/lab_candidates.yaml has N = 1,134 and D ≈ 360. Expected ICs are derived from the papers' FM slopes and spreads: season_1y 0.010-0.026, season_2_5 0.005-0.02. A null is registered as a result. NMV cost evidence (91% turnover, net negative in every design) is a registered expectation that no standalone net spread appears; this does not bear on use as lens evidence. TA-Lib indicators are rejected as short-return proxies (rank corr 0.4-0.9 with rev_1m). Deferred candidates:
 - Residual momentum: rank corr 0.89/0.90 with mom_12_1 using the equal-weight universe mean as the market series. It joins P if a stored index series per market gives a correlation below 0.8.
 - Frog-in-the-pan: deferred, not evaluated.
 The 52-week high is rejected on weak replication plus cost failure. Volume signals are rejected on replication evidence; stored bars carry OHLCV, but the lab's PricePanel keeps only tr and close. pytest -m '' 2351 passed; ruff and pyright clean.
 
-Rounds: 3.
+Rounds: 5.
 - Round 1 (7 findings, all fixed): ltrev demoted from P. Signal definitions made implementable (absent rules, calendar, first valid months, index arithmetic). Residual momentum feasibility checked and deferred with a join condition. Frog-in-the-pan searched and deferred. 52-week-high reason strengthened. Volume wording corrected. Registered power statement and null rate of the "supportive" rule added.
 - Round 2 (3 small findings, all fixed): output note name aligned with TASK-164 (signal-lab-candidates-run.md); join-condition statistic named; bar_tolerance_days named.
 - Round 3: delta checked.
+- Round 4 (user ruling): full-text check against Heston-Sadka 2008/2010, Jacobs-Müller, Medhat-Schmeling, Novy-Marx-Velikov. Definitions unchanged; figures verified against the PDFs by the reviewer.
+- Round 5: user demoted season_2_5; 6 review findings fixed (season_2_5 IC derived for the 4-lag average, Q5 ranges, power bounds, window-weighted US discount, placebo for both signals, cost evidence in the run proposal). Delta checked for stale counts.
 
-Verdict: ready for human review, but HOLD landing until the Heston-Sadka full-text round (user ruling 2026-12-09).
+Verdict: ready for human review; the Heston-Sadka hold is cleared.
 
 Open points:
-- TASK-164 contradicts the registration. It uses GB, DE and US pinned 99 rather than US_broad, reruns mom_12_1 and rev_1m as references, and doesn't name the shortlist, P = 6 or Holm over 6. User ruling: amend TASK-164 during converge, after TASK-162 lands.
-- Seasonality rests on HXZ full text plus abstracts. These papers are not in Zotero: Heston & Sadka 2008 and 2010, Jacobs & Müller 2020, Medhat & Schmeling 2022, Novy-Marx & Velikov 2016. User ruling: the user adds at least Heston & Sadka 2008 and 2010 to Zotero; then one more worker round checks the season_1y and season_2_5 definitions and the verdict against the full text, before landing.
+- TASK-164 contradicts the registration. It uses GB, DE and US pinned 99 rather than US_broad, reruns mom_12_1 and rev_1m as references, and doesn't name the shortlist, P = 6 or Holm over 6. User ruling: amend TASK-164 during converge, after TASK-162 lands. P is now season_1y x 3 (Holm over 3). Also add: tiered vs exploratory labels for the M11 lens; season_1y overlaps mom_12_1's window; report net and turnover without a standalone-strategy verdict.
+- Worker judgement: the US post-publication discount takes the 2008 JFE print as the publication date (about 59% of the window post-publication).
+- The Heston-Sadka 2008 copy is the 2006 working paper (NYSE/AMEX 1965-2002); the note says so.
 - ltrev_60_13 stays a secondary (user kept the demotion).
 - Index row in documentation/research/README.md added by the coordinator (fix commit 2f2fb02).
 - The throwaway computations (French factors, rank correlations on stored panels) are not committed.
