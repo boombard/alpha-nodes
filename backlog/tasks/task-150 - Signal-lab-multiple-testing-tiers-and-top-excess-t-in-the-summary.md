@@ -1,10 +1,10 @@
 ---
 id: TASK-150
 title: Signal lab multiple-testing tiers and top-excess t in the summary
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T00:23:26Z'
-updated_date: '2026-12-09T03:18:44Z'
+updated_date: '2026-12-09T03:24:14Z'
 labels:
   - finance
   - signal-lab
@@ -90,3 +90,16 @@ Per-signal pre-registration (not chosen). Rerunning lab configs or rewriting not
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_36d341b7d3fe, worktree task-150
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: multiple-testing tiers in the signal lab report. family_size counts the defined EWC p-values over IC, spread and top excess of every row, plus the profile-point ICs. Every t cell (signal table, summary, profile) carries ** (Bonferroni 5 % and t 3), * (t 3 only) or nothing (exploratory). The header states N and both bars. The summary gained top excess % (EWC t) per period. finance.md has a Multiple testing bullet and an updated Running it section, and the TASK-150 forward references were replaced.
+Commit: 4bbccad. Checks (worker): pytest -m '' 2279 passed; ruff and pyright clean.
+Rounds: 1 (review found no findings).
+Verdict: ready to land.
+Open points:
+- Banded excess is outside the family and the strong bar, but its cell is still marked from the same tier. N is slightly low when a band is on.
+- For N <= 18 the * tier is empty (0.05/N > P_T3). The header still prints 0.05/N, and finance.md documents this.
+- The worker did not run a real lab config. Only the test fixture rendering was checked.
+<!-- SECTION:FINAL_SUMMARY:END -->
