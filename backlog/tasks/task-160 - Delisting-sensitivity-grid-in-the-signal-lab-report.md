@@ -1,10 +1,10 @@
 ---
 id: TASK-160
 title: Delisting sensitivity grid in the signal lab report
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T02:22:39Z'
-updated_date: '2026-12-09T02:43:51Z'
+updated_date: '2026-12-09T04:42:20Z'
 labels:
   - finance
   - signal-lab
@@ -114,3 +114,9 @@ Add a delisting sensitivity grid to the signal lab report. For each signal and h
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_97344eacd4f2, worktree task-160
+<!-- SECTION:NOTES:END -->

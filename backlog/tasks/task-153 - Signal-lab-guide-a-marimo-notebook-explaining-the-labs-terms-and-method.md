@@ -1,9 +1,10 @@
 ---
 id: TASK-153
 title: 'Signal lab guide: a marimo notebook explaining the lab''s terms and method'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T01:33:02Z'
+updated_date: '2026-12-09T04:42:20Z'
 labels:
   - docs
   - signal-lab
@@ -113,3 +114,9 @@ Changing lab behaviour. Results from real markets beyond the optional JSON loade
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_7d2e4e95a3f8, worktree task-153
+<!-- SECTION:NOTES:END -->
