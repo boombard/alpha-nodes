@@ -3,10 +3,10 @@ id: TASK-161
 title: >-
   Signal lab report: Holm tiers, distinct-hypothesis and BHY counts, * tier as
   p-value bar
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T08:31:47Z'
-updated_date: '2026-12-09T08:41:46Z'
+updated_date: '2026-12-09T08:44:24Z'
 labels:
   - signal-lab
 milestone: m-9
@@ -43,18 +43,18 @@ The LLSW constants check (9.9 item 5, parked). Resampled family-wise bar (9.9 it
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Report tiers use Holm (** when Holm-adjusted p < 0.05 and p < P_T3), with tests
-- [ ] #2 Report prints the distinct-hypothesis count beside N and the Holm and BHY (FDR 5 %) discovery counts, with tests
-- [ ] #3 * tier worded as p < 0.0027 with its t-equivalent at the row's nu
-- [ ] #4 evaluation.md and signal_lab_guide.py updated in the same change
+- [x] #1 Report tiers use Holm (** when Holm-adjusted p < 0.05 and p < P_T3), with tests
+- [x] #2 Report prints the distinct-hypothesis count beside N and the Holm and BHY (FDR 5 %) discovery counts, with tests
+- [x] #3 * tier worded as p < 0.0027 with its t-equivalent at the row's nu
+- [x] #4 evaluation.md and signal_lab_guide.py updated in the same change
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -79,4 +79,6 @@ Checks: pytest -m '' 2351 passed, ruff clean, pyright 0 errors (worker-reported)
 Verdict: approve.
 
 Open points: Holm runs over N (all tests) while BHY runs over D (distinct p-values); the task didn't say which family BHY uses, and the header says so. The Holm discovery count ignores the P_T3 condition, so it can exceed the number of ** cells; the header calls it "Holm 5 % discoveries".
+
+Landed 7bfd3c7..7bfd3c7 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
