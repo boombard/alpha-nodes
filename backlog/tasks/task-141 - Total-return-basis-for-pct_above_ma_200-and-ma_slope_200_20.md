@@ -1,10 +1,10 @@
 ---
 id: TASK-141
 title: Total-return basis for pct_above_ma_200 and ma_slope_200_20
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-09T01:52:37Z'
+updated_date: '2026-12-09T01:58:06Z'
 labels:
   - finance
   - signal-lab
@@ -70,18 +70,18 @@ ordinal: 137000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Lab signals pct_above_ma_200_tr and ma_slope_200_20_tr use the price twins' kernels and windows on the TR index; the price twins are unchanged
-- [ ] #2 runs/lab_trend_tr.yaml ran offline on the shared store for GB, DE and US
-- [ ] #3 documentation/research/signal-lab-trend-total-return.md compares the bases per market and period and proposes what to do with the Trend node
-- [ ] #4 nodes/, lenses/ and glossary/ are untouched
+- [x] #1 Lab signals pct_above_ma_200_tr and ma_slope_200_20_tr use the price twins' kernels and windows on the TR index; the price twins are unchanged
+- [x] #2 runs/lab_trend_tr.yaml ran offline on the shared store for GB, DE and US
+- [x] #3 documentation/research/signal-lab-trend-total-return.md compares the bases per market and period and proposes what to do with the Trend node
+- [x] #4 nodes/, lenses/ and glossary/ are untouched
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -133,4 +133,6 @@ round 3 review sent: 2 findings
 - The offline run excluded 2 GB and 2 US names that were not in the store.
 - The glossary id rename (`trend-close` to `trend-tr-index`) may leave stored dossiers that cite the old id without a glossary entry (not checked).
 - Files outside the original Files list were changed by the user's widening of the task.
+
+Landed 3fce24a..3fce24a on main
 <!-- SECTION:FINAL_SUMMARY:END -->
