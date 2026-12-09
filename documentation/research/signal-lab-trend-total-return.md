@@ -1,10 +1,10 @@
 # Signal lab: Trend components on a total-return basis (TASK-141; re-read TASK-151)
 
 - **Date:** 2026-12-09
-- **Re-read (2026-12-09, TASK-151): re-read under EWC / fixed-b / multiple-testing tiers.** The first version quoted the Newey-West t. Section 1 and the verdict now quote the **EWC t** with its tier (`\*` = t 3, p < 0.0027; `\*\*` = Bonferroni over the run's family; unmarked = exploratory). **Family size N = 2,160** (the 360 rows' IC, spread and top excess, plus every profile point's IC). The run was repeated offline from `runs/lab_trend_tr.yaml`; every IC, spread, turnover and top-excess mean is identical to the first run (same data, no code change in what is computed), only the t, p and tiers are new. Section 2 (rank correlation and overlap, a throwaway computation outside the lab) is unchanged.
+- **Re-read (2026-12-09, TASK-151): re-read under EWC / fixed-b / multiple-testing tiers.** The first version quoted the Newey-West t. Section 1 and the verdict now quote the **EWC t** with its tier (`\*` = p < 0.0027, an EWC t of about 3.4 to 4.1 at this run's `nu`, not t 3; `\*\*` = Holm 5 % over the run's family and p < 0.0027; unmarked = exploratory). **Family size N = 2,160** (the 360 rows' IC, spread and top excess, plus every profile point's IC), **D = 690** distinct hypotheses; **0 Holm discoveries of 2,160**, and **40 BHY discoveries (FDR 5 %) of 690**, so the run has no family-wise finding and a shortlist of 40 at the false-discovery view. The run was repeated offline from `runs/lab_trend_tr.yaml`; every IC, spread, turnover and top-excess mean is identical to the first run (same data, no code change in what is computed), only the t, p and tiers are new. Section 2 (rank correlation and overlap, a throwaway computation outside the lab) is unchanged.
 - **Command:** `uv run alpha-nodes lab runs/lab_trend_tr.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph --offline`
 - **Config:** `runs/lab_trend_tr.yaml` (GB and DE screens, US pinned 99; settings and costs as `runs/m9_lab.yaml`)
-- **Report:** `/Users/guy/projects/alpha-nodes/.lensgraph/lab/lab_trend_tr-20261209T044452Z.json` (the first run's was `...T013730Z.json`)
+- **Report:** `/Users/guy/projects/alpha-nodes/.lensgraph/lab/lab_trend_tr-20261209T084944Z.json` (rerun under the Holm tiers, TASK-161, identical in every value to the TASK-151 report `...T044452Z.json`, no cell changed tier; the first run's was `...T013730Z.json`)
 - **Coverage:** GB 343 of 345 members with prices, US 97 of 99, DE 203 of 203. The 2 GB and 2 US
   exclusions are `not stored (offline)`; no online run was made. Universes are current listings only
   (survivorship-biased), as in every lab report.
@@ -17,7 +17,7 @@ Twin signals `*_tr` use the same kernels and windows on `tr_index` (lab only).
 ## 1. Price vs TR: IC and top-minus-bottom spread (market ranking)
 
 IC is the mean per-date rank IC; spread is the top-minus-bottom quartile forward return in %; both with the
-EWC t in brackets and the tier marker (none is `\*\*`; unmarked = exploratory). Each cell reads "price / TR". `mom_12_1` is the reference (N = 2,160).
+EWC t in brackets and the tier marker (none is `\*\*`; unmarked = exploratory). Each cell reads "price / TR". `mom_12_1` is the reference (N = 2,160, D = 690).
 
 ### GB
 
