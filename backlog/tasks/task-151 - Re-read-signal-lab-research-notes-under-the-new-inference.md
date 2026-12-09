@@ -4,7 +4,7 @@ title: Re-read signal-lab research notes under the new inference
 status: In Progress
 assignee: []
 created_date: '2026-12-09T00:23:27Z'
-updated_date: '2026-12-09T04:42:20Z'
+updated_date: '2026-12-09T04:58:49Z'
 labels:
   - finance
   - signal-lab
@@ -83,4 +83,6 @@ New signals, configs or code. Survivorship (TASK-145).
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_a2a4e87b6cd9, worktree task-151
+
+round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
