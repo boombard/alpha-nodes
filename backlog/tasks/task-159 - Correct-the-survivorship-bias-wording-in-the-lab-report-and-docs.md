@@ -1,10 +1,10 @@
 ---
 id: TASK-159
 title: Correct the survivorship-bias wording in the lab report and docs
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T02:22:17Z'
-updated_date: '2026-12-09T03:09:05Z'
+updated_date: '2026-12-09T03:11:23Z'
 labels:
   - finance
   - signal-lab
@@ -82,3 +82,20 @@ The net sign of the spread is unknown. The long-only top bucket is likely overst
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_a77f4959dc2c, worktree task-159
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-159 review summary
+
+Worker summary: SURVIVORSHIP_NOTE in evaluation/run.py now holds the decided two-sided text: bias runs both ways, the net sign of the spread is unknown, the top bucket is likely overstated by an unmeasured amount, and the note cites the survivorship research note. signal-lab-momentum.md Limits no longer calls the spread overstated. The finance.md survivorship bullets point to the note and the parked TASK-155..158, with no TASK-39 or M12 left in them. One commit, be3af2f. Worker's checks: pytest -m '' 2247 passed, ruff clean, pyright 0 errors.
+
+Rounds: 1 (OPS check clean; the reviewer reported no findings).
+Verdict: ready to land.
+
+Open points (wording only, cheap to change):
+- The note was written as the decided text verbatim, because the run.py base text matched the quoted pre-TASK-148 text only in spirit.
+- The new test was not run red first (the old note lacked "overstates", so it would have failed).
+- Item 2 of section 7 in signal-lab-momentum.md also says the work stays parked (TASK-155..158).
+- The branch is 1 behind main and overlaps TASK-149 on run.py, test_run.py and finance.md, so expect a small rebase on landing.
+<!-- SECTION:FINAL_SUMMARY:END -->
