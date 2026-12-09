@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-08T13:42:19Z'
-updated_date: '2026-12-09T02:29:38Z'
+updated_date: '2026-12-09T02:38:00Z'
 labels:
   - research
   - signal-lab
@@ -87,6 +87,8 @@ round 2 sent: user decision, no paid data; free path first, paid path parked as 
 round 2 review sent: 4 findings
 
 round 4 sent: user added full papers to Zotero; verify claims, confirm Shumway fills
+
+round 4 review sent: 9 findings (grid on holding-period return, top-bucket rows, share anchors, note text)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
