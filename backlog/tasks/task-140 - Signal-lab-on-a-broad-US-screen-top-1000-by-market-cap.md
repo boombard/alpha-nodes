@@ -4,7 +4,7 @@ title: Signal lab on a broad US screen (top 1000 by market cap)
 status: In Progress
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-09T01:35:45Z'
+updated_date: '2026-12-09T02:37:39Z'
 labels:
   - finance
   - signal-lab
@@ -70,4 +70,6 @@ The M9 US leg is the spike's 99 hand-picked large caps (pinned `symbols` in `run
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_f48ade9945fb, worktree task-140
+
+round 1 sent: 6 findings
 <!-- SECTION:NOTES:END -->
