@@ -4,7 +4,7 @@ title: Total-return basis for pct_above_ma_200 and ma_slope_200_20
 status: In Review
 assignee: []
 created_date: '2026-12-08T12:25:14Z'
-updated_date: '2026-12-09T01:51:19Z'
+updated_date: '2026-12-09T01:52:32Z'
 labels:
   - finance
   - signal-lab
@@ -103,22 +103,34 @@ round 3 review sent: 2 findings
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 ## TASK-141 review summary
 
-**Worker summary.** Adds `pct_above_ma_200_tr` and `ma_slope_200_20_tr` to the signal lab. They use the same kernels and windows as the close-price signals but read `tr_index`. The task also adds `runs/lab_trend_tr.yaml` and an offline run over GB, DE and US, written up in `documentation/research/signal-lab-trend-total-return.md`, plus a finance.md Signals bullet. The worker reported pytest -m "" at 2178 passed, ruff clean and pyright 0 errors; these checks were not rerun after the round 1 and 2 edits, which changed only the note.
-
-**Verdict.** The basis does not matter in any of the three markets:
+**Study.** Adds `pct_above_ma_200_tr` and `ma_slope_200_20_tr` to the signal lab, plus `runs/lab_trend_tr.yaml`. An offline run over GB, DE and US is written up in `documentation/research/signal-lab-trend-total-return.md`. The finding is that the basis does not matter:
 - Rank correlation between the two bases is 0.99 or higher.
 - Top-quartile overlap is 95 to 97%.
-- IC shifts are at most 0.004 over the full period and about 0.006 in subperiods, inside the standard errors.
-- The proposal is to keep the `Trend` node on close and add one sentence documenting the finding.
+- The IC moves by at most 0.004 over the full period and about 0.006 in subperiods, inside the standard errors.
 
-**Rounds.** 3 reviews, 2 rounds of fixes, all in the research note:
-- Round 1: scoped the IC-shift bounds to the full period, tightened a loose "ranks change under 1%" claim, and documented the date-count handling of the uncommitted computation.
-- Round 2: corrected the US bound from 0.002 to 0.003 and hedged two inferred explanations.
-- The round 3 delta check found no further issues.
+**User decision (round 3).** For convention, the Trend node and the dossier price chart now use the total-return index instead of the close:
+- `TrendResult.close` is renamed to `tr_index`, with a new `INDEX_LEVEL` unit.
+- The `price_chart` series key is now `tr_index`, and its title reads "total-return index vs 200-day average".
+- The price_behaviour claim text now reads "Total-return index ... vs its 200-day average".
+- Glossary: `trend-close` is renamed `trend-tr-index`, and the pct-above-ma, ma-slope, moving-average and momentum-12-1 entries are updated.
+- Docs updated: finance.md, research/price-behaviour.md and the note's section 4.
+- UI fixtures were regenerated; the UI source needed no change.
+- The lab signal descriptions now point the `_tr` pair at the Trend node.
+
+**Checks (last run).** pytest -m "" 2180 passed (including e2e), ruff clean, pyright 0 errors. pnpm typecheck clean and pnpm test 167 passed (round 3).
+
+**Rounds.** 4 rounds of fixes:
+- Rounds 1 and 2: the note's wording and numbers (IC bounds, rank claim, date-count handling).
+- Round 3: the user's switch of Trend to TR.
+- Round 4: the lab signal descriptions. The glossary `kind` field is free text, so `ratio` was kept for index levels, as `total-return-index` already uses.
 
 **Open points**
-- The rank-correlation, top-quartile overlap and dividend-yield figures (for names that switch into the top quartile) come from an uncommitted scratch computation. Only the method is described in the note.
+- The UI fixture regeneration also carries drift unrelated to this task, presumably from earlier tasks whose fixtures went stale on main:
+  - The `report` config block was removed.
+  - `"evidence": []` was added.
+  - Two drawdown glossary entries changed from draft to verified.
+- The rank-correlation, top-quartile overlap and switcher figures come from an uncommitted scratch computation; only the method is described in the note.
 - The offline run excluded 2 GB and 2 US names that were not in the store.
-- The proposed Trend-docs sentence (glossary, price-behaviour.md) is not applied here; that is follow-up work.
-- The branch is 3 commits behind main (backlog commits only); it rebases at landing.
+- The glossary id rename (`trend-close` to `trend-tr-index`) breaks any stored dossier that cites the old id.
+- Files outside the original Files list were changed by the user's widening of the task.
 <!-- SECTION:FINAL_SUMMARY:END -->
