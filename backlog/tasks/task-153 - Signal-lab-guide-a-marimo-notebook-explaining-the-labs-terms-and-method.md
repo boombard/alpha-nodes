@@ -1,10 +1,10 @@
 ---
 id: TASK-153
 title: 'Signal lab guide: a marimo notebook explaining the lab''s terms and method'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T01:33:02Z'
-updated_date: '2026-12-09T05:10:01Z'
+updated_date: '2026-12-09T06:43:23Z'
 labels:
   - docs
   - signal-lab
@@ -99,20 +99,20 @@ Changing lab behaviour. Results from real markets beyond the optional JSON loade
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 notebooks/signal_lab_guide.py covers the 12 sections in order, with formulas, worked examples, figures and interactive controls
-- [ ] #2 Every computation in the guide calls the lab's own kernels and evaluation code; no formula is re-implemented (test)
-- [ ] #3 A smoke test runs the whole notebook in fast mode without a cell error; it is skipped with a reason when marimo is absent
-- [ ] #4 marimo and altair are in a notebooks dependency group (pinned, maintenance checked), not a runtime dependency
-- [ ] #5 design/finance/evaluation.md states the guide and the rule that convention changes update it in the same change; README and CLAUDE.md say how to open it
-- [ ] #6 Read in a real browser from an HTML export; every figure and formula renders
+- [x] #1 notebooks/signal_lab_guide.py covers the 12 sections in order, with formulas, worked examples, figures and interactive controls
+- [x] #2 Every computation in the guide calls the lab's own kernels and evaluation code; no formula is re-implemented (test)
+- [x] #3 A smoke test runs the whole notebook in fast mode without a cell error; it is skipped with a reason when marimo is absent
+- [x] #4 marimo and altair are in a notebooks dependency group (pinned, maintenance checked), not a runtime dependency
+- [x] #5 design/finance/evaluation.md states the guide and the rule that convention changes update it in the same change; README and CLAUDE.md say how to open it
+- [x] #6 Read in a real browser from an HTML export; every figure and formula renders
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -138,4 +138,6 @@ Open points:
 - Per-file ruff ignores (B018, PLR1711) for notebooks/*.py and a pyright header comment in the notebook, for marimo cell style.
 - Section 9's planted-effect panel is labelled mom_12_1 because SignalName is a closed literal (commented as label only).
 - Easy overlap with TASK-160 on documentation/design/finance/evaluation.md (different sections).
+
+Landed e8a5754..e8a5754 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
