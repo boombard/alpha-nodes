@@ -64,6 +64,29 @@ def test_forward_returns_hand_values_and_tail_nan():
     assert np.isnan(out[2:]).all()
 
 
+def test_forward_returns_skip_shifts_window():
+    levels = np.array([[100.0], [110.0], [121.0], [133.1], [146.41]])
+    out = forward_returns(levels, 1, skip=2)
+    np.testing.assert_allclose(out[0, 0], levels[3, 0] / levels[2, 0] - 1)
+    np.testing.assert_allclose(out[1, 0], levels[4, 0] / levels[3, 0] - 1)
+
+
+def test_forward_returns_skip_zero_unchanged():
+    levels = np.array([[100.0, 50.0], [110.0, NAN], [121.0, 60.0], [133.1, 66.0]])
+    np.testing.assert_array_equal(forward_returns(levels, 2, skip=0), forward_returns(levels, 2), strict=False)
+
+
+def test_forward_returns_skip_tail_nan():
+    levels = np.arange(1.0, 9.0).reshape(8, 1)
+    out = forward_returns(levels, 2, skip=3)
+    assert np.isnan(out[-5:]).all() and not np.isnan(out[:-5]).any()
+
+
+def test_forward_returns_negative_skip_raises():
+    with pytest.raises(ValueError, match="skip"):
+        forward_returns(np.ones((4, 2)), 1, skip=-1)
+
+
 def test_rank_ic_matches_spearmanr():
     sig, fwd = random_panel(1, (40, 60)), random_panel(2, (40, 60))
     ic = rank_ic(sig, fwd)

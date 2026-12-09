@@ -5,7 +5,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 import pytest
-from alpha_nodes.evaluation.metrics import evaluate_signal, sector_codes, tstats
+from alpha_nodes.evaluation.metrics import evaluate_profile, evaluate_signal, sector_codes, tstats
 from alpha_nodes.evaluation.models import LabSpec, MarketSpec
 from alpha_nodes.kernels.cross_section import forward_returns, rank_ic
 from alpha_nodes.kernels.inference import (
@@ -24,7 +24,7 @@ def make_spec(
     *, horizons: tuple[int, ...] = (1,), rankings: tuple[str, ...] = ("market",),
     periods: tuple[dict, ...] = (),
     buy_bps: float = 5, sell_bps: float = 5, quantiles: int = 4, min_group: int = 5,
-    min_names: int = 4, band: dict | None = None,
+    min_names: int = 4, band: dict | None = None, profile_months: int = 12,
 ) -> tuple[LabSpec, MarketSpec]:  # fmt: skip
     """A lab spec and its only market (symbols are placeholders; metrics never read them)."""
     spec = LabSpec.model_validate(
@@ -45,6 +45,7 @@ def make_spec(
             "min_group": min_group,
             "min_names": min_names,
             "band": band,
+            "profile_months": profile_months,
             "history_start": date(2000, 1, 1),
             "formation_start": date(2000, 1, 1),
         }
@@ -318,3 +319,81 @@ def test_banded_turnover_skips_dates_without_banded_excess() -> None:
     assert row.banded_excess is not None and row.banded_excess.n == 18  # rows 0-18 less row 5
     # Row 5 (buys 1.0) is skipped; row 6 holds s3 and re-buys s0-s2 (3 of 4); 16 dates trade nothing.
     assert row.banded_buy_turnover == pytest.approx(0.75 / 17)
+
+
+def _random_inputs(rows: int, names: int = 30, seed: int = 5) -> tuple[pd.DataFrame, pd.DataFrame]:
+    rng = np.random.default_rng(seed)
+    idx = index_of(rows)
+    levels = panel_from_returns(rng.normal(0.01, 0.05, (rows, names)), idx)
+    signal = pd.DataFrame(rng.normal(size=(rows, names)), index=idx, columns=levels.columns)
+    return signal, levels
+
+
+def test_profile_k1_matches_h1_ic_row() -> None:
+    signal, levels = _random_inputs(60)
+    spec, market = make_spec(horizons=(1,), profile_months=6)
+    (row,) = evaluate_signal(signal, levels, {}, spec=spec, market=market, name="mom_12_1")
+    (profile,) = evaluate_profile(signal, levels, {}, spec=spec, market=market, name="mom_12_1")
+    assert [p.k for p in profile.points] == [1, 2, 3, 4, 5, 6]
+    assert profile.points[0].ic == row.ic
+    assert (profile.market, profile.signal, profile.ranking, profile.period) == ("T", "mom_12_1", "market", "all")
+
+
+def test_profile_cum_ic_running_sum() -> None:
+    signal, levels = _random_inputs(60)
+    spec, market = make_spec(profile_months=5)
+    (profile,) = evaluate_profile(signal, levels, {}, spec=spec, market=market, name="mom_12_1")
+    means = [p.ic.mean for p in profile.points]
+    assert all(m is not None for m in means)
+    expected = np.cumsum([m for m in means if m is not None])
+    assert [p.cum_ic for p in profile.points] == pytest.approx(expected)
+
+
+def test_profile_cum_ic_none_after_gap() -> None:
+    signal, levels = _random_inputs(6)  # k = 5 and 6 have no dates left
+    spec, market = make_spec(profile_months=8)
+    (profile,) = evaluate_profile(signal, levels, {}, spec=spec, market=market, name="mom_12_1")
+    first_none = next(p.k for p in profile.points if p.ic.mean is None)
+    assert 1 < first_none <= 6
+    for p in profile.points:
+        assert (p.cum_ic is None) == (p.k >= first_none)
+
+
+def test_profile_periods_sliced() -> None:
+    signal, levels = _random_inputs(40, names=12)
+    periods = (
+        {"name": "first", "start": date(2000, 1, 31), "end": date(2001, 8, 31)},
+        {"name": "second", "start": date(2001, 9, 30), "end": date(2003, 4, 30)},
+    )
+    spec, market = make_spec(rankings=("market", "sector"), periods=periods, min_group=2, profile_months=3)
+    sectors = {c: f"S{i % 2}" for i, c in enumerate(levels.columns)}
+    rows = evaluate_profile(signal, levels, sectors, spec=spec, market=market, name="mom_12_1")
+    assert [(r.ranking, r.period) for r in rows] == [
+        (rk, p) for rk in ("market", "sector") for p in ("all", "first", "second")
+    ]
+    first, second, whole = rows[1], rows[2], rows[0]
+    for k in range(3):
+        assert first.points[k].ic.n + second.points[k].ic.n == whole.points[k].ic.n
+
+
+def test_profile_disabled_when_zero() -> None:
+    signal, levels = _random_inputs(30)
+    spec, market = make_spec(profile_months=0)
+    assert evaluate_profile(signal, levels, {}, spec=spec, market=market, name="mom_12_1") == []
+
+
+def test_profile_detects_planted_lag() -> None:
+    rng = np.random.default_rng(11)
+    rows, names, lag = 120, 40, 3
+    idx = index_of(rows)
+    signal = rng.normal(size=(rows, names))
+    # Return of month m (levels[m] -> levels[m + 1]) follows the signal formed `lag` months earlier.
+    fwd = rng.normal(0.0, 0.02, (rows, names))
+    fwd[lag - 1 :] += 0.03 * signal[: rows - lag + 1]
+    levels = panel_from_returns(fwd, idx)
+    spec, market = make_spec(profile_months=8)
+    frame = pd.DataFrame(signal, index=idx, columns=levels.columns)
+    (profile,) = evaluate_profile(frame, levels, {}, spec=spec, market=market, name="mom_12_1")
+    peak = max(profile.points, key=lambda p: abs(p.ic.mean or 0.0))
+    assert peak.k == lag
+    assert peak.ic.t_ewc is not None and peak.ic.t_ewc > 3

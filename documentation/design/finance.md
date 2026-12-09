@@ -891,6 +891,18 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   stamp duty is buy-only. Kernels: `banded_members`, `member_mean`, `member_turnover`. `MetricRow` carries
   `banded_excess`, `banded_buy_turnover`, `banded_excess_net` (all None without a band). The first use is
   the GB cost study (research/signal-lab-gb-costs.md, `runs/lab_gb_costs.yaml`).
+- *Horizon profile* (`LabSpec.profile_months` = K, default 12, 0 disables; `evaluate_profile`, `LabReport.profiles`):
+  horizons are compared on a common per-month basis. For each signal, ranking and period and for `k = 1..K`,
+  the rank IC (same ranking, `min_names` and `min_group` as the IC rows) of the signal at formation date `t`
+  against the **single-month** return of month `t + k`, `forward_returns(levels, 1, skip=k-1)` =
+  `levels[t+k] / levels[t+k-1] - 1`. Each k-series therefore has no overlap, and every k is on the same
+  per-month scale, so there is no `IC_h / sqrt(h)` scaling and no `n_eff`: signal persistence still
+  autocorrelates the series, and `tstats(series, horizon=1)` (the EWC `nu`) handles that. `ProfilePoint.cum_ic`
+  is the running sum of the mean ICs over `1..k` (the horizon view); it is None from the first k whose mean is
+  undefined onward. The series are computed once over all formation dates per ranking, then sliced per period
+  like the rows. At k = 1 the series is the h = 1 IC row's, so the `TStats` are equal (a test); the h-month
+  rows are unchanged. The profile is not counted in the multiple-testing family (TASK-150). The cost is K more
+  rank-IC passes per signal and ranking (`scripts/lab_bench.py`: 3,000 symbols about 28 s of the 30 s budget).
 - *Universe:* a `listing_screen` population (current listings, so survivorship-biased; direction: see research/signal-lab-survivorship.md) or a
   pinned symbol list. Each symbol's history request starts no earlier than its profile
   `listing_date`; a symbol listed after the window, with no bars, or whose fetch fails, is a
@@ -918,7 +930,7 @@ normal state of a panel, not a data gap. Every other kernel keeps the 1-D finite
   per market its coverage, a summary block (`-- <market> summary (market ranking) --`: one line per signal and horizon with `IC (EWC t)` and `spread % (EWC t)` side by side for `all` and each period, and a `flag` column that reads `disagree` when, in any period, exactly one of the IC and the spread has `p_ewc < 0.05` (`DISAGREE_P`, a display threshold, not a significance rule; the multiple-testing bar is TASK-150) or both do with opposite signs; market ranking only), then one table per signal (ranking x horizon x period; names, then `IC (EWC t)` (mean and EWC t),
   `IC p`, `nu`, `IC NW t`, `IC NW p` (fixed-b), `lag`, `t naive`, `spread % (EWC t)`, `top excess % (EWC t)`, net, turnover (p-values print with 3 significant digits; the JSON also carries the NW and naive values of the spread and top excess),
   and with `lab.band` also `banded % (EWC t)`, `banded net %` and `banded buys`; percentages per horizon, `-`
-  for undefined), then timings and notes. Coverage reports suspect bars as a total and by reason (`PanelCoverage.suspect_reasons`, printed as `suspect reasons: <reason> x<n>; ...`). The `LabReport` JSON is written to `--out`, default
+  for undefined), and after each signal's table (with `profile_months > 0`) `-- <market> / <signal> one-month profile (market ranking) --`: one line per k with, per period, `<period> IC (EWC t)` and `<period> cum IC` (see *Horizon profile*), then timings and notes. Coverage reports suspect bars as a total and by reason (`PanelCoverage.suspect_reasons`, printed as `suspect reasons: <reason> x<n>; ...`). The `LabReport` JSON is written to `--out`, default
   `<store>/lab/<config stem>-<created_at as YYYYmmddTHHMMSSZ>.json`, and its path is printed last.
   The M9 demo is one config, `runs/m9_lab.yaml` (GB and DE screens and the 99 pinned US large caps), on the
   shared store: `uv run alpha-nodes lab runs/m9_lab.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`.

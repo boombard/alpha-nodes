@@ -15,6 +15,8 @@ from alpha_nodes.evaluation.models import (
     PanelCoverage,
     PanelExclusion,
     PeriodSpec,
+    ProfilePoint,
+    ProfileRow,
     StageTiming,
     TStats,
 )
@@ -267,3 +269,34 @@ def test_band_columns_only_with_a_band(report: LabReport) -> None:
     assert table[1].split()[-4:] == ["0.52", "(2.31)", "0.31", "0.18"]
     other = text.split("-- TOY / rev_1m --\n")[1].split("\n\n")[0].splitlines()
     assert other[1].split()[-3:] == ["-", "-", "-"]
+
+
+def _profile(ranking: str = "market", period: str = "all", k_max: int = 3) -> ProfileRow:
+    points = [
+        ProfilePoint(k=k, ic=_stats(0.01 * k, 1.5 * k), cum_ic=None if k == k_max else 0.01 * k * (k + 1) / 2)
+        for k in range(1, k_max + 1)
+    ]
+    return ProfileRow(market="TOY", signal="mom_12_1", ranking=ranking, period=period, points=points)  # type: ignore[arg-type]
+
+
+def test_report_prints_profile_market_ranking_only(report: LabReport) -> None:
+    spec = report.spec.model_copy(
+        update={"periods": [PeriodSpec(name="recent", start=date(2021, 1, 1), end=date(2021, 12, 31))]}
+    )
+    profiles = [_profile(), _profile(period="recent"), _profile(ranking="sector")]
+    lines = render_text(report.model_copy(update={"spec": spec, "profiles": profiles})).splitlines()
+    assert lines.count("-- TOY / mom_12_1 one-month profile (market ranking) --") == 1
+    assert not any("rev_1m one-month profile" in ln for ln in lines)
+    start = lines.index("-- TOY / mom_12_1 one-month profile (market ranking) --")
+    header, *body = lines[start + 1 : start + 5]
+    assert header.split() == ["k", "all", "IC", "(EWC", "t)", "all", "cum", "IC", "recent", "IC", "(EWC", "t)",
+                              "recent", "cum", "IC"]  # fmt: skip
+    assert body[0].split()[:4] == ["1", "0.010", "(1.50)", "0.010"]
+    assert body[2].split()[3] == "-"  # cum IC undefined at k = 3
+    # It follows the signal's own table.
+    assert lines.index("-- TOY / mom_12_1 --") < start < lines.index("-- TOY / rev_1m --")
+
+
+def test_report_no_profile_when_disabled(report: LabReport) -> None:
+    assert report.profiles == []
+    assert "one-month profile" not in render_text(report)

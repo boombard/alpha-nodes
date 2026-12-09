@@ -16,6 +16,8 @@ from alpha_nodes.evaluation.models import (
     MarketSpec,
     MetricRow,
     PeriodSpec,
+    ProfilePoint,
+    ProfileRow,
     Ranking,
     SignalName,
     TStats,
@@ -196,6 +198,16 @@ def _row(
     )
 
 
+def _windows(spec: LabSpec) -> list[tuple[str, PeriodSpec | None]]:
+    """Period "all" (no restriction) first, then each of `spec.periods`."""
+    return [(ALL_PERIODS, None), *((p.name, p) for p in spec.periods)]
+
+
+def _check_aligned(signal: pd.DataFrame, levels: pd.DataFrame) -> None:
+    if not signal.index.equals(levels.index) or not signal.columns.equals(levels.columns):
+        raise ValueError("signal and levels must share index and columns")
+
+
 def evaluate_signal(
     signal: pd.DataFrame,
     levels: pd.DataFrame,
@@ -213,11 +225,9 @@ def evaluate_signal(
     then `spec.periods`). Rows are ordered by ranking, horizon, period. See finance.md,
     Evaluation, "Signal lab" (Net: turnover times the market's round-trip cost).
     """
-    if not signal.index.equals(levels.index) or not signal.columns.equals(levels.columns):
-        raise ValueError("signal and levels must share index and columns")
+    _check_aligned(signal, levels)
     codes = sector_codes(signal.columns, sectors)
-    windows: list[tuple[str, PeriodSpec | None]] = [(ALL_PERIODS, None)]
-    windows += [(p.name, p) for p in spec.periods]
+    windows = _windows(spec)
     rows: list[MetricRow] = []
     for ranking in spec.rankings:
         groups = codes if ranking == "sector" else None
@@ -234,4 +244,60 @@ def evaluate_signal(
                         period=period_name,
                     )
                 )
+    return rows
+
+
+def _profile_points(ics: list[pd.Series]) -> list[ProfilePoint]:
+    """Profile points from the per-k IC series (k = 1..K, already windowed), with the running `cum_ic`."""
+    points: list[ProfilePoint] = []
+    cum: float | None = 0.0
+    for k, ic in enumerate(ics, start=1):
+        stats = tstats(ic, 1)  # one-month returns do not overlap; persistence is left to the EWC t
+        cum = None if cum is None or stats.mean is None else cum + stats.mean
+        points.append(ProfilePoint(k=k, ic=stats, cum_ic=cum))
+    return points
+
+
+def evaluate_profile(
+    signal: pd.DataFrame,
+    levels: pd.DataFrame,
+    sectors: Mapping[str, str | None],
+    *,
+    spec: LabSpec,
+    market: MarketSpec,
+    name: SignalName,
+) -> list[ProfileRow]:
+    """The one-month-return horizon profile of one signal: a `ProfileRow` per ranking and period.
+
+    Takes the arguments of `evaluate_signal`. For k = 1..`spec.profile_months`, the rank IC (same
+    ranking, `min_names` and `min_group` as the IC rows) of the signal at formation date t against
+    the single-month return of month t + k, `forward_returns(levels, 1, skip=k-1)`. The IC series
+    are computed once over all formation dates, then sliced per period. Rows are ordered by
+    ranking, then period ("all" first); `[]` when `profile_months` is 0. At k = 1 the series is
+    that of the h = 1 IC row. See finance.md, Signal lab conventions, Horizon profile.
+    """
+    _check_aligned(signal, levels)
+    if spec.profile_months == 0:
+        return []
+    codes = sector_codes(signal.columns, sectors)
+    sig, lev = signal.to_numpy(dtype=float), levels.to_numpy(dtype=float)
+    rows: list[ProfileRow] = []
+    for ranking in spec.rankings:
+        groups = codes if ranking == "sector" else None
+        min_group = spec.min_group if groups is not None else 1
+        per_k = [
+            pd.Series(
+                rank_ic(sig, forward_returns(lev, 1, skip=k - 1), groups, min_group, spec.min_names),
+                index=signal.index,
+            )
+            for k in range(1, spec.profile_months + 1)
+        ]
+        for period_name, period in _windows(spec):
+            windowed = [_window({"ic": ic}, period)["ic"] for ic in per_k]
+            rows.append(
+                ProfileRow(
+                    market=market.name, signal=name, ranking=ranking, period=period_name,
+                    points=_profile_points(windowed),
+                )
+            )  # fmt: skip
     return rows

@@ -12,7 +12,7 @@ from contextlib import AbstractContextManager, contextmanager
 
 from lensgraph.sources import SourceStore
 
-from alpha_nodes.evaluation.metrics import evaluate_signal
+from alpha_nodes.evaluation.metrics import evaluate_profile, evaluate_signal
 from alpha_nodes.evaluation.models import (
     LabReport,
     LabSpec,
@@ -20,6 +20,7 @@ from alpha_nodes.evaluation.models import (
     MetricRow,
     PanelCoverage,
     PricePanel,
+    ProfileRow,
     StageTiming,
 )
 from alpha_nodes.evaluation.panel import load_panel
@@ -66,17 +67,18 @@ class StageTimer:
 
 def evaluate_panel(
     spec: LabSpec, market: MarketSpec, panel: PricePanel, timer: StageTimer
-) -> list[MetricRow]:
-    """Every signal of the spec on one panel: the metric rows, with no I/O.
+) -> tuple[list[MetricRow], list[ProfileRow]]:
+    """Every signal of the spec on one panel: the metric rows and horizon profiles, with no I/O.
 
     Signals are computed and evaluated one at a time (so only one signal frame is alive), timed
-    as `signals:<market>` (signal kernels and forward-return levels) and `metrics:<market>`.
+    as `signals:<market>` (signal kernels and forward-return levels) and `metrics:<market>` (which includes the profiles).
     """
     signals_stage, metrics_stage = f"signals:{market.name}", f"metrics:{market.name}"
     tolerance = spec.bar_tolerance_days
     with timer.stage(signals_stage):
         levels = sample_levels(panel, tolerance)
     rows: list[MetricRow] = []
+    profiles: list[ProfileRow] = []
     for name in spec.signals:
         with timer.stage(signals_stage):
             signal = compute_signal(name, panel, tolerance)
@@ -84,7 +86,10 @@ def evaluate_panel(
             rows += evaluate_signal(
                 signal, levels, panel.sectors, spec=spec, market=market, name=name
             )
-    return rows
+            profiles += evaluate_profile(
+                signal, levels, panel.sectors, spec=spec, market=market, name=name
+            )
+    return rows, profiles
 
 
 def _notes(spec: LabSpec, coverage: list[PanelCoverage]) -> list[str]:
@@ -110,17 +115,21 @@ async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -
     """
     timer = StageTimer()
     rows: list[MetricRow] = []
+    profiles: list[ProfileRow] = []
     coverage: list[PanelCoverage] = []
     for market in spec.markets:
         with timer.stage(f"panel:{market.name}"):
             panel = await load_panel(spec, market, store, offline=offline)
         coverage.append(panel.coverage)
-        rows += evaluate_panel(spec, market, panel, timer)
+        market_rows, market_profiles = evaluate_panel(spec, market, panel, timer)
+        rows += market_rows
+        profiles += market_profiles
     return LabReport(
         spec=spec,
         created_at=store.clock.now(),
         coverage=coverage,
         rows=rows,
+        profiles=profiles,
         timings=timer.timings,
         notes=_notes(spec, coverage),
     )

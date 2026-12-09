@@ -150,3 +150,10 @@ async def test_price_feed_error_switch(price_feed) -> None:
     feed.errors.add("AAA.L")
     with pytest.raises(SourceUnavailable):
         await store.ensure("prices", ["AAA.L"], WINDOW)
+
+
+def test_lab_spec_profile_months_default_and_bounds() -> None:
+    assert LabSpec.model_validate(_spec()).profile_months == 12
+    assert LabSpec.model_validate(_spec(profile_months=0)).profile_months == 0
+    with pytest.raises(ValidationError):
+        LabSpec.model_validate(_spec(profile_months=-1))

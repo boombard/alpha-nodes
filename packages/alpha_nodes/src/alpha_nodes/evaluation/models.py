@@ -134,6 +134,7 @@ class LabSpec(BaseModel):
     min_group: int = Field(default=5, ge=1)  # sector ranking: smaller sectors absent that date
     bar_tolerance_days: int = Field(default=7, ge=0)  # slack when matching a date to a bar
     band: BandSpec | None = None  # None: no banded metrics (MetricRow's banded fields stay None)
+    profile_months: int = Field(default=12, ge=0)  # K of the one-month-return horizon profile; 0: none
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -255,6 +256,31 @@ class MetricRow(BaseModel):
     banded_excess_net: float | None = None  # banded_excess.mean - (buys * buy_bps + sells * sell_bps) / 1e4
 
 
+class ProfilePoint(BaseModel):
+    """One point of a horizon profile: the IC of the signal against the single month `k` ahead."""
+
+    model_config = _FROZEN
+
+    k: int  # months ahead: the return of month t + k, from t + k - 1 to t + k
+    ic: TStats  # rank IC series for this k (no overlap; `tstats` with horizon 1)
+    cum_ic: float | None  # sum of the mean ICs for 1..k; None from the first k with an undefined mean
+
+
+class ProfileRow(BaseModel):
+    """The horizon profile of one signal in one market, ranking and period, for k = 1..K.
+
+    See documentation/design/finance.md, Signal lab conventions, Horizon profile.
+    """
+
+    model_config = _FROZEN
+
+    market: str
+    signal: SignalName
+    ranking: Ranking
+    period: str  # a `PeriodSpec` name or "all"
+    points: list[ProfilePoint]
+
+
 class StageTiming(BaseModel):
     """Wall time of one run stage, e.g. "panel:GB", "signals", "metrics"."""
 
@@ -273,5 +299,6 @@ class LabReport(BaseModel):
     created_at: datetime  # UTC-aware, from the store clock
     coverage: list[PanelCoverage]
     rows: list[MetricRow]
+    profiles: list[ProfileRow] = []  # empty when `spec.profile_months` is 0
     timings: list[StageTiming]
     notes: list[str]  # always includes the survivorship note

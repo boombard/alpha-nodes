@@ -12,7 +12,14 @@ import yaml
 from lensgraph.sources import SourcesConfig
 from pydantic import BaseModel, ConfigDict
 
-from alpha_nodes.evaluation.models import LabReport, LabSpec, MetricRow, PanelCoverage, TStats
+from alpha_nodes.evaluation.models import (
+    LabReport,
+    LabSpec,
+    MetricRow,
+    PanelCoverage,
+    ProfileRow,
+    TStats,
+)
 
 NONE = "-"
 """How an undefined value prints."""
@@ -145,13 +152,35 @@ def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str) -> list[st
     return [f"-- {market} summary (market ranking) --", *_table(header, body)]
 
 
+def _profile_table(profiles: list[ProfileRow], spec: LabSpec) -> list[str]:
+    """One line per k: per period the mean IC with its EWC t, and the running `cum IC`.
+
+    `profiles` are one signal's market-ranking rows; see finance.md, Signal lab conventions, Horizon profile.
+    """
+    by_period = {p.period: p for p in profiles}
+    periods = [p for p in ["all", *(p.name for p in spec.periods)] if p in by_period]
+    header = ["k"]
+    for p in periods:
+        header += [f"{p} IC (EWC t)", f"{p} cum IC"]
+    ks = sorted({pt.k for row in profiles for pt in row.points})
+    body = []
+    for k in ks:
+        line = [str(k)]
+        for p in periods:
+            point = next((pt for pt in by_period[p].points if pt.k == k), None)
+            line += [NONE, NONE] if point is None else [_with_t(point.ic, 3), _num(point.cum_ic, 3)]
+        body.append(line)
+    return _table(header, body)
+
+
 def render_text(report: LabReport) -> str:
     """The report as text: header, per market coverage and a table per signal, timings, notes.
 
     Table cells: `mean (EWC t)`; spread and top excess are percentages per
     horizon (two decimals), the latter gross and net of costs; undefined values print as `-`. With `spec.band` the signal tables add
     `banded % (EWC t)`, `banded net %` and `banded buys` (holding-band excess, its net and mean buy share). Before a
-    market's signal tables comes its summary (`_summary_table`).
+    market's signal tables comes its summary (`_summary_table`). After a signal's table, when the report
+    has profiles, comes its one-month profile for the market ranking (`_profile_table`).
     """
     spec = report.spec
     out = [
@@ -170,6 +199,13 @@ def render_text(report: LabReport) -> str:
             rows = [r for r in report.rows if r.market == market.name and r.signal == signal]
             if rows:
                 out += ["", f"-- {market.name} / {signal} --", *_signal_table(rows, spec)]
+            profiles = [
+                p for p in report.profiles
+                if p.market == market.name and p.signal == signal and p.ranking == "market"
+            ]  # fmt: skip
+            if profiles:
+                out += ["", f"-- {market.name} / {signal} one-month profile (market ranking) --"]
+                out += _profile_table(profiles, spec)
     out += ["", "== timings =="]
     out += [f"{t.stage}: {t.seconds:.1f} s" for t in report.timings]
     out += ["", "== notes =="]

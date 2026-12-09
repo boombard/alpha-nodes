@@ -53,7 +53,7 @@ def run(symbols: int, years: int, band: float | None = None) -> bool:
     build = time.perf_counter() - t0
     timer = StageTimer()
     t0 = time.perf_counter()
-    rows = evaluate_panel(spec, spec.markets[0], panel, timer)
+    rows, profiles = evaluate_panel(spec, spec.markets[0], panel, timer)
     total = time.perf_counter() - t0
     rss = _peak_rss_gb()
     label = "no band" if band is None else f"band exit {band}"
@@ -62,7 +62,7 @@ def run(symbols: int, years: int, band: float | None = None) -> bool:
     for t in timer.timings:
         print(f"  {t.stage:<14}: {t.seconds:6.2f} s")
     budget = BUDGETS.get(symbols)
-    print(f"  evaluate_panel: {total:6.2f} s ({len(rows)} rows)  peak RSS {rss:.2f} GB")
+    print(f"  evaluate_panel: {total:6.2f} s ({len(rows)} rows, {len(profiles)} profiles)  peak RSS {rss:.2f} GB")
     ok = (budget is None or total < budget) and rss < RSS_BUDGET_GB
     if budget is not None:
         print(f"  budget {budget:.0f} s / {RSS_BUDGET_GB:.0f} GB: {'OK' if ok else 'OVER BUDGET'}")

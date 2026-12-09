@@ -52,19 +52,24 @@ def peer_percentile(
     return out
 
 
-def forward_returns(levels: np.ndarray, horizon: int) -> np.ndarray:
-    """Simple return over the next `horizon` rows: `levels[t+h] / levels[t] - 1`.
+def forward_returns(levels: np.ndarray, horizon: int, skip: int = 0) -> np.ndarray:
+    """Simple return over `horizon` rows starting `skip` rows ahead: `levels[t+skip+h] / levels[t+skip] - 1`.
 
     `levels` are positive where present (e.g. a total-return index). NaN if either end is
-    absent; the last `horizon` rows are NaN. Returns `(T, N)`.
+    absent; the last `skip + horizon` rows are NaN. `skip=0` is the plain forward return; the
+    signal lab's horizon profile uses `horizon=1, skip=k-1` for the single month `k` ahead
+    (documentation/design/finance.md, Signal lab conventions, Horizon profile). Returns `(T, N)`.
     """
     x = as_panel(levels, "levels")
     horizon = check_window(horizon, "horizon")
+    if skip < 0:
+        raise ValueError(f"skip must be >= 0, got {skip}")
     if (x[~np.isnan(x)] <= 0).any():
         raise ValueError("levels must be positive where present")
     out = np.full_like(x, np.nan)
-    if horizon < x.shape[0]:
-        out[:-horizon] = x[horizon:] / x[:-horizon] - 1
+    ahead = skip + horizon
+    if ahead < x.shape[0]:
+        out[:-ahead] = x[ahead:] / x[skip : x.shape[0] - horizon] - 1
     return out
 
 

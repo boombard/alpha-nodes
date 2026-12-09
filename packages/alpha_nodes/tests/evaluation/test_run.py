@@ -57,6 +57,18 @@ async def test_run_lab_on_fake_feed(price_feed: Feed) -> None:
     assert report.created_at == NOW
 
 
+async def test_run_lab_fills_profiles(price_feed: Feed) -> None:
+    store, _ = price_feed
+    spec = _feed_spec(profile_months=3)
+    report = await run_lab(spec, store)
+    keys = {(p.market, p.signal, p.ranking, p.period) for p in report.profiles}
+    assert keys == {("GB", s, rk, p) for s in spec.signals for rk in spec.rankings for p in ("all", "recent")}
+    assert all([pt.k for pt in p.points] == [1, 2, 3] for p in report.profiles)
+    assert {t.stage for t in report.timings} == {"panel:GB", "signals:GB", "metrics:GB"}
+    off = await run_lab(_feed_spec(profile_months=0), store)
+    assert off.profiles == []
+
+
 async def test_report_notes_always_include_survivorship_and_costs(price_feed: Feed) -> None:
     store, _ = price_feed
     report = await run_lab(_feed_spec(), store)
@@ -117,7 +129,7 @@ def _momentum_ic(drift_dispersion: float):
             "formation_start": date(2000, 1, 1),
         }
     )
-    rows = evaluate_panel(spec, spec.markets[0], panel, StageTimer())
+    rows, _ = evaluate_panel(spec, spec.markets[0], panel, StageTimer())
     assert len(rows) == 1
     return rows[0].ic
 
