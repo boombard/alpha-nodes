@@ -1,10 +1,10 @@
 ---
 id: TASK-159
 title: Correct the survivorship-bias wording in the lab report and docs
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T02:22:17Z'
-updated_date: '2026-12-09T02:40:44Z'
+updated_date: '2026-12-09T03:09:05Z'
 labels:
   - finance
   - signal-lab
@@ -76,3 +76,9 @@ The net sign of the spread is unknown. The long-only top bucket is likely overst
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_a77f4959dc2c, worktree task-159
+<!-- SECTION:NOTES:END -->
