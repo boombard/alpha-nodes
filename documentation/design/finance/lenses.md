@@ -1,6 +1,6 @@
 # Finance lenses, glossary and calculation layers
 
-The v1 lenses (`price_behaviour`, `quality_value`, `price_vs_fundamentals`, the post-panel reviewer, optional `investability`), the glossary policy, the three calculation layers (kernels, adapters, calc nodes) and the TA-Lib policy. Pinned fundamentals conventions are in fundamentals.md; the lab's own conventions in evaluation.md.
+The v1 lenses (`price_behaviour`, `quality_value`, `price_vs_fundamentals`, `momentum_context`, the post-panel reviewer, optional `investability`), the glossary policy, the three calculation layers (kernels, adapters, calc nodes) and the TA-Lib policy. Pinned fundamentals conventions are in fundamentals.md; the lab's own conventions in evaluation.md.
 
 ## v1 lenses
 
@@ -67,6 +67,18 @@ Claims are templated and cite result fields. The evidence review ([research/pric
 - **Stance rule** (user ruling after the TASK-108 review): the fundamental trend (revenue, operating margin, free cash flow, net income) sets the stance; price action and valuation change move it by at most one step, and only when they clearly agree or disagree with it. A price run never lowers the stance by itself, nor a weak price raise it.
 - **Data limits and nulls**: data limits (short history, a single valuation period, stale fields) go in `data_notes`, never in claims. A null growth field (for example EPS growth from a loss) is not evidence. Momentum is a percentage, so the lens makes no currency claims about it; valuation results are already fx-converted.
 - **Flag triggers** (severity is set by the framework): `price_up_fundamentals_down`: `momentum.total_return` above 20% with net income and operating margin both down; `price_down_fundamentals_up`: momentum below -20% with both up; `rerating_despite_deterioration`: `pe_change` above 25% (not null, so different periods) with net income down; `derating_despite_improvement`: `pe_change` below -25% with net income up.
+
+### `momentum_context` (AI, M11.3)
+
+**Status:** registered; not in any shipped campaign or acceptance yet (M11.5); not backtested (M12); leakage probe is M11.4. `price_behaviour` stays the deterministic baseline.
+
+- **Inputs** (nothing else): `momentum_rank` (12-1), `momentum_6_1_rank`, `reversal_1m_rank`, `season_1y_rank` (`PeerRankResult`, M10.5) and `market_state` (`MarketStateResult`, M11.2).
+- **Blinding**: no profile, prices, chart, news or candidate id reach the model; every input model is date-free (M10.2). The prompt asks the model not to guess the company, market period or dates and to judge only from the numbers. Tests (`test_momentum_context_lens.py`) check the rendered user message for dates, years and candidate identity, and the system prompt for investor, author or source names and years (AI prompt neutrality: meanings live in glossary entries).
+- **Principles** (neutral wording; evidence in research/price-behaviour.md, signal-lab-momentum.md, signal-lab-candidates-run.md): (1) 12-1 return has tended to persist for a few months, fading within about six, weaker in recent data and absent in some markets; (2) the 6-1 window measures the same tendency, agreement raises conviction, disagreement lowers it; (3) a very strong last month has tended to partly reverse; (4) lag-12 seasonality is a weak one-month tendency found in one market of three, shares information with 12-1, so it is not independent support; (5) after a prolonged market fall with high volatility, momentum has tended to fail sharply on a rebound; (6) percentiles against a small or pooled peer set are less reliable; (7) stance strength matches weak evidence.
+- **Seasonal market filter** (user ruling, filter in code): `season_1y_rank` reaches the model only when its `peer_set` is in the lens param `season_markets` (default `{"GB"}`), implementing research/signal-lab-candidates-run.md section 4 ("no lens weight beyond GB": Holm passes in GB, nulls in DE and US_broad). Any other peer set, including the pooled fallback (market unknown) and `none`, replaces the rank with an `Absent` input before the model call, so the model cannot see or cite it; this is not an abstention. The prompt only says the seasonal rank is given where it has been found.
+- **Stance rule**: +-2 only when the 12-1 and 6-1 signals agree and there are no crash conditions.
+- **Flags** (closed list, triggers in the prompt): `crash_conditions` when `market_state.crash_conditions` is true; `signals_disagree` when the 12-1 and 6-1 quartiles differ by 2 or more; `thin_peers` when any rank has `fallback` true. `thin_history` is the framework's.
+- **Abstention**: before any model call, with the 12-1 rank's note as the reason, when `momentum_rank.percentile` is None (`not_applicable`). A missing 6-1, reversal or seasonal rank, or an unknown market state, lowers conviction instead.
 
 ### Post-panel reviewer (`finance_reviewer`)
 

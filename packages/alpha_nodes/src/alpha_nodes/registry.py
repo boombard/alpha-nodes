@@ -2,6 +2,7 @@
 
 from lensgraph.registry import NodeRegistry
 
+from alpha_nodes.lenses.momentum_context import MomentumContext
 from alpha_nodes.lenses.price_behaviour import PriceBehaviour
 from alpha_nodes.lenses.price_vs_fundamentals import PriceVsFundamentals
 from alpha_nodes.lenses.quality_value import QualityValue
@@ -41,7 +42,7 @@ from alpha_nodes.review import FinanceReviewer
 def build_registry() -> NodeRegistry:
     """A registry of the finance nodes: fetch (`prices`, `profile`, `fx`, `fundamentals`, `news`),
     `peer_distribution`, its six rank nodes, `risk_profile`, `market_state`, the price, fundamentals
-    and valuation calcs, `recent_news`, the three v1 lenses and the `finance_reviewer`.
+    and valuation calcs, `recent_news`, the three v1 lenses, `momentum_context` and the `finance_reviewer`.
 
     See documentation/design/finance/lenses.md (v1 lenses; Fundamentals).
     """
@@ -54,7 +55,7 @@ def build_registry() -> NodeRegistry:
         MarketState,
         Fundamentals, News, AnnualFundamentals, Profitability, BalanceSheet, CashGeneration,
         FundamentalTrend, Valuation, ValuationChange, CapitalReturns, RecentNews,
-        QualityValue, PriceVsFundamentals, FinanceReviewer,
+        QualityValue, PriceVsFundamentals, FinanceReviewer, MomentumContext,
     ):  # fmt: skip
         registry.register(node)
     return registry
