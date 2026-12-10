@@ -4,7 +4,7 @@ title: Company page price section runs trend, volatility and drawdown itself
 status: In Review
 assignee: []
 created_date: '2026-12-10T06:24:04Z'
-updated_date: '2026-12-10T09:19:05Z'
+updated_date: '2026-12-10T09:22:18Z'
 labels:
   - peer-ranking
 dependencies:
@@ -105,14 +105,18 @@ round 3 sent: 2 findings (PeerRankResult glossary entries must stay generic, gro
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Worker summary: the company page price section now computes trend, volatility and drawdown itself from the stored total_return frame. It uses the run config's node params and the node classes. A stored output wins. PRICE_NODES is now (price_chart, total_return, momentum), so campaign candidates get an ok Price tab again with no rerun. The price assertions in test_finance_company.py are restored. There are 4 new unit tests in test_price_derived.py. The UI fixtures are regenerated, and all 5 Playwright tests in app.spec.ts pass: home cell 2 / 4, 3 candidates after the Rejected chip, the ranked claim text, and SAP.DE as the price reject. The bundle was not rebuilt because no UI source changed. frontend.md is updated. Full suite 2476 passed, ruff and pyright clean, vitest 167 pass.
+Worker summary: the company page price section computes trend, volatility and drawdown itself from the stored total_return frame. It uses the run config's node params and the node classes, and a stored output wins. PRICE_NODES is now (price_chart, total_return, momentum), so campaign candidates get an ok Price tab again with no rerun. The price assertions in test_finance_company.py are restored, with 4 new unit tests in test_price_derived.py. The UI fixtures are regenerated, and all 5 Playwright tests in app.spec.ts pass: home cell 2 / 4, 3 candidates after the Rejected chip, the ranked claim text, and SAP.DE as the price reject. The bundle was not rebuilt because no UI source changed.
 
-Rounds: 1 (review: NO FINDINGS; the coordinator also read the source diff).
+Rounds 2-3 (user request after round 1): the peer facts on the Price tab now name their group. The PeerRankResult glossary entries stay generic, because the model serves every rank. price.py adds a group prefix per peer node (PEER_FACT_PREFIX, group_label), so the labels read "Momentum peer percentile", "Risk level", "Risk volatility percentile" and so on. The risk-peer-count, risk-peer-set and risk-peer-fallback glossary entries say the values come from the volatility rank, and from the drawdown rank only when volatility has no percentile. The momentum-peer-set entry is deleted and peer-ranked-field is added. test_peer_fact_labels_name_their_group covers the labels, and frontend.md notes the prefix. BP.L's drawdown percentile "—" is expected: max_dd_756 needs 756 bars and the e2e store has 484 (checked against the code).
+
+Checks: full suite 2477 passed, ruff and pyright clean, vitest 167 pass, typecheck clean, Playwright 5/5.
+
+Rounds: 3 (round 1 NO FINDINGS; round 2 the user's label request; round 3 two glossary findings, resolved).
 Verdict: ready to land.
 
-Screenshot (closes TASK-171 AC #4): /private/tmp/claude-501/-Users-guy-orca-workspaces-alpha-nodes-task-177/d820f318-14e3-47cd-8302-0e31b03f2e7e/scratchpad/bp-l-price.png. It shows BP.L's Price tab in the e2e store with the momentum_rank and risk_profile facts.
+Screenshots (round 1 closed TASK-171 AC #4): /private/tmp/claude-501/-Users-guy-orca-workspaces-alpha-nodes-task-177/d820f318-14e3-47cd-8302-0e31b03f2e7e/scratchpad/bp-l-price.png and bp-l-price-3.png (latest labels).
 
 Open points:
-- Worker rulings, accepted in review: test_cite_anchors_point_at_shown_values now expects price#momentum.total_return, because the price section is ok again. The Playwright claim text is taken from the regenerated fixture.
-- Seen in the screenshot (TASK-171 territory, not this task): the momentum_rank and risk_profile fact groups both use the labels "Peer count", "Peer set" and "Fallback", with no group heading, so the two groups are hard to tell apart. BP.L's drawdown percentile shows "—".
+- Worker rulings, accepted in review: test_cite_anchors_point_at_shown_values expects price#momentum.total_return; the Playwright claim text comes from the regenerated fixture; the glossary ids peer-count and peer-fallback are kept, and new ids are risk-peer-count, risk-peer-set, risk-peer-fallback and peer-ranked-field.
+- Cosmetic: the risk group reads "Risk peer count", "Risk peer set", then "Risk fallback", while the momentum group reads "Momentum peer fallback".
 <!-- SECTION:FINAL_SUMMARY:END -->
