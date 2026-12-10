@@ -1,10 +1,10 @@
 ---
 id: TASK-164
 title: 'Signal lab: run the pre-registered candidate signals (TASK-162 shortlist)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T09:10:15Z'
-updated_date: '2026-12-10T03:36:40Z'
+updated_date: '2026-12-10T03:37:56Z'
 labels:
   - finance
   - signal-lab
@@ -73,3 +73,9 @@ Run the pre-registered candidate signals from `documentation/research/signal-lab
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_ea6c40586d5b, worktree task-164
+<!-- SECTION:NOTES:END -->
