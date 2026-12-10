@@ -241,3 +241,28 @@ def member_turnover(members: np.ndarray, lag: int) -> tuple[np.ndarray, np.ndarr
             buys[lag:] = np.where(n_now > 0, (now & ~before).sum(axis=1) / n_now, np.nan)
             sells[lag:] = np.where(n_before > 0, (before & ~now).sum(axis=1) / n_before, np.nan)
     return buys, sells
+
+
+def percentile_among(value: float, peers: np.ndarray) -> float:
+    """Percentile of one `value` among `peers`, in `[0, 1]`: the single-candidate `peer_percentile`.
+
+    `(r - 1) / (n - 1)` with `r` the average rank (ties averaged) of `value` among `peers` plus
+    itself and `n = len(peers) + 1`; 0.5 when `peers` is empty. Unlike the 2-D kernels, NaN is not
+    "absent" here: a non-finite `value` or peer raises `ValueError`, so callers drop absent peers
+    first. See documentation/design/finance/lenses.md, Peer ranking.
+    """
+    p = np.asarray(peers, dtype=np.float64)
+    if p.ndim != 1:
+        raise ValueError(f"peers must be 1-D, got {p.ndim}-D")
+    if not np.isfinite(value) or not np.isfinite(p).all():
+        raise ValueError("value and peers must be finite")
+    if p.size == 0:
+        return 0.5
+    below, equal = float((p < value).sum()), float((p == value).sum())
+    rank = below + (equal + 2) / 2  # `value` ties with `equal` peers, so its average rank is below + (equal + 2) / 2
+    return (rank - 1) / p.size
+
+
+def quartile_of(pct: float) -> int:
+    """Quartile 1 (bottom) to 4 (top) of a percentile in `[0, 1]`: `bucket_of(pct, 4) + 1`."""
+    return int(bucket_of(np.array([[pct]]), 4)[0, 0]) + 1

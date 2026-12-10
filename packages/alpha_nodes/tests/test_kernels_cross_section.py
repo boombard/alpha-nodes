@@ -14,7 +14,9 @@ from alpha_nodes.kernels.cross_section import (
     member_mean,
     member_turnover,
     peer_percentile,
+    percentile_among,
     present_mean,
+    quartile_of,
     rank_ic,
 )
 from scipy import stats
@@ -290,3 +292,33 @@ def test_band_exit_at_entry_equals_top_bucket():
         buys, sells = member_turnover(members, step)
         np.testing.assert_allclose(buys, bucket_turnover(pct, 4, 3, step), equal_nan=True)
         assert sells.shape == buys.shape
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_percentile_among_matches_peer_percentile(seed):
+    rng = np.random.default_rng(seed)
+    peers = rng.integers(0, 6, size=int(rng.integers(1, 12))).astype(float)  # integers: plenty of ties
+    value = float(rng.integers(0, 6))
+    expected = peer_percentile(np.array([[*peers, value]]))[0, -1]
+    assert percentile_among(value, peers) == pytest.approx(expected)
+
+
+def test_percentile_among_edges():
+    assert percentile_among(3.0, np.array([])) == 0.5
+    assert percentile_among(2.0, np.array([2.0, 2.0, 2.0])) == pytest.approx(0.5)  # all tied
+    assert percentile_among(1.0, np.array([0.0, 2.0])) == 0.5
+    assert percentile_among(9.0, np.array([0.0, 2.0])) == 1.0
+    for bad_value, bad_peers in [(NAN, [1.0]), (np.inf, [1.0]), (1.0, [NAN, 2.0]), (1.0, [-np.inf])]:
+        with pytest.raises(ValueError):
+            percentile_among(bad_value, np.array(bad_peers))
+    with pytest.raises(ValueError):
+        percentile_among(1.0, np.ones((2, 2)))
+
+
+@pytest.mark.parametrize(
+    ("pct", "quartile"),
+    [(0.0, 1), (0.2499, 1), (0.25, 2), (0.4999, 2), (0.5, 3), (0.75, 4), (1.0, 4)],
+)
+def test_quartile_of_boundaries(pct, quartile):
+    assert quartile_of(pct) == quartile
+    assert quartile == int(bucket_of(np.array([[pct]]), 4)[0, 0]) + 1

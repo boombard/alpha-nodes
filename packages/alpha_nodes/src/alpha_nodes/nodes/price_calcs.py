@@ -1,10 +1,10 @@
 """Price calc nodes behind the `price_behaviour` lens (top calculation layer).
 
 Each node exposes its windows as params, calls frame adapters from `alpha_nodes.series` and
-kernels from `alpha_nodes.kernels`, and returns a result model. They hold no maths of their
-own, and declare what they call in `code_deps`. Conventions are pinned in
-documentation/design/finance/lenses.md (Pinned conventions); the bar counts are in
-`alpha_nodes.conventions`.
+`alpha_nodes.price_fields` (shared with the peer-ranking path) and kernels from
+`alpha_nodes.kernels`, and returns a result model. They hold no maths of their own, and declare
+what they call in `code_deps`. Conventions are pinned in documentation/design/finance/lenses.md
+(Pinned conventions); the bar counts are in `alpha_nodes.conventions`.
 
 None of these nodes is memoized (`memoize = False`). They cost milliseconds and their outputs
 are stored for lineage anyway, so caching saves almost nothing. It would risk stale results
@@ -36,6 +36,7 @@ from alpha_nodes.metrics import (
     TrendResult,
     VolatilityResult,
 )
+from alpha_nodes.price_fields import skip_return_over, volatility_over
 from alpha_nodes.scalars import opt
 from alpha_nodes.series import TotalReturnSchema, total_return, trailing, window_info
 
@@ -68,18 +69,14 @@ class Momentum(CalcNode):
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"tr": "total_return"}
     output: ClassVar = MomentumResult
-    code_deps: ClassVar = (skip_return, opt, *_WINDOW_DEPS)
+    code_deps: ClassVar = (skip_return_over, skip_return, opt, *_WINDOW_DEPS)
     lookback: int = BARS_PER_YEAR
     skip: int = BARS_PER_MONTH
 
     def run(self, ctx: NodeContext, tr: pd.DataFrame) -> MomentumResult:
         """Compute the skip-return of the TR index over the last `lookback + 1` bars."""
+        value = skip_return_over(tr, self.lookback, self.skip)
         window = trailing(tr, self.lookback + 1)
-        value = (
-            skip_return(window["tr_index"].to_numpy(), self.lookback, self.skip)
-            if len(window) > self.lookback
-            else float("nan")
-        )
         return MomentumResult(**window_info(window).model_dump(), total_return=opt(value))
 
 
@@ -134,17 +131,14 @@ class Volatility(CalcNode):
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"tr": "total_return"}
     output: ClassVar = VolatilityResult
-    code_deps: ClassVar = (log_returns, realised_volatility, opt, *_WINDOW_DEPS)
+    code_deps: ClassVar = (volatility_over, log_returns, realised_volatility, opt, *_WINDOW_DEPS)
     window: int = BARS_PER_YEAR
     min_returns: int = 63
 
     def run(self, ctx: NodeContext, tr: pd.DataFrame) -> VolatilityResult:
         """Compute volatility over the last `window` returns (`window + 1` bars)."""
+        value = volatility_over(tr, self.window, self.min_returns)
         bars = trailing(tr, self.window + 1)
-        value = float("nan")
-        if len(bars) - 1 >= self.min_returns:
-            returns = log_returns(bars["tr_index"].to_numpy())
-            value = realised_volatility(returns, BARS_PER_YEAR)
         return VolatilityResult(**window_info(bars).model_dump(), annualised=opt(value))
 
 

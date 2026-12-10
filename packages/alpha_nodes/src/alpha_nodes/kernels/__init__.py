@@ -14,7 +14,9 @@ from alpha_nodes.kernels.cross_section import (
     member_mean,
     member_turnover,
     peer_percentile,
+    percentile_among,
     present_mean,
+    quartile_of,
     rank_ic,
 )
 from alpha_nodes.kernels.fundamentals import (
@@ -105,7 +107,9 @@ __all__ = [
     "owner_earnings",
     "pct_above_ma",
     "peer_percentile",
+    "percentile_among",
     "present_mean",
+    "quartile_of",
     "rank_ic",
     "realised_volatility",
     "rolling_skip_return",
