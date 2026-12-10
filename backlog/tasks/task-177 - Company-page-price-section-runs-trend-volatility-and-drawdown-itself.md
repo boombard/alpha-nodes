@@ -1,10 +1,10 @@
 ---
 id: TASK-177
 title: Company page price section runs trend, volatility and drawdown itself
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-10T06:24:04Z'
-updated_date: '2026-12-10T09:22:18Z'
+updated_date: '2026-12-10T09:25:52Z'
 labels:
   - peer-ranking
 dependencies:
@@ -77,19 +77,19 @@ Adding these nodes to campaign stages or lens inputs; a volatility/drawdown char
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Price section is ok for any company whose run has price_chart, total_return and momentum; trend, volatility and drawdown facts are computed from total_return with the run config's node params, a stored output winning, with tests
-- [ ] #2 test_finance_company.py price assertions restored (accepted and price-gate reject show charts and trend facts)
-- [ ] #3 UI fixtures regenerated; vitest and typecheck pass; bundle rebuilt only if UI source changed
-- [ ] #4 All 5 Playwright tests in app.spec.ts pass with the new store outcomes (SAP.DE price reject, ranked claim, new counts)
-- [ ] #5 Screenshot of BP.L's Price tab with momentum_rank and risk_profile facts attached (closes TASK-171 AC #4); frontend.md updated
+- [x] #1 Price section is ok for any company whose run has price_chart, total_return and momentum; trend, volatility and drawdown facts are computed from total_return with the run config's node params, a stored output winning, with tests
+- [x] #2 test_finance_company.py price assertions restored (accepted and price-gate reject show charts and trend facts)
+- [x] #3 UI fixtures regenerated; vitest and typecheck pass; bundle rebuilt only if UI source changed
+- [x] #4 All 5 Playwright tests in app.spec.ts pass with the new store outcomes (SAP.DE price reject, ranked claim, new counts)
+- [x] #5 Screenshot of BP.L's Price tab with momentum_rank and risk_profile facts attached (closes TASK-171 AC #4); frontend.md updated
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -119,4 +119,6 @@ Screenshots (round 1 closed TASK-171 AC #4): /private/tmp/claude-501/-Users-guy-
 Open points:
 - Worker rulings, accepted in review: test_cite_anchors_point_at_shown_values expects price#momentum.total_return; the Playwright claim text comes from the regenerated fixture; the glossary ids peer-count and peer-fallback are kept, and new ids are risk-peer-count, risk-peer-set, risk-peer-fallback and peer-ranked-field.
 - Cosmetic: the risk group reads "Risk peer count", "Risk peer set", then "Risk fallback", while the momentum group reads "Momentum peer fallback".
+
+Landed 5cd9c2e..5cd9c2e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
