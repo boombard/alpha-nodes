@@ -4,7 +4,7 @@ title: 'Signal lab: run the pre-registered candidate signals (TASK-162 shortlist
 status: In Progress
 assignee: []
 created_date: '2026-12-09T09:10:15Z'
-updated_date: '2026-12-10T03:51:19Z'
+updated_date: '2026-12-10T04:12:34Z'
 labels:
   - finance
   - signal-lab
@@ -80,4 +80,6 @@ Run the pre-registered candidate signals from `documentation/research/signal-lab
 Worker: dispatch ctx_ea6c40586d5b, worktree task-164
 
 store blocked: offline GB 6 / DE 0 members (was 345/203 on 2026-12-09); worker holding
+
+cause: offline _fx_rates gap (FX ends 12-08) drops GBP/EUR listings; user ruled fix in TASK-164 (universe.py added to Files); store turn granted for the rerun
 <!-- SECTION:NOTES:END -->
