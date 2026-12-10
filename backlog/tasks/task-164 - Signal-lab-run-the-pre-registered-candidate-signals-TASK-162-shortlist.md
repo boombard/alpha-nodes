@@ -4,7 +4,7 @@ title: 'Signal lab: run the pre-registered candidate signals (TASK-162 shortlist
 status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:15Z'
-updated_date: '2026-12-10T05:16:51Z'
+updated_date: '2026-12-10T05:17:45Z'
 labels:
   - finance
   - signal-lab
@@ -95,14 +95,13 @@ Worker summary: three candidate signals (ltrev_60_13, season_1y, season_2_5) as 
 
 Results: the primary family (season_1y, h=1, all, Holm over 3) passes in GB (IC 0.029, t 3.99, adj p 0.002); DE and US_broad are null, so the registered "supportive" outcome is not met. Holm over N=1134 gives 0 discoveries; BHY 0 of 360. Verdicts: season_1y is distinct and tiered in GB only; season_2_5 and ltrev_60_13 show nothing.
 
-Rounds: 1 review round, no findings. Reviewer recomputed the P-family numbers and N from lab_candidates-20261210T042101Z.json and found the run follows the TASK-162 registration with no post-hoc reframing.
+Rounds: 3. Round 1 had no findings. Round 2 (user ruling) added draft glossary entries season-1y.md, season-2-5.md and ltrev-60-13.md, as the TASK-162 registration asked. Round 3 fixed two wording errors in them: the season_2_5 overlap is now about -0.25 with ltrev_60_13, and the bar tolerance is named as a default. Round 3 review: no findings, glossary tests pass. Reviewer recomputed the P-family numbers and N from lab_candidates-20261210T042101Z.json and found the run follows the TASK-162 registration with no post-hoc reframing.
 Checks (worker): pytest -m '' 2370 passed, ruff clean, pyright 0 errors; lab_bench 500 symbols 5.4 s (budget 15), 3000 symbols 28.0 s (budget 33).
 
 Verdict: ready to land.
 
 Open points:
-- The glossary entries the registration assigned to the lab-run task were not added (glossary is outside the Files list).
-- The _fx_rates fallback also applies online when a fetch raises SourceUnavailable, so an online run could silently use a rate up to the lookback old.
+- Kept by user ruling: the _fx_rates fallback also applies online when a fetch raises SourceUnavailable, so an online run could silently use a rate up to the lookback old.
 - Month-end grid = last bar date per month in the panel (no market calendar); SignalDef gained a grid field.
 - Not reviewed: the BHY count and the overlap correlations (scratch script, not committed).
 <!-- SECTION:FINAL_SUMMARY:END -->
