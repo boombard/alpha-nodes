@@ -68,6 +68,17 @@ For an AI lens, research the criteria its rubric asks the model to weigh (e.g. w
 evidence says about return on capital as a quality measure). The prompt wording is out
 of scope.
 
+**Paper requests pause everything.** When quant-research asks for papers (its
+papers.md request, or a subagent result marked "waiting on the user for papers"), the
+whole lens-research run stops there until the request is resolved. Pass the request on
+to the user unchanged, then end your turn. While it is open, do not start or continue
+the other pass, do not appraise, compare or write the gap table, and do not write the
+note, glossary entries or task proposals: nothing in steps 3-5 runs on partial
+evidence. Resume only when the user replies "done" (read the new PDFs as papers.md
+says) or "skip" (go on from what you have). Then finish the pass that asked before
+moving on. If the later pass wants papers already requested and resolved, don't ask
+again; if it needs new ones, the same pause applies.
+
 ## 3. Compare the evidence with our implementation
 
 For each aspect of the spec, set what we do against what the evidence supports:
