@@ -187,9 +187,7 @@ def test_uk_european_coverage_lower_than_us(panels: Panels) -> None:
     result = panels.run_a
     us, uk = (verdict(result, "quality_value", s) for s in ("AAPL", "BP.L"))
     assert uk.coverage < us.coverage
-    assert result.values[NodeKey(name="dossier", candidate="BP.L")].confidence < (
-        result.values[NodeKey(name="dossier", candidate="AAPL")].confidence
-    )
+    # No dossier-confidence comparison: price_behaviour conviction is momentum-only since TASK-165, so it no longer tracks fundamentals depth.
     assert len(result.values[NodeKey(name="annual_fundamentals", candidate="AAPL")]) >= 8
     assert len(result.values[NodeKey(name="annual_fundamentals", candidate="BP.L")]) <= 5
 

@@ -8,13 +8,15 @@ All three share calc nodes where they overlap. No lens reads another lens's verd
 
 ### 1. `price_behaviour` (deterministic)
 
-Components (each a calc node output, scored and weighted; weights and thresholds are params):
+Components (each a calc node output, scored and weighted; weights and thresholds are params). Trimmed to the M9 signal-lab findings (TASK-165; research/signal-lab-momentum.md sections 3-5, signal-lab-gb-costs.md Verdict): **the stance comes from 12-1 momentum only**.
 
-| Component | Calc | Direction |
-|---|---|---|
-| momentum | 12-1 month total return (12m excluding most recent month) | higher is better |
-| trend | total-return index vs its 200-day moving average (% above/below), plus slope of that average; the same basis as momentum (research/signal-lab-trend-total-return.md) | above/rising is better |
-| risk | realised volatility (e.g. 1y daily, annualised) and max drawdown (e.g. 3y) | penalty |
+| Component | Calc | Weight | Direction |
+|---|---|---|---|
+| momentum | 12-1 month total return (12m excluding most recent month); `LinearScorer(lo=-0.20, hi=0.40)` | 1.0 | higher is better |
+| volatility | realised volatility (1y daily, annualised) | 0.0 (evidence only) | lower is better |
+| drawdown | max drawdown over the window | 0.0 (evidence only) | shallower is better |
+
+Volatility and drawdown still produce cited claims but do not move the score; they wait for the M10 risk profile (M10.5, M10.7), since volatility is a risk input, not a return signal (evaluation.md, Evaluation). With momentum unavailable the lens abstains ("momentum unavailable"), even when volatility or drawdown are present: zero-weight evidence never gives a stance. Trend (`trend`, `trend_slope`) left the lens; the `Trend` calc node stays, but no campaign stage runs it now, so the company page's price section is `not_fetched` for campaign candidates until the page runs Trend itself (TASK-177). The shipped campaigns (`runs/m7_universe.yaml`, `runs/m8_demo.yaml`) have no stage-0 gate on this lens: the lab gives no support for rejecting on momentum.
 
 Claims are templated per component and cite calc fields. This is the lens used for as-of backtests first. Its evidence review ([research/price-behaviour.md](../../research/price-behaviour.md), 2026-12-08) found the definitions standard but the scoring uncalibrated; M10 plans to replace it with a ranked momentum lens (evaluation.md, Evaluation).
 
@@ -25,7 +27,7 @@ Default thresholds and weights are left to the builder. They are absolute (no cr
 - **Windows count bars (sessions), not calendar days:** 1 month = 21, 12 months = 252, 3 years = 756. Annualisation uses 252 for every venue.
 - **Total-return index** (`total_return_index`, glossary [`total-return-index`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/total-return-index.md)): $TR_0 = 1$, $TR_t = TR_{t-1} \times (\text{close}_t + \text{dividend}_t) / \text{close}_{t-1}$, the dividend on its ex-date row. `split_ratio` is **not** applied, because yfinance closes are already split-adjusted. Dividends are assumed to be on the same split basis as the closes (checked on the AAPL fixtures: no 4x artefact at the 2020 split, a plausible 0.2–1.5% yield; a payout straddling a split is not directly observed, so the assumption rests on yfinance adjusting both columns together).
 - **Momentum:** [`momentum-12-1`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/momentum-12-1.md) (needs ≥ 253 bars, else None).
-- **Trend:** the average is on split-adjusted closes (price, not TR, by convention): [`moving-average`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/moving-average.md), [`pct-above-ma`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/pct-above-ma.md), [`ma-slope`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/ma-slope.md) (needs ≥ 219 bars, else None).
+- **Trend** (calc node only; no longer a lens component): the average is on split-adjusted closes (price, not TR, by convention): [`moving-average`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/moving-average.md), [`pct-above-ma`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/pct-above-ma.md), [`ma-slope`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/ma-slope.md) (needs ≥ 219 bars, else None).
 - **Realised volatility:** [`volatility`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/volatility.md). TA-Lib `STDDEV` is the population std (`ddof=0`), so its oracle test rescales by √(n/(n−1)). Needs ≥ 63 returns, else None.
 - **Max drawdown:** [`max-drawdown`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/max-drawdown.md) and [`drawdown-dates`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/drawdown-dates.md). Needs ≥ 252 bars, else None; the number of bars actually used is reported ([`price-window`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/price-window.md)).
 - **Data quality:** rows labelled `suspect` are used, and each metric reports how many were in its window (`suspect_bars`). Rows labelled `rejected` never reach calcs (the fetch node's default). The lens raises a `data_quality` warn flag when any window had suspect bars.

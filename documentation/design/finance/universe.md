@@ -44,8 +44,7 @@ campaign:
   strata: sector
   quotas: {total_min: 50, mode: proportional}    # per-sector min by sector size, leftovers to the largest remainders
   stages:                                       # cumulative lens sets (plus node stages); no stage 0
-    - lenses: [price_behaviour]                 # stage 0: prices only
-      gate: {name: lens_gate, params: {lens: price_behaviour, reject_at_or_below: -1}}
+    - lenses: [price_behaviour]                 # stage 0: prices only; no gate (M9 lab: no support for rejecting on momentum)
     - nodes: [capital_returns]                  # deterministic pre-gate (see Deterministic quality pre-gate)
       gate: {name: metric_gate, params: {node: capital_returns, field: roic_pretax_mean, reject_below: 0.05}}
     - lenses: [quality_value]                   # price_vs_fundamentals out (user ruling after pilot 7)

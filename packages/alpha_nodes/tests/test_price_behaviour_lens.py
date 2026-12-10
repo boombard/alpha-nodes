@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 from alpha_nodes.lenses.price_behaviour import PriceBehaviour
-from alpha_nodes.metrics import DrawdownResult, MomentumResult, TrendResult, VolatilityResult
+from alpha_nodes.metrics import DrawdownResult, MomentumResult, VolatilityResult
 from lensgraph.charts import LineChart
 from lensgraph.deterministic import LinearScorer
 from lensgraph.node import NodeContext
@@ -21,19 +21,14 @@ def _window(suspect: int = 0) -> dict[str, Any]:
 
 def make_inputs(
     momentum: float | None = 0.1,
-    pct: float | None = 0.0,
-    slope: float | None = 0.0,
     vol: float | None = 0.30,
     dd: float | None = -0.375,
     suspect: dict[str, int] | None = None,
 ) -> dict[str, Any]:
-    """Result models for the four calc inputs; `suspect` maps input name -> suspect bars."""
+    """Result models for the three calc inputs; `suspect` maps input name -> suspect bars."""
     s = suspect or {}
     return {
         "momentum": MomentumResult(total_return=momentum, **_window(s.get("momentum", 0))),
-        "trend": TrendResult(
-            tr_index=None, ma=None, pct_above_ma=pct, ma_slope=slope, **_window(s.get("trend", 0))
-        ),
         "volatility": VolatilityResult(annualised=vol, **_window(s.get("volatility", 0))),
         "drawdown": DrawdownResult(
             max_drawdown=dd, peak_date=None, trough_date=None, **_window(s.get("drawdown", 0))
@@ -54,30 +49,29 @@ async def run_lens(lens: PriceBehaviour | None = None, **inputs: Any) -> LensVer
 
 
 async def test_strong_uptrend_is_strongly_bullish():
-    v = await run_lens(**make_inputs(0.5, 0.15, 0.3, 0.15, -0.10))
+    v = await run_lens(**make_inputs(0.5, vol=0.15, dd=-0.10))
     assert v.stance == 2
-    assert set(v.components) == {"momentum", "trend", "trend_slope", "volatility", "drawdown"}
+    assert set(v.components) == {"momentum", "volatility", "drawdown"}
 
 
 async def test_crash_is_strongly_bearish():
-    v = await run_lens(**make_inputs(-0.4, -0.2, -0.4, 0.6, -0.7))
-    assert v.stance == -2
+    v = await run_lens(**make_inputs(-0.4, vol=0.6, dd=-0.7))
+    assert v.stance == -2  # momentum -0.4 is below the band floor
 
 
 async def test_middling_stock_is_neutral():
-    v = await run_lens(**make_inputs(0.1, 0.0, 0.0, 0.30, -0.375))
+    v = await run_lens(**make_inputs(0.1, vol=0.30, dd=-0.375))
     assert v.score == pytest.approx(0.0)
     assert v.stance == 0
 
 
-async def test_missing_component_is_skipped():
-    v = await run_lens(**make_inputs(momentum=None))
-    assert v.status == "ok"
-    assert set(v.components) == {"trend", "trend_slope", "volatility", "drawdown"}
+async def test_missing_momentum_abstains_despite_evidence():
+    v = await run_lens(**make_inputs(momentum=None, vol=0.2))
+    assert v.status == "abstained"
 
 
 async def test_all_values_none_abstains():
-    v = await run_lens(**make_inputs(None, None, None, None, None))
+    v = await run_lens(**make_inputs(None, None, None))
     assert v.status == "abstained"
 
 
@@ -97,8 +91,7 @@ async def test_claims_cite_price_chart_when_present(chart):
     v = await run_lens(price_chart=chart, **make_inputs())
     cites = {c.text.split()[0]: c.cites for c in v.claims}
     assert cites["12-1"] == ["momentum.total_return", "price_chart"]
-    assert cites["Total-return"] == ["trend.pct_above_ma", "price_chart"]
-    assert cites["200-day"] == ["trend.ma_slope"]
+    assert cites["Realised"] == ["volatility.annualised"]
 
 
 async def test_claims_without_price_chart():
@@ -113,13 +106,13 @@ async def test_chart_does_not_change_coverage(chart):
 
 
 async def test_overrides_change_the_verdict():
-    inputs = make_inputs(0.5, -0.2, -0.4, 0.6, -0.7)  # momentum +1, the rest -1
+    inputs = make_inputs(0.5, vol=0.6, dd=-0.7)  # momentum +1, the rest -1
     base = await run_lens(**inputs)
-    assert base.stance == -1
-    shifted = await run_lens(PriceBehaviour(thresholds=(-0.2, -0.1, 0.0, 0.1)), **inputs)
-    assert shifted.stance == -2
-    weighted = await run_lens(PriceBehaviour(weight_overrides={"momentum": 10.0}), **inputs)
-    assert weighted.stance == 2
+    assert base.stance == 2
+    shifted = await run_lens(PriceBehaviour(thresholds=(-2.0, -1.5, 0.0, 1.5)), **inputs)
+    assert shifted.stance == 1
+    weighted = await run_lens(PriceBehaviour(weight_overrides={"volatility": 1.0, "drawdown": 1.0}), **inputs)
+    assert weighted.stance == -1  # operators can still opt the risk components back in
     scorer = {"momentum": LinearScorer(lo=0.6, hi=1.0)}
     rescored = await run_lens(PriceBehaviour(scorer_overrides=scorer), **inputs)
     assert rescored.components["momentum"] == -1.0
@@ -129,7 +122,6 @@ async def test_overrides_change_the_verdict():
 def test_lens_reads_only_calc_nodes():
     assert set(PriceBehaviour.all_inputs().values()) == {
         "momentum",
-        "trend",
         "volatility",
         "drawdown",
         "price_chart",
@@ -142,10 +134,43 @@ async def test_claim_texts_render():
 
 
 async def test_price_behaviour_claim_text():
-    v = await run_lens(**make_inputs(momentum=0.153, pct=0.042, slope=0.081, vol=0.3, dd=-0.375))
+    v = await run_lens(**make_inputs(momentum=0.153, vol=0.3, dd=-0.375))
     texts = {c.text for c in v.claims}
     assert "12-1 month total return +15.3%" in texts
-    assert "Total-return index +4.2% vs its 200-day average" in texts
-    assert "200-day average moving +8.1%/yr" in texts
     assert "Realised volatility 30%/yr" in texts
     assert "Max drawdown -37.5% over the window" in texts
+
+
+async def test_stance_from_momentum_only():
+    calm = await run_lens(**make_inputs(0.3, vol=0.15, dd=-0.10))
+    wild = await run_lens(**make_inputs(0.3, vol=0.60, dd=-0.70))
+    assert (calm.stance, calm.score) == (wild.stance, wild.score)
+
+
+async def test_zero_weight_components_still_claim():
+    v = await run_lens(**make_inputs())
+    cites = {c for claim in v.claims for c in claim.cites}
+    assert {"volatility.annualised", "drawdown.max_drawdown"} <= cites
+    assert {c.name: c.weight for c in PriceBehaviour.components} == {
+        "momentum": 1.0,
+        "volatility": 0.0,
+        "drawdown": 0.0,
+    }
+
+
+async def test_abstains_without_momentum():
+    v = await run_lens(**make_inputs(momentum=None))
+    assert v.status == "abstained"
+    assert v.error == "momentum unavailable"
+
+
+def test_no_trend_input():
+    assert "trend" not in PriceBehaviour.inputs
+    assert not any(c.source.startswith("trend.") for c in PriceBehaviour.components)
+
+
+async def test_abstains_without_momentum_even_with_risk_weights_overridden():
+    lens = PriceBehaviour(weight_overrides={"momentum": 1.0, "volatility": 1.0})
+    v = await run_lens(lens, **make_inputs(momentum=None))
+    assert v.status == "abstained"
+    assert v.error == "momentum unavailable"

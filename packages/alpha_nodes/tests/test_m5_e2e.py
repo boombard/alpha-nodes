@@ -27,8 +27,8 @@ RUN_YAML = Path(__file__).parents[3] / "runs" / "m5_price_behaviour.yaml"
 SYMBOLS = ["BP.L", "HSBA.L", "VOD.L", "ASML.AS", "SAP.DE", "MC.PA", "NESN.SW", "NOVO-B.CO"]
 TEN_YEAR = ["SAP.DE", "MC.PA"]
 UNKNOWN = "NOSUCH.L"
-COMPONENTS = {"momentum", "trend", "trend_slope", "volatility", "drawdown"}
-CALC_NODES = {"total_return", "momentum", "trend", "volatility", "drawdown", "price_chart"}
+COMPONENTS = {"momentum", "volatility", "drawdown"}
+CALC_NODES = {"total_return", "momentum", "volatility", "drawdown", "price_chart"}
 
 Runner = Callable[..., Any]
 

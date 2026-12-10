@@ -9,16 +9,25 @@ from pathlib import Path
 
 import pytest
 from alpha_nodes.web.events import EventSink
+from lensgraph.campaign import CampaignConfig
 from lensgraph.observe import Observer
 
 from ..conftest import ToyStore, build_toy_campaign_store, build_toy_run_store  # noqa: F401  (the make_*.py scripts read them here)
 from ..m7_replay import CAMPAIGN_ID, Campaign, ScriptedModel, offline_replay
 
+RISK_WEIGHTS = {"volatility": 1.0, "drawdown": 1.0}
+"""Opts the zero-weight risk components back into price_behaviour's score for the finance store.
+
+With momentum alone every recorded name but SAP.DE is at stance 2; adding the risk components
+restores the spread the web tests were written against (ASML.AS 0, SAP.DE -1, the UK names above 0).
+"""
+
 PRICE_GATE_REJECTS_AT_OR_BELOW = 0
 """The price_behaviour gate threshold of the finance store: stance 0 or less is rejected at stage[0].
 
-The shipped config rejects -1 or less; with the recorded prices that rejects nobody, so the store
-raises it to reject ASML.AS and SAP.DE (stance 0), keeping the real deterministic lens.
+The shipped configs have no stage-0 gate (TASK-165), but the web views need a stage-0 reject to
+render, so the store adds this gate to the config, rejecting ASML.AS and SAP.DE (stance 0) and
+keeping the real deterministic lens (see `RISK_WEIGHTS`).
 """
 
 
@@ -31,9 +40,15 @@ def build_finance_campaign_store(root: Path, *, observer: Observer | None = None
     """
     with offline_replay() as (_, clock):
         campaign = Campaign(root, clock, ScriptedModel())
-        spec = campaign.config().campaign.model_dump(mode="json")
-        spec["stages"][0]["gate"]["params"]["reject_at_or_below"] = PRICE_GATE_REJECTS_AT_OR_BELOW
-        result = asyncio.run(campaign.run(campaign.config(stages=spec["stages"]), observer=observer))
+        config = campaign.config()
+        spec = config.campaign.model_dump(mode="json")
+        spec["stages"][0]["gate"] = {
+            "name": "lens_gate",
+            "params": {"lens": "price_behaviour", "reject_at_or_below": PRICE_GATE_REJECTS_AT_OR_BELOW},
+        }
+        raw = config.model_dump(mode="json") | {"campaign": spec}
+        raw["nodes"] = {**raw["nodes"], "price_behaviour": {"weight_overrides": RISK_WEIGHTS}}
+        result = asyncio.run(campaign.run(CampaignConfig.model_validate(raw), observer=observer))
     assert result.campaign_id == CAMPAIGN_ID
     return ToyStore(root=root, campaign_id=result.campaign_id)
 

@@ -5,8 +5,10 @@
 # quotas, 10 of 45 evaluated, $0.05, without it. It had been restored after its TASK-108 calibration (pilot 5).
 # Quality floor (user ruling after pilot 3): the AI quality stage (stage[2]) has a lens_gate on quality_value, so a candidate
 # needs a quality_value stance of 0 or better, and one quality_value abstained on (banks, insurers, funds) is
-# rejected rather than accepted on price momentum alone. The price_behaviour gate stays as it was.
-# Deterministic pre-gate (user ruling after pilots 3 and 4): a metric_gate stage between price_behaviour and the
+# rejected rather than accepted on price momentum alone. Stage 0 (price_behaviour) has no gate (user ruling 2026-12-10,
+# TASK-165): the signal lab gives no support for rejecting on momentum, so it only records a no_gate pass and its
+# momentum stance feeds the dossier.
+# Deterministic pre-gate (user ruling after pilots 3 and 4): a metric_gate stage after price_behaviour and before the
 # AI quality stage rejects a candidate whose capital_returns.roic_pretax_mean is below 0.05 (a missing value
 # passes) before quality_value is paid for. In both pilots it would have caught 13 of 22
 # and 9 of 20 quality-gate rejects with no false drops. Measurement and rule choice: documentation/design/finance/universe.md,
@@ -60,7 +62,6 @@ campaign:
   quotas: {total_min: 10, mode: proportional}
   stages:
     - lenses: [price_behaviour]
-      gate: {name: lens_gate, params: {lens: price_behaviour, reject_at_or_below: -1}}
     - nodes: [capital_returns]
       gate: {name: metric_gate, params: {node: capital_returns, field: roic_pretax_mean, reject_below: 0.05}}
     - lenses: [quality_value]
