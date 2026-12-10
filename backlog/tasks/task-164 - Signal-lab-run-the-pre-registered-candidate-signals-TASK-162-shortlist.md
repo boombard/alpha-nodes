@@ -1,10 +1,10 @@
 ---
 id: TASK-164
 title: 'Signal lab: run the pre-registered candidate signals (TASK-162 shortlist)'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:15Z'
-updated_date: '2026-12-10T04:12:34Z'
+updated_date: '2026-12-10T04:32:53Z'
 labels:
   - finance
   - signal-lab
@@ -83,3 +83,22 @@ store blocked: offline GB 6 / DE 0 members (was 345/203 on 2026-12-09); worker h
 
 cause: offline _fx_rates gap (FX ends 12-08) drops GBP/EUR listings; user ruled fix in TASK-164 (universe.py added to Files); store turn granted for the rerun
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: three candidate signals (ltrev_60_13, season_1y, season_2_5) as numpy kernels plus lab signals on a month-end grid; runs/lab_candidates.yaml run offline on the shared store (GB 345, DE 203, US_broad 1000; N 1134, D 360); research note documentation/research/signal-lab-candidates-run.md. Also, by user ruling, a fix to universe._fx_rates: offline, it falls back to the latest stored FX rate on or before today (it used to exclude every GBP/EUR listing when the store's FX ended before today), with two tests; universe.md updated.
+
+Results: the primary family (season_1y, h=1, all, Holm over 3) passes in GB (IC 0.029, t 3.99, adj p 0.002); DE and US_broad are null, so the registered "supportive" outcome is not met. Holm over N=1134 gives 0 discoveries; BHY 0 of 360. Verdicts: season_1y is distinct and tiered in GB only; season_2_5 and ltrev_60_13 show nothing.
+
+Rounds: 1 review round, no findings. Reviewer recomputed the P-family numbers and N from lab_candidates-20261210T042101Z.json and found the run follows the TASK-162 registration with no post-hoc reframing.
+Checks (worker): pytest -m '' 2370 passed, ruff clean, pyright 0 errors; lab_bench 500 symbols 5.4 s (budget 15), 3000 symbols 28.0 s (budget 33).
+
+Verdict: ready to land.
+
+Open points:
+- The glossary entries the registration assigned to the lab-run task were not added (glossary is outside the Files list).
+- The _fx_rates fallback also applies online when a fetch raises SourceUnavailable, so an online run could silently use a rate up to the lookback old.
+- Month-end grid = last bar date per month in the panel (no market calendar); SignalDef gained a grid field.
+- Not reviewed: the BHY count and the overlap correlations (scratch script, not committed).
+<!-- SECTION:FINAL_SUMMARY:END -->
