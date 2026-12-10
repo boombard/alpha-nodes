@@ -4,7 +4,7 @@ title: 'Signal lab: run the pre-registered candidate signals (TASK-162 shortlist
 status: In Review
 assignee: []
 created_date: '2026-12-09T09:10:15Z'
-updated_date: '2026-12-10T05:14:34Z'
+updated_date: '2026-12-10T05:16:51Z'
 labels:
   - finance
   - signal-lab
@@ -84,6 +84,8 @@ store blocked: offline GB 6 / DE 0 members (was 345/203 on 2026-12-09); worker h
 cause: offline _fx_rates gap (FX ends 12-08) drops GBP/EUR listings; user ruled fix in TASK-164 (universe.py added to Files); store turn granted for the rerun
 
 round 2 sent: 1 finding (glossary entries, user ruling); FX fallback kept as-is (user ruling)
+
+round 3 sent: 2 findings (season-2-5 overlap wording, bar tolerance wording)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
