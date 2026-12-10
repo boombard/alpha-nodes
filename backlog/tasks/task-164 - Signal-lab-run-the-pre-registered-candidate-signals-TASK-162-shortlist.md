@@ -1,10 +1,10 @@
 ---
 id: TASK-164
 title: 'Signal lab: run the pre-registered candidate signals (TASK-162 shortlist)'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T09:10:15Z'
-updated_date: '2026-12-10T05:17:45Z'
+updated_date: '2026-12-10T05:19:31Z'
 labels:
   - finance
   - signal-lab
@@ -60,18 +60,18 @@ Run the pre-registered candidate signals from `documentation/research/signal-lab
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each shortlisted signal is a numpy kernel with tests, registered in evaluation/signals.py, exactly as defined in signal-lab-candidates.md
-- [ ] #2 runs/lab_candidates.yaml run offline; lab_bench stays under budget
-- [ ] #3 documentation/research/signal-lab-candidates-run.md gives tiered results, overlap with existing signals and a verdict per signal
-- [ ] #4 evaluation.md and signal_lab_guide.py updated in the same change
+- [x] #1 Each shortlisted signal is a numpy kernel with tests, registered in evaluation/signals.py, exactly as defined in signal-lab-candidates.md
+- [x] #2 runs/lab_candidates.yaml run offline; lab_bench stays under budget
+- [x] #3 documentation/research/signal-lab-candidates-run.md gives tiered results, overlap with existing signals and a verdict per signal
+- [x] #4 evaluation.md and signal_lab_guide.py updated in the same change
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -104,4 +104,6 @@ Open points:
 - Kept by user ruling: the _fx_rates fallback also applies online when a fetch raises SourceUnavailable, so an online run could silently use a rate up to the lookback old.
 - Month-end grid = last bar date per month in the panel (no market calendar); SignalDef gained a grid field.
 - Not reviewed: the BHY count and the overlap correlations (scratch script, not committed).
+
+Landed 03a3e65..03a3e65 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
