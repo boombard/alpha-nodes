@@ -1,9 +1,10 @@
 ---
 id: TASK-123
 title: 'Plan M11 in detail: AI momentum lens'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-08T03:02:38Z'
+updated_date: '2026-12-10T06:10:28Z'
 labels:
   - plan
   - sketch
@@ -41,3 +42,9 @@ Design refs: design/core/ai-nodes.md (AI nodes, guard rails, Glossary), finance.
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Superseded: M11 was planned together with M10 in TASK-122 (user, 2026-12-10). M11 tasks: TASK-17 (M11.1), TASK-173..176.
+<!-- SECTION:FINAL_SUMMARY:END -->

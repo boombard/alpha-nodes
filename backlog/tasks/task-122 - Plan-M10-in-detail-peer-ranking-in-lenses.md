@@ -1,10 +1,10 @@
 ---
 id: TASK-122
 title: 'Plan M10 in detail: peer ranking in lenses'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-08T03:02:38Z'
-updated_date: '2026-12-09T00:23:43Z'
+updated_date: '2026-12-10T06:10:27Z'
 labels:
   - plan
   - sketch
@@ -43,3 +43,9 @@ Design refs: design/finance/lenses.md (v1 lenses, Evaluation, Universe campaign)
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Planned M10 and M11 together (user, 2026-12-10): TASK-165..176 plus TASK-17 detailed as M11.1. Rulings: peer set = listing country with the campaign screen floors, ranked market-wide; min 30 peers, pool fallback, else no rank; shared-scope peer_distribution node; fields mom_12_1, mom_6_1, rev_1m, season_1y, vol_252, max_dd_756; trim price_behaviour first (momentum-only), stage-0 gate removed; stance quartile -1/0/0/+1, conviction low; risk profile with gate built, off by default; market state from the peer set's equal-weight index; D9 amended to allow backtesting a blinded AI lens with a leakage probe; AI lens sees 12-1, 6-1, 1m reversal and season_1y percentiles plus market state. TASK-124 re-pointed at TASK-176.
+<!-- SECTION:FINAL_SUMMARY:END -->

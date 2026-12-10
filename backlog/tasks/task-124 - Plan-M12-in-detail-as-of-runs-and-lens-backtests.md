@@ -4,12 +4,13 @@ title: 'Plan M12 in detail: as-of runs and lens backtests'
 status: To Do
 assignee: []
 created_date: '2026-12-08T03:02:39Z'
+updated_date: '2026-12-10T06:03:40Z'
 labels:
   - plan
   - sketch
 milestone: m-12
 dependencies:
-  - TASK-123
+  - TASK-176
 references:
   - documentation/design/finance/evaluation.md
 type: task
