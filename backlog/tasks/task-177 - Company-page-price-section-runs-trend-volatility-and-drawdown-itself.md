@@ -4,7 +4,7 @@ title: Company page price section runs trend, volatility and drawdown itself
 status: In Review
 assignee: []
 created_date: '2026-12-10T06:24:04Z'
-updated_date: '2026-12-10T09:14:54Z'
+updated_date: '2026-12-10T09:19:05Z'
 labels:
   - peer-ranking
 dependencies:
@@ -98,6 +98,8 @@ Adding these nodes to campaign stages or lens inputs; a volatility/drawdown char
 Worker: dispatch ctx_38bef401cbc4, worktree task-177
 
 round 2 sent: 2 findings (user request: peer fact labels, BP.L drawdown_pct; previous head 04cede3)
+
+round 3 sent: 2 findings (PeerRankResult glossary entries must stay generic, group prefix in view; risk peer entries describe risk_profile; previous head 7dc0817)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
