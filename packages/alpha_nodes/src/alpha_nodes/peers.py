@@ -1,0 +1,117 @@
+"""Peer-ranking contracts: the stored peer distribution and the blinded results derived from it.
+
+See documentation/design/finance/lenses.md, Peer ranking (M10). Models only; the kernels, the
+`peer_distribution` shared node and the rank, risk and market-state nodes build on them later.
+"""
+
+from datetime import date
+from typing import Annotated, Final, Literal, Self
+
+from lensgraph.units import COUNT, FRACTION, FRACTION_PER_YEAR, NUMBER
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+PeerField = Literal["mom_12_1", "mom_6_1", "rev_1m", "season_1y", "vol_252", "max_dd_756"]
+"""A ranked field; names equal the signal lab's `SignalName`s so lab and lens path stay comparable."""
+
+PEER_FIELDS: tuple[PeerField, ...] = ("mom_12_1", "mom_6_1", "rev_1m", "season_1y", "vol_252", "max_dd_756")
+POOL_KEY: Final = "pool"  # `PeerDistribution.groups` key of the pool of every screen member
+MIN_PEERS_DEFAULT: Final = 30  # fewer peers with a value than this: fall back to the pool
+
+
+class _Frozen(BaseModel):
+    """Base of the peer models: immutable, unknown fields rejected."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class PeerGroup(_Frozen):
+    """One peer group's field values per symbol and its equal-weight total-return index.
+
+    `values[f][i]` belongs to `symbols[i]`; None means no full window for that field. The index
+    (survivors only) feeds the M11 market state.
+    """
+
+    key: str  # listing country (ISO alpha-2) or POOL_KEY
+    symbols: list[str]  # sorted, unique
+    values: dict[PeerField, list[float | None]]
+    index_dates: list[date]  # ascending
+    index_levels: list[float]  # same length as index_dates; first level 1.0
+
+    @model_validator(mode="after")
+    def _check_lengths(self) -> Self:
+        """Every value list matches `symbols`; the index lists match each other."""
+        for f, vals in self.values.items():
+            if len(vals) != len(self.symbols):
+                raise ValueError(f"values[{f}] has {len(vals)} entries for {len(self.symbols)} symbols")
+        if len(self.index_dates) != len(self.index_levels):
+            raise ValueError("index_dates and index_levels differ in length")
+        return self
+
+
+class PeerDistribution(_Frozen):
+    """Output of the shared-scope `peer_distribution` node: every peer group at one date."""
+
+    effective_date: date  # ctx.as_of, else the store clock's today
+    screen: str  # human label of the peer screen (countries, floors, broker)
+    min_peers: int = Field(ge=2)
+    groups: dict[str, PeerGroup]  # one per listing country present, plus POOL_KEY
+    excluded: dict[str, str] = {}  # symbol -> reason (no prices, fetch error)
+
+
+class PeerRankResult(_Frozen):
+    """A candidate's rank on one field among its peers; blinded (no dates, names or tickers).
+
+    Attributes:
+        percentile: `(r - 1) / (n - 1)` among peers plus the candidate; None when not ranked.
+        quartile: `bucket_of(percentile, 4) + 1`, 4 = top.
+        peer_count: peers with a value, the candidate excluded.
+        peer_set: listing country code, POOL_KEY, or "none".
+        note: why percentile is None, or the fallback reason.
+    """
+
+    field: PeerField
+    percentile: Annotated[float | None, FRACTION] = Field(ge=0, le=1)
+    quartile: Annotated[int | None, NUMBER] = Field(ge=1, le=4)
+    peer_count: Annotated[int, COUNT] = Field(ge=0)
+    peer_set: str
+    fallback: bool
+    note: str | None = None
+
+
+class RiskProfileResult(_Frozen):
+    """Volatility and drawdown peer percentiles and a level; no dates.
+
+    `drawdown_pct` is `1 - percentile` of max drawdown, so higher means a deeper drawdown than peers. `level` is the tercile of the larger of the two: `< 1/3` low, `<= 2/3` mid,
+    else high; None if both are None.
+    """
+
+    volatility_pct: Annotated[float | None, FRACTION] = Field(ge=0, le=1)
+    drawdown_pct: Annotated[float | None, FRACTION] = Field(ge=0, le=1)
+    level: Literal["low", "mid", "high"] | None
+    peer_count: Annotated[int, COUNT] = Field(ge=0)
+    peer_set: str
+    fallback: bool
+
+
+class MarketStateResult(_Frozen):
+    """State of the candidate's peer-group index, for the M11 lens; no dates.
+
+    Attributes:
+        constituents: group symbols contributing to the index on its last date.
+        market_return_12m: index level now over 252 bars ago, minus 1.
+        market_return_24m: the same over 504 bars.
+        market_vol_126: realised volatility of the last 126 daily index log returns.
+        market_vol_756: the same over 756 returns.
+        market_pct_above_ma: level over its 200-bar simple average, minus 1.
+        crash_conditions: 24m return below zero and 126-return volatility above the 756 one;
+            None if any input is None.
+    """
+
+    peer_set: str
+    constituents: Annotated[int, COUNT] = Field(ge=0)
+    market_return_12m: Annotated[float | None, FRACTION]
+    market_return_24m: Annotated[float | None, FRACTION]
+    market_vol_126: Annotated[float | None, FRACTION_PER_YEAR]
+    market_vol_756: Annotated[float | None, FRACTION_PER_YEAR]
+    market_pct_above_ma: Annotated[float | None, FRACTION]
+    crash_conditions: bool | None

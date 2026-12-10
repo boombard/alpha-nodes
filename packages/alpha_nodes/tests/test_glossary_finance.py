@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 import pytest
-from alpha_nodes import metrics
+from alpha_nodes import metrics, peers
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
 from alpha_nodes.lenses.price_vs_fundamentals import PriceVsFundamentals
 from alpha_nodes.lenses.quality_value import QualityValue
@@ -18,6 +18,8 @@ from pydantic import BaseModel
 from .ai_lens_helpers import lens_input_contracts
 
 PROMPTS = Path(metrics.__file__).parent / "prompts"
+# stored distribution models: never shown to a lens, so no glossary entries
+PEER_STORAGE_MODELS = {"PeerGroup", "PeerDistribution", "_Frozen"}
 WHOLE_MODEL_OK = {"PriceWindow", "PeriodWindow", "ProfileSchema"}
 
 
@@ -27,10 +29,12 @@ def glossary() -> Glossary:
 
 
 def result_models() -> list[type[BaseModel]]:
-    """Every pydantic model defined in alpha_nodes.metrics (windows, results and the news item)."""
+    """Every pydantic model defined in alpha_nodes.metrics (windows, results and the news item)
+    and the citable peer-ranking results of alpha_nodes.peers."""
     return [
-        m for _, m in inspect.getmembers(metrics, inspect.isclass)
-        if issubclass(m, BaseModel) and m.__module__ == metrics.__name__
+        m for mod in (metrics, peers) for _, m in inspect.getmembers(mod, inspect.isclass)
+        if issubclass(m, BaseModel) and m.__module__ == mod.__name__
+        and m.__name__ not in PEER_STORAGE_MODELS
     ]
 
 

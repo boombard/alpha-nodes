@@ -83,6 +83,21 @@ Default thresholds and weights are left to the builder. They are absolute (no cr
 
 Liquidity, market cap, listing age, data coverage. It is likely to be more useful as a campaign stage-0 gate than as a lens.
 
+## Peer ranking (M10)
+
+Rulings (user, 2026-12-10). Contracts are in `alpha_nodes.peers`; the nodes follow in M10.4, M10.5 and M11.2.
+
+- **Peer set.** The candidate's listing country, filtered by a `ListingScreen` (the campaign's own floors: `min_mcap_usd`, `min_adv_usd`, broker). The rank is a percentile across the whole screened market, as the signal lab's market ranking does (design/finance/evaluation.md, Signal lab conventions).
+- **Percentile rule.** Among the peers with a value plus the candidate, `(r - 1) / (n - 1)` for rank `r` of `n`; quartile is `bucket_of(percentile, 4) + 1`, 4 = top. Fields equal the lab's signal names: `mom_12_1`, `mom_6_1`, `rev_1m`, `season_1y` (return signals; M11 sees all four) and `vol_252`, `max_dd_756` (risk profile).
+- **Minimum peers and fallback.** Fewer than 30 peers with a value (`MIN_PEERS_DEFAULT`): rank against the pool of every screen member (`peer_set = "pool"`, `fallback = True`). The pool also below 30, or the candidate's listing country not among the screen's countries: no rank (None) with a `note`. Never a placeholder.
+- **Storage.** A shared-scope node `peer_distribution` holds a `PeerDistribution` (per-country groups plus the pool; values aligned with sorted symbols; an equal-weight total-return index per group), stored in the artifact store like any node output (design/core/nodes.md, shared scope).
+- **Effective date.** `ctx.as_of`, else the store clock's today. Values and indices use data up to that date only.
+- **Stance map (M10.6).** Momentum quartile Q1 -1, Q2 0, Q3 0, Q4 +1; never +-2; conviction low.
+- **Risk profile.** `RiskProfileResult` holds volatility and drawdown peer percentiles and a low/mid/high level (tercile of the larger percentile). A `metric_gate` may use it; off in shipped configs until M13. Volatility stays a risk input, not a return signal (design/finance/evaluation.md).
+- **Market state (M11).** Computed from the equal-weight total-return index of the candidate's peer group; no new dataset. Survivors only, not a published index. `crash_conditions` is a 24-month return below zero with 126-return volatility above the 756-return one.
+- **Blinding.** `PeerRankResult`, `RiskProfileResult` and `MarketStateResult` carry no dates, names or tickers (tested), so a blinded AI lens can read them. Only `PeerDistribution` holds symbols and dates, and no lens sees it.
+- Every citable field has a draft glossary entry with a prompt note.
+
 ## Glossary
 
 The finance glossary lives in `packages/alpha_nodes/src/alpha_nodes/glossary/` (package data; mechanism and format in design/core/glossary-units.md, Glossary). Every field that reaches an AI lens, and every citable field of the price and fundamentals result models, resolves to exactly one entry: tested (`tests/test_glossary_finance.py`) and checked at plan build. The AI lenses get their data dictionary from their inputs (`glossary = FINANCE_GLOSSARY_DIR`); they declare no term lists. Window fields share the [`price-window`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/price-window.md) and [`period-window`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/period-window.md) entries, the `annual_fundamentals` columns have one entry per line item plus [`statement-row`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/statement-row.md), and the `profile` frame is the single [`listing-profile`](../../../packages/alpha_nodes/src/alpha_nodes/glossary/listing-profile.md) entry. Per-term formulas live in the entries; the design files keep the policy and link them. Entries start as `draft` (written from model knowledge) and are upgraded to `verified` by research later. A new calc field, or a new column of a frame an AI lens reads, needs a glossary entry in the same change (a missing one fails the plan).
