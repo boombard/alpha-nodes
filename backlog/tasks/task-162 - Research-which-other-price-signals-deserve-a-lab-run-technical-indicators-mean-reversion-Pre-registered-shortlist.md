@@ -3,10 +3,10 @@ id: TASK-162
 title: >-
   Research: which other price signals deserve a lab run (technical indicators,
   mean reversion)? Pre-registered shortlist
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T09:10:10Z'
-updated_date: '2026-12-09T10:36:44Z'
+updated_date: '2026-12-10T03:36:12Z'
 labels:
   - research
   - signal-lab
@@ -49,17 +49,17 @@ Constraints on any candidate: free daily data only (yfinance close, total-return
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 documentation/research/signal-lab-candidates.md answers open questions 1-5 with sourced evidence
-- [ ] #2 A pre-registered shortlist with exact definitions, expected sign, horizons and rankings, plus rejected candidates with reasons
-- [ ] #3 Comparison with the lab as built: kernels and data each signal needs; proposed config for the lab-run task
+- [x] #1 documentation/research/signal-lab-candidates.md answers open questions 1-5 with sourced evidence
+- [x] #2 A pre-registered shortlist with exact definitions, expected sign, horizons and rankings, plus rejected candidates with reasons
+- [x] #3 Comparison with the lab as built: kernels and data each signal needs; proposed config for the lab-run task
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -110,4 +110,6 @@ Open points:
 - ltrev_60_13 stays a secondary (user kept the demotion).
 - Index row in documentation/research/README.md added by the coordinator (fix commit 2f2fb02).
 - The throwaway computations (French factors, rank correlations on stored panels) are not committed.
+
+Landed 4167bdf..4167bdf on main
 <!-- SECTION:FINAL_SUMMARY:END -->
