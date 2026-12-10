@@ -1,10 +1,10 @@
 ---
 id: TASK-177
 title: Company page price section runs trend, volatility and drawdown itself
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-10T06:24:04Z'
-updated_date: '2026-12-10T08:59:26Z'
+updated_date: '2026-12-10T09:07:09Z'
 labels:
   - peer-ranking
 dependencies:
@@ -97,3 +97,18 @@ Adding these nodes to campaign stages or lens inputs; a volatility/drawdown char
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_38bef401cbc4, worktree task-177
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: the company page price section now computes trend, volatility and drawdown itself from the stored total_return frame. It uses the run config's node params and the node classes. A stored output wins. PRICE_NODES is now (price_chart, total_return, momentum), so campaign candidates get an ok Price tab again with no rerun. The price assertions in test_finance_company.py are restored. There are 4 new unit tests in test_price_derived.py. The UI fixtures are regenerated, and all 5 Playwright tests in app.spec.ts pass: home cell 2 / 4, 3 candidates after the Rejected chip, the ranked claim text, and SAP.DE as the price reject. The bundle was not rebuilt because no UI source changed. frontend.md is updated. Full suite 2476 passed, ruff and pyright clean, vitest 167 pass.
+
+Rounds: 1 (review: NO FINDINGS; the coordinator also read the source diff).
+Verdict: ready to land.
+
+Screenshot (closes TASK-171 AC #4): /private/tmp/claude-501/-Users-guy-orca-workspaces-alpha-nodes-task-177/d820f318-14e3-47cd-8302-0e31b03f2e7e/scratchpad/bp-l-price.png. It shows BP.L's Price tab in the e2e store with the momentum_rank and risk_profile facts.
+
+Open points:
+- Worker rulings, accepted in review: test_cite_anchors_point_at_shown_values now expects price#momentum.total_return, because the price section is ok again. The Playwright claim text is taken from the regenerated fixture.
+- Seen in the screenshot (TASK-171 territory, not this task): the momentum_rank and risk_profile fact groups both use the labels "Peer count", "Peer set" and "Fallback", with no group heading, so the two groups are hard to tell apart. BP.L's drawdown percentile shows "—".
+<!-- SECTION:FINAL_SUMMARY:END -->
