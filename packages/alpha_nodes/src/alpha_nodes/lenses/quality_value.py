@@ -25,8 +25,8 @@ QUALITY_VALUE_FLAGS = frozenset(
         "high_leverage",
         "dilution",
         "inconsistent_earnings",
-        "stretched_valuation",
         "accounting_concern",
+        "low_cash_conversion",
     }
 )
 """The closed list of flag codes the model may raise; `thin_history` is the framework's (AINode._depth_flags)."""

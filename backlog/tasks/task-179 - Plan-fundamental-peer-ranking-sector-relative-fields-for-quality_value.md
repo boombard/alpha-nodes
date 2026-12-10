@@ -26,6 +26,10 @@ Starting points, from the 2026-12-10 discussion:
 - Ranks are evidence for quality_value, not a stance map; the stance rule does not change. Any lab test is US-only (EDGAR point-in-time).
 - Cost: fundamentals for every screen member (~600 in the M7 screen) under the yfinance rate limit, refreshed every 7 days; a shared-scope node producing a PeerDistribution with no index.
 
+Research done (TASK-178, `documentation/research/sector-relative-quality.md`, Recommendation for TASK-179): the field list, peer set, fallback and fiscal alignment come from there.
+Flag review done 2026-12-10 (user rulings, committed with TASK-178): high_leverage is interest cover < 3 only; inconsistent_earnings is loss_years only; accounting_concern split, low_cash_conversion added; stretched_valuation and the price_to_value stance step dropped. The plan decides whether sector percentiles of the valuation yields should inform a valuation step again (it is off until validated), and whether D/E or FCF conversion get a sector-percentile flag.
+Also in scope (folded from the research note, proposed task 3): the `interest-cover` glossary entry and prompt note state the EBIT basis (operating income over interest expense) and that rating-agency bands are on EBITDA.
+
 Output: milestone and detailed tasks in backlog/, design section in design/finance/lenses.md.
 <!-- SECTION:DESCRIPTION:END -->
 

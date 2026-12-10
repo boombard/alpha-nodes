@@ -378,10 +378,10 @@ def system_prompt(variant: str) -> str:
 def test_prompt_states_stance_rule(variant):
     system = system_prompt(variant)
     assert "Quality sets the stance" in system
-    assert "at most one step" in system
+    assert "Valuation does not move the stance" in system
     assert "no-growth floor" in system
     assert "strong buy at this price" not in system
-    assert "below about 0.7 adds a step, above 2 removes one" in system
+    assert "adds a step" not in system and "at most one step" not in system
     assert "never grounds" not in system
 
 
@@ -398,13 +398,28 @@ def test_prompt_states_each_flag_trigger_and_no_thin_history(variant):
     system = system_prompt(variant)
     assert "thin_history" not in system
     for trigger in (
-        "`high_leverage`: `debt_to_equity` above 2 or `interest_cover` below 3",
+        "`high_leverage`: `interest_cover` below 3 (operating income over interest expense).",
         "`dilution`: `share_count_cagr` above 3%/yr",
-        "`inconsistent_earnings`: `loss_years` of 1 or more or `net_income_cv` above 0.5",
-        "`stretched_valuation`: `price_to_value` above 2",
-        "`accounting_concern`: ",
+        "`inconsistent_earnings`: `loss_years` of 1 or more.",
+        "`accounting_concern`: figures that contradict each other across inputs.",
+        "`low_cash_conversion`: `fcf_conversion` below 0.5 with positive earnings.",
     ):
         assert trigger in system, trigger
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_prompt_has_no_trigger_on_unanchored_cuts(variant):
+    """D/E, earnings CV and price/value cuts have no external anchor (research/sector-relative-quality.md)."""
+    system = system_prompt(variant)
+    for gone in ("`debt_to_equity` above 2", "`net_income_cv` above 0.5", "`price_to_value` above 2", "stretched_valuation"):
+        assert gone not in system, gone
+    assert "have no flag trigger" in system
+
+
+def test_flag_codes_follow_the_flag_review():
+    assert QUALITY_VALUE_FLAGS == {
+        "high_leverage", "dilution", "inconsistent_earnings", "accounting_concern", "low_cash_conversion"
+    }
 
 
 @pytest.mark.parametrize("variant", VARIANTS)

@@ -3,9 +3,10 @@ id: TASK-178
 title: >-
   Lens research: sector-relative quality and value fields (peer ranks vs
   absolute thresholds)
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-10T06:41:49Z'
+updated_date: '2026-12-10T07:10:59Z'
 labels:
   - research
   - peer-ranking
@@ -32,8 +33,8 @@ Output: a research note in documentation/research/, glossary entries upgraded wh
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Research note in documentation/research/ answers each question above with source reliability
-- [ ] #2 Recommendation lists fields to rank vs keep absolute, peer set and fallback chain, and fiscal-year handling
+- [x] #1 Research note in documentation/research/ answers each question above with source reliability
+- [x] #2 Recommendation lists fields to rank vs keep absolute, peer set and fallback chain, and fiscal-year handling
 <!-- AC:END -->
 
 ## Definition of Done
@@ -43,3 +44,9 @@ Output: a research note in documentation/research/, glossary entries upgraded wh
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Note: documentation/research/sector-relative-quality.md (two quant-research passes, Sonnet subagents). No glossary entry upgraded (relative-vs-absolute question; definitional sources mostly abstract-only). User approved the recommendation; flag review done in the same change (prompts, QUALITY_VALUE_FLAGS, tests, design/finance/lenses.md); interest-cover basis folded into TASK-179; lab check is TASK-180 (deferred). Full run: 2414 passed; ruff and pyright clean.
+<!-- SECTION:NOTES:END -->
