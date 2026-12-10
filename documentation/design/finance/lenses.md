@@ -53,7 +53,7 @@ Default thresholds and weights are left to the builder. They are absolute (no cr
   - It sits at the start of the prompt for prompt caching.
 - **Variant `buffett_persona`**: "assess as Warren Buffett would", plus instructions not to caricature and not to use knowledge of his actual holdings or comments about this company. It's there to compare against the rubric (stance agreement, citation patterns). It is not the default.
 - The LLM judges moat/management/understandability from text and interprets the calc numbers. It never computes them.
-- **Stance rule**: quality (returns, consistency, cash conversion, balance-sheet resilience) sets the stance. Valuation does not move it (user ruling 2026-12-10, after research/sector-relative-quality.md): `price_to_value` compares the price with our no-growth value band, which nothing validates and which reads whole growth sectors as expensive, so the lens describes it as context only. The earlier one-step adjustment (below 0.7 up, above 2 down) is gone until the band, or a sector-relative valuation reading (TASK-179), is validated. Leverage is judged against interest cover and the business's stability, not "little or no debt".
+- **Stance rule**: quality (returns, consistency, cash conversion, balance-sheet resilience) sets the stance. Valuation does not move it (user ruling 2026-12-10, after research/sector-relative-quality.md): `price_to_value` compares the price with our no-growth value band, which nothing validates and which reads whole growth sectors as expensive, so the lens describes it as context only. The earlier one-step adjustment (below 0.7 up, above 2 down) is gone until the band, or a sector-relative valuation reading, is validated (M15 ranks the yields among sector peers as context only; see Fundamental peer ranking). Leverage is judged against interest cover and the business's stability, not "little or no debt".
 - **No computed numbers**: claims quote evidence values only. A narrow lens pattern list (`QualityValue.computed_number_patterns` = `COMPUTED_MULTIPLE_PATTERNS`: "about 3.4x", "roughly 4 times") rejects the obvious approximated multiples through the generic `AINode.computed_number_patterns` hook, whose retry message is "Claim states a number you computed; quote evidence values exactly or drop the claim." A hedged quote ("nearly 9.2x") is rejected too, deliberately. Broader detection would risk false positives on quoted values, so the prompt carries the rule.
 - **Flag triggers** (in both templates; flag review, user ruling 2026-12-10, research/sector-relative-quality.md): `high_leverage` `interest_cover` below 3 (operating income over interest expense; close to the rating-agency bands, which are on EBITDA); `dilution` `share_count_cagr` above 3%/yr (about 10% over three years; direction evidenced, cut value not); `inconsistent_earnings` `loss_years` of 1 or more; `accounting_concern` figures that contradict each other across inputs; `low_cash_conversion` `fcf_conversion` below 0.5 with positive earnings (heavy reinvestment is a normal cause, and the prompt tells the lens to weigh it). `debt_to_equity` above 2, `net_income_cv` above 0.5 and `price_to_value` above 2 (`stretched_valuation`) were dropped: none has an external anchor, and each flags whole sectors (utilities and real estate for D/E, cyclicals for earnings variability, growth businesses for price/value). Those fields stay as context the lens weighs. `thin_history` is the framework's, not in the list.
 - **Cites**: per-field headings (`### [valuation.price_to_value]`) are citable ids and the validator accepts them; `CITE_RULE` says so and still rejects a suffix on a heading that shows none. Limits such as stale or short data go in `data_notes`, never in claims (data-limit rule: providers.md, Known data limitations).
@@ -102,6 +102,53 @@ Rulings (user, 2026-12-10). Contracts are in `alpha_nodes.peers`; the nodes foll
 - **Market state (M11).** Computed from the equal-weight total-return index of the candidate's peer group; no new dataset. Survivors only, not a published index. `crash_conditions` is a 24-month return below zero with 126-return volatility above the 756-return one.
 - **Blinding.** `PeerRankResult`, `RiskProfileResult` and `MarketStateResult` carry no dates, names or tickers (tested), so a blinded AI lens can read them. Only `PeerDistribution` holds symbols and dates, and no lens sees it.
 - Every citable field has a draft glossary entry with a prompt note.
+
+## Fundamental peer ranking (M15)
+
+Planned in TASK-179 (2026-12-10) from [research/sector-relative-quality.md](../../research/sector-relative-quality.md), Recommendation for TASK-179. Ranks a candidate's fundamentals ratios among its sector peers as **evidence for `quality_value`**. The ranks are not a stance map and set no flags. The M10 contracts and helpers are reused unchanged: `PeerDistribution`, `PeerGroup`, `PeerRankResult`, `rank_in_chain`, `percentile_among`, `quartile_of`, `MIN_PEERS_DEFAULT`.
+
+- **Fields ranked** (`FUNDAMENTAL_PEER_FIELDS`, with the calc node each one comes from):
+  - `profitability`: `op_margin_mean`, `roe_mean`
+  - `capital_returns`: `op_margin_min`, `roic_pretax_mean`, `capex_to_revenue_mean`
+  - `cash_generation`: `fcf_conversion`
+  - `fundamental_trend`: `revenue_cagr_3y`
+  - `balance_sheet`: `debt_to_equity`
+  - `valuation`: `earnings_yield`, `owner_earnings_yield`
+- **Kept absolute, not ranked:**
+  - Solvency, dilution and losses: `interest_cover`, `share_count_cagr`, `loss_years`. Their evidence is market-wide and scale-free.
+  - Stability: `net_income_cv`, every `*_std`, `roe_min`, `roic_pretax_min`. Own history is the right frame for these.
+  - The 1y trend fields, which are dominated by sector-wide shocks that the 3y CAGR smooths.
+  - `incremental_roic_pretax`, which is too often None to rank.
+  - Currency levels (`owner_earnings`, `fcf`, `net_debt`). A rank of these would measure size and currency.
+- **Direction.** A percentile is the position of the raw value, 0 = lowest. It is not a grade: a high `debt_to_equity` or `capex_to_revenue_mean` percentile is not "better". Keeping the level next to the rank keeps the sector's own level visible, which carries information of its own.
+- **Peer set and chain.** Groups are keyed `<sector>@<area>` (`sector_group_key`), where the sector is the canonical one from `sectors.py`. The chain is:
+  1. The sector within the UN M49 region of the candidate's listing country (`Industrials@Europe`). The listing country is the profile's exchange MIC through `mic_country`, the same as the screen snapshot's `un_region`.
+  2. The sector across the whole screen (`Industrials@screen`). This group is built only when the screen's members span more than one UN region; otherwise it would repeat step 1.
+  3. No rank, with a note.
+
+  The screen's members are the `ListingScreen` of the campaign (the same screen as M10). The minimum is 30 peers holding a value (`MIN_PEERS_DEFAULT`): below that the chain widens the set, and the bar is never lowered. There is no cross-sector pool and no `POOL_KEY` group, since a rank across sectors is what this ranking exists to avoid. Industries are not used: Yahoo labels are not a standard taxonomy, and they would leave most groups under 10. The M7 screen (GB, DE, NL, AT) is all one UN region, so small sectors there (14 Utilities, 19 Energy) get no rank. That is accepted.
+- **Financials.** Members whose canonical industry is in `FINANCIAL_INDUSTRIES` (banks, insurers, investment funds) are excluded from every group, with the reason recorded. A financial candidate gets no rank, with a note; `quality_value` abstains on it anyway.
+- **Point in time.** Each peer uses its latest annual periods known at the effective date: `ctx.as_of`, else the store clock's today, the same `reference_day` the candidate's calc nodes use.
+  - A peer whose latest known period ended more than `MAX_PEER_PERIOD_AGE_MONTHS` = 18 months before the effective date is excluded. A candidate in that position gets no rank, with a note. The test is `period_end + 18 months < effective date`, the same month arithmetic as `valuation_on`.
+  - The valuation yields use each peer's price on the effective date. They are already None past 15 months (`MAX_PERIOD_AGE_MONTHS`).
+  - Each peer's period age in days is carried as the non-ranked field `period_age_days`, so the spread can be reported.
+- **Parity.** Peer values come from the same calc nodes the candidate runs (`AnnualFundamentals`, `Profitability`, `CapitalReturns`, `CashGeneration`, `FundamentalTrend`, `BalanceSheet`, `Valuation`), called with their default params on the same reference day. A test checks that a peer's stored value equals the candidate path's field for the same frames. A run that overrides a ranked field's calc params would rank a candidate computed one way among peers computed another, so ranked runs keep those params at their defaults.
+- **Storage.** A shared-scope node, `fundamental_peer_distribution` (`alpha_nodes.nodes.fundamental_peers`), produces a `PeerDistribution` with `grouping = "sector_region"`, the fields above plus `period_age_days`, and no index.
+  - It takes the `ListingScreen` as a required param and reads the shared `fx` node.
+  - It reads profiles from the store to find the industry, and fetches fundamentals in chunks through the source store. The `fundamentals` TTL is 7 days, so a weekly refresh costs one fetch per screen member under the provider's rate limit.
+  - Prices are read over a short window up to the effective date.
+  - A symbol with no fundamentals, no known period, a stale latest period, a financial industry or a failed fetch goes to `excluded` with the reason. Like `peer_distribution`, it is memoized, with the effective date and its params as memo salt.
+- **Rank nodes.** `alpha_nodes.nodes.fundamental_rank`: one `PeerRankResult` node per field, named `<field>_rank` (e.g. `op_margin_mean_rank`). Each is a candidate-scope calc node, not memoized, with these inputs:
+  - the field's calc node
+  - `fundamental_peer_distribution`
+  - `profile`
+
+  The value is the candidate's own calc output, so the level the lens cites and the ranked value are the same number. The group label in notes is `sector`. Ranks carry no dates, names or tickers.
+- **Lens use.** `quality_value` takes the ten rank nodes as optional inputs with a small coverage weight, so a failed peer node never stops the lens. The prompt reads each level beside its sector rank.
+  - The stance rule does not change: quality sets it.
+  - No valuation step comes back: the yield ranks are context, like `price_to_value`. A sector-relative valuation step would need return evidence that a US-only, 12-15 year sample cannot give (research note, Evidence 6). TASK-180 checks only whether ranks predict next-year fundamentals.
+  - No sector-percentile flag is added for `debt_to_equity` or `fcf_conversion`, since no source tests a relative cut. `low_cash_conversion` stays absolute, as ruled.
+- **Non-US data.** Peer ranks outside the US are descriptive only. yfinance fundamentals are short and not point-in-time, so they may carry restatement look-ahead.
 
 ## Glossary
 

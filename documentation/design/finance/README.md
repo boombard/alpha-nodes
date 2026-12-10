@@ -16,7 +16,7 @@ Its first use is **equity universe construction**: deciding which tickers belong
 |---|---|
 | `providers.md` | Providers, the yfinance screen (listings), MICs, primary-listing lookup, fund classification, fetching and throttling, data quality and the quirk table, provider fallback, prices and point-in-time, currency, known data limitations |
 | `fundamentals.md` | Fundamentals datasets, canonical line items, EDGAR and yfinance adapters, checks, pinned conventions, lens inputs and abstention |
-| `lenses.md` | v1 lenses (`price_behaviour`, `quality_value`, `price_vs_fundamentals`, `finance_reviewer`, `investability`), glossary policy, calculation layers, TA-Lib |
+| `lenses.md` | v1 lenses (`price_behaviour`, `quality_value`, `price_vs_fundamentals`, `finance_reviewer`, `investability`), peer ranking (M10 prices, M15 fundamentals), glossary policy, calculation layers, TA-Lib |
 | `evaluation.md` | Evaluation layers (signal lab, lens backtest, portfolio backtest) and the signal lab design and conventions |
 | `universe.md` | Brokers, the universe campaign, the deterministic quality pre-gate |
 

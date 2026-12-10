@@ -6,12 +6,14 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-10T07:10:46Z'
+updated_date: '2026-12-10T08:35:29Z'
 labels:
   - finance
   - sketch
   - peer-ranking
 dependencies:
-  - TASK-179
+  - TASK-182
+  - TASK-183
 ordinal: 176000
 ---
 

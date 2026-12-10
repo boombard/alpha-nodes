@@ -88,6 +88,7 @@ test in the owning task:
 | M12 As-of runs and lens backtests | task-124 (plan) | sketched |
 | M13 Portfolio construction and backtest | task-125 (plan; starts with a library evaluation) | sketched |
 | M14 Postgres storage | task-154 (plan; infrastructure, not domain: no edge in the chain below) | sketched |
+| M15 Fundamental peer ranking | task-179 (plan) → task-181 (contracts; after task-172) → {task-182, task-183} → task-184 (needs task-170) → task-185; task-180 (US lab check, deferred, no milestone) after {task-182, task-183} | detailed (planned 2026-12-10; design: design/finance/lenses.md, Fundamental peer ranking (M15)) |
 
 ```mermaid
 flowchart LR
@@ -104,6 +105,7 @@ flowchart LR
   t8 --> t9
   t9 --> t10[task-10 plan M3]
   t10 --> t11[task-11 plan M4] --> t12[task-12 plan M5] --> t13[task-13 plan M6] --> t14[task-14 plan M7] --> t93[task-93 plan M8] --> t94[task-94..107 M8] --> t15[task-15 plan M9 signal lab] --> t126[task-126 M9.1 library evaluation] --> t127[task-127 plan rest of M9] --> t136[task-128..136 M9] --> t122[task-122 plan M10 + M11] --> t165[task-165..176 M10 and M11] --> t124[task-124 plan M12] --> t125[task-125 plan M13]
+  t165 --> t181[task-181..185 M15 fundamental peer ranks]
 ```
 
 Plan tasks (label `plan`) are done by the coordinator. Each one creates that milestone's

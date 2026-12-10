@@ -1,9 +1,10 @@
 ---
 id: TASK-179
 title: 'Plan: fundamental peer ranking (sector-relative fields for quality_value)'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-10T06:41:53Z'
+updated_date: '2026-12-10T08:38:44Z'
 labels:
   - plan
   - peer-ranking
@@ -40,3 +41,9 @@ Output: milestone and detailed tasks in backlog/, design section in design/finan
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Plan done: milestone m-15 (M15 Fundamental peer ranking) with TASK-181 (contracts) -> {TASK-182 shared node, TASK-183 rank nodes} -> TASK-184 (quality_value + configs; needs TASK-170) -> TASK-185 (demo gate). Design section: design/finance/lenses.md, Fundamental peer ranking (M15). Rulings for approval: no valuation stance step from yield ranks; no sector-percentile flags for D/E or FCF conversion; peer chain sector@UN region -> sector@screen (only when the screen spans regions) -> no rank; financials excluded; peers older than 18 months excluded; peer period spread reported at the demo gate (period_age_days), not as a lens field. Interest-cover EBIT basis folded into TASK-181 (glossary) and TASK-184 (prompts). TASK-180 now depends on TASK-182 and TASK-183.
+<!-- SECTION:FINAL_SUMMARY:END -->
