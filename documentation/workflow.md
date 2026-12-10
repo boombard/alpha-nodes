@@ -24,6 +24,10 @@ history, a broad lab universe) fetches into the main checkout's store instead:
 other, so run them one at a time. This rule lasts until M14 gives the source store a
 shared Postgres database (milestone m-14).
 
+The worktree's `.env` symlink is the sanctioned source of API keys for workers: a live
+check the task allows (for example a `dev`-profile smoke run) loads it as is, without
+asking. It is not a credential taken from outside the worktree.
+
 Agents launched with the worktree wait for setup to finish
 (`setupAgentStartupPolicy: wait-for-setup`). Orca reads `orca.yaml` from the base branch,
 so a change to it takes effect only after it lands on `main`. To repair a worktree, re-run
