@@ -4,6 +4,7 @@ title: 'Signal lab: run the pre-registered candidate signals (TASK-162 shortlist
 status: To Do
 assignee: []
 created_date: '2026-12-09T09:10:15Z'
+updated_date: '2026-12-10T03:36:40Z'
 labels:
   - finance
   - signal-lab
@@ -19,6 +20,11 @@ ordinal: 160000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Run the pre-registered candidate signals from `documentation/research/signal-lab-candidates.md` (the research task this one depends on) through the signal lab. Test exactly the shortlist and the definitions fixed there: no additions, no changes to windows or signs after seeing results. If a definition can't be built as written, `ask` the coordinator before changing it.
 
+## The registration (from signal-lab-candidates.md, sections 4 and 6; the note wins on any detail)
+- Signals: `season_1y` (primary), `season_2_5` and `ltrev_60_13` (registered secondaries; `season_2_5` demoted by user ruling, 2026-12-09). Definitions, absent-value rules, month-end grid and first valid formation months as in section 4.
+- Primary family P: market-ranked rank IC, period `all`, h = 1, for `season_1y` in GB, DE and US_broad (3 tests), two-sided EWC p, Holm at 5 % over the 3. Computed from the run JSON in the run note; the lab itself is unchanged. Secondaries and every other cell are reported as exploratory.
+- State the registered expected ICs and power from section 4 next to the results, so a null reads as a result.
+
 ## Design rules
 - Each signal is an atomic numpy kernel with its own tests in `alpha_nodes.kernels` (the repo's pattern: kernel → `_SIGNAL_FUNCS` entry and `SignalDef` in `evaluation/signals.py`). A signal needs its full window, as the existing ones do (design/finance/evaluation.md, Signal lab, *Signals*). Sign convention: a high value is the predicted winner.
 - No new runtime dependency (D28): no TA-Lib or similar library.
@@ -26,9 +32,12 @@ Run the pre-registered candidate signals from `documentation/research/signal-lab
 - The run is its own config, so its family (N, D) is separate from the M9 runs.
 
 ## The run
-- New config `runs/lab_candidates.yaml`, with markets, horizons and rankings as proposed in the research note (default: GB, DE and US pinned 99, as in `runs/m9_lab.yaml`). Include `mom_12_1` and `rev_1m` as reference rows.
+- New config `runs/lab_candidates.yaml`, exactly as proposed in section 6 of the research note: markets GB, DE and US_broad (not US pinned 99), the three signals only (N = 1,134). Do **not** rerun the existing seven signals (no `mom_12_1`/`rev_1m` reference rows): their results are in the M9 notes, and adding them would change the registered N.
 - Run it `--offline` on the shared store. **Store turn:** `ask` the coordinator for the store turn before any lab run on `/Users/guy/projects/alpha-nodes/.lensgraph`, even offline, and tell the coordinator when you're done.
 - Results go in a new note `documentation/research/signal-lab-candidates-run.md`, in the style of signal-lab-momentum.md: header (date, command, config, report path, N, D, Holm and BHY counts), per-signal tables (IC, spread and top excess with EWC t and tier), the one-month profile for any signal at a tier, rank correlation with the existing signals at formation dates (to show overlap), and a verdict per signal: carries distinct signal, duplicates an existing one, or nothing.
+- In the results note, label every figure **tiered** (P, Holm over 3) or **exploratory**; these results will be handed to the M11 momentum AI lens as evidence, and it must not weigh an exploratory t like a tiered one.
+- Report the overlap of `season_1y` with `mom_12_1` explicitly (its lag-12 month lies inside momentum's 12-1 window), so a lens doesn't count the same evidence twice.
+- Report quartile turnover and net columns for the seasonal signals against the registered expectation (no standalone net spread; Novy-Marx and Velikov), but don't frame them as a verdict on the signal's use as a lens input: as one ranking input it doesn't carry the standalone turnover.
 
 ## Files
 - Modify:
