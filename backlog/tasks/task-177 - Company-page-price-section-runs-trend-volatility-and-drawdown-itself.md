@@ -1,10 +1,10 @@
 ---
 id: TASK-177
 title: Company page price section runs trend, volatility and drawdown itself
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-10T06:24:04Z'
-updated_date: '2026-12-10T10:00:00Z'
+updated_date: '2026-12-10T08:59:26Z'
 labels:
   - peer-ranking
 dependencies:
@@ -91,3 +91,9 @@ Adding these nodes to campaign stages or lens inputs; a volatility/drawdown char
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_38bef401cbc4, worktree task-177
+<!-- SECTION:NOTES:END -->
