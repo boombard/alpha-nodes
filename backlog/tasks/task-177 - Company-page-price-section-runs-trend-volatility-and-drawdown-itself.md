@@ -4,7 +4,7 @@ title: Company page price section runs trend, volatility and drawdown itself
 status: To Do
 assignee: []
 created_date: '2026-12-10T06:24:04Z'
-updated_date: '2026-12-10T08:44:40Z'
+updated_date: '2026-12-10T08:48:36Z'
 labels:
   - peer-ranking
 dependencies:
@@ -22,6 +22,7 @@ Scope:
 - Regenerate the UI fixtures (packages/alpha-nodes-ui/fixtures, via tests/web/make_ui_fixtures.py). They are stale from before TASK-165: the old absolute-band claims, and ASML.AS as the price-gate reject where the generator now uses SAP.DE.
 - Update the UI tests: vitest company.test.tsx, and Playwright tests/e2e/app.spec.ts. Line 62 expects the old "12-1 month total return" claim instead of the ranked claim. Line 66 uses ASML.AS as the price reject instead of SAP.DE.
 - Rebuild the bundle if needed.
+- Playwright app.spec.ts state after TASK-170 (user ruling 2026-12-10: deferred here): all 5 tests fail. Tests 50, 65 and 74 need the Price chart. Test 28 (home) still expects the accepted/target cell '1 / 4', and test 37 (campaign page) still expects 4 candidates after the rejected chip; TASK-170 changed the store outcomes (ASML.AS passes stage 0, SAP.DE is the price-gate reject), so update both to the new counts.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
