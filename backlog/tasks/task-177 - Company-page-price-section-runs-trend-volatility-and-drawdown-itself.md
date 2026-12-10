@@ -4,7 +4,7 @@ title: Company page price section runs trend, volatility and drawdown itself
 status: To Do
 assignee: []
 created_date: '2026-12-10T06:24:04Z'
-updated_date: '2026-12-10T08:52:35Z'
+updated_date: '2026-12-10T10:00:00Z'
 labels:
   - peer-ranking
 dependencies:
@@ -24,7 +24,65 @@ Scope:
 - Rebuild the bundle if needed.
 - Playwright app.spec.ts state after TASK-170 (user ruling 2026-12-10: deferred here): all 5 tests fail. Tests 50, 65 and 74 need the Price chart. Test 28 (home) still expects the accepted/target cell '1 / 4', and test 37 (campaign page) still expects 4 candidates after the rejected chip; TASK-170 changed the store outcomes (ASML.AS passes stage 0, SAP.DE is the price-gate reject), so update both to the new counts.
 - Closes out TASK-171 AC #4 (user ruling 2026-12-10): once the price section is ok, screenshot a company page Price tab showing the momentum_rank and risk_profile facts (e.g. BP.L in the make_e2e_store.py store) and attach it to the report. The coordinator then closes TASK-171 with OPS close 171 --landed c82a803..c82a803.
+
+## Approach
+
+Compute at view time, from the stored `total_return` frame, the way the valuation history is already recomputed from `prices`/`fundamentals`/`fx` (price.py `valuation_history`). No campaign or lens change, so existing stores (including campaigns recorded since TASK-165) get a filled Price tab with no rerun. Rules:
+- A run that stored `trend`/`volatility`/`drawdown` (e.g. `trend` when the AI stage ran `price_vs_fundamentals`) keeps the stored output: it is what the dossier cites, so cite anchors and values match.
+- Otherwise the node class runs on `total_return` with the campaign's stored run-config params (`record.config["nodes"][<name>]`, defaults when absent), so view values equal what a run with that config would have stored. The maths stays in the node classes (`Trend.run`, etc.): no copy in the web layer.
+- The section's status rests on what actually ran: `PRICE_NODES` becomes `("price_chart", "total_return", "momentum")`.
+
+## Files
+
+- Modify: `packages/alpha_nodes/src/alpha_nodes/web/finance/price.py`
+- Modify: `packages/alpha_nodes/src/alpha_nodes/web/finance/company.py` (pass the run config's node params)
+- Modify: `packages/alpha_nodes/tests/web/test_price_peer_facts.py` (or a new `tests/web/test_price_derived.py` for the unit tests below)
+- Modify: `packages/alpha_nodes/tests/web/test_finance_company.py` (restore the price assertions: lines ~131, 170, 191, 244 now expect `ok`, charts and `trend.*` facts)
+- Regenerate: `packages/alpha-nodes-ui/fixtures/*.json` (`uv run python packages/alpha_nodes/tests/web/make_ui_fixtures.py`)
+- Modify: `packages/alpha-nodes-ui/tests/unit/pages/company.test.tsx` (only what the regenerated fixtures break)
+- Modify: `packages/alpha-nodes-ui/tests/e2e/app.spec.ts`
+- Bundle (`alpha_nodes/web/app/index.html`, `BUILD_INFO.json`): rebuild only if UI source changes; say whether it did
+- Modify: `documentation/design/frontend.md` (Views, price bullet ~line 292, and the CompanyView Price bullet ~line 351)
+
+## Interfaces
+
+Consumes: `Trend`, `Volatility`, `Drawdown` (alpha_nodes/nodes/price_calcs.py; `run(ctx, tr)`); `NodeContext`, `CandidateRef` (lensgraph); the stored `total_return` frame (`TotalReturnSchema`); the campaign record's `config["nodes"]`.
+
+Produces (price.py):
+- `PRICE_NODES = ("price_chart", "total_return", "momentum")`: the section is `ok` when these ran.
+- `DERIVED_NODES: dict[str, type[CalcNode]] = {"trend": Trend, "volatility": Volatility, "drawdown": Drawdown}`, with a docstring saying why (no stage runs them since TASK-165/170; frontend.md, Views, price).
+- `derived_results(tr: pd.DataFrame, outputs: Mapping[str, Any], node_params: Mapping[str, Mapping[str, Any]], candidate: str) -> dict[str, BaseModel]`: per `DERIVED_NODES` name, `outputs[name]` when present, else `cls.model_validate(node_params.get(name, {})).run(NodeContext(run_id="view", candidate=CandidateRef(id=candidate)), tr)`.
+- `price_section(outputs, status, valuation_status, terms, labels=None, *, node_params: Mapping[str, Mapping[str, Any]] | None = None, candidate: str = "")` (exact keyword shape is the worker's call, but keep it keyword-only and backward compatible for `test_price_peer_facts.py`): when `status` is ok, facts for `FACT_NODES` come from `outputs` merged with `derived_results`. `FACT_NODES` order unchanged, so fact keys stay `<node>.<field>`.
+- company.py: `wanted` adds `DERIVED_NODES` (stored outputs are used when present); passes `record.config.get("nodes", {})` and `candidate`.
+
+## Steps
+
+1. Read price.py, company.py (price block), price_calcs.py (`Trend`/`Volatility`/`Drawdown`), `test_price_peer_facts.py`, and frontend.md Views (price).
+2. Tests first (pytest functions):
+   - `test_derived_results_compute_from_total_return`: equals `Trend().run(...)` etc. on a hand-built TR frame.
+   - `test_derived_results_use_run_config_params`: `{"trend": {"ma_window": 50}}` changes `trend.ma`.
+   - `test_stored_derived_output_wins`: a stored `TrendResult` is returned unchanged.
+   - `test_price_section_ok_without_trend_nodes`: outputs with only `price_chart`, `total_return`, `momentum` give `trend.*`, `volatility.*`, `drawdown.*` facts.
+   - In `test_finance_company.py`: accepted company and price-gate reject (SAP.DE) have an `ok` price section with 2 charts and `trend.pct_above_ma` among the facts; the drawn-but-undecided company keeps `not_fetched` at `stage[0]` with `["price_behaviour"]`.
+3. Implement. Quick run green.
+4. Regenerate the UI fixtures; fix `company.test.tsx` only where the new fixtures require it; `pnpm -C packages/alpha-nodes-ui test` and `typecheck`.
+5. Playwright (`pnpm -C packages/alpha-nodes-ui e2e`): read the new counts and claims from the store (`make_e2e_store.py`), don't guess. Update test 28 (home accepted/target cell), test 37 (candidate count after the Rejected chip), test 50 (the ranked price_behaviour claim text instead of "12-1 month total return +45.5%"), test 65 (`SAP.DE` as the price-gate reject). All 5 pass.
+6. TASK-171 AC #4: `uv run alpha-nodes serve` on the e2e store (or the m8 demo store offline), open BP.L's Price tab, screenshot it showing the momentum_rank and risk_profile facts, and attach the path in `worker_done`.
+7. frontend.md: the price facts' trend/volatility/drawdown are recomputed from `total_return` with the run's node params when the run did not store them (stored output wins). Full run (`uv run pytest -m ""`), ruff, pyright.
+
+## Out of scope
+
+Adding these nodes to campaign stages or lens inputs; a volatility/drawdown chart; changing node params or the peer facts (TASK-171).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Price section is ok for any company whose run has price_chart, total_return and momentum; trend, volatility and drawdown facts are computed from total_return with the run config's node params, a stored output winning, with tests
+- [ ] #2 test_finance_company.py price assertions restored (accepted and price-gate reject show charts and trend facts)
+- [ ] #3 UI fixtures regenerated; vitest and typecheck pass; bundle rebuilt only if UI source changed
+- [ ] #4 All 5 Playwright tests in app.spec.ts pass with the new store outcomes (SAP.DE price reject, ranked claim, new counts)
+- [ ] #5 Screenshot of BP.L's Price tab with momentum_rank and risk_profile facts attached (closes TASK-171 AC #4); frontend.md updated
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
