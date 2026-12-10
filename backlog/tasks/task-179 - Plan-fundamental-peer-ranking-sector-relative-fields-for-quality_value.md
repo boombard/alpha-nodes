@@ -1,0 +1,38 @@
+---
+id: TASK-179
+title: 'Plan: fundamental peer ranking (sector-relative fields for quality_value)'
+status: To Do
+assignee: []
+created_date: '2026-12-10T06:41:53Z'
+labels:
+  - plan
+  - peer-ranking
+dependencies:
+  - TASK-178
+  - TASK-169
+ordinal: 175000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Plan (coordinator work, done only when the user asks) for ranking fundamentals ratios among sector peers as descriptive context for `quality_value` (user ruling 2026-12-10). It follows the lens-research pass on sector-relative quality, and comes after M10.
+
+Starting points, from the 2026-12-10 discussion:
+- Reuse unchanged: `percentile_among`/`quartile_of` (M10.3), the generic `PeerDistribution`/`PeerGroup` contracts keyed by field name with an optional index (M10.4), and `rank_in_chain` (M10.5).
+- Peer set: sector within the screen's region; chain sector@region -> sector@wider region -> no rank. Region-wide some sectors are below MIN_PEERS_DEFAULT (M7 screen: 14 Utilities, 19 Energy). Sector and region taxonomies are canonical and mapped in adapters (provider abstraction).
+- Rank ratios only (margins, ROIC level and spread, op_margin_floor, capex intensity, FCF conversion, growth, valuation yields); solvency and dilution (interest cover, loss_years, share_count_cagr) keep absolute triggers; currency levels (owner earnings) are not ranked. Final field list from the research note.
+- Each peer uses its latest period known at the effective date (spread up to ~15 months); banks and insurers drop out (quality_value abstains on them).
+- Ranks are evidence for quality_value, not a stance map; the stance rule does not change. Any lab test is US-only (EDGAR point-in-time).
+- Cost: fundamentals for every screen member (~600 in the M7 screen) under the yfinance rate limit, refreshed every 7 days; a shared-scope node producing a PeerDistribution with no index.
+
+Output: milestone and detailed tasks in backlog/, design section in design/finance/lenses.md.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
