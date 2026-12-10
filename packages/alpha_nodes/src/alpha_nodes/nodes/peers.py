@@ -74,15 +74,19 @@ async def _ensure_each(
                     failures[symbol] = _fetch_error(each)
 
 
-def _group_index(tr_index: pd.DataFrame) -> tuple[list[date], list[float]]:
-    """The equal-weight index of a `(dates, symbols)` panel of total-return levels, on the dates that have one."""
+def _group_index(tr_index: pd.DataFrame) -> tuple[list[date], list[float], list[int]]:
+    """Equal-weight index of a `(dates, symbols)` panel of total-return levels: dates, levels, members with a bar.
+
+    Only dates that have an index level are returned.
+    """
     panel = tr_index.dropna(how="all")
     if panel.empty:
-        return [], []
+        return [], [], []
     levels = equal_weight_index(panel.to_numpy(float))
     keep = ~np.isnan(levels)
     dates = [ts.date() for ts in pd.DatetimeIndex(panel.index[keep])]
-    return dates, [float(v) for v in levels[keep]]
+    counts = panel.notna().sum(axis=1).to_numpy()[keep]
+    return dates, [float(v) for v in levels[keep]], [int(c) for c in counts]
 
 
 class PeerDistributionNode(CalcNode):
@@ -196,14 +200,16 @@ class PeerDistributionNode(CalcNode):
         """One group's aligned field values and, with `with_index`, its equal-weight index."""
         dates: list[date] = []
         index_levels: list[float] = []
+        counts: list[int] = []
         if self.with_index:
-            dates, index_levels = _group_index(pd.DataFrame({s: levels[s] for s in symbols}))
+            dates, index_levels, counts = _group_index(pd.DataFrame({s: levels[s] for s in symbols}))
         return PeerGroup(
             key=key,
             symbols=symbols,
             values={f: [values[s][f] for s in symbols] for f in self.fields},
             index_dates=dates,
             index_levels=index_levels,
+            index_counts=counts,
         )
 
 

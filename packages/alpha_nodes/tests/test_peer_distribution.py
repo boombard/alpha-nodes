@@ -170,6 +170,7 @@ async def test_equal_weight_index(store: FakeStore) -> None:
     # day2: AAA +10% only; day3: mean(+10%, +10%); day4: mean(+10%, -20%) = -5%
     expected = [1.0, 1.1, 1.1 * 1.1, 1.1 * 1.1 * 0.95]
     np.testing.assert_allclose(gb.index_levels, expected)
+    assert gb.index_counts == [1, 2, 2, 2]  # members with a bar on each date
 
 
 async def test_subset_of_fields_and_no_index(store: FakeStore) -> None:

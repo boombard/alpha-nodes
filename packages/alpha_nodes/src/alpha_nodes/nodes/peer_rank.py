@@ -19,6 +19,7 @@ from alpha_nodes.peers import (
     POOL_KEY,
     PeerDistribution,
     PeerField,
+    PeerGroup,
     PeerRankResult,
     RiskProfileResult,
 )
@@ -92,6 +93,27 @@ def rank_in_chain(
     return _none_result(field, "; ".join(notes), fallback=len(chain) > 1)
 
 
+def profile_country(profile: pd.DataFrame) -> str | None:
+    """The candidate's listing country (ISO alpha-2) from its profile's exchange MIC, or None if unknown."""
+    mic = str(profile["exchange"].iloc[0]) if len(profile) else ""
+    return mic_country(mic) if mic else None
+
+
+def choose_group(country: str | None, peers: PeerDistribution) -> PeerGroup | None:
+    """The candidate's peer group: its listing country, else `POOL_KEY` when the country has too few symbols.
+
+    The country group is used when it has at least `peers.min_peers` symbols. A None country or one
+    absent from `peers.groups` (outside the screen) gives None. Shared by the nodes that read a
+    whole group rather than a ranked field (`market_state`); see design/finance/lenses.md, Peer ranking.
+    """
+    if country is None or country not in peers.groups:
+        return None
+    group = peers.groups[country]
+    if len(group.symbols) >= peers.min_peers:
+        return group
+    return peers.groups.get(POOL_KEY)
+
+
 class PeerRank(CalcNode):
     """Abstract base: the candidate's `field` among its listing country's peers, pool as fallback.
 
@@ -109,7 +131,7 @@ class PeerRank(CalcNode):
     }
     output: ClassVar = PeerRankResult
     memoize: ClassVar[bool] = False  # calc-node rule
-    code_deps: ClassVar = (rank_in_chain, field_value, percentile_among, quartile_of, mic_country)
+    code_deps: ClassVar = (rank_in_chain, field_value, percentile_among, quartile_of, profile_country, mic_country)
 
     def run(  # type: ignore[override]
         self, ctx: NodeContext, tr: pd.DataFrame, peers: PeerDistribution, profile: pd.DataFrame
@@ -119,11 +141,11 @@ class PeerRank(CalcNode):
         cutoff = pd.Timestamp(peers.effective_date)
         known = tr.loc[pd.to_datetime(tr["date"]) <= cutoff]
         value = field_value(self.field, pd.DataFrame(known))
-        mic = str(profile["exchange"].iloc[0]) if len(profile) else ""
-        country = mic_country(mic) if mic else None
+        country = profile_country(profile)
         if country is None:
             if value is None:
                 return _none_result(self.field, _NO_VALUE)
+            mic = str(profile["exchange"].iloc[0]) if len(profile) else ""
             return _none_result(
                 self.field, f"listing country unknown for exchange {mic or '(none)'}"
             )

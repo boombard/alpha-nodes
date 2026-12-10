@@ -90,3 +90,10 @@ def test_level_literal() -> None:
     assert RiskProfileResult(level=None, **ok).level is None
     with pytest.raises(ValidationError):
         RiskProfileResult(level="medium", **ok)  # type: ignore[arg-type]
+
+
+def test_index_counts_default_empty_and_length_checked() -> None:
+    assert group().index_counts == []
+    assert group(index_counts=[1, 2]).index_counts == [1, 2]
+    with pytest.raises(ValidationError):
+        group(index_counts=[1])

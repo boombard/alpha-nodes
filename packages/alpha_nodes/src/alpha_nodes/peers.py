@@ -29,7 +29,8 @@ class PeerGroup(_Frozen):
 
     `values[f][i]` belongs to `symbols[i]`; None means no full window for that field. Fields are
     keyed by name (`str`), so a non-price field set reuses the model. The index (survivors only)
-    feeds the M11 market state; it is optional, and empty lists mean no index was built.
+    feeds the M11 market state; it is optional, and empty lists mean no index was built. `index_counts` (empty when absent)
+    says how many members had a bar on each index date.
     """
 
     key: str  # group key: a listing country (ISO alpha-2), a sector within a region, or POOL_KEY
@@ -37,6 +38,7 @@ class PeerGroup(_Frozen):
     values: dict[str, list[float | None]]
     index_dates: list[date] = []  # ascending
     index_levels: list[float] = []  # same length as index_dates; first level 1.0
+    index_counts: list[int] = []  # members with a bar on each index date; same length as index_dates
 
     @model_validator(mode="after")
     def _check_lengths(self) -> Self:
@@ -46,6 +48,8 @@ class PeerGroup(_Frozen):
                 raise ValueError(f"values[{f}] has {len(vals)} entries for {len(self.symbols)} symbols")
         if len(self.index_dates) != len(self.index_levels):
             raise ValueError("index_dates and index_levels differ in length")
+        if self.index_counts and len(self.index_counts) != len(self.index_dates):
+            raise ValueError("index_counts and index_dates differ in length")
         return self
 
 
