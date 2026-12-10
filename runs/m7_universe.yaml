@@ -24,6 +24,11 @@
 # Utilities 1. The pilot's total_min 10 gives 1 or 2 per large sector and 0 for Energy, Real Estate and Utilities.
 # For the full demo gate
 # (>= 50 accepted) raise total_min to 50, max_llm_cost_usd to 20, max_evaluated to 400, batch_size to 20.
+# Risk gate (available, OFF; user ruling 2026-12-10, TASK-171): M13's risk model sets the thresholds. To try it, add
+# this node stage after stage[0] (the stage labels after it shift by one):
+#     - nodes: [risk_profile]
+#       gate: {name: metric_gate, params: {node: risk_profile, field: volatility_pct, reject_at_or_above: 0.9}}
+# A missing volatility_pct passes. The company page price tab shows the risk profile and momentum rank either way.
 # Needs ANTHROPIC_API_KEY (the AI lenses and the reviewer run on the default `dev` profile, Haiku 5.5).
 # Fundamentals come from yfinance only (no EDGAR), so no SEC User-Agent is needed.
 #   uv run lensgraph campaign runs/m7_universe.yaml --store .lensgraph

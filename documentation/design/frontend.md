@@ -350,7 +350,11 @@ alongside raw values for sorting.
     of the result's window for a `field_depth` entry (a result field has no line to attach to).
   - Price: the `price_chart` chart plus the cumulative total return (daily); facts are the scalar
     fields of `momentum`, `trend`, `volatility`, `drawdown` (and `valuation`, `valuation_change`
-    when they ran), keyed `<node>.<field>`. The valuation history is two charts (P/E, earnings
+    when they ran), keyed `<node>.<field>`. Two more fact groups appear when the run has the peer
+    nodes (design/finance/lenses.md, Peer ranking): `momentum_rank` (percentile, quartile, peer
+    count, peer set, fallback; the ranked field's name and the note are not facts) and `risk_profile`
+    (volatility and drawdown percentile, level, peer count, peer set, fallback). They are not in
+    `PRICE_NODES`, so a run without them keeps an `ok` price section. The valuation history is two charts (P/E, earnings
     yield) of `valuation_on` on the day each annual report became known (`period_known_dates`:
     earliest non-rejected `filed_at`, else period end + `FILING_LAG_DAYS`), so each point uses that
     year's own earnings and stays point-in-time; titles say "when each annual report became known".

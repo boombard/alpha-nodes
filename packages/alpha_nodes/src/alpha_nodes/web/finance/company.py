@@ -41,7 +41,7 @@ from .models import (
     VerdictsSection,
     VerdictStrip,
 )
-from .price import PRICE_NODES, VALUATION_FACT_NODES, price_section
+from .price import PEER_FACT_NODES, PRICE_NODES, VALUATION_FACT_NODES, price_section
 from .profile import read_profile
 from .sections import company_run, merged_results, section_status
 from .statements import financials_section, statement_line_keys
@@ -265,7 +265,7 @@ def build_company_view(
     )
 
     # price
-    wanted = (*PRICE_NODES, *VALUATION_FACT_NODES, *VALUATION_SOURCES)
+    wanted = (*PRICE_NODES, *PEER_FACT_NODES, *VALUATION_FACT_NODES, *VALUATION_SOURCES)
     price = price_section(
         {n: out for n in wanted if (out := stored(n)) is not None},
         status_of(*PRICE_NODES),

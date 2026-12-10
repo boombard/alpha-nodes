@@ -23,6 +23,13 @@ from .models import Fact, PriceSection, SectionStatus
 PRICE_NODES = ("price_chart", "total_return", "momentum", "trend", "volatility", "drawdown")
 """The nodes the price charts and facts come from; a section is `ok` when all ran."""
 FACT_NODES = ("momentum", "trend", "volatility", "drawdown")
+PEER_FACT_NODES = ("momentum_rank", "risk_profile")
+"""Peer-rank nodes (design/finance/lenses.md, Peer ranking) whose fields are price facts when the run has them.
+
+Not in `PRICE_NODES`: a run without them still has an `ok` price section.
+"""
+PEER_SKIP = {"field", "note"}
+"""`PeerRankResult` fields that are not facts: the ranked field's name and the free-text note."""
 VALUATION_FACT_NODES = ("valuation", "valuation_change")
 """Nodes whose result fields are the valuation facts (`valuation_change` only when it ran)."""
 OK = SectionStatus(state="ok")
@@ -157,7 +164,8 @@ def price_section(
 
     Args:
         outputs: node name -> stored output of the nodes that ran: `price_chart` (a `LineChart`),
-            `total_return` (frame) and the `momentum`, `trend`, `volatility` and `drawdown` results;
+            `total_return` (frame) and the `momentum`, `trend`, `volatility` and `drawdown` results,
+            and `momentum_rank` and `risk_profile` when the run had them;
             when valuation ran also `valuation` (and `valuation_change` if present) and the
             `prices`, `fundamentals` and `fx` frames the history is computed from.
         status: price section status; not `ok` leaves the charts and facts empty.
@@ -171,6 +179,9 @@ def price_section(
         charts = [outputs["price_chart"], _total_return_chart(outputs["total_return"])]
         for node in FACT_NODES:
             facts += result_facts(node, outputs[node], set(PriceWindow.model_fields), terms, labels)
+        for node in PEER_FACT_NODES:
+            if node in outputs:
+                facts += result_facts(node, outputs[node], PEER_SKIP, terms, labels)
     valuation_charts: list[LineChart] = []
     valuation_facts: list[Fact] = []
     if valuation_status.state == "ok":
