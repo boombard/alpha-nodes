@@ -405,9 +405,11 @@ class YFinanceProvider:
             if _known_timezone(symbol) is None:
                 return FetchOutcome(item=item, kind="empty", message=str(exc))
             n = _session_count(mic, interval.start, interval.end)
-            if n:  # the store never refetches covered ranges, so a glitch must not be cached
+            if n:  # a known symbol with no bars in a range with sessions: delisted. `empty` is a
+                # negative result with a TTL (never `ok`, so a glitch is not cached for good) and does not
+                # trip the error breaker on a run of delisted names; the store keeps any history it holds.
                 return FetchOutcome(
-                    item=item, kind="error", message=f"no bars for a range with {n} sessions: {exc}"
+                    item=item, kind="empty", message=f"no bars for a range with {n} sessions: {exc}"
                 )
             payload = YFHistoryPayload(
                 symbol=symbol,

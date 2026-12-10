@@ -267,6 +267,11 @@ class DuckDBSourceStore(SourceStore):
         """The store's clock; fetch nodes take "today" from it."""
         return self._clock
 
+    @property
+    def offline(self) -> bool:
+        """True when the store never calls a provider; a node whose output depends on fetch success keys its memo on it."""
+        return self._offline
+
     def close(self) -> None:
         """Close the connection (flushes to disk and releases the file lock)."""
         self._con.close()

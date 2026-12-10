@@ -33,6 +33,7 @@ from lensgraph.sources import (
     WorkItem,
 )
 from lensgraph.store.memory import InMemoryBlobStore
+from lensgraph.types import GlobalFailure
 from yfinance.exceptions import YFPricesMissingError, YFRateLimitError, YFTzMissingError
 
 from .conftest import yf_frame
@@ -190,9 +191,10 @@ WEEKEND = (date(2026, 11, 21), date(2026, 11, 22))  # Sat..Sun: no sessions
         (YFRateLimitError(), None, WEEKDAYS, "rate_limited", False),
         (YFTzMissingError("X.L"), None, WEEKDAYS, "empty", False),
         (YFPricesMissingError("X.L", ""), None, WEEKDAYS, "empty", False),
-        # known tz: only a range without sessions is an empty interval; otherwise retry
+        # known tz: a range without sessions is an empty interval; with sessions the ticker is delisted
+        # (or Yahoo lost it): an entity-level `empty`, cached for the dataset's `empty_ttl` and then asked again
         (YFPricesMissingError("X.L", ""), "Europe/London", WEEKEND, "ok", True),
-        (YFPricesMissingError("X.L", ""), "Europe/London", WEEKDAYS, "error", False),
+        (YFPricesMissingError("X.L", ""), "Europe/London", WEEKDAYS, "empty", False),
         (_http_error(404), None, WEEKDAYS, "empty", False),
         (_http_error(404), "Europe/London", WEEKDAYS, "error", False),
         (_http_error(500), None, WEEKDAYS, "error", False),
@@ -322,11 +324,11 @@ def test_fx_weekend_missing_is_ok_empty(provider: YFinanceProvider, stub: YFStub
     assert outcome.payload.data == []
 
 
-def test_fx_weekday_missing_is_error(provider: YFinanceProvider, stub: YFStub) -> None:
+def test_fx_weekday_missing_is_empty(provider: YFinanceProvider, stub: YFStub) -> None:
     stub.answers["GBPUSD=X"] = YFPricesMissingError("GBPUSD=X", "")
     stub.known_tz["GBPUSD=X"] = "UTC"
     outcome = _fetch(provider, _item("GBP", date(2026, 11, 20), date(2026, 11, 22), "fx"))
-    assert outcome.kind == "error"
+    assert outcome.kind == "empty"
 
 
 def test_fx_settled_on_weekend_with_friday_bar_not_capped(
@@ -584,3 +586,54 @@ async def test_rejected_null_currency_rows_round_trip_through_the_store(
 def test_declares_four_annual_fundamentals_periods(provider: YFinanceProvider) -> None:
     """Yahoo serves at most four annual statements; undeclared datasets stay unknown."""
     assert provider.capabilities.max_history == {datasets.FUNDAMENTALS.name: 4}
+
+
+def _delisted_store(
+    provider: YFinanceProvider, stub: YFStub, clock: FakeClock, tmp_path: Path, count: int
+) -> tuple[DuckDBSourceStore, list[str]]:
+    """A store over `provider` and `count` known-timezone symbols that all answer `YFPricesMissingError`."""
+    symbols = [f"D{i:02d}.DE" for i in range(count)]
+    for symbol in symbols:
+        stub.answers[symbol] = YFPricesMissingError(symbol, "")
+        stub.known_tz[symbol] = "Europe/Berlin"
+    store = DuckDBSourceStore(
+        tmp_path / "sources.duckdb", InMemoryBlobStore(), {"prices": datasets.PRICES}, {"prices": [provider]}, clock=clock
+    )
+    return store, symbols
+
+
+async def test_delisted_run_below_empty_limit_is_cached_as_negative_results(
+    provider: YFinanceProvider, stub: YFStub, clock: FakeClock, tmp_path: Path
+) -> None:
+    """Fewer than `max_consecutive_empty` delisted symbols in a row: each is stored as an empty and not refetched."""
+    limit = provider.capabilities.rate_limit.max_consecutive_empty
+    assert limit == 20
+    store, symbols = _delisted_store(provider, stub, clock, tmp_path, limit - 1)
+    interval = DateInterval(start=date(2026, 11, 2), end=date(2026, 11, 24))
+    await store.ensure("prices", symbols, interval)
+    fetched = len(stub.calls)
+    await store.ensure("prices", symbols, interval)
+    assert len(stub.calls) == fetched  # known empty for the dataset's empty_ttl
+    store.close()
+
+
+async def test_delisted_streak_at_empty_limit_aborts_and_caches_nothing(
+    provider: YFinanceProvider, stub: YFStub, clock: FakeClock, tmp_path: Path
+) -> None:
+    """`max_consecutive_empty` distinct delisted symbols in a row raise `GlobalFailure` and store no negative result.
+
+    Pins the contract in design/core/source-store.md (Circuit breakers): a tripped empty streak is logged,
+    not cached, so every later run meets the same streak again.
+    """
+    limit = provider.capabilities.rate_limit.max_consecutive_empty
+    assert limit is not None
+    store, symbols = _delisted_store(provider, stub, clock, tmp_path, limit + 5)
+    interval = DateInterval(start=date(2026, 11, 2), end=date(2026, 11, 24))
+    with pytest.raises(GlobalFailure, match="answered empty"):
+        await store.ensure("prices", symbols, interval)
+    assert all(a.kind == "empty" for a in store.attempts("prices"))
+    stub.calls.clear()
+    with pytest.raises(GlobalFailure):
+        await store.ensure("prices", symbols, interval)
+    assert len(stub.calls) >= limit  # asked again: nothing was cached
+    store.close()

@@ -102,7 +102,7 @@ class PeerDistributionNode(CalcNode):
     chained from 1.0 (`kernels.equal_weight_index`); a member joins from its second bar.
 
     Memoized, unlike the other calc nodes: it reads hundreds of symbols. The memo salt carries the
-    effective date (the store clock's today; a new day recomputes) and the screen and node params.
+    effective date (the store clock's today; a new day recomputes), whether the store is offline and the screen and node params.
     The node stays price-only; a fundamentals variant would produce the same `PeerDistribution`.
 
     Args:
@@ -128,10 +128,16 @@ class PeerDistributionNode(CalcNode):
     with_index: bool = True
 
     def memo_salt(self, services: Mapping[str, Any]) -> str:
-        """The effective date (store clock's today) plus the screen and node params as JSON."""
+        """The effective date (store clock's today), the store's offline state, the screen and node params as JSON.
+
+        An offline run cannot fetch the peers whose prices are missing, so they land in `excluded`;
+        keying on `offline` stops a later online run reusing that thinner distribution
+        (design/core/nodes.md, Memoization).
+        """
         return json.dumps(
             {
                 "date": _today(services.get("sources")).isoformat(),
+                "offline": bool(getattr(services.get("sources"), "offline", False)),
                 "screen": self.screen.model_dump(mode="json"),
                 "fields": list(self.fields),
                 "grouping": self.grouping,

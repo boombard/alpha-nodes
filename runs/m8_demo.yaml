@@ -2,6 +2,8 @@
 # differs from campaign-d78ff0933b03 (ids hash the config; rerunning m7_universe.yaml would discard that
 # campaign's records). Stage 0 has no price_behaviour gate (TASK-165). Default `dev` profile (Haiku 5.5). Needs ANTHROPIC_API_KEY.
 #   uv run alpha-nodes campaign runs/m8_demo.yaml --store <store>
+# Also the M10 demo (TASK-172): the shared `peer_distribution` screen below drives the ranked momentum claim and the risk profile
+# (research/m10-peer-ranking-demo.md). The first run of a day fetches the whole peer screen (607 symbols).
 registry: alpha_nodes.registry:build_registry
 campaign_registry: alpha_nodes.campaigns:build_campaign_registry
 sources:

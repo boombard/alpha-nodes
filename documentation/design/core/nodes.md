@@ -116,6 +116,7 @@ Rules:
     downstream. Unchanged data gives early cutoff.
   - The requested range end is `as_of` (or "today" in live runs). It is part of the store
     query, not a memo key.
+- A node whose output depends on fetch success (a shared node that reads many symbols through the source store) puts `store.offline` in its `memo_salt`, so an offline run's result, with the unfetched entities excluded, is never reused by an online run (`peer_distribution`, design/finance/lenses.md).
 - Content-addressed blobs: an unchanged output stops the rerun cascade ("early cutoff").
 - Code-version rule (Claude's call): explicit `version` + the source hash of the node class and all its `Node` base classes (so editing a shared lens template or aggregator invalidates subclasses' caches).
   Helpers are covered by `code_deps`: `code_version()` also hashes `inspect.getsource(d)` for each

@@ -374,6 +374,7 @@ async def test_offline_serves_covered_and_raises_on_gap(
     online.close()
     calls = len(fake.calls)
     offline = make_store(path=path, offline=True)
+    assert offline.offline and not make_store(path=tmp_path / "other.duckdb").offline
     assert days_of(await get(offline, a=1, b=3)) == [1, 2, 3]
     with pytest.raises(SourceUnavailable):
         await get(offline, a=1, b=5)

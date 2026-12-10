@@ -219,3 +219,11 @@ def test_node_is_registered_shared_and_memoized() -> None:
     node_cls = cast(Any, build_registry()).get("peer_distribution")
     assert node_cls is PeerDistributionNode
     assert PeerDistributionNode.scope == "shared" and PeerDistributionNode.memoize
+
+
+def test_memo_salt_differs_offline(store: FakeStore) -> None:
+    """An offline run's distribution (peers it could not fetch excluded) is not reused by an online run."""
+    node = PeerDistributionNode(screen=screen(MEMBERS))
+    online = node.memo_salt({"sources": store})
+    store.offline = True  # type: ignore[attr-defined]
+    assert node.memo_salt({"sources": store}) != online
