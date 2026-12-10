@@ -7,7 +7,7 @@ Pinned conventions).
 import numpy as np
 
 from alpha_nodes.conventions import BARS_PER_MONTH, BARS_PER_YEAR
-from alpha_nodes.kernels._validate import as_series, check_same_length, check_window
+from alpha_nodes.kernels._validate import as_panel, as_series, check_same_length, check_window
 
 
 def simple_returns(x: np.ndarray) -> np.ndarray:
@@ -107,4 +107,34 @@ def seasonal_return(levels: np.ndarray, years: tuple[int, ...]) -> np.ndarray:
     rows = np.arange(deepest, arr.size)
     returns = [arr[rows + 1 - 12 * k] / arr[rows - 12 * k] - 1.0 for k in years]
     out[deepest:] = np.mean(returns, axis=0)  # NaN in any lag propagates: all lags needed
+    return out
+
+
+def equal_weight_index(levels: np.ndarray) -> np.ndarray:
+    """Equal-weight index of a `(dates, assets)` panel of positive levels (NaN = no bar), chained from 1.0.
+
+    Row `t` is the mean over assets with a level on both `t` and `t - 1` of the simple return
+    `levels[t] / levels[t-1] - 1`, compounded: `I[0] = 1`, `I[t] = I[t-1] * (1 + mean_t)`. A date
+    with no such asset has no return and is NaN (skipped); the next date then compounds from the
+    last level. An asset joins from its second bar. Length T; empty input gives an empty array.
+    """
+    panel = as_panel(levels, "levels")
+    if (panel <= 0).any():
+        raise ValueError("levels must be positive")
+    out = np.full(panel.shape[0], np.nan)
+    if panel.shape[0] == 0:
+        return out
+    out[0] = 1.0
+    with np.errstate(invalid="ignore", divide="ignore"):
+        rets = panel[1:] / panel[:-1] - 1.0
+    present = ~np.isnan(rets)
+    count = present.sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean = np.where(present, rets, 0.0).sum(axis=1) / count
+    growth = np.where(count > 0, 1.0 + mean, np.nan)
+    last = 1.0
+    for t, g in enumerate(growth, start=1):
+        if not np.isnan(g):
+            last *= g
+            out[t] = last
     return out

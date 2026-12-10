@@ -48,6 +48,7 @@ from alpha_nodes.kernels.inference import (
     nw_fixed_b_p,
 )
 from alpha_nodes.kernels.returns import (
+    equal_weight_index,
     log_returns,
     long_term_reversal,
     rolling_skip_return,
@@ -79,6 +80,7 @@ __all__ = [
     "coefficient_of_variation",
     "drawdown",
     "drawdown_extent",
+    "equal_weight_index",
     "ewc_dof",
     "ewc_p",
     "ewc_t",

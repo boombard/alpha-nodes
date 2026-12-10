@@ -27,15 +27,16 @@ class _Frozen(BaseModel):
 class PeerGroup(_Frozen):
     """One peer group's field values per symbol and its equal-weight total-return index.
 
-    `values[f][i]` belongs to `symbols[i]`; None means no full window for that field. The index
-    (survivors only) feeds the M11 market state.
+    `values[f][i]` belongs to `symbols[i]`; None means no full window for that field. Fields are
+    keyed by name (`str`), so a non-price field set reuses the model. The index (survivors only)
+    feeds the M11 market state; it is optional, and empty lists mean no index was built.
     """
 
-    key: str  # listing country (ISO alpha-2) or POOL_KEY
+    key: str  # group key: a listing country (ISO alpha-2), a sector within a region, or POOL_KEY
     symbols: list[str]  # sorted, unique
-    values: dict[PeerField, list[float | None]]
-    index_dates: list[date]  # ascending
-    index_levels: list[float]  # same length as index_dates; first level 1.0
+    values: dict[str, list[float | None]]
+    index_dates: list[date] = []  # ascending
+    index_levels: list[float] = []  # same length as index_dates; first level 1.0
 
     @model_validator(mode="after")
     def _check_lengths(self) -> Self:
@@ -54,7 +55,9 @@ class PeerDistribution(_Frozen):
     effective_date: date  # ctx.as_of, else the store clock's today
     screen: str  # human label of the peer screen (countries, floors, broker)
     min_peers: int = Field(ge=2)
-    groups: dict[str, PeerGroup]  # one per listing country present, plus POOL_KEY
+    groups: dict[str, PeerGroup]  # one per group key of the grouping rule (e.g. listing country), plus POOL_KEY
+    fields: list[str]  # the fields every group's `values` carries
+    grouping: str  # name of the grouping rule that built the group keys (e.g. "listing_country")
     excluded: dict[str, str] = {}  # symbol -> reason (no prices, fetch error)
 
 
@@ -69,7 +72,7 @@ class PeerRankResult(_Frozen):
         note: why percentile is None, or the fallback reason.
     """
 
-    field: PeerField
+    field: str  # a ranked field name; the price fields are `PEER_FIELDS`
     percentile: Annotated[float | None, FRACTION] = Field(ge=0, le=1)
     quartile: Annotated[int | None, NUMBER] = Field(ge=1, le=4)
     peer_count: Annotated[int, COUNT] = Field(ge=0)

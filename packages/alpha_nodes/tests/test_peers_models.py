@@ -7,6 +7,7 @@ from alpha_nodes.evaluation.signals import SIGNALS
 from alpha_nodes.peers import (
     PEER_FIELDS,
     MarketStateResult,
+    PeerDistribution,
     PeerGroup,
     PeerRankResult,
     RiskProfileResult,
@@ -24,6 +25,27 @@ def group(**over: object) -> PeerGroup:
         "index_levels": [1.0, 1.01],
     }
     return PeerGroup(**(base | over))  # type: ignore[arg-type]
+
+
+def test_peer_group_index_is_optional() -> None:
+    g = group(index_dates=[], index_levels=[])
+    assert g.index_dates == [] and g.index_levels == []
+    bare = PeerGroup(key="DE", symbols=["A"], values={"anything": [1.0]})
+    assert bare.index_dates == [] and bare.index_levels == []
+
+
+def test_values_and_field_keyed_by_any_name() -> None:
+    assert group(values={"pe_ratio": [1.0, 2.0]}).values["pe_ratio"] == [1.0, 2.0]
+    r = PeerRankResult(field="pe_ratio", percentile=0.5, quartile=2, peer_count=40, peer_set="GB", fallback=False)
+    assert r.field == "pe_ratio"
+
+
+def test_distribution_carries_fields_and_grouping() -> None:
+    d = PeerDistribution(
+        effective_date=date(2024, 1, 3), screen="GB", min_peers=30,
+        groups={"GB": group()}, fields=["mom_12_1"], grouping="listing_country",
+    )  # fmt: skip
+    assert d.fields == ["mom_12_1"] and d.grouping == "listing_country"
 
 
 def test_peer_group_lengths_checked() -> None:

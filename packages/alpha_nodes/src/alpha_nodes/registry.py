@@ -15,6 +15,7 @@ from alpha_nodes.nodes.fundamental_calcs import (
     Profitability,
 )
 from alpha_nodes.nodes.news import RecentNews
+from alpha_nodes.nodes.peers import PeerDistributionNode
 from alpha_nodes.nodes.price_calcs import (
     Drawdown,
     Momentum,
@@ -28,14 +29,14 @@ from alpha_nodes.review import FinanceReviewer
 
 
 def build_registry() -> NodeRegistry:
-    """A registry of the finance nodes: fetch (`prices`, `profile`, `fx`, `fundamentals`, `news`), the price,
+    """A registry of the finance nodes: fetch (`prices`, `profile`, `fx`, `fundamentals`, `news`), `peer_distribution`, the price,
     fundamentals and valuation calcs, `recent_news`, the three v1 lenses and the `finance_reviewer`.
 
     See documentation/design/finance/lenses.md (v1 lenses; Fundamentals).
     """
     registry = NodeRegistry()
     for node in (
-        Prices, Profile, FxRates,
+        Prices, Profile, FxRates, PeerDistributionNode,
         TotalReturn, Momentum, Trend, Volatility, Drawdown, PriceChart,
         PriceBehaviour,
         Fundamentals, News, AnnualFundamentals, Profitability, BalanceSheet, CashGeneration,

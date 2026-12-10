@@ -7,6 +7,7 @@ import pytest
 from alpha_nodes.kernels import (
     drawdown,
     drawdown_extent,
+    equal_weight_index,
     linreg_slope,
     log_returns,
     long_term_reversal,
@@ -188,3 +189,25 @@ def test_seasonal_return_short_series_and_validation() -> None:
         seasonal_return(np.array([1.0, np.inf]), (1,))
     with pytest.raises(ValueError, match="1-D"):
         seasonal_return(np.ones((3, 3)), (1,))
+
+
+def test_equal_weight_index_chains_mean_returns() -> None:
+    levels = np.array([[100.0, np.nan], [110.0, np.nan], [121.0, 50.0], [133.1, 55.0]])
+    out = equal_weight_index(levels)
+    # day 1: only A (+10%); day 2: A (+10%), B has no previous bar; day 3: mean(+10%, +10%)
+    np.testing.assert_allclose(out, [1.0, 1.1, 1.21, 1.331])
+
+
+def test_equal_weight_index_averages_members_and_skips_empty_days() -> None:
+    levels = np.array([[100.0, 100.0], [110.0, 90.0], [np.nan, np.nan], [121.0, 99.0]])
+    out = equal_weight_index(levels)
+    assert out[0] == 1.0
+    assert out[1] == pytest.approx(1.0)  # mean(+10%, -10%) = 0
+    assert np.isnan(out[2]) and np.isnan(out[3])  # no member has a bar on day 3 and day 2
+
+
+def test_equal_weight_index_edge_cases() -> None:
+    assert equal_weight_index(np.empty((0, 3))).size == 0
+    np.testing.assert_array_equal(equal_weight_index(np.array([[5.0, np.nan]])), [1.0])
+    with pytest.raises(ValueError):
+        equal_weight_index(np.array([1.0, 2.0]))
