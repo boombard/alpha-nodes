@@ -71,9 +71,16 @@ panel:
   lenses: [price_behaviour]
 nodes:
   price_behaviour:
-    thresholds: [-0.6, -0.2, 0.2, 0.6]
+    thresholds: [-1.5, -0.5, 0.5, 1.5]  # quartile score bands: Q1 -1, Q2 and Q3 0, Q4 +1
+  peer_distribution:
+    screen:  # the countries the candidates list on, with the m7 floors; ranks are among these peers
+      countries: [GB, FR, NL, BE, PT, IE, DE, IT, ES, CH, SE, DK, "NO", FI]  # "NO" is quoted: bare NO is YAML false
+      min_mcap_usd: 3.0e8
+      min_adv_usd: 1.0e6
 sources:
   catalog: alpha_nodes.catalog:CATALOG
   providers:
+    listings: [yfinance]
     prices: [yfinance]
     profile: [yfinance]
+    fx: [yfinance]

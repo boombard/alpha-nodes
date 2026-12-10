@@ -20,15 +20,19 @@ from lensgraph.store.files import FileBlobStore
 from lensgraph.types import CandidateRef
 
 from .conftest import YF_FIXTURES
-from .m7_replay import StoreRun, offline_replay
+from .m7_replay import StoreRun, install_peer_screens, offline_replay, peer_nodes
 from .yf_replay import YFReplay
 
 RUN_YAML = Path(__file__).parents[3] / "runs" / "m5_price_behaviour.yaml"
 SYMBOLS = ["BP.L", "HSBA.L", "VOD.L", "ASML.AS", "SAP.DE", "MC.PA", "NESN.SW", "NOVO-B.CO"]
 TEN_YEAR = ["SAP.DE", "MC.PA"]
+NO_PROFILE = {"MC.PA"}  # no recorded profile, so no listing country to rank in
 UNKNOWN = "NOSUCH.L"
-COMPONENTS = {"momentum", "volatility", "drawdown"}
-CALC_NODES = {"total_return", "momentum", "volatility", "drawdown", "price_chart"}
+COMPONENTS = {"momentum"}
+CALC_NODES = {"total_return", "momentum", "price_chart"}
+PEERS = {  # recorded symbols with profiles and prices, by listing country: the only peers a replay can offer
+    "GB": ["BP.L", "HSBA.L", "VOD.L"], "NL": ["ASML.AS"], "DE": ["SAP.DE"], "CH": ["NESN.SW"], "DK": ["NOVO-B.CO"],
+}  # fmt: skip
 
 Runner = Callable[..., Any]
 
@@ -38,7 +42,7 @@ def make_config(
 ) -> RunConfig:
     """The shipped config over `symbols`, with a price lookback that fits the 2-year fixtures."""
     cfg = RunConfig.from_yaml(RUN_YAML)
-    nodes = {**cfg.nodes, "prices": {"lookback_days": days}}
+    nodes = {**peer_nodes(cfg.nodes), "prices": {"lookback_days": days}}
     if thresholds is not None:
         nodes["price_behaviour"] = {"thresholds": thresholds}
     return cfg.model_copy(
@@ -46,8 +50,9 @@ def make_config(
     )
 
 
-def replay_ten_year(replay: YFReplay) -> None:
-    """SAP.DE and MC.PA replay their 10-year recordings."""
+def prepare_replay(replay: YFReplay) -> None:
+    """SAP.DE and MC.PA replay their 10-year recordings; the peer screens list the recorded `PEERS` only."""
+    install_peer_screens(replay, PEERS)
     for symbol in TEN_YEAR:
         replay.histories[symbol] = YFHistoryPayload.model_validate_json(
             (YF_FIXTURES / f"prices_{symbol}_10y.json").read_text()
@@ -57,7 +62,7 @@ def replay_ten_year(replay: YFReplay) -> None:
 @pytest.fixture
 def ten_year(replay: YFReplay) -> None:
     """The ten-year recordings for the function-scoped `replay`."""
-    replay_ten_year(replay)
+    prepare_replay(replay)
 
 
 async def _run_config(
@@ -96,7 +101,7 @@ def default_run(tmp_path_factory: pytest.TempPathFactory) -> StoreRun:
     """The default run, replayed once; read-only tests share it and re-run tests copy its store."""
     root = tmp_path_factory.mktemp("m5_default")
     with offline_replay() as (replay, clock):
-        replay_ten_year(replay)
+        prepare_replay(replay)
         return StoreRun(root=root, result=asyncio.run(_run_config(root, clock)))
 
 
@@ -114,8 +119,14 @@ def test_every_candidate_gets_a_price_behaviour_verdict(default_run: StoreRun) -
     assert all(r.status == "ok" for r in dossiers.values())
     for symbol in SYMBOLS:
         verdict = result.values[NodeKey(name="price_behaviour", candidate=symbol)]
+        if symbol in NO_PROFILE:  # no recorded profile: no listing country, so no rank (never a placeholder)
+            assert verdict.status == "abstained"
+            assert verdict.error == "listing country unknown for exchange (none)"
+            continue
         assert verdict.status == "ok"
         assert set(verdict.components) == COMPONENTS
+        assert verdict.conviction == "low"
+        assert verdict.stance in (-1, 0, 1)
     unknown = result.values[NodeKey(name="price_behaviour", candidate=UNKNOWN)]
     assert unknown.status != "ok"
 
@@ -125,13 +136,13 @@ def ten_year_run(tmp_path_factory: pytest.TempPathFactory) -> StoreRun:
     """`TEN_YEAR` over the full ten-year lookback: the 700-day `default_run` has no ten-year window."""
     root = tmp_path_factory.mktemp("m5_ten_year")
     with offline_replay() as (replay, clock):
-        replay_ten_year(replay)
+        prepare_replay(replay)
         return StoreRun(root=root, result=asyncio.run(_run_config(root, clock, TEN_YEAR, days=3653)))
 
 
 @pytest.mark.e2e
 def test_ten_year_symbols_get_a_full_verdict(ten_year_run: StoreRun) -> None:
-    for symbol in TEN_YEAR:
+    for symbol in set(TEN_YEAR) - NO_PROFILE:
         verdict = ten_year_run.result.values[NodeKey(name="price_behaviour", candidate=symbol)]
         assert verdict.status == "ok"
         assert set(verdict.components) == COMPONENTS
@@ -213,8 +224,8 @@ def test_shipped_m5_config_is_valid() -> None:
     assert sum(i.endswith(".L") for i in ids) == 20
     assert cfg.panel is not None
     assert cfg.panel.lenses == ["price_behaviour"] and cfg.panel.reviewer is None
-    assert cfg.nodes["price_behaviour"]["thresholds"] == [-0.6, -0.2, 0.2, 0.6]
-    assert cfg.sources is not None and set(cfg.sources.providers) == {"prices", "profile"}
+    assert cfg.nodes["price_behaviour"]["thresholds"] == [-1.5, -0.5, 0.5, 1.5]
+    assert cfg.sources is not None and set(cfg.sources.providers) == {"listings", "prices", "profile", "fx"}
     registry = panel_registry(cfg.panel, build_registry())
-    plan = build_plan(cfg.panel.targets(), registry, cfg.candidates)
+    plan = build_plan(cfg.panel.targets(), registry, cfg.candidates, node_params=cfg.nodes)
     assert {k.name for k in plan.nodes} >= {"prices", "price_behaviour", "dossier", *CALC_NODES}

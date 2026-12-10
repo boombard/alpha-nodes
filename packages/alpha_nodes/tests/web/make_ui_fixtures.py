@@ -6,7 +6,7 @@
 the replayed finance campaign's runs, `campaign-view.json` / `campaign-table.json` that campaign's
 `CampaignView` and `CampaignTable`, `campaigns.json` its `CampaignListItem` (the list page's
 fixture, with a stalled copy added), `company-accepted.json` / `company-price-reject.json` / `company-metric-reject.json` the
-`CompanyView`s of BP.L (accepted), ASML.AS (rejected at the price gate) and VOD.L (metric gate), `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
+`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
 validates against its model (`test_ui_fixtures.py`), not byte equality: timestamps differ per build.
 """
 
@@ -88,7 +88,7 @@ def _campaign_fixtures(root: Path, campaign_id: str):
 
 
 def _company_fixtures(root: Path, campaign_id: str):
-    """`CompanyView`s of an accepted company (BP.L), one rejected at the price gate (ASML.AS) and one at the metric gate (VOD.L)."""
+    """`CompanyView`s of an accepted company (BP.L), one rejected at the price gate (SAP.DE) and one at the metric gate (VOD.L)."""
     from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
     from alpha_nodes.registry import build_registry
     from alpha_nodes.web.finance import build_company_view
@@ -107,7 +107,7 @@ def _company_fixtures(root: Path, campaign_id: str):
                 campaign_id, candidate, index, index, blobs, registry,
                 store_root=root, glossary=glossary, source=source,
             )
-            for name, candidate in (("company-accepted", "BP.L"), ("company-price-reject", "ASML.AS"), ("company-metric-reject", "VOD.L"))
+            for name, candidate in (("company-accepted", "BP.L"), ("company-price-reject", "SAP.DE"), ("company-metric-reject", "VOD.L"))
         }
     finally:
         index.close()

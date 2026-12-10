@@ -54,6 +54,7 @@ PRICED_MODEL = (
 )
 MEMBERS = 5  # Henry Boot (market cap about USD 200m) falls below the config's min_mcap_usd of 3e8
 VENUES = {"GB": "XLON", "NL": "XAMS", "DE": "XETR"}  # the ig_uk_share_dealing venue of each; AT:XWBO has no fixture
+PEER_MIN = 2  # `peer_distribution.min_peers` for the 5-member replayed universe
 SECTORS = 4  # Energy, Financials, Communication Services, Information Technology
 PREFERRED_CITES = ("profitability.roe_mean", "momentum.total_return")
 CAMPAIGN_ID = "m7"
@@ -158,6 +159,31 @@ def install_universe(replay: YFReplay) -> None:
         )
 
 
+def install_peer_screens(replay: YFReplay, by_country: dict[str, list[str]]) -> None:
+    """Make the unbrokered country screens (`listings` entity `CC`) list only `by_country`'s symbols.
+
+    For the pinned-list replays (m5, m6), whose candidates have recorded profiles and prices but whose
+    shipped screens name whole countries: the peers are exactly these recorded symbols, quotes rebuilt
+    from their recorded profiles. A country not listed here answers empty, so its ranks fall back to the pool.
+    """
+    for country, symbols in by_country.items():
+        quotes = []
+        for symbol in symbols:
+            info = json.loads((YF_FIXTURES / f"profile_{symbol}.json").read_text())["info"]
+            quotes.append({
+                "symbol": symbol, "longName": info["longName"], "currency": info["currency"],
+                "regularMarketPrice": info["regularMarketPrice"], "marketCap": info["marketCap"],
+                "averageDailyVolume3Month": info["averageDailyVolume3Month"],
+            })  # fmt: skip
+        replay.screens[country] = YFScreenPayload(country=country, mic=None, total=len(quotes), quotes=quotes)
+
+
+def peer_nodes(nodes: dict[str, Any]) -> dict[str, Any]:
+    """`nodes` with `peer_distribution` sized for the recorded fixtures (`PEER_MIN` peers, 700-day lookback)."""
+    screen = nodes["peer_distribution"]["screen"]
+    return {**nodes, "peer_distribution": {"screen": screen, "min_peers": PEER_MIN, "lookback_days": 700}}
+
+
 def use_clock(monkeypatch: pytest.MonkeyPatch, clock: FakeClock) -> None:
     """Run the campaign's own source store on `clock`."""
     monkeypatch.setattr(
@@ -183,10 +209,14 @@ class Campaign:
         spec["quotas"]["total_min"] = quota
         spec.update(campaign)
         raw = cfg.model_dump(mode="json") | {"campaign": spec}
+        screen = {**raw["nodes"]["peer_distribution"]["screen"], "countries": ["GB", "NL", "DE"]}
         raw["nodes"] = {
             **raw["nodes"],
-            "prices": {"lookback_days": 700},
-        }  # the fixtures hold ~2 years
+            "prices": {"lookback_days": 700},  # the fixtures hold ~2 years
+            # The recorded universe has 5 members, so a country group never reaches the default 30
+            # peers: min_peers 2 ranks the three UK names within GB and sends ASML and SAP to the pool.
+            "peer_distribution": {"screen": screen, "min_peers": PEER_MIN, "lookback_days": 700},
+        }
         return CampaignConfig.model_validate(raw)
 
     async def run(

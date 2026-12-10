@@ -2,7 +2,7 @@
 
     uv run python packages/alpha_nodes/tests/web/make_e2e_store.py <store-dir>
 
-The store holds the replayed M7 finance campaign (BP.L accepted; ASML.AS and SAP.DE rejected at the
+The store holds the replayed M7 finance campaign (BP.L accepted; SAP.DE rejected at the
 price gate; VOD.L at the metric gate; HSBA.L at the quality gate), recorded through the app's
 `FinanceObserver` so it has events logs and glossary sidecars, plus one toy run that belongs to no
 campaign. Offline and scripted: no network, no LLM. See documentation/design/frontend.md, Demo gate.

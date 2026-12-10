@@ -1,6 +1,6 @@
 """The finance company view over the replayed M7 campaign store; see frontend.md, Views (`CompanyView`).
 
-The store (`web/conftest.py`): ASML.AS and SAP.DE rejected at the price gate (stage[0]), VOD.L at the
+The store (`web/conftest.py`): SAP.DE rejected at the price gate (stage[0]), VOD.L at the
 `metric_gate` pre-gate (stage[1]), HSBA.L at the quality gate (stage[2]) and BP.L accepted after review.
 """
 
@@ -156,7 +156,7 @@ def test_accepted_company_all_sections_ok(build: Build) -> None:
 
 
 def test_price_gate_reject_financials_not_fetched(build: Build, spec: Any) -> None:
-    view = build("ASML.AS")
+    view = build("SAP.DE")
 
     assert view.verdict.outcome == "reject" and view.verdict.stopped_at == "stage[0]"
     assert view.financials.status.model_dump() == {

@@ -1,8 +1,9 @@
-"""The `price_behaviour` deterministic lens.
+"""The `price_behaviour` deterministic lens: ranked 12-1 momentum.
 
-Scores 12-1 momentum; volatility and drawdown are cited as evidence only (weight 0).
-See documentation/design/finance/lenses.md, v1 lenses (price_behaviour and Pinned conventions)
-and documentation/design/core/verdicts.md, Deterministic lenses.
+Stance comes from the candidate's 12-1 momentum quartile among its peers (the `momentum_rank`
+node), not from an absolute return band. See documentation/design/finance/lenses.md, v1 lenses
+(price_behaviour) and Peer ranking (M10.2), and documentation/design/core/verdicts.md,
+Deterministic lenses.
 """
 
 from typing import Any, ClassVar
@@ -12,75 +13,87 @@ from lensgraph.lens import LensAssessment
 from lensgraph.node import NodeContext
 from lensgraph.verdict import Flag
 
-_CALC_INPUTS = ("momentum", "volatility", "drawdown")
+from alpha_nodes.peers import PeerRankResult
+
+
+def ordinal(n: int) -> str:
+    """`n` with its English ordinal suffix: 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st."""
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
 
 
 class PriceBehaviour(DeterministicLens):
-    """Absolute, price-only lens whose stance comes from 12-1 momentum alone.
+    """Ranked momentum lens: the 12-1 momentum quartile among listing-country peers.
 
-    Trimmed to the M9 signal-lab findings (documentation/research/signal-lab-momentum.md, sections 3-5;
-    signal-lab-gb-costs.md, Verdict): momentum is the only signal the lab supports, so it carries all
-    the weight. Volatility and drawdown stay as zero-weight components: they still produce cited
-    claims but do not move the score, pending the M10 risk profile (design/finance/evaluation.md,
-    volatility is a risk input). Trend left the lens (the Trend calc node remains for the company
-    page and chart). Without momentum the lens abstains: zero-weight evidence never gives a stance.
+    One scored component, `momentum`, reads `momentum_rank.quartile` through
+    `LinearScorer(lo=1, hi=4)`, so Q1 scores -1, Q2 -1/3, Q3 +1/3, Q4 +1. With the default
+    `thresholds = (-1.5, -0.5, 0.5, 1.5)` the stances are Q1 -1, Q2 0, Q3 0, Q4 +1, never +-2: the
+    signal lab supports only an exploratory long-only top-quartile reading
+    (documentation/research/signal-lab-gb-costs.md, Verdict). The default
+    `conviction_margins = (1.0, 2.0)` exceed the largest distance of any quartile score from a
+    threshold (0.5), so conviction is always `low`. Both stay params.
 
-    Reads the calc nodes' result models (design/finance/lenses.md, Calculation layers); the optional
-    `price_chart` is cited as evidence but carries no coverage weight. Defaults are a starting
-    point for the M8 backtest to calibrate; `thresholds`, `weight_overrides` and
-    `scorer_overrides` tune them per run. Raises a `data_quality` warn flag when any input's
-    window contained suspect bars.
+    The lens keeps its name so stored runs, the web app and configs keep working. The raw
+    `momentum` result and `price_chart` are evidence (weight 0); `risk_profile` is optional
+    evidence. Volatility and drawdown are not inputs (the risk profile carries them). With no
+    percentile the lens abstains with the rank's note. A `data_quality` warn flag is raised when
+    the momentum window had suspect bars.
     """
 
     name: ClassVar[str] = "price_behaviour"
     lens_name: ClassVar[str] = "price_behaviour"
-    inputs: ClassVar[dict[str, str]] = {n: n for n in _CALC_INPUTS}
-    optional_inputs: ClassVar[dict[str, str]] = {"price_chart": "price_chart"}
-    input_weights: ClassVar[dict[str, float]] = {"price_chart": 0.0}  # evidence only
+    inputs: ClassVar[dict[str, str]] = {"momentum_rank": "momentum_rank", "momentum": "momentum"}
+    optional_inputs: ClassVar[dict[str, str]] = {
+        "price_chart": "price_chart",
+        "risk_profile": "risk_profile",
+    }
+    input_weights: ClassVar[dict[str, float]] = {
+        "price_chart": 0.0,
+        "risk_profile": 0.0,
+    }  # evidence only
     components: ClassVar[list[Component]] = [
         Component(
             name="momentum",
-            source="momentum.total_return",
-            scorer=LinearScorer(lo=-0.20, hi=0.40),
+            source="momentum_rank.quartile",
+            scorer=LinearScorer(lo=1, hi=4),
             weight=1.0,
-            claim_template="12-1 month total return {signed}",
-            evidence=("price_chart",),
-        ),
-        Component(
-            name="volatility",
-            source="volatility.annualised",
-            scorer=LinearScorer(lo=0.15, hi=0.45, higher_is_better=False),
-            weight=0.0,  # evidence only until the M10 risk profile
-            claim_template="Realised volatility {value}",
-        ),
-        Component(
-            name="drawdown",
-            source="drawdown.max_drawdown",
-            scorer=LinearScorer(lo=-0.60, hi=-0.15),
-            weight=0.0,  # evidence only until the M10 risk profile
-            claim_template="Max drawdown {value} over the window",
+            evidence=(
+                "momentum_rank.percentile",
+                "momentum_rank.peer_count",
+                "momentum_rank.peer_set",
+                "momentum.total_return",
+                "price_chart",
+            ),
         ),
     ]
 
+    thresholds: tuple[float, float, float, float] = (-1.5, -0.5, 0.5, 1.5)
+    conviction_margins: tuple[float, float] = (1.0, 2.0)
+
+    def _claim_text(self, c: Component, value: float, inputs: dict[str, Any]) -> str:
+        """`12-1 momentum: 81st percentile (Q4) of 212 GB peers`, plus `, pool fallback` when used."""
+        rank: PeerRankResult = inputs["momentum_rank"]
+        pct = round(100 * (rank.percentile or 0.0))
+        text = (
+            f"12-1 momentum: {ordinal(pct)} percentile (Q{rank.quartile}) "
+            f"of {rank.peer_count} {rank.peer_set} peers"
+        )
+        return text + (", pool fallback" if rank.fallback else "")
+
     def assess(self, ctx: NodeContext, citables: frozenset[str], **inputs: Any) -> LensAssessment:
-        """Score momentum (abstaining without it), then add `data_quality` if suspect bars were used."""
-        momentum = getattr(inputs.get("momentum"), "total_return", None)
-        if momentum is None:
-            return LensAssessment(status="abstained", abstain_reason="momentum unavailable")
+        """Score the quartile (abstaining with the rank's note without one), then flag suspect bars."""
+        rank = inputs["momentum_rank"]
+        if rank.percentile is None or rank.quartile is None:
+            return LensAssessment(status="abstained", abstain_reason=rank.note or "no peer rank")
         assessment = super().assess(ctx, citables, **inputs)
-        suspect = {
-            n: count
-            for n in _CALC_INPUTS
-            if (count := getattr(inputs.get(n), "suspect_bars", 0)) > 0
-        }
-        if suspect:
-            detail = ", ".join(f"{n} ({c} suspect bars)" for n, c in suspect.items())
+        count = getattr(inputs.get("momentum"), "suspect_bars", 0)
+        if count > 0:
             assessment.flags.append(
                 Flag(
                     severity="warn",
                     code="data_quality",
-                    text=f"Suspect price bars used in: {detail}",
-                    cites=[f"{n}.suspect_bars" for n in suspect],
+                    text=f"Suspect price bars used in: momentum ({count} suspect bars)",
+                    cites=["momentum.suspect_bars"],
                 )
             )
         return assessment

@@ -88,7 +88,7 @@ def test_table_rows_every_draw_in_order(env: Env) -> None:
     assert env.table.campaign_id == env.campaign_id
     assert env.table.source == SOURCE
     by_stage = {r.candidate: (r.outcome, r.stage, r.rule) for r in env.table.rows}
-    assert by_stage["ASML.AS"] == ("reject", "stage[0]", "lens_gate")
+    assert by_stage["SAP.DE"] == ("reject", "stage[0]", "lens_gate")
     assert by_stage["VOD.L"] == ("reject", "stage[1]", "metric_gate")
     assert by_stage["HSBA.L"] == ("reject", "stage[2]", "lens_gate")
     assert by_stage["BP.L"] == ("pass", "review", "review")
@@ -102,18 +102,18 @@ def test_overall_stance_from_the_runs_dossier(env: Env) -> None:
     dossier = env.blobs.get(result.output_hash or "")
     assert bp.overall_stance == dossier.overall_stance
     assert bp.overall_stance is not None
-    assert row(env, "ASML.AS").overall_stance is not None  # a stage[0] reject keeps its partial dossier
+    assert row(env, "SAP.DE").overall_stance is not None  # a stage[0] reject keeps its partial dossier
     assert row(env, "VOD.L").overall_stance is None  # the node-stage run has no dossier
 
 
 def test_price_gate_reject_has_price_cells_and_not_fetched_fundamentals(env: Env) -> None:
-    cells = row(env, "ASML.AS").cells
+    cells = row(env, "SAP.DE").cells
     assert cells["momentum.total_return"].status == "ok"
-    assert cells["momentum.total_return"].display == "60.4%"
-    assert cells["volatility.annualised"].status == "ok"
+    assert cells["momentum.total_return"].display == "5.35%"
+    assert cells["volatility.annualised"].status == "not_fetched"  # price_behaviour no longer reads volatility (TASK-170)
     for key in ("capital_returns.roic_pretax_mean", "profitability.roe_mean", "valuation.pe"):
         assert (cells[key].status, cells[key].raw, cells[key].display) == ("not_fetched", None, None), key
-    status = stage_status(env, "ASML.AS", "capital_returns.roic_pretax_mean")
+    status = stage_status(env, "SAP.DE", "capital_returns.roic_pretax_mean")
     assert (status.state, status.stage, status.lenses) == ("not_fetched", "stage[1]", ["capital_returns"])
 
 
@@ -133,7 +133,9 @@ def test_pre_gate_reject_has_fundamental_cells(env: Env) -> None:
 def test_accepted_row_has_formatted_cells_and_terms(env: Env) -> None:
     cells = row(env, "BP.L").cells
     unused = "fundamental_trend.revenue_cagr_3y"  # no stage of the M7 config runs it
-    assert {k: c.status for k, c in cells.items()} == dict.fromkeys(cells, "ok") | {unused: "not_fetched"}
+    risk = ("volatility.annualised", "drawdown.max_drawdown")  # price_behaviour dropped them (TASK-170)
+    expected = dict.fromkeys(cells, "ok") | dict.fromkeys([unused, *risk], "not_fetched")
+    assert {k: c.status for k, c in cells.items()} == expected
     status = stage_status(env, "BP.L", unused)
     assert (status.state, status.stage, status.lenses) == ("not_fetched", None, [])
     assert set(cells) == {c.key for c in env.table.columns}

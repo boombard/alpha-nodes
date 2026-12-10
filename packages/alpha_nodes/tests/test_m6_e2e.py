@@ -36,7 +36,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from .edgar_replay import EdgarReplay
-from .m7_replay import offline_replay
+from .m7_replay import install_peer_screens, offline_replay, peer_nodes
 
 ROOT = Path(__file__).parents[3]
 RUN_YAML = ROOT / "runs" / "m6_fundamentals.yaml"
@@ -45,6 +45,11 @@ SYMBOLS = ["AAPL", "BP.L", "HSBA.L", "BOOT.L", "ASML.AS", "SAP.DE", "NESN.SW", "
 UNKNOWN = "NOSUCH.L"
 NOT_APPLICABLE = {"HSBA.L"}  # a bank: quality_value abstains before any model call (TASK-91)
 LENSES = ["price_behaviour", "quality_value", "price_vs_fundamentals"]
+PEERS = {  # recorded symbols with profiles and prices, by listing country: the only peers a replay can offer
+    "US": ["AAPL"], "GB": ["BP.L", "HSBA.L", "VOD.L"], "NL": ["ASML.AS"], "DE": ["SAP.DE"],
+    "CH": ["NESN.SW"], "DK": ["NOVO-B.CO"],
+}  # fmt: skip
+NO_PEERS = {"AAPL"}  # the replayed US screen yields no US peer group (no US peer fixtures): price_behaviour abstains
 PREFERRED_CITES = ("profitability.roe_mean", "momentum.total_return")
 
 
@@ -100,7 +105,7 @@ async def _run_panel(
 ) -> RunResult:
     """Run the shipped config over `symbols` on the fake clock into `root` (the same store every call)."""
     cfg = RunConfig.from_yaml(RUN_YAML)
-    nodes: dict[str, Any] = {**cfg.nodes, "prices": {"lookback_days": 700}}
+    nodes: dict[str, Any] = {**peer_nodes(cfg.nodes), "prices": {"lookback_days": 700}}
     if variant:
         nodes["quality_value"] = {"variant": variant}
     cfg = cfg.model_copy(
@@ -127,6 +132,7 @@ def panels(tmp_path_factory: pytest.TempPathFactory) -> Panels:
     candidates = [*SYMBOLS, UNKNOWN]
     with offline_replay() as (replay, clock), pytest.MonkeyPatch.context() as mp:
         mp.setenv("ALPHA_NODES_SEC_USER_AGENT", "Test Suite test@example.test")
+        install_peer_screens(replay, PEERS)
         edgar = EdgarReplay()
         edgar.install(mp)
         run_a = asyncio.run(_run_panel(root, clock, profiles, candidates, None))
@@ -165,7 +171,10 @@ def test_every_candidate_gets_three_verdicts(panels: Panels) -> None:
         dossier = result.values[NodeKey(name="dossier", candidate=symbol)]
         assert sorted(v.lens for v in dossier.verdicts) == sorted(LENSES)
         not_ok = [v.lens for v in dossier.verdicts if v.status != "ok"]
-        assert not_ok == (["quality_value"] if symbol in NOT_APPLICABLE else []), (
+        expected = (["quality_value"] if symbol in NOT_APPLICABLE else []) + (
+            ["price_behaviour"] if symbol in NO_PEERS else []
+        )
+        assert sorted(not_ok) == sorted(expected), (
             symbol,
             [(v.lens, v.status, (v.error or "")[:140]) for v in dossier.verdicts],
         )
@@ -267,10 +276,10 @@ def test_shipped_m6_config_is_valid() -> None:
     assert not any("profile" in params for params in cfg.nodes.values())  # AI lenses stay on `dev`
     assert "profile:" not in RUN_YAML.read_text().replace("    profile: [yfinance]", "")
     assert cfg.sources is not None
-    assert set(cfg.sources.providers) == {"prices", "profile", "fx", "fundamentals"}
+    assert set(cfg.sources.providers) == {"listings", "prices", "profile", "fx", "fundamentals"}
     assert cfg.sources.providers["fundamentals"] == ["edgar", "yfinance"]
     registry = panel_registry(cfg.panel, build_registry())
-    plan = build_plan(cfg.panel.targets(), registry, cfg.candidates)
+    plan = build_plan(cfg.panel.targets(), registry, cfg.candidates, node_params=cfg.nodes)
     assert {k.name for k in plan.nodes} >= {"fundamentals", "fx", "valuation", *LENSES}
     assert not {k.name for k in plan.nodes} & {"news", "recent_news"}  # parked, so no news fetch
     assert "news" not in cfg.sources.providers

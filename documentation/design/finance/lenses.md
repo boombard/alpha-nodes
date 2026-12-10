@@ -8,19 +8,15 @@ All three share calc nodes where they overlap. No lens reads another lens's verd
 
 ### 1. `price_behaviour` (deterministic)
 
-Components (each a calc node output, scored and weighted; weights and thresholds are params). Trimmed to the M9 signal-lab findings (TASK-165; research/signal-lab-momentum.md sections 3-5, signal-lab-gb-costs.md Verdict): **the stance comes from 12-1 momentum only**.
+Ranked momentum lens (TASK-170; research/signal-lab-momentum.md sections 3-5, signal-lab-gb-costs.md Verdict). **The stance comes from the candidate's 12-1 momentum quartile among its peers** (`momentum_rank`, Peer ranking (M10) below), not from an absolute return band. The lens keeps its name so stored runs, the web app and configs keep working.
 
-| Component | Calc | Weight | Direction |
+| Component | Source | Weight | Scorer |
 |---|---|---|---|
-| momentum | 12-1 month total return (12m excluding most recent month); `LinearScorer(lo=-0.20, hi=0.40)` | 1.0 | higher is better |
-| volatility | realised volatility (1y daily, annualised) | 0.0 (evidence only) | lower is better |
-| drawdown | max drawdown over the window | 0.0 (evidence only) | shallower is better |
+| momentum | `momentum_rank.quartile` | 1.0 | `LinearScorer(lo=1, hi=4)`: Q1 -1, Q2 -1/3, Q3 +1/3, Q4 +1 |
 
-Volatility and drawdown still produce cited claims but do not move the score; they wait for the M10 risk profile (M10.5, M10.7), since volatility is a risk input, not a return signal (evaluation.md, Evaluation). With momentum unavailable the lens abstains ("momentum unavailable"), even when volatility or drawdown are present: zero-weight evidence never gives a stance. Trend (`trend`, `trend_slope`) left the lens; the `Trend` calc node stays, but no campaign stage runs it now, so the company page's price section is `not_fetched` for campaign candidates until the page runs Trend itself (TASK-177). The shipped campaigns (`runs/m7_universe.yaml`, `runs/m8_demo.yaml`) have no stage-0 gate on this lens: the lab gives no support for rejecting on momentum.
+Default `thresholds = (-1.5, -0.5, 0.5, 1.5)` give stance Q1 -1, Q2 0, Q3 0, Q4 +1, never +-2 (the lab supports only an exploratory long-only top-quartile reading). Default `conviction_margins = (1.0, 2.0)` exceed every quartile score's distance from a threshold, so conviction is always `low`. Both stay params. `momentum` (the raw return, for the claim's evidence), `price_chart` and `risk_profile` are evidence inputs with weight 0; volatility and drawdown are no longer lens inputs (the risk profile carries them; M10.7 shows it on the company page). The claim reads `12-1 momentum: 81st percentile (Q4) of 212 GB peers` (plus `, pool fallback` when the pool was used) and cites the rank's percentile, quartile, peer count and set, `momentum.total_return` and `price_chart` when present. With no percentile the lens abstains with the rank's `note`. A `data_quality` warn flag is kept when `momentum` had suspect bars. Every config that runs the lens sets `nodes.peer_distribution.screen`; campaign configs share it with `campaign.population.params` through a YAML anchor so the two cannot drift. Trend left the lens (the `Trend` calc node stays; the company page runs it itself, TASK-177). The shipped campaigns have no stage-0 gate on this lens: the lab gives no support for rejecting on momentum.
 
-Claims are templated per component and cite calc fields. This is the lens used for as-of backtests first. Its evidence review ([research/price-behaviour.md](../../research/price-behaviour.md), 2026-12-08) found the definitions standard but the scoring uncalibrated; M10 plans to replace it with a ranked momentum lens (evaluation.md, Evaluation).
-
-Default thresholds and weights are left to the builder. They are absolute (no cross-candidate ranking in v1) and exposed as params. The backtest is how they get calibrated.
+Claims are templated and cite result fields. The evidence review ([research/price-behaviour.md](../../research/price-behaviour.md), 2026-12-08) found the old absolute scoring uncalibrated; calibrating the quartile map with backtests is M12.
 
 **Pinned conventions (Claude's call, M5 plan 2026-11-25).** The kernels named here are in `alpha_nodes.kernels` (see Calculation layers).
 

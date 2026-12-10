@@ -7,8 +7,8 @@
 # (8+). Expect lower quality_value coverage and dossier confidence for the former.
 # Persona copy: same config with the quality_value variant switched, then rerun offline
 # (fetches come from the store; only quality_value and the dossier recompute, LLM calls are live):
-# (the sed below relies on the literal line `nodes: {}` further down: do not reformat it)
-#   sed 's/^nodes: {}$/nodes: {quality_value: {variant: buffett_persona}}/' \
+# (the sed below relies on the literal line `nodes:` further down: do not reformat it)
+#   sed 's/^nodes:$/nodes:\n  quality_value: {variant: buffett_persona}/' \
 #     runs/m6_fundamentals.yaml > runs/m6_persona.yaml
 #   uv run lensgraph run runs/m6_persona.yaml --offline
 #   uv run python packages/alpha_nodes/scripts/compare_variants.py <rubric run> <persona run>
@@ -34,10 +34,16 @@ candidates:
   - id: MC.PA
 panel:
   lenses: [price_behaviour, quality_value, price_vs_fundamentals]
-nodes: {}
+nodes:
+  peer_distribution:
+    screen:  # the countries the candidates list on, with the m7 floors; ranks are among these peers
+      countries: [US, GB, NL, DE, CH, DK, FR]
+      min_mcap_usd: 3.0e8
+      min_adv_usd: 1.0e6
 sources:
   catalog: alpha_nodes.catalog:CATALOG
   providers:
+    listings: [yfinance]
     prices: [yfinance]
     profile: [yfinance]
     fx: [yfinance]

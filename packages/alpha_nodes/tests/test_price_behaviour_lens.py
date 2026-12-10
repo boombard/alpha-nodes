@@ -1,39 +1,49 @@
-"""price_behaviour lens: scoring, claims, data-quality flag and run-time overrides."""
+"""Ranked price_behaviour lens: quartile stance, claim text, abstention, data-quality flag, config screens."""
 
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pytest
-from alpha_nodes.lenses.price_behaviour import PriceBehaviour
-from alpha_nodes.metrics import DrawdownResult, MomentumResult, VolatilityResult
+import yaml
+from alpha_nodes.lenses.price_behaviour import PriceBehaviour, ordinal
+from alpha_nodes.metrics import MomentumResult
+from alpha_nodes.peers import PeerRankResult, RiskProfileResult
+from alpha_nodes.universe import ListingScreen
 from lensgraph.charts import LineChart
-from lensgraph.deterministic import LinearScorer
 from lensgraph.node import NodeContext
 from lensgraph.types import Absent
 from lensgraph.verdict import LensVerdict
 
 START, END = date(2025, 1, 2), date(2026, 1, 2)
+RUNS = Path(__file__).resolve().parents[3] / "runs"
 
 
-def _window(suspect: int = 0) -> dict[str, Any]:
-    return {"bars": 300, "start": START, "end": END, "suspect_bars": suspect, "currency": "GBP"}
+def make_rank(
+    percentile: float | None = 0.81,
+    quartile: int | None = 4,
+    peer_count: int = 212,
+    peer_set: str = "GB",
+    fallback: bool = False,
+    note: str | None = None,
+) -> PeerRankResult:
+    """A hand-built `momentum_rank` result."""
+    return PeerRankResult(
+        field="mom_12_1", percentile=percentile, quartile=quartile, peer_count=peer_count,
+        peer_set=peer_set, fallback=fallback, note=note,
+    )  # fmt: skip
 
 
-def make_inputs(
-    momentum: float | None = 0.1,
-    vol: float | None = 0.30,
-    dd: float | None = -0.375,
-    suspect: dict[str, int] | None = None,
-) -> dict[str, Any]:
-    """Result models for the three calc inputs; `suspect` maps input name -> suspect bars."""
-    s = suspect or {}
-    return {
-        "momentum": MomentumResult(total_return=momentum, **_window(s.get("momentum", 0))),
-        "volatility": VolatilityResult(annualised=vol, **_window(s.get("volatility", 0))),
-        "drawdown": DrawdownResult(
-            max_drawdown=dd, peak_date=None, trough_date=None, **_window(s.get("drawdown", 0))
-        ),
-    }
+def make_momentum(total_return: float | None = 0.2, suspect: int = 0) -> MomentumResult:
+    """A `momentum` result with `suspect` suspect bars."""
+    return MomentumResult(
+        total_return=total_return,
+        bars=300,
+        start=START,
+        end=END,
+        suspect_bars=suspect,
+        currency="GBP",
+    )
 
 
 @pytest.fixture
@@ -41,136 +51,143 @@ def chart() -> LineChart:
     return LineChart(title="Price", x=[START, END], series={"tr_index": [1.0, 2.0]})
 
 
-async def run_lens(lens: PriceBehaviour | None = None, **inputs: Any) -> LensVerdict:
-    inputs.setdefault("price_chart", Absent(reason="not built"))
+async def run_lens(lens: PriceBehaviour | None = None, **overrides: Any) -> LensVerdict:
+    """Run the lens on a Q4 rank and a momentum result unless `overrides` replace them."""
+    inputs: dict[str, Any] = {
+        "momentum_rank": make_rank(),
+        "momentum": make_momentum(),
+        "price_chart": Absent(reason="not built"),
+        "risk_profile": Absent(reason="not built"),
+    }
+    inputs.update(overrides)
     lens = lens or PriceBehaviour()
-    lens.bind_upstream({n: type(v) for n, v in inputs.items() if not isinstance(v, Absent | LineChart)})
+    lens.bind_upstream(
+        {n: type(v) for n, v in inputs.items() if not isinstance(v, Absent | LineChart)}
+    )
     return await lens.run(NodeContext(run_id="r", candidate=None), **inputs)
 
 
-async def test_strong_uptrend_is_strongly_bullish():
-    v = await run_lens(**make_inputs(0.5, vol=0.15, dd=-0.10))
-    assert v.stance == 2
-    assert set(v.components) == {"momentum", "volatility", "drawdown"}
+@pytest.mark.parametrize(("quartile", "stance"), [(1, -1), (2, 0), (3, 0), (4, 1)])
+async def test_quartile_to_stance(quartile, stance):
+    v = await run_lens(momentum_rank=make_rank(quartile / 4 - 0.1, quartile))
+    assert v.stance == stance
 
 
-async def test_crash_is_strongly_bearish():
-    v = await run_lens(**make_inputs(-0.4, vol=0.6, dd=-0.7))
-    assert v.stance == -2  # momentum -0.4 is below the band floor
+@pytest.mark.parametrize("quartile", [1, 2, 3, 4])
+async def test_conviction_always_low(quartile):
+    v = await run_lens(momentum_rank=make_rank(quartile / 4 - 0.1, quartile))
+    assert v.conviction == "low"
 
 
-async def test_middling_stock_is_neutral():
-    v = await run_lens(**make_inputs(0.1, vol=0.30, dd=-0.375))
-    assert v.score == pytest.approx(0.0)
-    assert v.stance == 0
+async def test_claim_text():
+    v = await run_lens()
+    (claim,) = v.claims
+    assert claim.text == "12-1 momentum: 81st percentile (Q4) of 212 GB peers"
+    assert set(claim.cites) == {
+        "momentum_rank.quartile",
+        "momentum_rank.percentile",
+        "momentum_rank.peer_count",
+        "momentum_rank.peer_set",
+        "momentum.total_return",
+    }
 
 
-async def test_missing_momentum_abstains_despite_evidence():
-    v = await run_lens(**make_inputs(momentum=None, vol=0.2))
+async def test_claim_cites_price_chart_when_present(chart):
+    v = await run_lens(price_chart=chart)
+    assert "price_chart" in v.claims[0].cites
+
+
+async def test_claim_mentions_pool_fallback():
+    v = await run_lens(momentum_rank=make_rank(0.5, 3, 80, "pool", fallback=True))
+    assert v.claims[0].text == "12-1 momentum: 50th percentile (Q3) of 80 pool peers, pool fallback"
+
+
+async def test_abstains_with_rank_note():
+    rank = make_rank(None, None, 0, "none", note="GB has 12 peers, below 30")
+    v = await run_lens(momentum_rank=rank)
     assert v.status == "abstained"
+    assert v.error == "GB has 12 peers, below 30"
 
 
-async def test_all_values_none_abstains():
-    v = await run_lens(**make_inputs(None, None, None))
-    assert v.status == "abstained"
-
-
-async def test_suspect_bars_raise_data_quality_flag():
-    v = await run_lens(**make_inputs(suspect={"momentum": 2, "drawdown": 1}))
+async def test_data_quality_flag_kept():
+    v = await run_lens(momentum=make_momentum(suspect=2))
     (flag,) = v.flags
-    assert (flag.severity, flag.code) == ("warn", "data_quality")
-    assert flag.cites == ["momentum.suspect_bars", "drawdown.suspect_bars"]
-    assert "momentum" in flag.text and "2" in flag.text
+    assert (flag.severity, flag.code, flag.cites) == (
+        "warn",
+        "data_quality",
+        ["momentum.suspect_bars"],
+    )
+    assert "2" in flag.text
 
 
 async def test_no_flag_without_suspect_bars():
-    assert (await run_lens(**make_inputs())).flags == []
+    assert (await run_lens()).flags == []
 
 
-async def test_claims_cite_price_chart_when_present(chart):
-    v = await run_lens(price_chart=chart, **make_inputs())
-    cites = {c.text.split()[0]: c.cites for c in v.claims}
-    assert cites["12-1"] == ["momentum.total_return", "price_chart"]
-    assert cites["Realised"] == ["volatility.annualised"]
+async def test_risk_profile_is_optional_evidence():
+    risk = RiskProfileResult(
+        volatility_pct=0.2,
+        drawdown_pct=0.3,
+        level="low",
+        peer_count=212,
+        peer_set="GB",
+        fallback=False,
+    )
+    with_risk = await run_lens(risk_profile=risk)
+    assert (with_risk.stance, with_risk.score) == (
+        (await run_lens()).stance,
+        (await run_lens()).score,
+    )
 
 
-async def test_claims_without_price_chart():
-    v = await run_lens(**make_inputs())
-    assert all("price_chart" not in c.cites for c in v.claims)
-    assert v.coverage == pytest.approx(1.0)
-
-
-async def test_chart_does_not_change_coverage(chart):
-    with_chart = await run_lens(price_chart=chart, **make_inputs())
-    assert with_chart.coverage == pytest.approx(1.0)
-
-
-async def test_overrides_change_the_verdict():
-    inputs = make_inputs(0.5, vol=0.6, dd=-0.7)  # momentum +1, the rest -1
-    base = await run_lens(**inputs)
-    assert base.stance == 2
-    shifted = await run_lens(PriceBehaviour(thresholds=(-2.0, -1.5, 0.0, 1.5)), **inputs)
-    assert shifted.stance == 1
-    weighted = await run_lens(PriceBehaviour(weight_overrides={"volatility": 1.0, "drawdown": 1.0}), **inputs)
-    assert weighted.stance == -1  # operators can still opt the risk components back in
-    scorer = {"momentum": LinearScorer(lo=0.6, hi=1.0)}
-    rescored = await run_lens(PriceBehaviour(scorer_overrides=scorer), **inputs)
-    assert rescored.components["momentum"] == -1.0
-    assert rescored.stance == -2
-
-
-def test_lens_reads_only_calc_nodes():
+def test_inputs_are_rank_and_evidence_only():
     assert set(PriceBehaviour.all_inputs().values()) == {
+        "momentum_rank",
         "momentum",
-        "volatility",
-        "drawdown",
         "price_chart",
+        "risk_profile",
     }
+    assert PriceBehaviour.input_weights == {"price_chart": 0.0, "risk_profile": 0.0}
 
 
-async def test_claim_texts_render():
-    v = await run_lens(**make_inputs(momentum=0.25))
-    assert "12-1 month total return +25%" in {c.text for c in v.claims}
+@pytest.mark.parametrize(
+    ("n", "text"),
+    [(1, "1st"), (2, "2nd"), (3, "3rd"), (11, "11th"), (22, "22nd"), (81, "81st"), (100, "100th")],
+)
+def test_ordinal(n, text):
+    assert ordinal(n) == text
 
 
-async def test_price_behaviour_claim_text():
-    v = await run_lens(**make_inputs(momentum=0.153, vol=0.3, dd=-0.375))
-    texts = {c.text for c in v.claims}
-    assert "12-1 month total return +15.3%" in texts
-    assert "Realised volatility 30%/yr" in texts
-    assert "Max drawdown -37.5% over the window" in texts
+def _campaign_configs() -> list[Path]:
+    return [p for p in sorted(RUNS.glob("*.yaml")) if "campaign" in yaml.safe_load(p.read_text())]
 
 
-async def test_stance_from_momentum_only():
-    calm = await run_lens(**make_inputs(0.3, vol=0.15, dd=-0.10))
-    wild = await run_lens(**make_inputs(0.3, vol=0.60, dd=-0.70))
-    assert (calm.stance, calm.score) == (wild.stance, wild.score)
+def _price_behaviour_configs() -> list[Path]:
+    return [p for p in sorted(RUNS.glob("*.yaml")) if _runs_lens(p)]
 
 
-async def test_zero_weight_components_still_claim():
-    v = await run_lens(**make_inputs())
-    cites = {c for claim in v.claims for c in claim.cites}
-    assert {"volatility.annualised", "drawdown.max_drawdown"} <= cites
-    assert {c.name: c.weight for c in PriceBehaviour.components} == {
-        "momentum": 1.0,
-        "volatility": 0.0,
-        "drawdown": 0.0,
-    }
+def _runs_lens(path: Path) -> bool:
+    doc = yaml.safe_load(path.read_text())
+    stages = doc.get("campaign", {}).get("stages", [])
+    lenses = list(doc.get("panel", {}).get("lenses", [])) + [
+        x for s in stages for x in s.get("lenses", [])
+    ]
+    return "price_behaviour" in lenses
 
 
-async def test_abstains_without_momentum():
-    v = await run_lens(**make_inputs(momentum=None))
-    assert v.status == "abstained"
-    assert v.error == "momentum unavailable"
+@pytest.mark.parametrize("path", _campaign_configs(), ids=lambda p: p.name)
+def test_configs_share_population_screen(path):
+    doc = yaml.safe_load(path.read_text())
+    if not _runs_lens(path):
+        pytest.skip("campaign does not run price_behaviour")
+    screen = doc["nodes"]["peer_distribution"]["screen"]
+    assert screen == doc["campaign"]["population"]["params"]
 
 
-def test_no_trend_input():
-    assert "trend" not in PriceBehaviour.inputs
-    assert not any(c.source.startswith("trend.") for c in PriceBehaviour.components)
-
-
-async def test_abstains_without_momentum_even_with_risk_weights_overridden():
-    lens = PriceBehaviour(weight_overrides={"momentum": 1.0, "volatility": 1.0})
-    v = await run_lens(lens, **make_inputs(momentum=None))
-    assert v.status == "abstained"
-    assert v.error == "momentum unavailable"
+@pytest.mark.parametrize("path", _price_behaviour_configs(), ids=lambda p: p.name)
+def test_price_behaviour_configs_set_a_screen(path):
+    screen = yaml.safe_load(path.read_text())["nodes"]["peer_distribution"]["screen"]
+    parsed = ListingScreen.model_validate(
+        screen
+    )  # YAML reads 3.0e8 as a string; pydantic coerces it
+    assert parsed.countries and parsed.min_mcap_usd > 0 and parsed.min_adv_usd > 0

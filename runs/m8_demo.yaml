@@ -22,14 +22,16 @@ brief:
 nodes:
   review:
     show_stances: false
-campaign:
-  population:
-    name: listing_screen
-    params:
+  peer_distribution:
+    screen: &population_screen  # shared with campaign.population.params so the peer screen cannot drift
       countries: [GB, DE, NL, AT]
       broker: ig_uk_share_dealing
       min_mcap_usd: 3.0e8
       min_adv_usd: 1.0e6
+campaign:
+  population:
+    name: listing_screen
+    params: *population_screen
   strata: sector
   quotas: {total_min: 10, mode: proportional}
   stages:
