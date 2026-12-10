@@ -4,11 +4,14 @@ from datetime import date
 
 import pandas as pd
 import pytest
+from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
 from alpha_nodes.metrics import DrawdownResult, MomentumResult, TrendResult, VolatilityResult
 from alpha_nodes.peers import PeerRankResult, RiskProfileResult
 from alpha_nodes.web.finance.models import SectionStatus
 from alpha_nodes.web.finance.price import price_section
+from alpha_nodes.web.views.glossary import field_names, field_terms
 from lensgraph.charts import LineChart
+from lensgraph.glossary import Glossary
 
 OK = SectionStatus(state="ok")
 WINDOW = {"bars": 10, "start": date(2026, 1, 1), "end": date(2026, 1, 12), "suspect_bars": 0, "currency": "GBP"}
@@ -72,3 +75,20 @@ def test_price_section_without_peer_nodes(base_outputs: dict[str, object]) -> No
     section = price_section(base_outputs, OK, SectionStatus(state="not_fetched"), {}, {})
     assert section.status.state == "ok"
     assert {f.key.split(".")[0] for f in section.facts} == {"momentum", "trend", "volatility", "drawdown"}
+
+
+def test_peer_fact_labels_name_their_group(base_outputs: dict[str, object], peer_outputs: dict[str, object]) -> None:
+    """The view prefixes each peer group's generic glossary labels with its name, so the groups never collide."""
+    glossary = Glossary.load(FINANCE_GLOSSARY_DIR).export()
+    section = price_section(
+        base_outputs | peer_outputs, OK, SectionStatus(state="not_fetched"), field_terms(glossary), field_names(glossary)
+    )
+    labels = {f.key: f.label for f in section.facts if f.key.startswith(("momentum_rank.", "risk_profile."))}
+    assert len(labels) == len(set(labels.values())), labels  # distinct across the two groups
+    assert labels["momentum_rank.percentile"] == "Momentum peer percentile"
+    assert labels["momentum_rank.peer_count"] == "Momentum peer count"
+    assert labels["risk_profile.peer_count"] == "Risk peer count"
+    assert labels["risk_profile.fallback"] == "Risk fallback"
+    assert labels["risk_profile.level"] == "Risk level"  # already names the group: no "Risk risk level"
+    assert all(v.startswith("Momentum") for k, v in labels.items() if k.startswith("momentum_rank."))
+    assert all(v.startswith("Risk") for k, v in labels.items() if k.startswith("risk_profile."))

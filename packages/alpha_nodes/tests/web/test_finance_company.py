@@ -128,8 +128,9 @@ def test_accepted_company_all_sections_ok(build: Build) -> None:
     assert revenue.label == "Revenue" and revenue.term == "revenue"
     assert len(revenue.values) == len(revenue.display) == len(revenue.caveats) == len(view.financials.periods)
 
-    assert view.price.status.state == "not_fetched"  # no stage runs Trend since TASK-165 (price section needs it)
-    assert view.price.charts == [] and view.price.facts == []  # an unfetched price section is empty
+    assert view.price.status.state == "ok"
+    assert len(view.price.charts) == 2
+    assert "trend.pct_above_ma" in {f.key for f in view.price.facts}  # derived from total_return (TASK-177)
     labels = {f.key: f.label for f in view.price.valuation_facts}
     assert labels["valuation.pe"] == "P/E"  # fallback: the field name with its abbreviation
     assert view.financials.notes == []  # currency and scale are on the section, not a note
@@ -167,7 +168,9 @@ def test_price_gate_reject_financials_not_fetched(build: Build, spec: Any) -> No
         "state": "not_fetched", "stage": stage, "lenses": needing, "error": None,
     }
     assert stage == "stage[2]"
-    assert view.price.status.state == "not_fetched" and view.price.charts == [] and view.price.valuation_charts == []  # Trend never ran
+    assert view.price.status.state == "ok" and len(view.price.charts) == 2  # trend facts derived from total_return
+    assert "trend.pct_above_ma" in {f.key for f in view.price.facts}
+    assert view.price.valuation_charts == []
     assert lens(view, "price_behaviour").status == "ok"
     quality = lens(view, "quality_value")
     assert (quality.status, quality.not_run_stage, quality.stance) == ("not_run", "stage[2]", None)
@@ -188,7 +191,7 @@ def test_pre_gate_reject_has_financials_and_no_ai_verdicts(build: Build, index: 
     assert view.verdicts.status.state == "not_fetched" and view.verdicts.status.stage == "stage[2]"
     assert view.verdicts.candidate is None and view.verdicts.cited == {} and view.verdicts.anchors == {}
     assert view.review.status.state == "not_fetched" and view.review.review is None
-    assert view.price.status.state == "not_fetched"  # price nodes ran at stage[0], but Trend never runs (TASK-165)
+    assert view.price.status.state == "ok"  # price nodes ran at stage[0]; trend etc. are derived (TASK-177)
     assert view.run_id != build("BP.L").run_id
 
 
@@ -241,7 +244,7 @@ def test_failed_node_section_failed(build: Build, index: DuckDBRunIndex) -> None
     assert view.financials.lines == []
     fundamentals = next(d for d in view.data.datasets if d.dataset == "fundamentals")
     assert fundamentals.status.state == "failed" and fundamentals.rows == 0
-    assert view.price.status.state == "not_fetched"  # other sections are untouched (Trend never runs, TASK-165)
+    assert view.price.status.state == "ok"  # other sections are untouched
 
 
 @pytest.fixture
@@ -398,7 +401,7 @@ def test_cite_anchors_point_at_shown_values(build: Build) -> None:
         shown = {"financials": line_keys, "price": price_keys, "overview": metric_keys, "verdicts": set(view.verdicts.cited)}
         assert key in shown[tab], (cite, anchor)
     by_cite = {view.verdicts.cited[i].cite: a for i, a in anchors.items()}
-    assert by_cite["momentum.total_return"] == "overview#momentum.total_return"  # the price section is not_fetched (Trend never runs, TASK-165), so the header metric wins
+    assert by_cite["momentum.total_return"] == "price#momentum.total_return"  # the price section is ok, so it wins over the header metric
     assert by_cite["profitability.roe_mean"] == "overview#profitability.roe_mean"
 
 

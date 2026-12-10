@@ -4,9 +4,9 @@ name: Peer percentile
 abbreviations: []
 aliases: []
 kind: ratio
-fields: [PeerRankResult.percentile, PeerRankResult.field]
+fields: [PeerRankResult.percentile]
 implemented_by: []
-related: [peer-quartile, peer-count]
+related: [peer-quartile, peer-count, peer-ranked-field]
 status: draft
 sources: []
 summary: Where the candidate stands among its peers on one field, from 0 (lowest) to 1 (highest).
@@ -31,7 +31,7 @@ Percentiles say nothing about how large the gap to peers is. Null when too few p
 
 ## Similar terms
 
-See [peer-quartile](peer-quartile.md), [peer-count](peer-count.md).
+See [peer-quartile](peer-quartile.md), [peer-count](peer-count.md), [peer-ranked-field](peer-ranked-field.md).
 
 ## Sources
 

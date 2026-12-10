@@ -289,7 +289,9 @@ alongside raw values for sorting.
     fiscal years, in the reporting currency with a scale (millions), source provider and period ends,
     and the existing caveats (thin history, older-period fallbacks, `field_periods`) attached to the
     affected cells;
-  - price: total return, moving averages and drawdowns from the price calc outputs; valuation
+  - price: total return, moving averages and drawdowns from the price calc outputs (trend,
+    volatility and drawdown are recomputed from the stored `total_return` when the run did not store
+    them; see CompanyView, Price); valuation
     history (P/E, earnings yield) when the valuation stage ran; benchmark overlay only if a benchmark
     series exists in the run's outputs (no new fetch);
   - verdicts and claims: the run view's dossier with cites resolved, each cite also naming the
@@ -350,10 +352,16 @@ alongside raw values for sorting.
     of the result's window for a `field_depth` entry (a result field has no line to attach to).
   - Price: the `price_chart` chart plus the cumulative total return (daily); facts are the scalar
     fields of `momentum`, `trend`, `volatility`, `drawdown` (and `valuation`, `valuation_change`
-    when they ran), keyed `<node>.<field>`. Two more fact groups appear when the run has the peer
+    when they ran), keyed `<node>.<field>`. No campaign stage runs `trend`, `volatility` or
+    `drawdown` since the ranked `price_behaviour` (TASK-165/170), so the section computes them at view
+    time from the stored `total_return` frame with the run config's node params
+    (`record.config["nodes"]`, defaults when absent), by the node classes themselves
+    (`DERIVED_NODES`, `derived_results`); a run that stored one (e.g. `trend` from
+    `price_vs_fundamentals`) keeps its stored output, so cites match. The section is `ok` when
+    `PRICE_NODES` (`price_chart`, `total_return`, `momentum`) ran. Two more fact groups appear when the run has the peer
     nodes (design/finance/lenses.md, Peer ranking): `momentum_rank` (percentile, quartile, peer
     count, peer set, fallback; the ranked field's name and the note are not facts) and `risk_profile`
-    (volatility and drawdown percentile, level, peer count, peer set, fallback). They are not in
+    (volatility and drawdown percentile, level, peer count, peer set, fallback). Their glossary entries are generic per result model (`PeerRankResult` serves every rank), so the section puts the group name in each label (`PEER_FACT_PREFIX`: "Momentum peer count", "Risk peer count"; a label already starting with it, such as "Risk level", is kept). They are not in
     `PRICE_NODES`, so a run without them keeps an `ok` price section. The valuation history is two charts (P/E, earnings
     yield) of `valuation_on` on the day each annual report became known (`period_known_dates`:
     earliest non-rejected `filed_at`, else period end + `FILING_LAG_DAYS`), so each point uses that

@@ -133,7 +133,7 @@
    "rule": "metric_gate",
    "reason": "capital_returns.roic_pretax_mean 0.03929 < 0.05",
    "overall_stance": null,
-   "run_id": "20261209T014801-a931df",
+   "run_id": "20261210T092002-4c0f42",
    "cells": {
     "name": {
      "raw": "Vodafone Group Public Limited Company",
@@ -176,14 +176,14 @@
      "status": "ok"
     },
     "volatility.annualised": {
-     "raw": 0.28745216638254373,
-     "display": "28.7%/yr",
-     "status": "ok"
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
     },
     "drawdown.max_drawdown": {
-     "raw": -0.20560383873241717,
-     "display": "-20.6%",
-     "status": "ok"
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
     },
     "profitability.roe_mean": {
      "raw": null,
@@ -231,8 +231,8 @@
    "stage": "review",
    "rule": "review",
    "reason": "no rejecting flags",
-   "overall_stance": 0.7137786960643575,
-   "run_id": "20261209T014802-0a9988",
+   "overall_stance": 0.5961538461538461,
+   "run_id": "20261210T092002-8756c3",
    "cells": {
     "name": {
      "raw": "BP p.l.c.",
@@ -275,14 +275,14 @@
      "status": "ok"
     },
     "volatility.annualised": {
-     "raw": 0.3221465991174274,
-     "display": "32.2%/yr",
-     "status": "ok"
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
     },
     "drawdown.max_drawdown": {
-     "raw": -0.2827043399977818,
-     "display": "-28.3%",
-     "status": "ok"
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
     },
     "profitability.roe_mean": {
      "raw": 0.04689485931093562,
@@ -330,8 +330,8 @@
    "stage": "stage[2]",
    "rule": "lens_gate",
    "reason": "quality_value abstained",
-   "overall_stance": 0.31092312978861464,
-   "run_id": "20261209T014802-94583e",
+   "overall_stance": 0.08333333333333331,
+   "run_id": "20261210T092002-74a614",
    "cells": {
     "name": {
      "raw": "HSBC Holdings plc",
@@ -374,14 +374,14 @@
      "status": "ok"
     },
     "volatility.annualised": {
-     "raw": 0.2767459630070257,
-     "display": "27.7%/yr",
-     "status": "ok"
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
     },
     "drawdown.max_drawdown": {
-     "raw": -0.2198235148013158,
-     "display": "-22%",
-     "status": "ok"
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
     },
     "profitability.roe_mean": {
      "raw": 0.10801463411828761,
@@ -425,12 +425,12 @@
    "name": "ASML Holding N.V.",
    "stratum": "Information Technology",
    "batch": 0,
-   "outcome": "reject",
-   "stage": "stage[0]",
-   "rule": "lens_gate",
-   "reason": "price_behaviour stance 0 <= 0",
-   "overall_stance": 0.1860056974110556,
-   "run_id": "20261209T014801-eef08f",
+   "outcome": "pass",
+   "stage": "review",
+   "rule": "review",
+   "reason": "no rejecting flags",
+   "overall_stance": 0.5961538461538461,
+   "run_id": "20261210T092002-8756c3",
    "cells": {
     "name": {
      "raw": "ASML Holding N.V.",
@@ -473,34 +473,34 @@
      "status": "ok"
     },
     "volatility.annualised": {
-     "raw": 0.4625408919167485,
-     "display": "46.3%/yr",
-     "status": "ok"
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
     },
     "drawdown.max_drawdown": {
-     "raw": -0.31969715227321327,
-     "display": "-32%",
-     "status": "ok"
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
     },
     "profitability.roe_mean": {
-     "raw": null,
-     "display": null,
-     "status": "not_fetched"
+     "raw": 0.5302029080956238,
+     "display": "53%",
+     "status": "ok"
     },
     "capital_returns.roic_pretax_mean": {
-     "raw": null,
-     "display": null,
-     "status": "not_fetched"
+     "raw": 0.9552273390561771,
+     "display": "95.5%",
+     "status": "ok"
     },
     "balance_sheet.debt_to_equity": {
-     "raw": null,
-     "display": null,
-     "status": "not_fetched"
+     "raw": 0.22388615249691518,
+     "display": "0.224×",
+     "status": "ok"
     },
     "cash_generation.fcf_conversion": {
-     "raw": null,
-     "display": null,
-     "status": "not_fetched"
+     "raw": 0.9961134570326522,
+     "display": "0.996×",
+     "status": "ok"
     },
     "fundamental_trend.revenue_cagr_3y": {
      "raw": null,
@@ -508,14 +508,14 @@
      "status": "not_fetched"
     },
     "valuation.pe": {
-     "raw": null,
-     "display": null,
-     "status": "not_fetched"
+     "raw": 48.178208876597715,
+     "display": "48.2×",
+     "status": "ok"
     },
     "valuation.earnings_yield": {
-     "raw": null,
-     "display": null,
-     "status": "not_fetched"
+     "raw": 0.020756271835704217,
+     "display": "2.08%",
+     "status": "ok"
     }
    }
   },
@@ -527,9 +527,9 @@
    "outcome": "reject",
    "stage": "stage[0]",
    "rule": "lens_gate",
-   "reason": "price_behaviour stance 0 <= 0",
-   "overall_stance": 0.06379109696062002,
-   "run_id": "20261209T014801-eef08f",
+   "reason": "price_behaviour stance -1 <= -1",
+   "overall_stance": -0.5,
+   "run_id": "20261210T092001-dd1999",
    "cells": {
     "name": {
      "raw": "SAP SE",
@@ -572,14 +572,14 @@
      "status": "ok"
     },
     "volatility.annualised": {
-     "raw": 0.4193180004424012,
-     "display": "41.9%/yr",
-     "status": "ok"
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
     },
     "drawdown.max_drawdown": {
-     "raw": -0.5303004128914289,
-     "display": "-53%",
-     "status": "ok"
+     "raw": null,
+     "display": null,
+     "status": "not_fetched"
     },
     "profitability.roe_mean": {
      "raw": null,

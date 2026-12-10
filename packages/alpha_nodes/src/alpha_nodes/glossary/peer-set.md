@@ -4,7 +4,7 @@ name: Peer set
 abbreviations: []
 aliases: []
 kind: category
-fields: [PeerRankResult.peer_set, RiskProfileResult.peer_set, MarketStateResult.peer_set]
+fields: [PeerRankResult.peer_set, MarketStateResult.peer_set]
 implemented_by: []
 related: [peer-fallback, peer-count]
 status: draft

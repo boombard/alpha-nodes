@@ -2,7 +2,7 @@
  "schema_version": 1,
  "campaign_id": "m7",
  "candidate": "VOD.L",
- "run_id": "20261209T014801-a931df",
+ "run_id": "20261210T092002-4c0f42",
  "header": {
   "candidate": "VOD.L",
   "name": "Vodafone Group Public Limited Company",
@@ -122,10 +122,10 @@
     "key": "volatility.annualised",
     "label": "Realised volatility",
     "term": "volatility",
-    "raw": 0.28745216638254373,
-    "display": "28.7%/yr",
+    "raw": null,
+    "display": null,
     "status": {
-     "state": "ok",
+     "state": "not_fetched",
      "stage": null,
      "lenses": [],
      "error": null
@@ -135,10 +135,10 @@
     "key": "drawdown.max_drawdown",
     "label": "Maximum drawdown",
     "term": "max-drawdown",
-    "raw": -0.20560383873241717,
-    "display": "-20.6%",
+    "raw": null,
+    "display": null,
     "status": {
-     "state": "ok",
+     "state": "not_fetched",
      "stage": null,
      "lenses": [],
      "error": null
@@ -2058,6 +2058,149 @@
      "lenses": [],
      "error": null
     }
+   },
+   {
+    "key": "momentum_rank.percentile",
+    "label": "Momentum peer percentile",
+    "term": "peer-percentile",
+    "raw": 0.25,
+    "display": "25%",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "momentum_rank.quartile",
+    "label": "Momentum peer quartile",
+    "term": "peer-quartile",
+    "raw": 2,
+    "display": "2",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "momentum_rank.peer_count",
+    "label": "Momentum peer count",
+    "term": "peer-count",
+    "raw": 4,
+    "display": "4",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "momentum_rank.peer_set",
+    "label": "Momentum peer set",
+    "term": "peer-set",
+    "raw": "pool",
+    "display": "pool",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "momentum_rank.fallback",
+    "label": "Momentum peer fallback",
+    "term": "peer-fallback",
+    "raw": true,
+    "display": "True",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.volatility_pct",
+    "label": "Risk volatility percentile",
+    "term": "risk-volatility-percentile",
+    "raw": 0.25,
+    "display": "25%",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.drawdown_pct",
+    "label": "Risk drawdown percentile",
+    "term": "risk-drawdown-percentile",
+    "raw": null,
+    "display": null,
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.level",
+    "label": "Risk level",
+    "term": "risk-level",
+    "raw": "low",
+    "display": "low",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.peer_count",
+    "label": "Risk peer count",
+    "term": "risk-peer-count",
+    "raw": 4,
+    "display": "4",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.peer_set",
+    "label": "Risk peer set",
+    "term": "risk-peer-set",
+    "raw": "pool",
+    "display": "pool",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.fallback",
+    "label": "Risk fallback",
+    "term": "risk-peer-fallback",
+    "raw": true,
+    "display": "True",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
    }
   ],
   "valuation_status": {
@@ -2114,6 +2257,20 @@
     "suspect_rows": []
    },
    {
+    "dataset": "profile",
+    "node": "profile",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    },
+    "provider": "yfinance",
+    "rows": 1,
+    "known_at_max": "2026-11-25T10:00:03Z",
+    "suspect_rows": []
+   },
+   {
     "dataset": "fundamentals",
     "node": "fundamentals",
     "status": {
@@ -2124,7 +2281,7 @@
     },
     "provider": "yfinance",
     "rows": 5,
-    "known_at_max": "2026-11-25T10:00:06.500000Z",
+    "known_at_max": "2026-11-25T10:00:09Z",
     "suspect_rows": []
    }
   ],

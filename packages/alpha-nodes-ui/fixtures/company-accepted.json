@@ -2,7 +2,7 @@
  "schema_version": 1,
  "campaign_id": "m7",
  "candidate": "BP.L",
- "run_id": "20261209T014802-0a9988",
+ "run_id": "20261210T092002-8756c3",
  "header": {
   "candidate": "BP.L",
   "name": "BP p.l.c.",
@@ -122,10 +122,10 @@
     "key": "volatility.annualised",
     "label": "Realised volatility",
     "term": "volatility",
-    "raw": 0.3221465991174274,
-    "display": "32.2%/yr",
+    "raw": null,
+    "display": null,
     "status": {
-     "state": "ok",
+     "state": "not_fetched",
      "stage": null,
      "lenses": [],
      "error": null
@@ -135,10 +135,10 @@
     "key": "drawdown.max_drawdown",
     "label": "Maximum drawdown",
     "term": "max-drawdown",
-    "raw": -0.2827043399977818,
-    "display": "-28.3%",
+    "raw": null,
+    "display": null,
     "status": {
-     "state": "ok",
+     "state": "not_fetched",
      "stage": null,
      "lenses": [],
      "error": null
@@ -243,7 +243,7 @@
   "stopped_at": "review",
   "rule": "review",
   "reason": "no rejecting flags",
-  "overall_stance": 0.7137786960643575,
+  "overall_stance": 0.5961538461538461,
   "lenses": [
    {
     "lens": "price_behaviour",
@@ -2048,6 +2048,149 @@
      "lenses": [],
      "error": null
     }
+   },
+   {
+    "key": "momentum_rank.percentile",
+    "label": "Momentum peer percentile",
+    "term": "peer-percentile",
+    "raw": 0.75,
+    "display": "75%",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "momentum_rank.quartile",
+    "label": "Momentum peer quartile",
+    "term": "peer-quartile",
+    "raw": 4,
+    "display": "4",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "momentum_rank.peer_count",
+    "label": "Momentum peer count",
+    "term": "peer-count",
+    "raw": 4,
+    "display": "4",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "momentum_rank.peer_set",
+    "label": "Momentum peer set",
+    "term": "peer-set",
+    "raw": "pool",
+    "display": "pool",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "momentum_rank.fallback",
+    "label": "Momentum peer fallback",
+    "term": "peer-fallback",
+    "raw": true,
+    "display": "True",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.volatility_pct",
+    "label": "Risk volatility percentile",
+    "term": "risk-volatility-percentile",
+    "raw": 0.5,
+    "display": "50%",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.drawdown_pct",
+    "label": "Risk drawdown percentile",
+    "term": "risk-drawdown-percentile",
+    "raw": null,
+    "display": null,
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.level",
+    "label": "Risk level",
+    "term": "risk-level",
+    "raw": "mid",
+    "display": "mid",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.peer_count",
+    "label": "Risk peer count",
+    "term": "risk-peer-count",
+    "raw": 4,
+    "display": "4",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.peer_set",
+    "label": "Risk peer set",
+    "term": "risk-peer-set",
+    "raw": "pool",
+    "display": "pool",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
+   },
+   {
+    "key": "risk_profile.fallback",
+    "label": "Risk fallback",
+    "term": "risk-peer-fallback",
+    "raw": true,
+    "display": "True",
+    "status": {
+     "state": "ok",
+     "stage": null,
+     "lenses": [],
+     "error": null
+    }
    }
   ],
   "valuation_status": {
@@ -2266,8 +2409,8 @@
   "candidate": {
    "id": "BP.L",
    "record": {
-    "run_id": "20261209T014802-0a9988",
-    "created_at": "2026-12-09T01:48:02.659851Z",
+    "run_id": "20261210T092002-8756c3",
+    "created_at": "2026-12-10T09:20:03.023284Z",
     "dossier": {
      "candidate": {
       "id": "BP.L",
@@ -2289,60 +2432,30 @@
        "status": "ok",
        "stance": 1,
        "conviction": "low",
-       "stance_mean": 1.4704993996420457,
+       "stance_mean": 1.0,
        "stance_spread": null,
        "coverage": 1.0,
        "input_sufficiency": {
+        "momentum_rank": 1.0,
         "momentum": 1.0,
-        "trend": 1.0,
-        "volatility": 1.0,
-        "drawdown": 1.0,
-        "price_chart": 1.0
+        "price_chart": 1.0,
+        "risk_profile": 1.0
        },
-       "score": 0.5881997598568183,
+       "score": 1.0,
        "components": {
-        "momentum": 1.0,
-        "trend": 0.26663961991389984,
-        "trend_slope": 1.0,
-        "volatility": -0.14764399411618245,
-        "drawdown": 0.41020293334319224
+        "momentum": 1.0
        },
        "claims": [
         {
-         "text": "12-1 month total return +45.5%",
+         "text": "12-1 momentum: 75th percentile (Q4) of 4 pool peers, pool fallback",
          "direction": 1,
          "cites": [
+          "momentum_rank.quartile",
+          "momentum_rank.percentile",
+          "momentum_rank.peer_count",
+          "momentum_rank.peer_set",
           "momentum.total_return",
           "price_chart"
-         ]
-        },
-        {
-         "text": "Total-return index +2.67% vs its 200-day average",
-         "direction": 1,
-         "cites": [
-          "trend.pct_above_ma",
-          "price_chart"
-         ]
-        },
-        {
-         "text": "200-day average moving +31.2%/yr",
-         "direction": 1,
-         "cites": [
-          "trend.ma_slope"
-         ]
-        },
-        {
-         "text": "Realised volatility 32.2%/yr",
-         "direction": -1,
-         "cites": [
-          "volatility.annualised"
-         ]
-        },
-        {
-         "text": "Max drawdown -28.3% over the window",
-         "direction": 1,
-         "cites": [
-          "drawdown.max_drawdown"
          ]
         }
        ],
@@ -2350,13 +2463,12 @@
        "data_notes": [],
        "error": null,
        "provenance": {
-        "lens_version": "af3ff65a16adce72",
+        "lens_version": "71936d7bf1c46562",
         "input_hashes": {
+         "momentum_rank": "b3d58d2accbe8f5fb816974a696a730c4778ad0c145e45ae3e84a01dd643fb06",
          "momentum": "fcb8b218065a5294d9fccd6ec4bd3d9d7a5a8f66dca57e580a2b84c1feb67b65",
-         "trend": "af8a106727818f93d3d13c64a1aa3b30e2b92a659e652eda3a8a5aa0d69641c8",
-         "volatility": "6037484076b2e32bfd4839822251ddc907a49c27cf36fe502e34ea493989c172",
-         "drawdown": "bc61bc2cac9c94adc0d71b96ddcc261a73b4500896d46c84b9b02395ea777c83",
-         "price_chart": "c1e2a9b362c64ca2964f7ce93964ee2c4902f2c5929aced41536b92d9fe9618a"
+         "price_chart": "c1e2a9b362c64ca2964f7ce93964ee2c4902f2c5929aced41536b92d9fe9618a",
+         "risk_profile": "59b143bcc8a892efdefc124da1826749c44040131592860aa9e5acaeb7f62129"
         },
         "model": null,
         "model_settings": {},
@@ -2370,13 +2482,6 @@
         "backtest_valid": true,
         "stance_samples": [],
         "cite_units": {
-         "drawdown.max_drawdown": {
-          "id": "fraction",
-          "style": "percent",
-          "suffix": "",
-          "decimals": null,
-          "prefix_field": null
-         },
          "momentum.total_return": {
           "id": "fraction",
           "style": "percent",
@@ -2384,24 +2489,24 @@
           "decimals": null,
           "prefix_field": null
          },
-         "trend.ma_slope": {
-          "id": "fraction_per_year",
-          "style": "percent",
-          "suffix": "/yr",
+         "momentum_rank.peer_count": {
+          "id": "count",
+          "style": "integer",
+          "suffix": "",
           "decimals": null,
           "prefix_field": null
          },
-         "trend.pct_above_ma": {
+         "momentum_rank.percentile": {
           "id": "fraction",
           "style": "percent",
           "suffix": "",
           "decimals": null,
           "prefix_field": null
          },
-         "volatility.annualised": {
-          "id": "fraction_per_year",
-          "style": "percent",
-          "suffix": "/yr",
+         "momentum_rank.quartile": {
+          "id": "number",
+          "style": "number",
+          "suffix": "",
           "decimals": null,
           "prefix_field": null
          }
@@ -2441,7 +2546,7 @@
        "data_notes": [],
        "error": null,
        "provenance": {
-        "lens_version": "88f1f8f88e2e05ed",
+        "lens_version": "05f3ed06282ff9f1",
         "input_hashes": {
          "annual_fundamentals": "8c06f293f3bbd41db5067ff47da17bd92a999969bc375f23e516f451544b7b4d",
          "profitability": "b2115b008d69c03546d09cc84b28fb79ab7c9486700ff5461a9f6e8b8d835c27",
@@ -2449,15 +2554,15 @@
          "cash_generation": "ee75a891d047864e74bf35d59ae4efc541918d20c0dd437ab77cfe082bc701fe",
          "capital_returns": "bc1e02a1756c437283acf69cba666a1bb3d346bbb77d06665b7aa6aead085961",
          "valuation": "f92fb4169a9828f0b6ee614c72fc68718bc4bd0b553117d7bfd690939aeb3142",
-         "profile": "59f907e36fc21efce82777154f87832470200aae0bb1eb62e3583f84e1946dbf"
+         "profile": "33ba8ca53b216198e8fd5a981111d0e7a2216fba19d290d543e0d57df9b9baf6"
         },
         "model": "anthropic:claude-haiku-5-5",
         "model_settings": {},
-        "prompt_hash": "bd1b7a87ff04ae3e83b7b058841a50d3e543d4765e7a57f8164f8e7ca14d5141",
+        "prompt_hash": "6e2e1a825fe609c66d24ef6c4cab2427841a10ee281741464778826e4341e72e",
         "variant": "default",
         "attempts": 1,
         "rejections": [],
-        "input_tokens": 3285,
+        "input_tokens": 3296,
         "output_tokens": 24,
         "as_of": null,
         "backtest_valid": true,
@@ -2517,14 +2622,14 @@
        }
       }
      ],
-     "overall_stance": 0.7137786960643575,
+     "overall_stance": 0.5961538461538461,
      "confidence": 0.5961538461538461,
      "weights": {
       "price_behaviour": 0.5,
       "quality_value": 0.6923076923076923
      },
-     "agreement": 0.23216957612017558,
-     "direction": 1.19730619984989,
+     "agreement": 0.0,
+     "direction": 1.0,
      "evidence_share": 0.5961538461538461,
      "coverage": {
       "price_behaviour": "ok",
@@ -2554,9 +2659,9 @@
      ],
      "flags": [],
      "provenance": {
-      "lens_version": "171a7566148b4074",
+      "lens_version": "27e46df95181b51a",
       "input_hashes": {
-       "dossier": "23f8937139b85667f53520d096574278f891b9ce399397d532a3335a26c6eb6f"
+       "dossier": "78f020abb6810b3f1314592f67586c6193df3f8dd68896dcdbeab56d02770ef0"
       },
       "model": "anthropic:claude-haiku-5-5",
       "model_settings": {},
@@ -2564,7 +2669,7 @@
       "variant": null,
       "attempts": 1,
       "rejections": [],
-      "input_tokens": 590,
+      "input_tokens": 535,
       "output_tokens": 69,
       "as_of": null,
       "backtest_valid": true,
@@ -2579,37 +2684,12 @@
      "lens": "price_behaviour",
      "claim_index": 0,
      "cites": {
+      "momentum_rank.quartile": "b3d58d2accbe8f5f:momentum_rank.quartile",
+      "momentum_rank.percentile": "b3d58d2accbe8f5f:momentum_rank.percentile",
+      "momentum_rank.peer_count": "b3d58d2accbe8f5f:momentum_rank.peer_count",
+      "momentum_rank.peer_set": "b3d58d2accbe8f5f:momentum_rank.peer_set",
       "momentum.total_return": "fcb8b218065a5294:momentum.total_return",
       "price_chart": "c1e2a9b362c64ca2:price_chart"
-     }
-    },
-    {
-     "lens": "price_behaviour",
-     "claim_index": 1,
-     "cites": {
-      "trend.pct_above_ma": "af8a106727818f93:trend.pct_above_ma",
-      "price_chart": "c1e2a9b362c64ca2:price_chart"
-     }
-    },
-    {
-     "lens": "price_behaviour",
-     "claim_index": 2,
-     "cites": {
-      "trend.ma_slope": "af8a106727818f93:trend.ma_slope"
-     }
-    },
-    {
-     "lens": "price_behaviour",
-     "claim_index": 3,
-     "cites": {
-      "volatility.annualised": "6037484076b2e32b:volatility.annualised"
-     }
-    },
-    {
-     "lens": "price_behaviour",
-     "claim_index": 4,
-     "cites": {
-      "drawdown.max_drawdown": "bc61bc2cac9c94ad:drawdown.max_drawdown"
      }
     },
     {
@@ -2623,28 +2703,88 @@
    "flags": [],
    "node_status": {
     "fx": "ok",
+    "peer_distribution": "ok",
     "fundamentals": "ok",
     "prices": "ok",
     "profile": "ok",
     "annual_fundamentals": "ok",
     "total_return": "ok",
-    "capital_returns": "ok",
+    "valuation": "ok",
     "profitability": "ok",
     "balance_sheet": "ok",
-    "valuation": "ok",
+    "capital_returns": "ok",
     "cash_generation": "ok",
     "quality_value": "ok",
-    "drawdown": "ok",
-    "trend": "ok",
+    "drawdown_rank": "ok",
+    "momentum_rank": "ok",
     "momentum": "ok",
-    "volatility": "ok",
+    "volatility_rank": "ok",
     "price_chart": "ok",
+    "risk_profile": "ok",
     "price_behaviour": "ok",
     "dossier": "ok",
     "review": "ok"
    }
   },
   "cited": {
+   "b3d58d2accbe8f5f:momentum_rank.quartile": {
+    "id": "b3d58d2accbe8f5f:momentum_rank.quartile",
+    "cite": "momentum_rank.quartile",
+    "source_hash": "b3d58d2accbe8f5fb816974a696a730c4778ad0c145e45ae3e84a01dd643fb06",
+    "kind": "field",
+    "table": null,
+    "json_value": 4,
+    "display": {
+     "quartile": "4"
+    },
+    "chart": null,
+    "terms": {
+     "quartile": "peer-quartile"
+    }
+   },
+   "b3d58d2accbe8f5f:momentum_rank.percentile": {
+    "id": "b3d58d2accbe8f5f:momentum_rank.percentile",
+    "cite": "momentum_rank.percentile",
+    "source_hash": "b3d58d2accbe8f5fb816974a696a730c4778ad0c145e45ae3e84a01dd643fb06",
+    "kind": "field",
+    "table": null,
+    "json_value": 0.75,
+    "display": {
+     "percentile": "75%"
+    },
+    "chart": null,
+    "terms": {
+     "percentile": "peer-percentile"
+    }
+   },
+   "b3d58d2accbe8f5f:momentum_rank.peer_count": {
+    "id": "b3d58d2accbe8f5f:momentum_rank.peer_count",
+    "cite": "momentum_rank.peer_count",
+    "source_hash": "b3d58d2accbe8f5fb816974a696a730c4778ad0c145e45ae3e84a01dd643fb06",
+    "kind": "field",
+    "table": null,
+    "json_value": 4,
+    "display": {
+     "peer_count": "4"
+    },
+    "chart": null,
+    "terms": {
+     "peer_count": "peer-count"
+    }
+   },
+   "b3d58d2accbe8f5f:momentum_rank.peer_set": {
+    "id": "b3d58d2accbe8f5f:momentum_rank.peer_set",
+    "cite": "momentum_rank.peer_set",
+    "source_hash": "b3d58d2accbe8f5fb816974a696a730c4778ad0c145e45ae3e84a01dd643fb06",
+    "kind": "field",
+    "table": null,
+    "json_value": "pool",
+    "display": null,
+    "chart": null,
+    "terms": {
+     "peer_set": "peer-set"
+    }
+   },
    "fcb8b218065a5294:momentum.total_return": {
     "id": "fcb8b218065a5294:momentum.total_return",
     "cite": "momentum.total_return",
@@ -2986,66 +3126,6 @@
     },
     "terms": {}
    },
-   "af8a106727818f93:trend.pct_above_ma": {
-    "id": "af8a106727818f93:trend.pct_above_ma",
-    "cite": "trend.pct_above_ma",
-    "source_hash": "af8a106727818f93d3d13c64a1aa3b30e2b92a659e652eda3a8a5aa0d69641c8",
-    "kind": "field",
-    "table": null,
-    "json_value": 0.026663961991389984,
-    "display": {
-     "pct_above_ma": "2.67%"
-    },
-    "chart": null,
-    "terms": {
-     "pct_above_ma": "pct-above-ma"
-    }
-   },
-   "af8a106727818f93:trend.ma_slope": {
-    "id": "af8a106727818f93:trend.ma_slope",
-    "cite": "trend.ma_slope",
-    "source_hash": "af8a106727818f93d3d13c64a1aa3b30e2b92a659e652eda3a8a5aa0d69641c8",
-    "kind": "field",
-    "table": null,
-    "json_value": 0.3122337509190229,
-    "display": {
-     "ma_slope": "31.2%/yr"
-    },
-    "chart": null,
-    "terms": {
-     "ma_slope": "ma-slope"
-    }
-   },
-   "6037484076b2e32b:volatility.annualised": {
-    "id": "6037484076b2e32b:volatility.annualised",
-    "cite": "volatility.annualised",
-    "source_hash": "6037484076b2e32bfd4839822251ddc907a49c27cf36fe502e34ea493989c172",
-    "kind": "field",
-    "table": null,
-    "json_value": 0.3221465991174274,
-    "display": {
-     "annualised": "32.2%/yr"
-    },
-    "chart": null,
-    "terms": {
-     "annualised": "volatility"
-    }
-   },
-   "bc61bc2cac9c94ad:drawdown.max_drawdown": {
-    "id": "bc61bc2cac9c94ad:drawdown.max_drawdown",
-    "cite": "drawdown.max_drawdown",
-    "source_hash": "bc61bc2cac9c94adc0d71b96ddcc261a73b4500896d46c84b9b02395ea777c83",
-    "kind": "field",
-    "table": null,
-    "json_value": -0.2827043399977818,
-    "display": {
-     "max_drawdown": "-28.3%"
-    },
-    "chart": null,
-    "terms": {
-     "max_drawdown": "max-drawdown"
-    }
-   },
    "b2115b008d69c035:profitability.roe_mean": {
     "id": "b2115b008d69c035:profitability.roe_mean",
     "cite": "profitability.roe_mean",
@@ -3063,12 +3143,12 @@
    }
   },
   "anchors": {
+   "b3d58d2accbe8f5f:momentum_rank.quartile": "price#momentum_rank.quartile",
+   "b3d58d2accbe8f5f:momentum_rank.percentile": "price#momentum_rank.percentile",
+   "b3d58d2accbe8f5f:momentum_rank.peer_count": "price#momentum_rank.peer_count",
+   "b3d58d2accbe8f5f:momentum_rank.peer_set": "price#momentum_rank.peer_set",
    "fcb8b218065a5294:momentum.total_return": "price#momentum.total_return",
    "c1e2a9b362c64ca2:price_chart": "verdicts#c1e2a9b362c64ca2:price_chart",
-   "af8a106727818f93:trend.pct_above_ma": "price#trend.pct_above_ma",
-   "af8a106727818f93:trend.ma_slope": "price#trend.ma_slope",
-   "6037484076b2e32b:volatility.annualised": "price#volatility.annualised",
-   "bc61bc2cac9c94ad:drawdown.max_drawdown": "price#drawdown.max_drawdown",
    "b2115b008d69c035:profitability.roe_mean": "overview#profitability.roe_mean"
   }
  },
@@ -3101,9 +3181,9 @@
    ],
    "flags": [],
    "provenance": {
-    "lens_version": "171a7566148b4074",
+    "lens_version": "27e46df95181b51a",
     "input_hashes": {
-     "dossier": "23f8937139b85667f53520d096574278f891b9ce399397d532a3335a26c6eb6f"
+     "dossier": "78f020abb6810b3f1314592f67586c6193df3f8dd68896dcdbeab56d02770ef0"
     },
     "model": "anthropic:claude-haiku-5-5",
     "model_settings": {},
@@ -3111,7 +3191,7 @@
     "variant": null,
     "attempts": 1,
     "rejections": [],
-    "input_tokens": 590,
+    "input_tokens": 535,
     "output_tokens": 69,
     "as_of": null,
     "backtest_valid": true,
@@ -3168,7 +3248,7 @@
     },
     "provider": "yfinance",
     "rows": 5,
-    "known_at_max": "2026-11-25T10:00:07Z",
+    "known_at_max": "2026-11-25T10:00:09.500000Z",
     "suspect_rows": []
    },
    {

@@ -4,7 +4,7 @@ name: Peer fallback
 abbreviations: []
 aliases: []
 kind: flag
-fields: [PeerRankResult.fallback, RiskProfileResult.fallback]
+fields: [PeerRankResult.fallback]
 implemented_by: []
 related: [peer-set, peer-rank-note]
 status: draft

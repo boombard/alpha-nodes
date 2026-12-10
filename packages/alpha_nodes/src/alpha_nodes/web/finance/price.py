@@ -11,22 +11,38 @@ from typing import Any
 
 import pandas as pd
 from lensgraph.charts import LineChart
+from lensgraph.node import CalcNode, NodeContext
+from lensgraph.types import CandidateRef
 from lensgraph.units import NUMBER, Unit, format_value, unit_of
 from pydantic import BaseModel
 
 from ...metrics import PeriodWindow, PriceWindow, ValuationResult
+from ...nodes.price_calcs import Drawdown, Trend, Volatility
 from ...statements import period_known_dates
 from ...valuation import valuation_on
 from ..views.cited import json_safe
 from .models import Fact, PriceSection, SectionStatus
 
-PRICE_NODES = ("price_chart", "total_return", "momentum", "trend", "volatility", "drawdown")
-"""The nodes the price charts and facts come from; a section is `ok` when all ran."""
+PRICE_NODES = ("price_chart", "total_return", "momentum")
+"""The nodes that must have run for the price section to be `ok`; trend, volatility and drawdown are derived."""
+DERIVED_NODES: dict[str, type[CalcNode]] = {"trend": Trend, "volatility": Volatility, "drawdown": Drawdown}
+"""Nodes the section runs itself on the stored `total_return`.
+
+No campaign stage runs them since TASK-165/170 (price_behaviour takes the ranked momentum and risk
+instead), so the view computes them; a stored output wins. See design/frontend.md, Views (price).
+"""
 FACT_NODES = ("momentum", "trend", "volatility", "drawdown")
 PEER_FACT_NODES = ("momentum_rank", "risk_profile")
 """Peer-rank nodes (design/finance/lenses.md, Peer ranking) whose fields are price facts when the run has them.
 
 Not in `PRICE_NODES`: a run without them still has an `ok` price section.
+"""
+PEER_FACT_PREFIX = {"momentum_rank": "Momentum", "risk_profile": "Risk"}
+"""Group name put in front of each peer node's fact labels.
+
+The glossary is keyed by model field, and `PeerRankResult` serves every rank (momentum, volatility,
+drawdown, later fundamentals), so its entries stay generic; the price section names the group
+(`group_label`).
 """
 PEER_SKIP = {"field", "note"}
 """`PeerRankResult` fields that are not facts: the ranked field's name and the free-text note."""
@@ -48,18 +64,27 @@ def field_label(field: str, claim: str, labels: Mapping[str, str]) -> str:
     return text[:1].upper() + text[1:]
 
 
+def group_label(prefix: str, label: str) -> str:
+    """`label` with the group `prefix` in front ("Peer count" -> "Momentum peer count"); unchanged if it already starts with it."""
+    if label.startswith(prefix):
+        return label
+    return f"{prefix} {label[:1].lower()}{label[1:]}"
+
+
 def result_facts(
     node: str,
     result: BaseModel,
     skip: set[str],
     terms: Mapping[str, str],
     labels: Mapping[str, str] | None = None,
+    prefix: str = "",
 ) -> list[Fact]:
     """One `Fact` per scalar field of `result` outside `skip`, keyed `<node>.<field>`.
 
     `display` formats numbers by the field's unit (`format_value`, the sibling field giving a
     currency prefix) and dates as ISO text; `term` is `terms["<Model>.<field>"]` when there is one and
     `label` is `labels["<Model>.<field>"]` (a glossary name) when there is one, else the field humanised.
+    A non-empty `prefix` names the fact group in every label (`group_label`).
     Fields that hold a dict or list (window notes, depths) are not facts.
     """
     model, row = type(result), result.model_dump()
@@ -73,10 +98,11 @@ def result_facts(
             display = None if value is None else (value.isoformat() if isinstance(value, date) else str(value))
         else:
             display = format_value(value, unit, row)
+        label = field_label(field, f"{model.__name__}.{field}", labels or {})
         facts.append(
             Fact(
                 key=f"{node}.{field}",
-                label=field_label(field, f"{model.__name__}.{field}", labels or {}),
+                label=group_label(prefix, label) if prefix else label,
                 term=terms.get(f"{model.__name__}.{field}"),
                 raw=json_safe(value),
                 display=display,
@@ -153,35 +179,66 @@ def valuation_history(prices: pd.DataFrame, fundamentals: pd.DataFrame, fx: pd.D
     ]
 
 
+def derived_results(
+    tr: pd.DataFrame,
+    outputs: Mapping[str, Any],
+    node_params: Mapping[str, Mapping[str, Any]],
+    candidate: str,
+) -> dict[str, BaseModel]:
+    """Result of each `DERIVED_NODES` node: the stored `outputs[name]` when present, else run on `tr`.
+
+    Args:
+        tr: the stored `total_return` frame.
+        outputs: stored node outputs (a run that stored a node's output keeps it, so dossier citations match).
+        node_params: the campaign's run-config params per node name; defaults when a node is absent.
+        candidate: candidate id for the throwaway `NodeContext`.
+    """
+    ctx = NodeContext(run_id="view", candidate=CandidateRef(id=candidate))
+    return {
+        name: outputs[name]
+        if name in outputs
+        else cls.model_validate(node_params.get(name, {})).run(ctx, tr)  # type: ignore[attr-defined]
+        for name, cls in DERIVED_NODES.items()
+    }
+
+
 def price_section(
     outputs: Mapping[str, Any],
     status: SectionStatus,
     valuation_status: SectionStatus,
     terms: Mapping[str, str],
     labels: Mapping[str, str] | None = None,
+    *,
+    node_params: Mapping[str, Mapping[str, Any]] | None = None,
+    candidate: str = "",
 ) -> PriceSection:
     """The price charts and facts, and (own status) the valuation facts and history.
 
     Args:
         outputs: node name -> stored output of the nodes that ran: `price_chart` (a `LineChart`),
-            `total_return` (frame) and the `momentum`, `trend`, `volatility` and `drawdown` results,
-            and `momentum_rank` and `risk_profile` when the run had them;
+            `total_return` (frame) and the `momentum` result; any stored `trend`, `volatility`
+            and `drawdown` results (else computed, see `derived_results`); `momentum_rank` and `risk_profile` when the run had them;
             when valuation ran also `valuation` (and `valuation_change` if present) and the
             `prices`, `fundamentals` and `fx` frames the history is computed from.
         status: price section status; not `ok` leaves the charts and facts empty.
         valuation_status: valuation status; not `ok` leaves the valuation charts and facts empty.
         terms: `<Model>.<field>` -> glossary term id.
         labels: `<Model>.<field>` -> glossary name, for fields whose entry covers only that field.
+        node_params: the run config's per-node params, for the derived nodes.
+        candidate: the company id.
     """
     charts: list[LineChart] = []
     facts: list[Fact] = []
     if status.state == "ok":
         charts = [outputs["price_chart"], _total_return_chart(outputs["total_return"])]
+        results = {"momentum": outputs["momentum"]} | derived_results(
+            outputs["total_return"], outputs, node_params or {}, candidate
+        )
         for node in FACT_NODES:
-            facts += result_facts(node, outputs[node], set(PriceWindow.model_fields), terms, labels)
+            facts += result_facts(node, results[node], set(PriceWindow.model_fields), terms, labels)
         for node in PEER_FACT_NODES:
             if node in outputs:
-                facts += result_facts(node, outputs[node], PEER_SKIP, terms, labels)
+                facts += result_facts(node, outputs[node], PEER_SKIP, terms, labels, PEER_FACT_PREFIX[node])
     valuation_charts: list[LineChart] = []
     valuation_facts: list[Fact] = []
     if valuation_status.state == "ok":

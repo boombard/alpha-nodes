@@ -23,9 +23,9 @@
    "Information Technology"
   ],
   "target_total": 4,
-  "accepted": 1,
+  "accepted": 2,
   "evaluated": 5,
-  "llm_cost_usd": 0.000434,
+  "llm_cost_usd": 0.0008665999999999999,
   "source": {
    "origin": "index",
    "live": false,
@@ -37,8 +37,8 @@
  {
   "campaign_id": "m7",
   "status": "ok",
-  "started_at": "2026-12-09T01:48:01.387492Z",
-  "finished_at": "2026-12-09T01:48:02.697105Z",
+  "started_at": "2026-12-10T09:20:01.181795Z",
+  "finished_at": "2026-12-10T09:20:03.061682Z",
   "brief": {
    "purpose": "Screen listed UK and European equities for a long-only private portfolio",
    "horizon": "3\u20135 years",
@@ -58,9 +58,9 @@
    "Information Technology"
   ],
   "target_total": 4,
-  "accepted": 1,
+  "accepted": 2,
   "evaluated": 5,
-  "llm_cost_usd": 0.000434,
+  "llm_cost_usd": 0.0008665999999999999,
   "source": {
    "origin": "index",
    "live": false,

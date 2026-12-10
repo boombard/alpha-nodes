@@ -4,7 +4,7 @@ name: Peer count
 abbreviations: []
 aliases: []
 kind: count
-fields: [PeerRankResult.peer_count, RiskProfileResult.peer_count]
+fields: [PeerRankResult.peer_count]
 implemented_by: []
 related: [peer-set]
 status: draft

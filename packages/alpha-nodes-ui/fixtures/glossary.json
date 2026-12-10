@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "content_hash": "30a911ecf7d0137bc9b86d758905c63051f27f2dc9027db0b5ff29f3b3344bf0",
+ "content_hash": "b452aa7253e0fab38a310fce305f3b36920d4b54490881f05ded6e29caf64f51",
  "entries": [
   {
    "id": "capex",
@@ -126,6 +126,34 @@
     "similar": "See [return on equity](return-on-equity.md), [debt to equity](debt-to-equity.md), [total equity](total-equity.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
     "prompt_note": "Equity attributable to the parent's common shareholders at period end. The denominator of ROE and debt to equity."
+   }
+  },
+  {
+   "id": "crash-conditions",
+   "name": "Crash conditions",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "flag",
+   "fields": [
+    "MarketStateResult.crash_conditions"
+   ],
+   "implemented_by": [],
+   "related": [
+    "market-return-24m",
+    "market-volatility"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "Whether the market looks like a rebound-prone crash state.",
+   "category": "price",
+   "sections": {
+    "definition": "Whether the market looks like a rebound-prone crash state.",
+    "calculation": "True when the 24-month market return is below zero and recent volatility exceeds the three-year level.",
+    "relevance": "Momentum is known to suffer sharp reversals after such states.",
+    "shortcomings": "A rule of thumb; not a forecast.",
+    "similar": "See [market-return-24m](market-return-24m.md), [market-volatility](market-volatility.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "True when the market fell over two years and recent volatility is above its three-year level. Null when an input is missing."
    }
   },
   {
@@ -426,6 +454,48 @@
    }
   },
   {
+   "id": "hac-t-tests",
+   "name": "Significance tests of a mean (EWC, Newey-West)",
+   "abbreviations": [
+    "EWC",
+    "NW",
+    "HAC"
+   ],
+   "aliases": [
+    "fixed-b t"
+   ],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [
+    "alpha_nodes.kernels.inference.ewc_t",
+    "alpha_nodes.kernels.inference.ewc_dof",
+    "alpha_nodes.kernels.inference.newey_west_t",
+    "alpha_nodes.kernels.inference.llsw_nw_lag",
+    "alpha_nodes.kernels.inference.nw_fixed_b_crit",
+    "alpha_nodes.kernels.inference.naive_t"
+   ],
+   "related": [
+    "rank-ic"
+   ],
+   "status": "verified",
+   "sources": [
+    "Lazarus, E., Lewis, D. J., Stock, J. H. and Watson, M. W. (2018), HAR Inference: Recommendations for Practice, Journal of Business & Economic Statistics 36(4), 541-559 (manuscript of July 14, 2018 checked), https://discovery.ucl.ac.uk/10160486/1/har_JBES_v8.pdf",
+    "Kiefer, N. M. and Vogelsang, T. J. (2005), A New Asymptotic Theory for Heteroskedasticity-Autocorrelation Robust Tests, Econometric Theory 21(6), 1130-1164, https://econpapers.repec.org/RePEc:cup:etheor:v:21:y:2005:i:06:p:1130-1164_05",
+    "Hodrick, R. J. (1992), Dividend Yields and Expected Stock Returns: Alternative Procedures for Inference and Measurement, Review of Financial Studies 5(3), 357-386, https://econpapers.repec.org/RePEc:oup:rfinst:v:5:y:1992:i:3:p:357-86"
+   ],
+   "summary": "t-statistics of the mean of a monthly series whose neighbours overlap: an equal-weighted cosine t (headline) and a Newey-West t with simulated critical values.",
+   "category": "price",
+   "sections": {
+    "definition": "A t-statistic says how many standard errors a mean is from zero. When the monthly values overlap, as returns over 3 to 12 months do, neighbouring values move together and the ordinary standard error is too small. These tests estimate the standard error allowing for that dependence (HAC: robust to heteroskedasticity and autocorrelation) and compare the t against a reference that allows for the estimate being noisy (fixed-b).",
+    "calculation": "The headline is the equal-weighted cosine (EWC) t: with `n` dates, the long-run variance comes from the projections of the demeaned series on `nu = floor(0.4 n^(2/3))` cosine waves, and the t is compared with Student's t with `nu` degrees of freedom. Beside it sits the Newey-West t (Bartlett weights) with bandwidth `S = max(ceil(1.3 sqrt(n)), h)` for horizon `h`, compared with a critical value simulated once per `(n, S)` from 20,000 independent normal series. The classical t (no overlap allowance) is printed only as a foil. Dates with no value are dropped first.",
+    "relevance": "Without the correction a true zero looks significant far too often, and the more the values overlap the worse it gets.",
+    "shortcomings": "The rules were derived for a simple autoregressive dependence, not for the overlap structure of returns; simulations show near-nominal size, not optimality. Small samples (under about 150 dates, for instance one half of a split sample) leave all of them noisy. They say nothing about how many signals, horizons and periods were tried: with hundreds of cells in a run, a single-test threshold of about 2 is far too lenient.",
+    "similar": "The series they are applied to is usually a [rank IC](rank-ic.md) per date.",
+    "sources": "- Lazarus, E., Lewis, D. J., Stock, J. H. and Watson, M. W. (2018), HAR Inference: Recommendations for Practice, Journal of Business & Economic Statistics 36(4), 541-559, https://discovery.ucl.ac.uk/10160486/1/har_JBES_v8.pdf. The bandwidth rule, the cosine count and the Student reference were checked against the July 14, 2018 manuscript; the entry stays verified on that manuscript. Comparing the constants with the published version is parked, as no copy is accessible (research note, section 9.6); the entry is demoted to draft if any differ.\n- Kiefer, N. M. and Vogelsang, T. J. (2005), A New Asymptotic Theory for Heteroskedasticity-Autocorrelation Robust Tests, Econometric Theory 21(6), 1130-1164, https://econpapers.repec.org/RePEc:cup:etheor:v:21:y:2005:i:06:p:1130-1164_05. Read in part (Section 3.3 and Table I, not the proofs). Table I (Bartlett critical values) agrees with the lab's simulated values within 0.04.\n- Hodrick, R. J. (1992), Dividend Yields and Expected Stock Returns: Alternative Procedures for Inference and Measurement, Review of Financial Studies 5(3), 357-386, https://econpapers.repec.org/RePEc:oup:rfinst:v:5:y:1992:i:3:p:357-86\n\nResearch note, with the evidence and our departures from it: `documentation/research/signal-lab-inference.md`.",
+    "prompt_note": "t-statistics of a mean over dates, corrected for overlapping returns; the EWC t is the headline and the classical t is a foil. A t near 2 is weak evidence once many signals were tried."
+   }
+  },
+  {
    "id": "incremental-roic",
    "name": "Incremental ROIC, pre-tax",
    "abbreviations": [],
@@ -580,6 +650,41 @@
    }
   },
   {
+   "id": "ltrev-60-13",
+   "name": "Long-term reversal (60 to 13 months)",
+   "abbreviations": [],
+   "aliases": [
+    "multi-year reversal",
+    "ltrev_60_13"
+   ],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [
+    "alpha_nodes.kernels.returns.long_term_reversal",
+    "alpha_nodes.evaluation.signals.SIGNALS"
+   ],
+   "related": [
+    "season-1y",
+    "season-2-5",
+    "momentum-12-1",
+    "max-drawdown",
+    "rank-ic"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "Minus the total return from five years ago to thirteen months ago; past losers are the predicted winners. A signal-lab secondary candidate.",
+   "category": "price",
+   "sections": {
+    "definition": "How badly a stock did over the long window that ends a year before the as-of date: minus that return, so a high value means a past loser, which the signal predicts will do better. It is the opposite sign to [12-1 momentum](momentum-12-1.md) and uses a much older window.",
+    "calculation": "On the total-return index, `1 - TR[t-273] / TR[t-1260]` over the stock's own bars, where 273 bars is 13 months and 1,260 bars is 60 months (21 bars to a month, as for the other lab signals). It needs 1,261 bars of history, else it is absent. Unlike the seasonal signals it uses bar offsets, not calendar month-ends. It is a lab signal (`SIGNALS`), not a calculation node.",
+    "relevance": "It is the one multi-year mean-reversion signal the lab tests, and its ranking is nearly unrelated to momentum and to the one-month return, so a result would be new information.",
+    "shortcomings": "The evidence for it is the weakest of the candidates, and in large-company universes it is expected to be small. Its ranking overlaps with the three-year drawdown (rank correlation about -0.3 in the lab, the same long price history). In the lab run it is exploratory only: the one-month IC is negative in all three markets (the registered sign was positive; DE -0.023, EWC t -2.16), and the positive 6- and 12-month spreads in GB and US_broad come with a rank IC near zero, which points to a few extreme names. It carries no weight on this evidence.",
+    "similar": "See [12-1 momentum](momentum-12-1.md), [maximum drawdown](max-drawdown.md), [same-month return one year ago](season-1y.md) and [rank information coefficient](rank-ic.md).",
+    "sources": "Draft: defined from our code and the pre-registration. Registration and evidence: `documentation/research/signal-lab-candidates.md` (sections 3 and 4). Lab result: `documentation/research/signal-lab-candidates-run.md` (sections 5.3 and 9).",
+    "prompt_note": "Minus the total return from 60 months to 13 months ago (past losers score high), on the total-return index. Absent under 1,261 bars. Weak evidence; in the lab its one-month rank IC was not at the expected sign. Context, not a verdict."
+   }
+  },
+  {
    "id": "ma-slope",
    "name": "Moving-average slope",
    "abbreviations": [],
@@ -643,6 +748,144 @@
     "similar": "See [earnings yield](earnings-yield.md), [owner earnings yield](owner-earnings-yield.md), [shares outstanding](shares-outstanding.md), [fx rate to reporting currency](fx-rate.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
     "prompt_note": "Close times period-end shares outstanding, converted to the reporting currency. Shares come from the latest known period, so it can lag buybacks and issuance. Null when shares are unavailable."
+   }
+  },
+  {
+   "id": "market-constituents",
+   "name": "Market constituents",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "count",
+   "fields": [
+    "MarketStateResult.constituents"
+   ],
+   "implemented_by": [],
+   "related": [
+    "peer-set"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "How many stocks the peer-group index was built from on its last date.",
+   "category": "price",
+   "sections": {
+    "definition": "How many stocks the peer-group index was built from on its last date.",
+    "calculation": "Count of group symbols with a price on the index's last date.",
+    "relevance": "A thin index is a poor market gauge.",
+    "shortcomings": "Survivors only.",
+    "similar": "See [peer-set](peer-set.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Number of stocks behind the peer-group index on its last date."
+   }
+  },
+  {
+   "id": "market-pct-above-ma",
+   "name": "Market vs moving average",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [
+    "MarketStateResult.market_pct_above_ma"
+   ],
+   "implemented_by": [],
+   "related": [
+    "pct-above-ma"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "How far the peer-group index is above its 200-bar average.",
+   "category": "price",
+   "sections": {
+    "definition": "How far the peer-group index is above its 200-bar average.",
+    "calculation": "Index level over its 200-bar simple average, minus 1.",
+    "relevance": "Shows whether the market is trending up or down.",
+    "shortcomings": "Says nothing of what comes next.",
+    "similar": "See [pct-above-ma](pct-above-ma.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Fraction the peer-group index is above its 200-day average; negative means below."
+   }
+  },
+  {
+   "id": "market-return-12m",
+   "name": "Market 12-month return",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [
+    "MarketStateResult.market_return_12m"
+   ],
+   "implemented_by": [],
+   "related": [
+    "market-return-24m"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "The peer-group index's return over the last year.",
+   "category": "price",
+   "sections": {
+    "definition": "The peer-group index's return over the last year.",
+    "calculation": "Index level now over its level 252 bars ago, minus 1.",
+    "relevance": "Shows the market backdrop the candidate sits in.",
+    "shortcomings": "Equal-weight over survivors only; not a published index.",
+    "similar": "See [market-return-24m](market-return-24m.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Return of an equal-weight index of the peer group over about 12 months. Null when history is short."
+   }
+  },
+  {
+   "id": "market-return-24m",
+   "name": "Market 24-month return",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [
+    "MarketStateResult.market_return_24m"
+   ],
+   "implemented_by": [],
+   "related": [
+    "market-return-12m",
+    "crash-conditions"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "The peer-group index's return over two years.",
+   "category": "price",
+   "sections": {
+    "definition": "The peer-group index's return over two years.",
+    "calculation": "Index level now over its level 504 bars ago, minus 1.",
+    "relevance": "A negative two-year return marks a bear market.",
+    "shortcomings": "Survivor-only index; overstates past returns.",
+    "similar": "See [market-return-12m](market-return-12m.md), [crash-conditions](crash-conditions.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Return of the equal-weight peer-group index over about 24 months. Null when history is short."
+   }
+  },
+  {
+   "id": "market-volatility",
+   "name": "Market volatility",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [
+    "MarketStateResult.market_vol_126",
+    "MarketStateResult.market_vol_756"
+   ],
+   "implemented_by": [],
+   "related": [
+    "crash-conditions",
+    "volatility"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "How much the peer-group index has swung recently and over three years.",
+   "category": "price",
+   "sections": {
+    "definition": "How much the peer-group index has swung recently and over three years.",
+    "calculation": "Annualised standard deviation of daily index log returns over the last 126 and 756 returns.",
+    "relevance": "Recent volatility above the long-run level signals stress.",
+    "shortcomings": "Equal-weight survivor index; short windows are noisy.",
+    "similar": "See [crash-conditions](crash-conditions.md), [volatility](volatility.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Annualised volatility of the peer-group index over the last 126 and 756 days. Null when history is short."
    }
   },
   {
@@ -1178,6 +1421,200 @@
    }
   },
   {
+   "id": "peer-count",
+   "name": "Peer count",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "count",
+   "fields": [
+    "PeerRankResult.peer_count"
+   ],
+   "implemented_by": [],
+   "related": [
+    "peer-set"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "How many peers had a value for the field, the candidate excluded.",
+   "category": "price",
+   "sections": {
+    "definition": "How many peers had a value for the field, the candidate excluded.",
+    "calculation": "Count of peers in the peer set with a computed value.",
+    "relevance": "A small count makes a percentile coarse and unreliable.",
+    "shortcomings": "Peers without a full price window are not counted.",
+    "similar": "See [peer-set](peer-set.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Number of peers that had a value, the candidate excluded. A small number means a coarse rank."
+   }
+  },
+  {
+   "id": "peer-fallback",
+   "name": "Peer fallback",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "flag",
+   "fields": [
+    "PeerRankResult.fallback"
+   ],
+   "implemented_by": [],
+   "related": [
+    "peer-set",
+    "peer-rank-note"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "Whether the broader pool was used because the home market had too few peers.",
+   "category": "price",
+   "sections": {
+    "definition": "Whether the broader pool was used because the home market had too few peers.",
+    "calculation": "True when the country group had fewer than the minimum peers with a value and the pool was used instead.",
+    "relevance": "Avoids ranking against a handful of stocks.",
+    "shortcomings": "The pool mixes markets, so the rank is less like-for-like.",
+    "similar": "See [peer-set](peer-set.md), [peer-rank-note](peer-rank-note.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "True when the home market had too few peers and the wider pool was used instead."
+   }
+  },
+  {
+   "id": "peer-percentile",
+   "name": "Peer percentile",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [
+    "PeerRankResult.percentile"
+   ],
+   "implemented_by": [],
+   "related": [
+    "peer-quartile",
+    "peer-count",
+    "peer-ranked-field"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "Where the candidate stands among its peers on one field, from 0 (lowest) to 1 (highest).",
+   "category": "price",
+   "sections": {
+    "definition": "Where the candidate stands among its peers on one field, from 0 (lowest) to 1 (highest).",
+    "calculation": "Rank of the candidate among its peers plus itself, scaled so the lowest is 0 and the highest 1: $(r-1)/(n-1)$.",
+    "relevance": "Peer-relative ranks, not absolute levels, are what the signal evidence supports.",
+    "shortcomings": "Percentiles say nothing about how large the gap to peers is. Null when too few peers have a value.",
+    "similar": "See [peer-quartile](peer-quartile.md), [peer-count](peer-count.md), [peer-ranked-field](peer-ranked-field.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Position among peers on the named field: 0 is the lowest peer, 1 the highest. Null when it could not be ranked; see the note."
+   }
+  },
+  {
+   "id": "peer-quartile",
+   "name": "Peer quartile",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "category",
+   "fields": [
+    "PeerRankResult.quartile"
+   ],
+   "implemented_by": [],
+   "related": [
+    "peer-percentile"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "The peer percentile cut into four buckets, 4 being the top.",
+   "category": "price",
+   "sections": {
+    "definition": "The peer percentile cut into four buckets, 4 being the top.",
+    "calculation": "The percentile is cut into four equal buckets, `min(floor(pct * 4), 3) + 1`.",
+    "relevance": "Coarser than the percentile and less noisy at the edges.",
+    "shortcomings": "A candidate near a quartile edge may flip bucket on small changes.",
+    "similar": "See [peer-percentile](peer-percentile.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Quartile of the peer percentile, 1 to 4; 4 is the top quarter of peers. Null when not ranked."
+   }
+  },
+  {
+   "id": "peer-rank-note",
+   "name": "Peer rank note",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "text",
+   "fields": [
+    "PeerRankResult.note"
+   ],
+   "implemented_by": [],
+   "related": [
+    "peer-fallback"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "A short reason a rank is missing, or why the pool was used.",
+   "category": "price",
+   "sections": {
+    "definition": "A short reason a rank is missing, or why the pool was used.",
+    "calculation": "Free text set by the rank node.",
+    "relevance": "Tells a reader why there is no rank instead of hiding it.",
+    "shortcomings": "Not for scoring.",
+    "similar": "See [peer-fallback](peer-fallback.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Why the percentile is missing or why the fallback applied. Absent when the rank is ordinary."
+   }
+  },
+  {
+   "id": "peer-ranked-field",
+   "name": "Ranked field",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "category",
+   "fields": [
+    "PeerRankResult.field"
+   ],
+   "implemented_by": [],
+   "related": [
+    "peer-percentile"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "Which price field the candidate was ranked on among its peers.",
+   "category": "price",
+   "sections": {
+    "definition": "Which price field the candidate was ranked on among its peers, for example 12-1 month momentum.",
+    "calculation": "The name of the field passed to the peer-rank node; the percentile and quartile are of this field.",
+    "relevance": "A percentile means nothing without the measure it ranks.",
+    "shortcomings": "A field name, not a description; see the glossary entry of the field itself.",
+    "similar": "See [peer-percentile](peer-percentile.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "The field the rank is on, for example mom_12_1."
+   }
+  },
+  {
+   "id": "peer-set",
+   "name": "Peer set",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "category",
+   "fields": [
+    "PeerRankResult.peer_set",
+    "MarketStateResult.peer_set"
+   ],
+   "implemented_by": [],
+   "related": [
+    "peer-fallback",
+    "peer-count"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "Which group of stocks the candidate was compared with.",
+   "category": "price",
+   "sections": {
+    "definition": "Which group of stocks the candidate was compared with.",
+    "calculation": "The candidate's listing country when it has enough peers, otherwise the pool of every stock passing the same screen; \"none\" when no group qualified.",
+    "relevance": "Comparing like with like keeps a rank from reflecting a market's level.",
+    "shortcomings": "A country code names a market, not a business similarity.",
+    "similar": "See [peer-fallback](peer-fallback.md), [peer-count](peer-count.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Which comparison group was used: a listing country code, \"pool\" (all screened markets) or \"none\"."
+   }
+  },
+  {
    "id": "period-window",
    "name": "Period window",
    "abbreviations": [],
@@ -1267,6 +1704,41 @@
     "similar": "See [period window](period-window.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
     "prompt_note": "`bars` is how many trading sessions the number used; fewer than the nominal window means short history. `start` and `end` are the first and last bar dates. `suspect_bars` counts bars flagged unreliable by data checks. `currency` is the trading currency of the bars, which prefixes price values. A metric is null when the history is too short."
+   }
+  },
+  {
+   "id": "rank-ic",
+   "name": "Rank information coefficient",
+   "abbreviations": [
+    "IC",
+    "rank IC"
+   ],
+   "aliases": [
+    "Spearman IC"
+   ],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [
+    "alpha_nodes.kernels.cross_section.rank_ic",
+    "alpha_nodes.kernels.cross_section.peer_percentile",
+    "alpha_nodes.kernels.cross_section.forward_returns"
+   ],
+   "related": [
+    "hac-t-tests",
+    "momentum-12-1"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "On one date, the rank correlation between a signal and the returns that followed, across the stocks in the cross-section.",
+   "category": "price",
+   "sections": {
+    "definition": "How well a signal ordered the stocks on one formation date: the correlation between each stock's rank on the signal and its rank on the return earned over the next `h` months. It runs from -1 to 1. Zero means the signal's order told us nothing about the order of returns. The signal lab computes one per month-end and then studies the series of them.",
+    "calculation": "On each formation date, over the stocks that have both a signal value and a forward return, both are converted to percentile ranks among peers (the whole market, or within sector for sector ranking) and the Pearson correlation of the two rank vectors is taken. For market ranking this is the Spearman rank correlation; for sector (grouped) ranking it is a pooled within-group correlation, not a plain Spearman over the market. The date is left empty (null) when fewer than `min_names` (default 20) stocks have both values, or when either side has zero variance. The forward return is the simple total-return change from the formation date to `h` months later, so returns for successive months overlap when `h` is more than 1. The mean of the per-date series is reported with its significance tests (see [significance tests of a mean](hac-t-tests.md)).",
+    "relevance": "It judges a signal by how it orders all the names, not by the top and bottom few, and it is unaffected by outliers and by the scale of the returns.",
+    "shortcomings": "A single date is noisy: with 100 stocks its standard error is about 0.1, so only the mean over many dates means anything. A rank IC gives no amount of return and says nothing about costs, and an IC over `h` months is not comparable with one over a different `h`. The size of an IC that counts as economically meaningful has no agreed threshold in the research read so far; read it with its t-statistic, the horizon and the number of stocks.",
+    "similar": "See [significance tests of a mean](hac-t-tests.md). The signal it is often applied to: [12-1 momentum](momentum-12-1.md).",
+    "sources": "Draft: defined from our code and the standard rank-correlation definition; no tier 1-3 source for the definition has been read in full. Background read: Zhang, F., Guo, R. and Cao, H. (2020), Information Coefficient as a Performance Measure of Stock Selection Models, arXiv:2010.08601, https://arxiv.org/abs/2010.08601 (an unrefereed practitioner paper: realised ICs are small and volatile).\n\nResearch note, with the evidence on how the lab tests it: `documentation/research/signal-lab-inference.md`.",
+    "prompt_note": "Rank correlation between a signal and the following return across stocks on one date; mean over dates is the headline. Null under `min_names` stocks (default 20) or with zero variance; sector ranking pools within groups. Not a return, not a verdict."
    }
   },
   {
@@ -1402,6 +1874,175 @@
    }
   },
   {
+   "id": "risk-drawdown-percentile",
+   "name": "Drawdown percentile",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [
+    "RiskProfileResult.drawdown_pct"
+   ],
+   "implemented_by": [],
+   "related": [
+    "risk-volatility-percentile",
+    "risk-level",
+    "max-drawdown"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "How deep the candidate's worst fall was against its peers, 1 being the deepest.",
+   "category": "price",
+   "sections": {
+    "definition": "How deep the candidate's worst fall was against its peers, 1 being the deepest.",
+    "calculation": "One minus the peer percentile of maximum drawdown (drawdowns are negative, so the deepest ranks highest).",
+    "relevance": "Shows pain that volatility averages away.",
+    "shortcomings": "One episode can dominate.",
+    "similar": "See [risk-volatility-percentile](risk-volatility-percentile.md), [risk-level](risk-level.md), [max-drawdown](max-drawdown.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Peer percentile of drawdown depth: higher means a deeper fall than peers. Null when not ranked."
+   }
+  },
+  {
+   "id": "risk-level",
+   "name": "Risk level",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "category",
+   "fields": [
+    "RiskProfileResult.level"
+   ],
+   "implemented_by": [],
+   "related": [
+    "risk-volatility-percentile",
+    "risk-drawdown-percentile"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "A low, mid or high label for the candidate's risk against peers.",
+   "category": "price",
+   "sections": {
+    "definition": "A low, mid or high label for the candidate's risk against peers.",
+    "calculation": "Tercile of the larger of the volatility and drawdown percentiles: below 1/3 low, up to 2/3 mid, else high.",
+    "relevance": "One label for a risk gate or a sizing rule.",
+    "shortcomings": "Takes the worse of two measures, so it leans cautious.",
+    "similar": "See [risk-volatility-percentile](risk-volatility-percentile.md), [risk-drawdown-percentile](risk-drawdown-percentile.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Risk against peers: low, mid or high, from the worse of volatility and drawdown. Null when neither could be ranked."
+   }
+  },
+  {
+   "id": "risk-peer-count",
+   "name": "Risk peer count",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "count",
+   "fields": [
+    "RiskProfileResult.peer_count"
+   ],
+   "implemented_by": [],
+   "related": [
+    "risk-peer-set"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "How many peers had a value behind the risk percentiles, the candidate excluded.",
+   "category": "price",
+   "sections": {
+    "definition": "How many peers had a value behind the risk percentiles, the candidate excluded.",
+    "calculation": "The peer count of the volatility rank; the drawdown rank's count only when the volatility rank gave no percentile.",
+    "relevance": "A small count makes both risk percentiles, and the level built from them, coarse and unreliable.",
+    "shortcomings": "It describes the volatility rank's group, so the drawdown percentile may rest on fewer peers (those with three years of history).",
+    "similar": "See [risk-peer-set](risk-peer-set.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Number of peers behind the risk percentiles (the volatility rank's group; the drawdown rank's only when volatility could not be ranked), the candidate excluded. A small number means a coarse level."
+   }
+  },
+  {
+   "id": "risk-peer-fallback",
+   "name": "Risk fallback",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "flag",
+   "fields": [
+    "RiskProfileResult.fallback"
+   ],
+   "implemented_by": [],
+   "related": [
+    "risk-peer-set",
+    "peer-rank-note"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "Whether the risk percentiles use the broader pool because the home market had too few peers.",
+   "category": "price",
+   "sections": {
+    "definition": "Whether the risk percentiles use the broader pool because the home market had too few peers.",
+    "calculation": "The fallback flag of the volatility rank; the drawdown rank's flag only when the volatility rank gave no percentile.",
+    "relevance": "Tells the reader the risk level is less like-for-like than a home-market comparison.",
+    "shortcomings": "It reports the volatility rank's group; the drawdown rank may have fallen back separately.",
+    "similar": "See [risk-peer-set](risk-peer-set.md), [peer-rank-note](peer-rank-note.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "True when the risk percentiles use the wider pool because the home market had too few peers. Taken from the volatility rank (the drawdown rank only when volatility could not be ranked)."
+   }
+  },
+  {
+   "id": "risk-peer-set",
+   "name": "Risk peer set",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "category",
+   "fields": [
+    "RiskProfileResult.peer_set"
+   ],
+   "implemented_by": [],
+   "related": [
+    "risk-peer-fallback",
+    "risk-peer-count"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "Which group of stocks the risk percentiles compare the candidate with.",
+   "category": "price",
+   "sections": {
+    "definition": "Which group of stocks the risk percentiles compare the candidate with.",
+    "calculation": "The peer set of the volatility rank (a listing country code or \"pool\"); the drawdown rank's set only when the volatility rank gave no percentile; \"none\" when neither qualified.",
+    "relevance": "Comparing like with like keeps the risk level from reflecting a market's level.",
+    "shortcomings": "It names the volatility rank's group; the drawdown percentile is compared within its own rank's group, which may differ.",
+    "similar": "See [risk-peer-fallback](risk-peer-fallback.md), [risk-peer-count](risk-peer-count.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Which group the risk percentiles compare against: a listing country code, \"pool\" or \"none\". Taken from the volatility rank (the drawdown rank only when volatility could not be ranked)."
+   }
+  },
+  {
+   "id": "risk-volatility-percentile",
+   "name": "Volatility percentile",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [
+    "RiskProfileResult.volatility_pct"
+   ],
+   "implemented_by": [],
+   "related": [
+    "risk-drawdown-percentile",
+    "risk-level",
+    "volatility"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "How volatile the candidate has been against its peers, 1 being the most volatile.",
+   "category": "price",
+   "sections": {
+    "definition": "How volatile the candidate has been against its peers, 1 being the most volatile.",
+    "calculation": "The peer percentile of one-year realised volatility.",
+    "relevance": "Volatility is a risk input, not a return signal.",
+    "shortcomings": "Past volatility changes; it says nothing about direction.",
+    "similar": "See [risk-drawdown-percentile](risk-drawdown-percentile.md), [risk-level](risk-level.md), [volatility](volatility.md).",
+    "sources": "Draft, written from model knowledge; not yet researched.",
+    "prompt_note": "Peer percentile of volatility: higher means more volatile than peers. Null when not ranked."
+   }
+  },
+  {
    "id": "roic-pretax",
    "name": "Return on invested capital, pre-tax",
    "abbreviations": [],
@@ -1438,6 +2079,73 @@
     "similar": "See [incremental ROIC](incremental-roic.md), [return on equity](return-on-equity.md), [operating income](operating-income.md), [total debt](total-debt.md), [total equity](total-equity.md), [cash](cash.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
     "prompt_note": "Pre-tax operating income over invested capital (debt plus equity less cash) per annual period. Fields give mean, minimum and standard deviation across the window (spread needs 3 or more periods). Periods with non-positive capital are skipped. Null for banks and insurers."
+   }
+  },
+  {
+   "id": "season-1y",
+   "name": "Same-month return one year ago",
+   "abbreviations": [],
+   "aliases": [
+    "return seasonality lag 12",
+    "season_1y"
+   ],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [
+    "alpha_nodes.kernels.returns.seasonal_return",
+    "alpha_nodes.evaluation.signals.SIGNALS"
+   ],
+   "related": [
+    "season-2-5",
+    "ltrev-60-13",
+    "momentum-12-1",
+    "rank-ic"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "The return of the calendar month one year before the month being forecast; a signal-lab candidate that predicts that single month.",
+   "category": "price",
+   "sections": {
+    "definition": "A stock's return in the same calendar month a year earlier than the month we are forecasting. A high value is the predicted winner: stocks that did well in that calendar month last year have tended to do well in it again. It is a signal for one month ahead only.",
+    "calculation": "On the total-return index, take each stock's level at the last session of every calendar month (its last own bar on or before that date, absent if that bar is more than the bar tolerance earlier (7 calendar days by default) or the stock has no bar yet). With the formation month `m` and the month-end level `L[j]`, the value is `L[m-11] / L[m-12] - 1`: the return of month `m-11`, which is the month `m+1` being forecast, twelve months earlier. It is absent when either level is absent, so a stock needs 13 month-ends of history. The month-end grid is built over the whole panel history, not only from the first formation date. It is a lab signal (`SIGNALS`), not a calculation node.",
+    "relevance": "It is one of the few price-only signals that is nearly unrelated to the others the lab tests, so a result adds information instead of repeating one. The month it uses lies inside the window of [12-1 momentum](momentum-12-1.md), and the two rank at about 0.29 correlation, so the evidence is partly shared and must not be counted twice.",
+    "shortcomings": "It predicts a single month, so longer horizons carry no information about it. It re-ranks every month, so a standalone portfolio on it trades a lot (the lab shows about 0.75 of the top quartile replaced each month, and negative net spreads after assumed costs); as one ranking input among others it does not carry that turnover. The lab result is mixed: in the pre-registered primary test (rank IC at one month, whole window, Holm over three markets) GB passes (IC 0.029, EWC t 3.99) while DE (0.010, t 1.50) and US_broad (0.0085, t 1.41) do not. Every other cell of that run is exploratory.",
+    "similar": "See [same-month return two to five years ago](season-2-5.md), [long-term reversal](ltrev-60-13.md), [12-1 momentum](momentum-12-1.md) and [rank information coefficient](rank-ic.md).",
+    "sources": "Draft: defined from our code and the pre-registration. Registration and evidence: `documentation/research/signal-lab-candidates.md` (sections 3 and 4). Lab result: `documentation/research/signal-lab-candidates-run.md` (sections 4, 5.1 and 7).",
+    "prompt_note": "Total-return of the calendar month one year before the forecast month, from month-end levels; high means predicted winner. Absent without 13 month-ends. A one-month signal, partly shared with 12-1 momentum. Context, not a verdict; do not weigh it as confirmed outside the one market where the lab found it."
+   }
+  },
+  {
+   "id": "season-2-5",
+   "name": "Same-month return two to five years ago",
+   "abbreviations": [],
+   "aliases": [
+    "return seasonality years 2 to 5",
+    "season_2_5"
+   ],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [
+    "alpha_nodes.kernels.returns.seasonal_return",
+    "alpha_nodes.evaluation.signals.SIGNALS"
+   ],
+   "related": [
+    "season-1y",
+    "ltrev-60-13",
+    "rank-ic"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "The average return of the forecast month's calendar month over each of the past two to five years; a signal-lab secondary candidate.",
+   "category": "price",
+   "sections": {
+    "definition": "For the month we are forecasting, the average of the returns in that same calendar month two, three, four and five years earlier. A high value is the predicted winner. Like the one-year version it predicts a single month ahead.",
+    "calculation": "On the total-return index, using month-end levels as for [the one-year version](season-1y.md) (with the same bar tolerance, 7 calendar days by default): with formation month `m`, the mean of `L[m+1-12k] / L[m-12k] - 1` for `k` from 2 to 5, which is the four returns at lags 24, 36, 48 and 60 months. Every one of the eight levels must be present: there is no partial mean. A stock needs 61 month-ends of history, so the first values appear about five years after the panel history starts. It is a lab signal (`SIGNALS`), not a calculation node.",
+    "relevance": "Its ranking is nearly unrelated to the existing lab signals (rank correlation about 0.0 to 0.06) and about -0.25 with [long-term reversal](ltrev-60-13.md), which also uses returns from years ago, so a result would be largely new information. The lab registered it as a secondary because its evidence is weaker than the one-year version's.",
+    "shortcomings": "It averages four noisy returns, so it is weak by construction; it needs five years of history, which excludes recent listings; and it re-ranks every month with high turnover (about 0.73 of the top quartile replaced each month). In the lab run it is exploratory only: GB at one month has IC 0.023 (EWC t 3.37) and DE and US_broad are null (t 0.88 and 1.21). No cell is tiered, so it carries no weight on this evidence.",
+    "similar": "See [same-month return one year ago](season-1y.md), [long-term reversal](ltrev-60-13.md) (rank correlation about -0.25, both use returns from years ago) and [rank information coefficient](rank-ic.md).",
+    "sources": "Draft: defined from our code and the pre-registration. Registration and evidence: `documentation/research/signal-lab-candidates.md` (sections 3 and 4). Lab result: `documentation/research/signal-lab-candidates-run.md` (sections 5.2 and 9).",
+    "prompt_note": "Average return of the forecast month's calendar month at lags of two to five years, from month-end levels; high means predicted winner. Absent unless all four lags exist (61 month-ends). A one-month signal. Exploratory in the lab, no tiered result; context, not a verdict."
    }
   },
   {
