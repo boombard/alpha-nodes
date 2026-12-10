@@ -9,10 +9,12 @@ from alpha_nodes.kernels import (
     drawdown_extent,
     linreg_slope,
     log_returns,
+    long_term_reversal,
     max_drawdown,
     realised_volatility,
     rolling_skip_return,
     rolling_std,
+    seasonal_return,
     simple_returns,
     skip_return,
     sma,
@@ -121,3 +123,68 @@ def test_rolling_skip_return_too_short_and_invalid() -> None:
         rolling_skip_return(np.arange(1.0, 20.0), 5, 5)
     with pytest.raises(ValueError, match="finite"):
         rolling_skip_return(np.array([1.0, np.nan, 3.0]), 1, 0)
+
+
+def test_long_term_reversal_hand_value_and_sign() -> None:
+    x = np.array([100.0, 80.0, 90.0, 120.0, 150.0, 60.0])
+    out = long_term_reversal(x, 4, 1)
+    assert np.isnan(out[:4]).all()
+    assert out[4] == pytest.approx(1 - 120.0 / 100.0)  # past loser-ish (rose 20 %): negative
+    assert out[5] == pytest.approx(1 - 150.0 / 80.0)
+    assert out[5] < out[4]  # the more it rose over the window, the lower the value
+    falling = np.array([100.0, 90.0, 80.0, 70.0, 60.0])
+    assert long_term_reversal(falling, 4, 1)[4] > 0  # a past loser is the predicted winner
+    np.testing.assert_allclose(out[4:], -rolling_skip_return(x, 4, 1)[4:])
+
+
+def _month_levels(n: int) -> np.ndarray:
+    """Month-end levels with level[j] = j + 1, so R[j] = (j + 1) / j - 1 = 1 / j."""
+    return np.arange(1.0, n + 1.0)
+
+
+def test_seasonal_return_one_year_hand_value() -> None:
+    levels = _month_levels(30)
+    out = seasonal_return(levels, (1,))
+    assert np.isnan(out[:12]).all()  # needs levels[m-12]: first valid row is 12
+    m = 12
+    # R[m-11] = R[1] = levels[1] / levels[0] - 1 = 1.0
+    assert out[m] == pytest.approx(1.0)
+    m = 20  # R[9] = levels[9] / levels[8] - 1
+    assert out[m] == pytest.approx(10.0 / 9.0 - 1.0)
+
+
+def test_seasonal_return_years_two_to_five_is_mean_of_four_lags() -> None:
+    levels = _month_levels(80)
+    out = seasonal_return(levels, (2, 3, 4, 5))
+    assert np.isnan(out[:60]).all()  # needs levels[m-60]
+    m = 61
+    expected = np.mean([(levels[m + 1 - 12 * k] / levels[m - 12 * k]) - 1 for k in (2, 3, 4, 5)])
+    assert out[m] == pytest.approx(expected)
+    assert out[m] == pytest.approx(np.mean([1 / (m - 12 * k + 1) for k in (2, 3, 4, 5)]))
+
+
+def test_seasonal_return_absent_level_makes_value_absent() -> None:
+    levels = _month_levels(80)
+    levels[40] = np.nan  # L[40] feeds R[40] and R[41]
+    one = seasonal_return(levels, (1,))
+    assert np.isnan(one[40 + 11]) and np.isnan(one[41 + 11])  # m - 11 = 40 or 41
+    assert np.isfinite(one[42 + 11]) and np.isfinite(one[39 + 11])
+    many = seasonal_return(levels, (2, 3, 4, 5))
+    # R[41] is the k = 2 term at m + 1 - 24 = 41, so m = 64: one of four lags absent, whole value absent
+    assert np.isnan(many[64])
+    assert np.isfinite(many[65])
+
+
+def test_seasonal_return_short_series_and_validation() -> None:
+    assert np.isnan(seasonal_return(_month_levels(12), (1,))).all()
+    assert seasonal_return(np.array([]), (1,)).size == 0
+    with pytest.raises(ValueError, match="years"):
+        seasonal_return(_month_levels(30), ())
+    with pytest.raises(ValueError, match="years"):
+        seasonal_return(_month_levels(30), (1, 1))
+    with pytest.raises(ValueError, match="positive"):
+        seasonal_return(np.array([1.0, -1.0]), (1,))
+    with pytest.raises(ValueError, match="positive"):
+        seasonal_return(np.array([1.0, np.inf]), (1,))
+    with pytest.raises(ValueError, match="1-D"):
+        seasonal_return(np.ones((3, 3)), (1,))

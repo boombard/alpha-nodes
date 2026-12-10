@@ -354,14 +354,20 @@ def _latest_ok_message(store: Any, entity: str) -> str:
 
 
 async def _fx_rates(store: Any, currencies: set[str], today: Any) -> dict[str, float]:
-    """USD per unit for each major currency on or before `today`; a currency with no rate is absent."""
+    """Latest stored USD per unit on or before `today`, for each major currency; one without a rate is absent.
+
+    Looks back `_FX_LOOKBACK` days. When the store cannot serve the interval (offline, with stored
+    rates ending before `today`), falls back to the rows it already holds in that lookback
+    (`store.query`, never a fetch); no stored rate in it leaves the currency absent (a counted
+    `no fx rate` exclusion), never a placeholder. See design/finance/universe.md, Listing screen.
+    """
     rates: dict[str, float] = {"USD": 1.0}
     interval = DateInterval(start=today - _FX_LOOKBACK, end=today)
     for currency in sorted(currencies - {"USD"}):
         try:
             frame = (await store.get("fx", currency, interval)).frame
         except SourceUnavailable:
-            continue
+            frame = store.query("fx", currency, interval).frame
         frame = frame[frame["date"].dt.date <= today]
         if not frame.empty:
             rates[currency] = float(frame.sort_values("date")["usd_per_unit"].iloc[-1])

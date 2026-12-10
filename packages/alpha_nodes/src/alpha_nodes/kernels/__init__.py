@@ -47,7 +47,9 @@ from alpha_nodes.kernels.inference import (
 )
 from alpha_nodes.kernels.returns import (
     log_returns,
+    long_term_reversal,
     rolling_skip_return,
+    seasonal_return,
     simple_returns,
     skip_return,
     total_return_index,
@@ -87,6 +89,7 @@ __all__ = [
     "linreg_slope",
     "llsw_nw_lag",
     "log_returns",
+    "long_term_reversal",
     "ma_log_slope",
     "max_drawdown",
     "max_drawdown_at",
@@ -109,6 +112,7 @@ __all__ = [
     "rolling_std",
     "rolling_volatility",
     "safe_ratio",
+    "seasonal_return",
     "simple_returns",
     "skip_return",
     "sma",

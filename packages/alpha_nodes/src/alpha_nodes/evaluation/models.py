@@ -26,6 +26,9 @@ SignalName = Literal[
     "pct_above_ma_200_tr",
     "ma_slope_200_20_tr",
     "max_dd_756",
+    "ltrev_60_13",
+    "season_1y",
+    "season_2_5",
 ]
 """Signals the lab can evaluate (the numbers are trading-day windows or months)."""
 

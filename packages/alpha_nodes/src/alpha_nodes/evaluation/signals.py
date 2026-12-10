@@ -16,11 +16,13 @@ from pydantic import BaseModel, ConfigDict
 from alpha_nodes.conventions import BARS_PER_MONTH, BARS_PER_YEAR
 from alpha_nodes.evaluation.models import PricePanel, SignalName
 from alpha_nodes.kernels import (
+    long_term_reversal,
     ma_log_slope,
     max_drawdown_at,
     pct_above_ma,
     rolling_skip_return,
     rolling_volatility,
+    seasonal_return,
 )
 
 
@@ -30,6 +32,10 @@ class SignalDef(BaseModel):
     Attributes:
         input: `tr_index` reads `PricePanel.tr`; `close` reads `PricePanel.close`.
         bars_needed: bars of a symbol's own history before the signal exists (its full window).
+            For a `month_end` signal: month-end rows of the grid (`L[m-12]..L[m]` is 13 rows).
+        grid: `bars` signals are computed on the symbol's own daily bars and sampled at the formation
+            dates; `month_end` signals are computed on the symbol's month-end levels over the whole
+            panel history, before `formation_start` too (see `_month_end_levels`).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -38,6 +44,7 @@ class SignalDef(BaseModel):
     input: Literal["tr_index", "close"]
     bars_needed: int
     description: str
+    grid: Literal["bars", "month_end"] = "bars"
 
 
 # One source per window: the kernel calls in `_KERNELS` and `bars_needed` in `SIGNALS` both use these.
@@ -45,6 +52,10 @@ _SIX_MONTHS = BARS_PER_YEAR // 2
 _MA_WINDOW = 200
 _SLOPE_WINDOW = 20
 _DD_WINDOW = 3 * BARS_PER_YEAR  # 756
+_LTREV_LOOKBACK = 60 * BARS_PER_MONTH  # 1260 bars: 60 months
+_LTREV_SKIP = 13 * BARS_PER_MONTH  # 273 bars: 13 months
+_SEASON_1Y = (1,)  # years back of the lag-12 return
+_SEASON_2_5 = (2, 3, 4, 5)  # years back averaged by season_2_5
 
 SIGNALS: dict[SignalName, SignalDef] = {
     d.name: d
@@ -69,6 +80,12 @@ SIGNALS: dict[SignalName, SignalDef] = {
                   description="ma_slope_200_20 on the total-return basis (Trend.ma_slope)"),
         SignalDef(name="max_dd_756", input="tr_index", bars_needed=_DD_WINDOW,
                   description="Max drawdown of the TR index over 756 bars (Drawdown node)"),
+        SignalDef(name="ltrev_60_13", input="tr_index", bars_needed=_LTREV_LOOKBACK + 1,
+                  description="Long-term reversal: minus the TR return from 1,260 to 273 bars ago (past losers win); registered secondary, TASK-162"),
+        SignalDef(name="season_1y", input="tr_index", bars_needed=13, grid="month_end",
+                  description="Seasonality, lag 12: the return of the calendar month one year before the month being forecast; registered primary, TASK-162"),
+        SignalDef(name="season_2_5", input="tr_index", bars_needed=61, grid="month_end",
+                  description="Seasonality, years 2-5: mean return of the forecast month's calendar month 2 to 5 years back; registered secondary, TASK-162"),
     )
 }  # fmt: skip
 """Every lab signal; keys equal the `SignalName` literal (a test pins it)."""
@@ -130,7 +147,49 @@ _KERNELS: dict[SignalName, Callable[[np.ndarray, np.ndarray], np.ndarray]] = {
     "pct_above_ma_200_tr": _from_series(lambda x: pct_above_ma(x, _MA_WINDOW)),
     "ma_slope_200_20_tr": _from_series(lambda x: ma_log_slope(x, _MA_WINDOW, _SLOPE_WINDOW, BARS_PER_YEAR)),
     "max_dd_756": lambda x, pos: max_drawdown_at(x, _DD_WINDOW, pos),
+    "ltrev_60_13": _from_series(lambda x: long_term_reversal(x, _LTREV_LOOKBACK, _LTREV_SKIP)),
 }
+
+_MONTH_END_KERNELS: dict[SignalName, Callable[[np.ndarray], np.ndarray]] = {
+    "season_1y": lambda levels: seasonal_return(levels, _SEASON_1Y),
+    "season_2_5": lambda levels: seasonal_return(levels, _SEASON_2_5),
+}
+"""Kernels of the `month_end` signals: month-end levels (NaN = absent) to one value per month row."""
+
+
+def _month_end_levels(frame: pd.DataFrame, tolerance_days: int) -> pd.DataFrame:
+    """Each symbol's level at the last session of every calendar month of the panel history.
+
+    The grid is the last bar date of each calendar month among all the panel's bars, from the first
+    bar (not from `formation_start`), so a seasonal signal can look back 5 years from the first
+    formation date. A symbol's `L[j]` is its level at its last own bar on or before grid date `j`,
+    NaN when that bar is more than `tolerance_days` earlier or the symbol has no bar yet (the
+    rule of `sample_positions`). Rows: grid dates; columns: symbols.
+    """
+    index = pd.DatetimeIndex(frame.index)
+    grid = pd.DatetimeIndex(frame.groupby([index.year, index.month]).tail(1).index)
+    return _per_symbol(frame, grid, tolerance_days, lambda bars, pos: bars[pos])
+
+
+def _month_end_signal(
+    frame: pd.DataFrame,
+    formation: pd.DatetimeIndex,
+    tolerance_days: int,
+    kernel: Callable[[np.ndarray], np.ndarray],
+) -> pd.DataFrame:
+    """A month-end-grid signal at the formation dates: `kernel` on each symbol's month-end levels.
+
+    The value at a formation date is the kernel's value on the grid row of the same calendar month;
+    NaN when the panel has no bar in that month.
+    """
+    levels = _month_end_levels(frame, tolerance_days)
+    values = np.full(levels.shape, np.nan)
+    for j in range(levels.shape[1]):
+        values[:, j] = kernel(levels.iloc[:, j].to_numpy())
+    by_month = pd.DataFrame(values, index=pd.DatetimeIndex(levels.index).to_period("M"), columns=levels.columns)
+    out = by_month.reindex(formation.to_period("M"))
+    out.index = formation
+    return out
 
 
 def compute_signal(name: SignalName, panel: PricePanel, tolerance_days: int) -> pd.DataFrame:
@@ -142,6 +201,8 @@ def compute_signal(name: SignalName, panel: PricePanel, tolerance_days: int) -> 
     `panel.tr.columns`.
     """
     source = panel.tr if SIGNALS[name].input == "tr_index" else panel.close
+    if SIGNALS[name].grid == "month_end":
+        return _month_end_signal(source, panel.formation, tolerance_days, _MONTH_END_KERNELS[name])
     return _per_symbol(source, panel.formation, tolerance_days, _KERNELS[name])
 
 

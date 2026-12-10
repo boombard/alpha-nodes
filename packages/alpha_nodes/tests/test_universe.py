@@ -1,7 +1,7 @@
 """`listing_screen` population and the home-listing de-dup (documentation/design/finance/universe.md, Universe campaign)."""
 
 from collections.abc import Iterator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -237,6 +237,46 @@ async def test_population_with_fake_listings_provider(feed_store) -> None:
     }
     assert snap.members[1].attrs["sector"] == "Utilities"
     assert snap.excluded == []
+
+
+def _offline_store(tmp_path: Path, feed: FakeFeed, days_later: int) -> DuckDBSourceStore:
+    """The store `feed_store` builds, reopened offline `days_later` days after the fetch day (as the lab's `--offline`)."""
+    return DuckDBSourceStore(
+        tmp_path / "s.duckdb", InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
+        {"listings": [feed], "profile": [feed], "fx": [feed]},
+        clock=FakeClock(NOW + timedelta(days=days_later)), offline=True,
+    )  # fmt: skip
+
+
+async def test_offline_screen_uses_latest_stored_fx_rate(feed_store, tmp_path: Path) -> None:
+    """FX stored up to two days ago still converts the GBP listings when the store is offline today."""
+    store, feed = feed_store
+    first = await _run(store)
+    store.close()
+    offline = _offline_store(tmp_path, feed, days_later=2)
+    try:
+        snap = await _run(offline)
+    finally:
+        offline.close()
+    assert [m.id for m in snap.members] == [m.id for m in first.members] == ["BP.L", "SHEL.L"]
+    assert snap.excluded == []
+    assert snap.members[0].attrs["mcap_usd"] == pytest.approx(first.members[0].attrs["mcap_usd"])
+
+
+async def test_offline_screen_without_stored_fx_still_excludes(feed_store, tmp_path: Path) -> None:
+    """A currency with no stored rate is excluded as `no fx rate`, never given a placeholder."""
+    store, feed = feed_store
+    feed.listings["GB"] = [_quote("BP.L", name="BP plc")]
+    await store.ensure("listings", ["GB"])  # listings and profiles stored; fx never fetched
+    await store.ensure("profile", ["BP.L"])
+    store.close()
+    offline = _offline_store(tmp_path, feed, days_later=0)
+    try:
+        snap = await _run(offline)
+    finally:
+        offline.close()
+    assert snap.members == []
+    assert [e.reason for e in snap.excluded] == ["no fx rate for GBp"]
 
 
 async def test_usd_filters_convert_pence(feed_store) -> None:

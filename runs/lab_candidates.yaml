@@ -1,0 +1,56 @@
+# Signal lab run of the pre-registered candidate signals (TASK-164; shortlist and registration: documentation/research/signal-lab-candidates.md, sections 4 and 6).
+#   uv run alpha-nodes lab runs/lab_candidates.yaml --offline --store /Users/guy/projects/alpha-nodes/.lensgraph
+# Markets GB, DE and US_broad (top 1000 US listings; the pinned US 99 stays out), the three signals only:
+# season_1y (primary), season_2_5 and ltrev_60_13 (registered secondaries). The existing seven signals are not rerun,
+# so this run's family (N = 1,134) is separate from the M9 runs. Costs are those of runs/m9_lab.yaml and runs/lab_us_broad.yaml.
+# The universes are current listings only: survivorship bias of unknown net sign (research/signal-lab-survivorship.md).
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    listings: [yfinance]
+    prices: [yfinance]
+    profile: [yfinance]
+    fx: [yfinance]
+lab:
+  markets:
+    - name: GB
+      calendar_mic: XLON
+      population:
+        countries: [GB]
+        broker: ig_uk_share_dealing  # restricts the screen to the venue entity (below), not the whole country
+        min_mcap_usd: 3.0e8
+        min_adv_usd: 1.0e6
+      cost:  # assumption: 50 bps stamp duty on buys plus about 10 bps spread each way
+        buy_bps: 60
+        sell_bps: 10
+    - name: DE
+      calendar_mic: XETR
+      population:
+        countries: [DE]
+        broker: ig_uk_share_dealing  # restricts the screen to the venue entity (below), not the whole country
+        min_mcap_usd: 3.0e8
+        min_adv_usd: 1.0e6
+      cost:  # assumption: no stamp duty (a financial transaction tax applies to few names); spread and fees only
+        buy_bps: 15
+        sell_bps: 15
+    - name: US_broad
+      calendar_mic: XNYS
+      population:
+        countries: [US]
+        broker: ig_uk_share_dealing  # restricts the screen to venues, not the whole country
+        min_mcap_usd: 3.0e8
+        min_adv_usd: 1.0e6
+      top_n_by_mcap: 1000  # keep the largest 1000 of the screened listings
+      cost:  # assumption: large caps, tight spreads, no transaction tax (as US in m9_lab.yaml)
+        buy_bps: 10
+        sell_bps: 10
+  signals: [season_1y, season_2_5, ltrev_60_13]
+  horizons: [1, 6, 12]
+  rankings: [market, sector]
+  quantiles: 4
+  history_start: 1993-06-01
+  formation_start: 1995-01-01
+  profile_months: 12  # k >= 2 is the placebo for both seasonal signals
+  periods:
+    - {name: pre_2009, start: 1995-01-01, end: 2008-12-31}
+    - {name: post_2009, start: 2009-01-01, end: 2100-01-01}  # to the end of the window

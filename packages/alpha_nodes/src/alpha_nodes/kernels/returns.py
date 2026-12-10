@@ -68,3 +68,43 @@ def rolling_skip_return(x: np.ndarray, lookback: int, skip: int) -> np.ndarray:
     if x.size > lookback:
         out[lookback:] = x[lookback - skip : x.size - skip] / x[: x.size - lookback] - 1.0
     return out
+
+
+def long_term_reversal(x: np.ndarray, lookback: int, skip: int) -> np.ndarray:
+    """Long-term reversal at every bar: `[t] = 1 - x[t-skip] / x[t-lookback]`.
+
+    The negated `rolling_skip_return`, so a high value (a past loser) is the predicted
+    winner. Length n; the first `lookback` values are NaN (full window). The lab's
+    `ltrev_60_13` is `long_term_reversal(x, 1260, 273)` (documentation/research/signal-lab-candidates.md,
+    section 4; design/finance/evaluation.md, Signal lab).
+    """
+    return -rolling_skip_return(x, lookback, skip)
+
+
+def seasonal_return(levels: np.ndarray, years: tuple[int, ...]) -> np.ndarray:
+    """Return of the forecast month's calendar month in past years, averaged over `years`.
+
+    `levels` is a month-end level series (one row per calendar month, NaN = absent, the
+    absences the lab's tolerance rule produces). With `R[j] = levels[j] / levels[j-1] - 1`,
+    row `m` holds the mean over `k` in `years` of `R[m + 1 - 12k]`: the return of month `m + 1`
+    twelve months earlier, `k` years back (Heston and Sadka 2008, 2010). `years=(1,)` is
+    `season_1y` (`R[m-11]`), `years=(2, 3, 4, 5)` is `season_2_5`. Absent (NaN) when any
+    needed level is absent, with no partial mean; rows before `12 * max(years)` are NaN.
+    NaN is the one exception to the finite-input rule here; `inf` or a non-positive level raises.
+    See documentation/research/signal-lab-candidates.md, section 4.
+    """
+    arr = np.asarray(levels, dtype=np.float64)
+    if arr.ndim != 1:
+        raise ValueError(f"levels must be 1-D, got {arr.ndim}-D")
+    if np.isinf(arr).any() or (arr[~np.isnan(arr)] <= 0).any():
+        raise ValueError("levels must be positive (NaN marks an absent level)")
+    if not years or any(k < 1 for k in years) or len(set(years)) != len(years):
+        raise ValueError(f"years must be distinct positive integers, got {years}")
+    out = np.full(arr.size, np.nan)
+    deepest = 12 * max(years)
+    if arr.size <= deepest:
+        return out
+    rows = np.arange(deepest, arr.size)
+    returns = [arr[rows + 1 - 12 * k] / arr[rows - 12 * k] - 1.0 for k in years]
+    out[deepest:] = np.mean(returns, axis=0)  # NaN in any lag propagates: all lags needed
+    return out

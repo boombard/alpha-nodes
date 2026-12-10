@@ -12,7 +12,7 @@ from alpha_nodes.evaluation.signals import (
     sample_levels,
     sample_positions,
 )
-from alpha_nodes.kernels import skip_return
+from alpha_nodes.kernels import long_term_reversal, seasonal_return, skip_return
 
 from .conftest import TOY_GAP_SYMBOL, TOY_LATE_SYMBOL
 
@@ -80,14 +80,18 @@ def test_compute_signal_mom_12_1_equals_momentum_node(toy_panel: PricePanel) -> 
             assert out.loc[date, symbol] == pytest.approx(skip_return(window, 252, 21))
 
 
-@pytest.mark.parametrize("name", list(get_args(SignalName)))
+LONG_WINDOW = {"ltrev_60_13", "season_2_5"}  # need more history than the 3-year toy panel holds
+BAR_SIGNALS = [n for n in get_args(SignalName) if SIGNALS[n].grid == "bars"]
+
+
+@pytest.mark.parametrize("name", [n for n in get_args(SignalName) if n not in LONG_WINDOW])
 def test_every_signal_computes_on_toy_panel(toy_panel: PricePanel, name: SignalName) -> None:
     out = compute_signal(name, toy_panel, TOL)
     assert out.shape == (len(toy_panel.formation), toy_panel.tr.shape[1])
     assert out.iloc[-1].notna().sum() >= 4
 
 
-@pytest.mark.parametrize("name", list(get_args(SignalName)))
+@pytest.mark.parametrize("name", BAR_SIGNALS)
 def test_signal_needs_exactly_bars_needed_bars(toy_panel: PricePanel, name: SignalName) -> None:
     """With `bars_needed - 1` bars a symbol is absent; with `bars_needed` it is present."""
     need = SIGNALS[name].bars_needed
@@ -163,3 +167,93 @@ def test_rev_1m_neg_is_negated_rev_1m(toy_panel: PricePanel) -> None:
     assert SIGNALS["rev_1m_neg"].input == SIGNALS["rev_1m"].input
     assert neg.notna().equals(pos.notna())
     pd.testing.assert_frame_equal(neg, -pos)
+
+
+def _long_panel(toy_panel: PricePanel, years: int = 7) -> PricePanel:
+    """Business-day panel of `years` years, two symbols growing at constant daily rates; formation at month-ends."""
+    index = pd.bdate_range("2015-01-01", periods=years * 261)
+    k = np.arange(len(index))
+    frame = pd.DataFrame({"A": 100.0 * 1.0004**k, "B": 100.0 * 1.0001**k}, index=index)
+    formation = pd.DatetimeIndex(frame.groupby([index.year, index.month]).tail(1).index)
+    return toy_panel.model_copy(
+        update={"tr": frame, "close": frame, "formation": formation, "sectors": {"A": "x", "B": "x"}}
+    )
+
+
+def _grid(panel: PricePanel, symbol: str) -> tuple[pd.DatetimeIndex, np.ndarray]:
+    """Month-end dates (last bar of each calendar month) and the symbol's levels there."""
+    index = pd.DatetimeIndex(panel.tr.index)
+    ym = np.asarray(index.year * 12 + index.month)
+    last = np.flatnonzero(np.append(ym[1:] != ym[:-1], True))
+    return index[last], panel.tr[symbol].to_numpy()[last]
+
+
+def test_ltrev_60_13_needs_1261_bars_and_is_negated_return(toy_panel: PricePanel) -> None:
+    panel = _long_panel(toy_panel)
+    out = compute_signal("ltrev_60_13", panel, TOL)
+    tr = panel.tr["A"].to_numpy()
+    first = out["A"].first_valid_index()
+    assert first is not None
+    n_bars = int(np.sum(np.asarray(panel.tr.index) <= pd.Timestamp(str(first)).to_datetime64()))
+    assert n_bars >= SIGNALS["ltrev_60_13"].bars_needed
+    t = n_bars - 1
+    assert out.loc[first, "A"] == pytest.approx(1 - tr[t - 273] / tr[t - 1260])
+    assert out.loc[first, "A"] == pytest.approx(long_term_reversal(tr[: t + 1], 1260, 273)[-1])
+    assert out.loc[first, "A"] < 0  # a riser has a low value: past winners are not predicted to win
+
+
+def test_season_1y_is_return_of_month_twelve_months_before_forecast_month(toy_panel: PricePanel) -> None:
+    panel = _long_panel(toy_panel)
+    out = compute_signal("season_1y", panel, TOL)
+    ends, levels = _grid(panel, "A")  # month-end levels, row j = calendar month j
+    date = panel.formation[40]  # the formation dates are the grid's month-ends
+    assert panel.formation.equals(ends)
+    m = 40
+    assert out.loc[date, "A"] == pytest.approx(levels[m - 11] / levels[m - 12] - 1)
+    assert out.loc[date, "A"] == pytest.approx(seasonal_return(levels, (1,))[m])
+    # first valid formation month: needs L[m-12], so the 13th month of the panel's history
+    assert out["A"].first_valid_index() == panel.formation[12]
+    assert out.loc[date, "A"] > out.loc[date, "B"]  # higher growth, higher past monthly return
+
+
+def test_season_2_5_needs_sixty_months_and_uses_four_lags(toy_panel: PricePanel) -> None:
+    panel = _long_panel(toy_panel)
+    out = compute_signal("season_2_5", panel, TOL)
+    assert out["A"].first_valid_index() == panel.formation[60]
+    _, levels = _grid(panel, "A")
+    m = 70
+    expected = np.mean([levels[m + 1 - 12 * k] / levels[m - 12 * k] - 1 for k in (2, 3, 4, 5)])
+    assert out.loc[panel.formation[m], "A"] == pytest.approx(expected)
+
+
+def test_season_signals_use_history_before_formation_start(toy_panel: PricePanel) -> None:
+    """Formation starting late still sees the lags from the months before it."""
+    panel = _long_panel(toy_panel)
+    late = panel.model_copy(update={"formation": panel.formation[40:]})
+    full = compute_signal("season_1y", panel, TOL)
+    out = compute_signal("season_1y", late, TOL)
+    assert bool(out["A"].notna().all())
+    pd.testing.assert_frame_equal(out, full.loc[late.formation])
+
+
+def test_season_requires_both_levels_of_each_pair_within_tolerance(toy_panel: PricePanel) -> None:
+    """A symbol with no bar near L[m-12] (a gap over that month-end) is absent, as is one using L[m-11]."""
+    panel = _long_panel(toy_panel)
+    tr = panel.tr.copy()
+    index = pd.DatetimeIndex(tr.index)
+    hole = _grid(panel, "B")[0][20]  # month row 20 is absent for B: no bars from 15 days before to 15 days after
+    gap = (index >= hole - pd.Timedelta(days=15)) & (index <= hole + pd.Timedelta(days=15))
+    tr.loc[gap, "B"] = np.nan
+    gapped = panel.model_copy(update={"tr": tr, "close": tr})
+    out = compute_signal("season_1y", gapped, TOL)
+    # L[20] feeds R[20] (needs L[19], L[20]) and R[21]: season_1y at m uses R[m-11], so m = 31, 32 are absent
+    assert out["B"].iloc[31:33].isna().all()
+    assert out["B"].iloc[30] == pytest.approx(compute_signal("season_1y", panel, TOL)["B"].iloc[30])
+    assert out["B"].iloc[33] == pytest.approx(compute_signal("season_1y", panel, TOL)["B"].iloc[33])
+    assert out["A"].notna().iloc[12:].all()
+    # season_2_5 needs all eight levels: any of them absent drops the value
+    two = compute_signal("season_2_5", gapped, TOL)["B"]
+    # L[20] is a lag-pair level at m + 1 - 12k = 20 or m - 12k = 20: m in {67, 68} for k = 4 (others precede row 60)
+    ok = compute_signal("season_2_5", panel, TOL)["B"]
+    assert two.iloc[67:69].isna().all()
+    assert two.iloc[66] == pytest.approx(ok.iloc[66]) and two.iloc[69] == pytest.approx(ok.iloc[69])
