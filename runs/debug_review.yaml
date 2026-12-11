@@ -14,7 +14,7 @@ candidates:
   - id: EMG.L
   - id: AJB.L
 panel:
-  lenses: [price_behaviour, momentum_context, quality_value]
+  lenses: [momentum_context, quality_value]
   reviewer: finance_reviewer
 brief:
   purpose: Screen listed UK and European equities for a long-only private portfolio
@@ -22,7 +22,6 @@ brief:
   priorities:
     - balance-sheet resilience
     - "durable profitability: no loss years in the window and returns on capital well above the cost of capital"
-    - avoid heavy dilution
 nodes:
   peer_distribution:
     screen: &population_screen

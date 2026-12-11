@@ -12,6 +12,11 @@
 #   (design/finance/lenses.md, momentum_context).
 # - The reviewer compares the lenses' outputs with each other and the brief: no evidence nodes, stances shown
 #   (TASK-193).
+# Pilot 4 rulings (user, 2026-12-11, after pilot 3 campaign-f939660c5f1a):
+# - "avoid heavy dilution" dropped from the brief: the reviewer raised it as an evidence_gap whenever quality_value
+#   wrote no share-count claim (10 of 19 accepted), although share_count_cagr now reaches the lens (TASK-194).
+# - price_behaviour dropped from stage 0: momentum_context reads the same peer ranks, so the panel is
+#   momentum_context + quality_value (W_max = 2; design/finance/universe.md, Structural evidence shares).
 #   uv run alpha-nodes campaign runs/live_full.yaml --store .lensgraph
 registry: alpha_nodes.registry:build_registry
 campaign_registry: alpha_nodes.campaigns:build_campaign_registry
@@ -29,7 +34,6 @@ brief:
   priorities:
     - balance-sheet resilience
     - "durable profitability: no loss years in the window and returns on capital well above the cost of capital"
-    - avoid heavy dilution
 nodes:
   peer_distribution:
     screen: &population_screen  # shared with campaign.population.params so the peer screen cannot drift
@@ -46,7 +50,7 @@ campaign:
   strata: sector
   quotas: {total_min: 20, mode: proportional}
   stages:
-    - lenses: [price_behaviour, momentum_context]
+    - lenses: [momentum_context]
     - lenses: [quality_value]
       gate: {name: lens_gate, params: {lens: quality_value, reject_at_or_below: -1, reject_abstained: true}}
   acceptance: {name: evidence_floor, params: {min_direction: 0.3, min_evidence_share: 0.45}}

@@ -148,8 +148,8 @@ def test_debug_review_config_loads():
     assert config.panel is not None
     assert config.panel.reviewer == "finance_reviewer"
     assert config.brief == live.brief and config.brief is not None and config.brief.priorities
-    final = live.campaign.stages[-1].lenses
-    assert set(config.panel.lenses) == {"price_behaviour", "momentum_context", *final}
+    campaign_lenses = {lens for stage in live.campaign.stages for lens in stage.lenses}
+    assert set(config.panel.lenses) == campaign_lenses
     assert 4 <= len(config.candidates) <= 5
     assert config.sources == live.sources
     assert {k: v for k, v in live.nodes.items() if k != "review"} == config.nodes
