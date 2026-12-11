@@ -132,11 +132,10 @@ def test_pre_gate_reject_has_fundamental_cells(env: Env) -> None:
 
 def test_accepted_row_has_formatted_cells_and_terms(env: Env) -> None:
     cells = row(env, "BP.L").cells
-    unused = "fundamental_trend.revenue_cagr_3y"  # no stage of the M7 config runs it
     risk = ("volatility.annualised", "drawdown.max_drawdown")  # price_behaviour dropped them (TASK-170)
-    expected = dict.fromkeys(cells, "ok") | dict.fromkeys([unused, *risk], "not_fetched")
+    expected = dict.fromkeys(cells, "ok") | dict.fromkeys(risk, "not_fetched")
     assert {k: c.status for k, c in cells.items()} == expected
-    status = stage_status(env, "BP.L", unused)
+    status = stage_status(env, "BP.L", "volatility.annualised")
     assert (status.state, status.stage, status.lenses) == ("not_fetched", None, [])
     assert set(cells) == {c.key for c in env.table.columns}
     assert cells["momentum.total_return"].display == "45.5%"

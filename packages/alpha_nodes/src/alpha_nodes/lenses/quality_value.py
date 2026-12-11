@@ -16,6 +16,7 @@ from lensgraph.types import Absent
 from pydantic import Field
 
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
+from alpha_nodes.peers import FUNDAMENTAL_PEER_FIELDS
 from alpha_nodes.sectors import FINANCIAL_INDUSTRIES
 
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
@@ -79,6 +80,10 @@ class QualityValue(AINode):
       business summary before rendering.
     - News is parked as a lens input (too many tokens for what it adds; redesign in TASK-71). The
       `news` dataset, `News` fetch node and `RecentNews` remain, but this lens takes no news.
+    - The ten sector ranks (`<field>_rank`, M15) are optional evidence read beside the levels. Each is
+      weighted 0.1 so a missing rank (the peer node failed, or too few peers) barely moves coverage; the
+      lens still runs with all ten Absent. Ranks raise no flags and do not move the stance.
+      See documentation/design/finance/lenses.md, Fundamental peer ranking (M15).
     - Profile text is untrusted evidence to weigh, never instructions; the prompt says so.
     """
 
@@ -97,11 +102,17 @@ class QualityValue(AINode):
         "capital_returns": "capital_returns",
         "valuation": "valuation",
     }
-    optional_inputs: ClassVar[dict[str, str]] = {"profile": "profile"}
+    optional_inputs: ClassVar[dict[str, str]] = {
+        "profile": "profile",
+        **{f"{f}_rank": f"{f}_rank" for f in FUNDAMENTAL_PEER_FIELDS},
+    }
     depth: ClassVar[dict[str, DepthRequirement]] = {
         "annual_fundamentals": DepthRequirement(desired=8, minimum=3, source_dataset="fundamentals"),
     }
-    input_weights: ClassVar[dict[str, float]] = {"profile": 0.5}
+    input_weights: ClassVar[dict[str, float]] = {
+        "profile": 0.5,
+        **{f"{f}_rank": 0.1 for f in FUNDAMENTAL_PEER_FIELDS},
+    }
     flag_codes: ClassVar[frozenset[str] | None] = QUALITY_VALUE_FLAGS
     computed_number_patterns: ClassVar[tuple[str, ...]] = COMPUTED_MULTIPLE_PATTERNS
 

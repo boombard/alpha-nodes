@@ -30,6 +30,8 @@ nodes:
       broker: ig_uk_share_dealing
       min_mcap_usd: 3.0e8
       min_adv_usd: 1.0e6
+  fundamental_peer_distribution:
+    screen: *population_screen
 campaign:
   population:
     name: listing_screen

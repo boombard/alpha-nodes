@@ -1,10 +1,12 @@
 """quality_value AI lens: guard rails, abstention, depth, variants and the static rubric."""
 
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import pytest
+import yaml
 from alpha_nodes.lenses.quality_value import QUALITY_VALUE_FLAGS, QualityValue
 from alpha_nodes.metrics import (
     BalanceSheetResult,
@@ -13,7 +15,10 @@ from alpha_nodes.metrics import (
     ProfitabilityResult,
     ValuationResult,
 )
+from alpha_nodes.peers import FUNDAMENTAL_PEER_FIELDS, PeerRankResult
+from alpha_nodes.universe import ListingScreen
 from lensgraph.ai import DATA_LIMIT_RULE
+from lensgraph.citations import citable_ids
 from lensgraph.node import NodeContext
 from lensgraph.types import Absent
 from lensgraph.verdict import LensVerdict
@@ -398,7 +403,7 @@ def test_prompt_states_each_flag_trigger_and_no_thin_history(variant):
     system = system_prompt(variant)
     assert "thin_history" not in system
     for trigger in (
-        "`high_leverage`: `interest_cover` below 3 (operating income over interest expense).",
+        "`high_leverage`: `interest_cover` below 3 (operating income over interest expense, an EBIT basis;",
         "`dilution`: `share_count_cagr` above 3%/yr",
         "`inconsistent_earnings`: `loss_years` of 1 or more.",
         "`accounting_concern`: figures that contradict each other across inputs.",
@@ -463,3 +468,88 @@ async def test_field_level_cites_are_allowed_by_the_rule(make_model, variant):
     system = parts(model, SystemPromptPart)
     assert "never add a `.field`" not in system
     assert "a heading shown as `input.field`" in system
+
+
+# --- M15.4: sector ranks as evidence (TASK-184) ---
+
+RUNS = Path(__file__).resolve().parents[3] / "runs"
+
+
+def rank_result(field: str, percentile: float | None = 0.8) -> PeerRankResult:
+    """A hand-built sector rank for `field` (percentile None gives the unranked shape)."""
+    return PeerRankResult(
+        field=field, percentile=percentile, quartile=None if percentile is None else 4,
+        peer_count=12, peer_set="Industrials/Europe", fallback=False,
+        note="no peers" if percentile is None else None,
+    )
+
+
+def rank_inputs() -> dict[str, Any]:
+    return {f"{f}_rank": rank_result(f) for f in FUNDAMENTAL_PEER_FIELDS}
+
+
+def test_rank_inputs_optional_and_citable():
+    assert {f"{f}_rank" for f in FUNDAMENTAL_PEER_FIELDS} <= set(QualityValue.optional_inputs)
+    assert QualityValue.optional_inputs["profile"] == "profile"
+    assert all(QualityValue.input_weights[f"{f}_rank"] == 0.1 for f in FUNDAMENTAL_PEER_FIELDS)
+    citables = citable_ids(rank_inputs())
+    assert "op_margin_mean_rank.percentile" in citables
+    assert "debt_to_equity_rank.peer_set" in citables
+
+
+async def test_rank_cites_are_accepted(make_model):
+    cites = ["op_margin_mean_rank.percentile", "debt_to_equity_rank.peer_set"]
+    good = {**GOOD, "claims": [{**GOOD["claims"][0], "cites": cites}]}
+    v = await run_lens(make_model(good), **rank_inputs())
+    assert v.status == "ok" and v.claims[0].cites == cites
+
+
+async def test_lens_runs_with_ranks_absent(make_model):
+    absent: dict[str, Any] = {f"{f}_rank": Absent(reason="peer node failed") for f in FUNDAMENTAL_PEER_FIELDS}
+    v = await run_lens(make_model(GOOD), **absent)
+    assert v.status == "ok"
+    assert (await run_lens(make_model(GOOD))).status == "ok"
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_prompt_reads_ranks_as_position_not_grade(variant):
+    system = system_prompt(variant)
+    assert "`peer_set`" in system
+    assert "a position, not a grade" in system
+    assert "Ranks raise no flags" in system
+    assert "not evidence" in system
+    assert "`op_margin_mean_rank`" in system and "`debt_to_equity_rank`" in system
+    assert "Quality sets the stance" in system and "Valuation does not move the stance" in system
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_interest_cover_basis_in_prompt(variant):
+    system = system_prompt(variant)
+    assert "EBIT basis" in system and "EBITDA" in system
+
+
+def test_flag_codes_unchanged():
+    assert QUALITY_VALUE_FLAGS == {
+        "high_leverage", "dilution", "inconsistent_earnings", "accounting_concern", "low_cash_conversion"
+    }
+
+
+def _quality_value_configs() -> list[Path]:
+    out = []
+    for p in sorted(RUNS.glob("*.yaml")):
+        doc = yaml.safe_load(p.read_text())
+        stages = doc.get("campaign", {}).get("stages", [])
+        lenses = list(doc.get("panel", {}).get("lenses", [])) + [x for s in stages for x in s.get("lenses", [])]
+        if "quality_value" in lenses:
+            out.append(p)
+    return out
+
+
+@pytest.mark.parametrize("path", _quality_value_configs(), ids=lambda p: p.name)
+def test_configs_set_fundamental_peer_screen(path):
+    doc = yaml.safe_load(path.read_text())
+    screen = doc["nodes"]["fundamental_peer_distribution"]["screen"]
+    parsed = ListingScreen.model_validate(screen)  # YAML reads 3.0e8 as a string; pydantic coerces it
+    assert parsed.countries and parsed.min_mcap_usd > 0 and parsed.min_adv_usd > 0
+    if "campaign" in doc:
+        assert screen == doc["campaign"]["population"]["params"]

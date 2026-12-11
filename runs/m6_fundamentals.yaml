@@ -40,6 +40,11 @@ nodes:
       countries: [US, GB, NL, DE, CH, DK, FR]
       min_mcap_usd: 3.0e8
       min_adv_usd: 1.0e6
+  fundamental_peer_distribution:
+    screen:  # same countries and floors as peer_distribution above
+      countries: [US, GB, NL, DE, CH, DK, FR]
+      min_mcap_usd: 3.0e8
+      min_adv_usd: 1.0e6
 sources:
   catalog: alpha_nodes.catalog:CATALOG
   providers:

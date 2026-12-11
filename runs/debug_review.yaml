@@ -21,6 +21,11 @@ brief:
 nodes:
   review:
     show_stances: false
+  fundamental_peer_distribution:
+    screen:  # the countries the candidates list in, with the m7 floors
+      countries: [US, GB]
+      min_mcap_usd: 3.0e8
+      min_adv_usd: 1.0e6
 sources:
   catalog: alpha_nodes.catalog:CATALOG
   providers:

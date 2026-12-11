@@ -118,7 +118,7 @@ def test_accepted_company_all_sections_ok(build: Build) -> None:
     assert set(metrics) == {c.source for c in COLUMNS if not c.source.startswith("attrs.")}
     assert metrics["momentum.total_return"].status.state == "ok"
     assert metrics["momentum.total_return"].display is not None
-    assert metrics["fundamental_trend.revenue_cagr_3y"].status.state == "not_fetched"  # no stage runs it
+    assert metrics["fundamental_trend.revenue_cagr_3y"].status.state == "ok"  # quality_value reads it through revenue_cagr_3y_rank (TASK-184)
 
     assert view.financials.status.state == "ok"
     assert view.financials.currency == "USD" and view.financials.scale == "millions"
