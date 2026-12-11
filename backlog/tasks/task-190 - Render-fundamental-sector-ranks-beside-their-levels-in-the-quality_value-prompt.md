@@ -3,10 +3,10 @@ id: TASK-190
 title: >-
   Render fundamental sector ranks beside their levels in the quality_value
   prompt
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11T04:27:18Z'
-updated_date: '2026-12-11T05:07:32Z'
+updated_date: '2026-12-11T05:16:01Z'
 labels:
   - peer-ranking
   - ai
@@ -96,3 +96,37 @@ Planned 2026-12-11 (coordinator). Wave: 193, 191, 192 in parallel (WIP cap 3; di
 
 Worker: dispatch ctx_e06ade2464b5, worktree task-190
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-190 review summary (stacked on TASK-192)
+
+Worker summary:
+- New generic hook AINode.render_inputs in lensgraph/ai.py. Its default equals render_context.
+- quality_value overrides the hook to render fundamental sector ranks as one '### Sector ranks' table after the level blocks:
+  - Each row has both cite ids.
+  - An unavailable rank shows as a NOT AVAILABLE row, not citable.
+  - Depth notes follow the table.
+- Citable ids and citation validation are unchanged.
+- The default prompt's Sector ranks bullet points at the table.
+- Docs: design/core/ai-nodes.md (Context assembly), design/finance/lenses.md (Lens use). Research note: fundamental-peer-ranks-m7.md, with a before/after live check.
+
+Live check: 10 pilot 1 names, dev/Haiku, one sample each, so weak evidence. Total cost about $0.05.
+- User message 10,883 -> 8,536 chars (-22%).
+- Mean input tokens per call 18.2k -> 13.7k.
+- Failed calls 0 -> 0.
+- Claims citing a *_rank id 0/48 -> 15/50.
+
+Checks: pytest -m '' 2597 passed; ruff clean; pyright 0 errors.
+Rounds: 1. Verdict: NO FINDINGS.
+- The hook stays generic.
+- Cache invalidation holds, because the node hashes its MRO source.
+- Prompt neutrality kept.
+
+Open points (rulings to check):
+- Rank rows print only the node-level ids (level id + <field>_rank). Per-field rank ids stay valid but are not printed.
+- The buffett_persona template is untouched, so it still lists the ten input names. test_prompt_reads_ranks_as_position_not_grade checks the names only for the persona variant.
+- revenue_cagr_3y shows 'not an input' in its row, as planned.
+- This invalidates cached quality_value verdicts, so land after pilot 2 together with TASK-192.
+<!-- SECTION:FINAL_SUMMARY:END -->
