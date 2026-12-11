@@ -1,10 +1,10 @@
 ---
 id: TASK-17
 title: 'M11.1 AI lens repeated sampling: stance mode, mean and spread'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-23T09:50:03Z'
-updated_date: '2026-12-11T00:40:52Z'
+updated_date: '2026-12-11T00:55:15Z'
 labels:
   - ai-lens
 milestone: m-11
@@ -49,18 +49,18 @@ Choosing N for any shipped config (M11.5 sets it for the demo); the reviewer (`D
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 AI lens param samples (default 1, >= 1) is in the memo key; samples=1 unchanged, with tests
-- [ ] #2 N samples give mode stance (ties toward median), mean, population spread and stance_samples; tokens and attempts summed, with tests
-- [ ] #3 Majority abstain gives an abstained verdict; claims, flags and conviction from the first mode sample, with tests
-- [ ] #4 ai-nodes.md documents repeated sampling
+- [x] #1 AI lens param samples (default 1, >= 1) is in the memo key; samples=1 unchanged, with tests
+- [x] #2 N samples give mode stance (ties toward median), mean, population spread and stance_samples; tokens and attempts summed, with tests
+- [x] #3 Majority abstain gives an abstained verdict; claims, flags and conviction from the first mode sample, with tests
+- [x] #4 ai-nodes.md documents repeated sampling
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -84,4 +84,6 @@ Open points:
 - stance_samples lists ok samples only; the task said "every sample's stance".
 - 1 of 2 samples abstaining yields an ok verdict from the other sample (strict majority rule).
 - Branch is 1 commit behind main (rebase on land).
+
+Landed 3d0f31e..3d0f31e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
