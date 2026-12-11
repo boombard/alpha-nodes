@@ -28,3 +28,19 @@ Excerpt, BNR.DE summary:
 > Price behaviour and momentum context agree: 12-1 momentum sits in the top quartile of 182 DE peers (80th percentile), 6-1 momentum is quartile 3, and the 1-month reversal rank is low, so both are constructive. The quality_value lens is neutral (stance 0, conviction low) and its claims are mixed: [...] The lenses therefore differ in direction: the momentum lenses read the price trend positively, while the fundamentals lens sees deteriorating earnings and thin margins. [...] dilution is not addressed by any lens.
 
 Observations: the within-lens contradictions (a negative incremental ROIC next to a high average ROIC) are raised as `lens_disagreement`; the definition says "a claim of one lens contradicts a claim of another", so the reviewer stretches it slightly. Dilution is now a standing `evidence_gap` until a lens measures it (TASK-194), which is the intended place for it.
+
+## Pilot 2 (2026-12-11)
+
+Campaign `campaign-e81696e3e52b`, `runs/live_full.yaml` after TASK-191 and TASK-193 landed (no ROIC pre-gate, `min_evidence_share` 0.45, `momentum_context` in stage 0 with 5 samples), `dev` profile (Haiku 5.5). Snapshot `94ca0e9c6f48`.
+
+- Stopped on `budget_cost`: 30 evaluated, 7 accepted, $0.23. The cap is checked between batches, so batch 3 ran past $0.20. That is about $0.008 per candidate, against about $0.002 in pilot 1 (83 evaluated, 19 accepted, $0.16). Most of the rise comes from `momentum_context`'s 5 samples on every candidate. `quality_value` also missed its memo, as in the TASK-193 check.
+- Accepted: GAMA.L, GLB.L, TTE.L, EMG.L, FIE.DE, SCT.L, BNR.DE. Six strata fell short because the budget stopped the run.
+- Rejections:
+  - **Quality gate (stage 1), 17 of 30:** `quality_value` stance -1 on 12 and -2 on 4. RSW.L's `quality_value` call failed. TFIF.L abstained.
+  - **Evidence floor at acceptance, 6 of 13:** direction from -0.68 to 0.08, all below 0.3.
+  - **Review:** none.
+- Reviewer, first live run of the TASK-193 design:
+  - `lens_disagreement` was raised on 7 of 7. Two cases stretch the definition. GLB.L was flagged for one lens disagreeing with itself (12-1 against 6-1 momentum ranks). EMG.L was flagged although all three lenses had stance +1 and only their conviction differed. So the flag does not discriminate yet; a follow-up task tightens the prompt.
+  - `evidence_gap` was raised on 7 of 7, always dilution (TASK-194).
+  - `brief_conflict` on none.
+  - The summaries compare the lenses with each other and with the brief, as intended.
