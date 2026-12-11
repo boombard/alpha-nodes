@@ -333,13 +333,14 @@ def guard_rail(
     flag_codes: frozenset[str] | None,
     data_limit_patterns: Sequence[str] = DATA_LIMIT_PATTERNS,
     computed_number_patterns: Sequence[str] = (),
+    computed_flag_codes: frozenset[str] = frozenset(),
 ) -> AIAssessmentOut:
     """Check a model answer, raising `ModelRetry` with a precise message when it is unusable.
 
     Citation ids match exactly: never case-folded or trimmed. A claim whose text matches a
     data-limit pattern is rejected with a request to move it to `data_notes`; it is never
     edited or dropped silently. A claim matching `computed_number_patterns` (a lens's regexes for
-    numbers the model worked out itself rather than quoted) is rejected with its own message. The framework-owned `thin_history` flag is always rejected.
+    numbers the model worked out itself rather than quoted) is rejected with its own message. The framework-owned `thin_history` flag is always rejected, and so is any of the lens's `computed_flag_codes` (flags its code raises).
     See design/core/ai-nodes.md, AI nodes (guard rails).
     """
     cites = [c for claim in out.claims for c in claim.cites] + [
@@ -361,8 +362,9 @@ def guard_rail(
                 f"Claim states a number you computed: {claim.text!r}. "
                 "Quote evidence values exactly or drop the claim."
             )
-    if any(f.code == THIN_HISTORY for f in out.flags):
-        raise ModelRetry(f"Flag code {THIN_HISTORY!r} is computed by the framework; do not emit it.")
+    computed = sorted({f.code for f in out.flags if f.code == THIN_HISTORY or f.code in computed_flag_codes})
+    if computed:
+        raise ModelRetry(f"Flag codes {computed} are computed by the framework; do not emit them.")
     if flag_codes is not None:
         bad = sorted({f.code for f in out.flags if f.code not in flag_codes})
         if bad:
@@ -379,7 +381,9 @@ class AINode(LensNode):
 
     Subclasses set `prompt` (a Jinja2 template file, rendered as the static system prompt),
     optionally `variants` (named alternative templates, chosen with the `variant` param) and
-    `flag_codes` (the closed list of flag codes the model may raise, if any). The model and
+    `flag_codes` (the closed list of flag codes the model may raise, if any) and
+    `computed_flag_codes` with `computed_flags` (flags the lens's code raises from its inputs, which
+    the model may not emit; design/core/ai-nodes.md, Computed flags). The model and
     settings come from the model profile named by `profile`, looked up in
     `ctx.services["profiles"]` (default: a plain `ProfileRegistry()`).
 
@@ -396,6 +400,8 @@ class AINode(LensNode):
     prompt: ClassVar[Path]
     variants: ClassVar[dict[str, Path]] = {}
     flag_codes: ClassVar[frozenset[str] | None] = None
+    # Flag codes raised deterministically by `computed_flags`; the guard rail rejects them from the model.
+    computed_flag_codes: ClassVar[frozenset[str]] = frozenset()
     # Regexes for claims that only state a data limit (guard rail); a lens may extend the defaults.
     data_limit_patterns: ClassVar[tuple[str, ...]] = DATA_LIMIT_PATTERNS
     # Regexes for claims that state a number the model computed rather than quoted (guard rail); none by default.
@@ -415,6 +421,14 @@ class AINode(LensNode):
     _bound: bool = PrivateAttr(default=False)
     _dictionary: str = PrivateAttr(default="")  # the rendered block, "" when there are no terms
     _terms: list[str] = PrivateAttr(default_factory=list)  # ids in the block, sorted
+
+    @model_validator(mode="after")
+    def _check_computed_flag_codes(self) -> Self:
+        """Reject a computed flag code the model may also raise: one code has one owner."""
+        overlap = (type(self).flag_codes or frozenset()) & type(self).computed_flag_codes
+        if overlap:
+            raise ValueError(f"flag codes {sorted(overlap)} are both model and computed codes")
+        return self
 
     @model_validator(mode="after")
     def _check_variant(self) -> Self:
@@ -546,8 +560,19 @@ class AINode(LensNode):
         dump = prompt_dump_stem(ctx.services, self.name, ctx.candidate)
         assessment = await self._sample_many(registry, usable, user_message, dump)
         return assessment.model_copy(
-            update={"flags": [*assessment.flags, *self._depth_flags(inputs, ctx.services)]}
+            update={
+                "flags": [*assessment.flags, *self._depth_flags(inputs, ctx.services), *self.computed_flags(inputs)]
+            }
         )
+
+    def computed_flags(self, inputs: Mapping[str, Any]) -> list[Flag]:
+        """Flags this lens raises in code from its inputs (codes in `computed_flag_codes`); none by default.
+
+        Appended to every ok or abstained model answer, like `thin_history`. Use it for a flag whose
+        trigger is a fixed threshold on an input field, so the model cannot miss or invent it.
+        See design/core/ai-nodes.md, Computed flags.
+        """
+        return []
 
     def _depth_flags(self, inputs: Mapping[str, Any], services: Mapping[str, Any]) -> list[Flag]:
         """Framework `thin_history` flags: an input with a `DepthRequirement` shallower than it could be.
@@ -612,7 +637,12 @@ class AINode(LensNode):
             system_prompt=self._system_prompt(),
             user_message=user_message,
             validate=lambda out: guard_rail(
-                out, citables, self.flag_codes, self.data_limit_patterns, self.computed_number_patterns
+                out,
+                citables,
+                self.flag_codes,
+                self.data_limit_patterns,
+                self.computed_number_patterns,
+                self.computed_flag_codes,
             ),
             dump=dump,
         )

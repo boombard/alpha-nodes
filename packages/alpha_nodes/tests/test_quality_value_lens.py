@@ -7,7 +7,7 @@ from typing import Any
 import pandas as pd
 import pytest
 import yaml
-from alpha_nodes.lenses.quality_value import QUALITY_VALUE_FLAGS, QualityValue
+from alpha_nodes.lenses.quality_value import DILUTION_THRESHOLD, QUALITY_VALUE_FLAGS, QualityValue
 from alpha_nodes.metrics import (
     BalanceSheetResult,
     CapitalReturnsResult,
@@ -23,7 +23,7 @@ from lensgraph.node import NodeContext
 from lensgraph.types import Absent
 from lensgraph.verdict import LensVerdict
 from pydantic_ai.exceptions import UnexpectedModelBehavior
-from pydantic_ai.messages import SystemPromptPart, UserPromptPart
+from pydantic_ai.messages import SystemPromptPart, ToolReturnPart, UserPromptPart
 
 from .ai_lens_helpers import LimitStore, Scripted, bound, fundamentals, parts, registry_for, window
 
@@ -114,9 +114,9 @@ async def test_unknown_flag_code_rejected(make_model):
     model = make_model(bad, GOOD)
     v = await run_lens(model)
     assert v.provenance.attempts == 2
-    good_flag = {"severity": "warn", "code": "dilution", "text": "t", "cites": []}
-    assert (await run_lens(make_model({**GOOD, "flags": [good_flag]}))).flags[0].code == "dilution"
-    assert "dilution" in QUALITY_VALUE_FLAGS and "bogus" not in QUALITY_VALUE_FLAGS
+    good_flag = {"severity": "warn", "code": "high_leverage", "text": "t", "cites": []}
+    assert (await run_lens(make_model({**GOOD, "flags": [good_flag]}))).flags[0].code == "high_leverage"
+    assert "high_leverage" in QUALITY_VALUE_FLAGS and "bogus" not in QUALITY_VALUE_FLAGS
 
 
 async def test_abstains_without_fundamentals_and_no_model_call(make_model):
@@ -151,6 +151,35 @@ async def test_share_basis_note_reaches_rendered_context(make_model):
     model = make_model(GOOD)
     await run_lens(model, cash_generation=cash)
     assert note in parts(model, UserPromptPart)
+
+
+def _cash(share_count_cagr: float | None) -> CashGenerationResult:
+    return CashGenerationResult(
+        owner_earnings=10.0, fcf=9.0, fcf_conversion=0.9, share_count_cagr=share_count_cagr, **window(8)
+    )
+
+
+@pytest.mark.parametrize(
+    ("cagr", "flagged"), [(0.048, True), (DILUTION_THRESHOLD, False), (0.01, False), (-0.05, False), (None, False)]
+)
+async def test_dilution_flag_is_computed_from_share_count_cagr(make_model, cagr, flagged):
+    """The model's answer has no flags; `dilution` comes from code, above the 3%/yr trigger only."""
+    v = await run_lens(make_model(GOOD), cash_generation=_cash(cagr))
+    dilution = [f for f in v.flags if f.code == "dilution"]
+    assert bool(dilution) == flagged
+    if flagged:
+        assert dilution[0].severity == "warn"
+        assert dilution[0].cites == ["cash_generation.share_count_cagr"]
+        assert "4.8%" in dilution[0].text
+
+
+async def test_model_dilution_flag_is_retried(make_model):
+    bad = {**GOOD, "flags": [{"severity": "warn", "code": "dilution", "text": "t", "cites": []}]}
+    model = make_model(bad, GOOD)
+    v = await run_lens(model, cash_generation=_cash(0.01))
+    assert v.provenance.attempts == 2
+    assert "computed by the framework" in parts(model, ToolReturnPart, call=1)
+    assert not [f for f in v.flags if f.code == "dilution"]
 
 
 async def test_persona_variant_changes_prompt_hash_and_memo_salt(make_model):
@@ -414,9 +443,9 @@ def test_prompt_never_invites_data_limit_claims(variant):
 def test_prompt_states_each_flag_trigger_and_no_thin_history(variant):
     system = system_prompt(variant)
     assert "thin_history" not in system
+    assert "Do not raise `dilution`: it is computed from `share_count_cagr` (above 3%/yr)." in system
     for trigger in (
         "`high_leverage`: `interest_cover` below 3 (operating income over interest expense, an EBIT basis;",
-        "`dilution`: `share_count_cagr` above 3%/yr",
         "`inconsistent_earnings`: `loss_years` of 1 or more.",
         "`accounting_concern`: figures that contradict each other across inputs.",
         "`low_cash_conversion`: `fcf_conversion` below 0.5 with positive earnings.",
@@ -435,7 +464,7 @@ def test_prompt_has_no_trigger_on_unanchored_cuts(variant):
 
 def test_flag_codes_follow_the_flag_review():
     assert QUALITY_VALUE_FLAGS == {
-        "high_leverage", "dilution", "inconsistent_earnings", "accounting_concern", "low_cash_conversion"
+        "high_leverage", "inconsistent_earnings", "accounting_concern", "low_cash_conversion"
     }
 
 
@@ -541,12 +570,6 @@ def test_prompt_reads_ranks_as_position_not_grade(variant):
 def test_interest_cover_basis_in_prompt(variant):
     system = system_prompt(variant)
     assert "EBIT basis" in system and "EBITDA" in system
-
-
-def test_flag_codes_unchanged():
-    assert QUALITY_VALUE_FLAGS == {
-        "high_leverage", "dilution", "inconsistent_earnings", "accounting_concern", "low_cash_conversion"
-    }
 
 
 def _quality_value_configs() -> list[Path]:

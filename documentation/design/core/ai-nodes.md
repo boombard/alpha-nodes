@@ -99,6 +99,15 @@ limit, the note keeps its "N of M desired items" text.
 Severity is `warn` at or below the requirement's `minimum`, else `info`. The flag carries no
 citations and coverage is unchanged.
 
+### Computed flags
+
+A lens may raise flags in code: it lists their codes in `computed_flag_codes` and returns them from
+`computed_flags(inputs)`, which `AINode.assess` appends to the model's answer next to `thin_history`.
+Use it for a flag whose trigger is a fixed threshold on an input field, so the model can neither miss
+nor invent it. The guard rail rejects these codes from the model (retry, like `thin_history`), and a
+code may not be both a model code (`flag_codes`) and a computed one: the lens fails to construct.
+A computed flag cites the field it read. First use: `quality_value`'s `dilution` (design/finance/lenses.md).
+
 ### Not-applicable pre-check
 
 `LensNode.not_applicable(inputs)` returns an abstain reason before

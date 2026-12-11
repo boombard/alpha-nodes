@@ -974,6 +974,24 @@ def test_framework_rejects_model_thin_history_flag_even_without_flag_codes():
         guard_rail(out, frozenset({"growth_rate", "tox_notes[S1-n1]"}), None)
 
 
+def test_guard_rail_rejects_computed_flag_codes_from_the_model():
+    from lensgraph.ai import guard_rail
+
+    out = AIAssessmentOut.model_validate(
+        _with(flags=[{"severity": "warn", "code": "tox_spike", "text": "t", "cites": []}])
+    )
+    with pytest.raises(ModelRetry, match="computed by the framework"):
+        guard_rail(out, frozenset({"growth_rate", "tox_notes[S1-n1]"}), None, computed_flag_codes=frozenset({"tox_spike"}))
+
+
+def test_computed_flag_code_may_not_also_be_a_model_code():
+    class Clash(SafetyLens):
+        computed_flag_codes: ClassVar[frozenset[str]] = frozenset({"tox_signal"})
+
+    with pytest.raises(ValueError, match="both model and computed codes"):
+        Clash()
+
+
 def test_cite_rule_allows_field_headings_but_not_invented_suffixes():
     assert "a heading shown as `input.field` is its own id and may be cited" in CITE_RULE
     assert "never add a field or column suffix to a heading that does not show one" in CITE_RULE

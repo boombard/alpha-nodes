@@ -15,6 +15,7 @@ from lensgraph.lens import DepthRequirement, LensAssessment
 from lensgraph.node import NodeContext
 from lensgraph.types import Absent
 from lensgraph.units import format_value
+from lensgraph.verdict import Flag
 from pydantic import BaseModel, Field
 
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
@@ -31,13 +32,21 @@ PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
 QUALITY_VALUE_FLAGS = frozenset(
     {
         "high_leverage",
-        "dilution",
         "inconsistent_earnings",
         "accounting_concern",
         "low_cash_conversion",
     }
 )
-"""The closed list of flag codes the model may raise; `thin_history` is the framework's (AINode._depth_flags)."""
+"""The closed list of flag codes the model may raise; `thin_history` is the framework's (AINode._depth_flags)
+and `dilution` is computed in code (`QualityValue.computed_flags`)."""
+
+DILUTION = "dilution"
+"""Computed flag code: share count growing faster than `DILUTION_THRESHOLD` a year."""
+
+DILUTION_THRESHOLD = 0.03
+"""`share_count_cagr` above this (3%/yr, about 10% over three years) raises `dilution`.
+
+See design/finance/lenses.md, `quality_value`, Flag triggers."""
 
 QUALITY_VALUE_EXCLUDED_INDUSTRIES: tuple[str, ...] = FINANCIAL_INDUSTRIES
 """Canonical industries `quality_value` abstains on by default.
@@ -130,6 +139,7 @@ class QualityValue(AINode):
         **{f"{f}_rank": 0.1 for f in FUNDAMENTAL_PEER_FIELDS},
     }
     flag_codes: ClassVar[frozenset[str] | None] = QUALITY_VALUE_FLAGS
+    computed_flag_codes: ClassVar[frozenset[str]] = frozenset({DILUTION})
     computed_number_patterns: ClassVar[tuple[str, ...]] = COMPUTED_MULTIPLE_PATTERNS
 
     critical_inputs: frozenset[str] = Field(default=frozenset({"annual_fundamentals"}))
@@ -196,6 +206,25 @@ class QualityValue(AINode):
             f"| {self._fmt(f'{name}.quartile', rank.quartile, row)} "
             f"| {self._fmt(f'{name}.peer_count', rank.peer_count, row)} | {place} | {level_id}`{name}` |"
         )
+
+    def computed_flags(self, inputs: Mapping[str, Any]) -> list[Flag]:
+        """`dilution` (warn) when `cash_generation.share_count_cagr` is above `DILUTION_THRESHOLD`.
+
+        Computed, not left to the model, so the trigger cannot be missed (pilot 3 missed it on a name
+        at 4.8%/yr). No flag when the field is None or the input is unavailable.
+        """
+        cash = inputs.get("cash_generation")
+        cagr = getattr(cash, "share_count_cagr", None) if isinstance(cash, BaseModel) else None
+        if cagr is None or cagr <= DILUTION_THRESHOLD:
+            return []
+        return [
+            Flag(
+                severity="warn",
+                code=DILUTION,
+                text=f"share count grew {cagr:.1%} a year, above the {DILUTION_THRESHOLD:.0%} trigger",
+                cites=["cash_generation.share_count_cagr"],
+            )
+        ]
 
     async def assess(  # type: ignore[override]
         self, ctx: NodeContext, citables: frozenset[str], **inputs: Any
