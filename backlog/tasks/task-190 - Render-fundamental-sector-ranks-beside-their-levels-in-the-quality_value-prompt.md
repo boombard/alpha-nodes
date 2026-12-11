@@ -3,10 +3,10 @@ id: TASK-190
 title: >-
   Render fundamental sector ranks beside their levels in the quality_value
   prompt
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T04:27:18Z'
-updated_date: '2026-12-11T04:42:17Z'
+updated_date: '2026-12-11T05:07:32Z'
 labels:
   - peer-ranking
   - ai
@@ -93,4 +93,6 @@ Rank-based flags or stance rules; adding `fundamental_trend` as an input; price 
 
 <!-- SECTION:NOTES:BEGIN -->
 Planned 2026-12-11 (coordinator). Wave: 193, 191, 192 in parallel (WIP cap 3; disjoint code files); 190 after 192 (both edit lensgraph/ai.py). Doc overlap: design/finance/lenses.md is edited by 191 (Peer ranking), 193 (Post-panel reviewer), 190 (Fundamental peer ranking, Lens use): disjoint sections, rebased at converge. Landing: 193 and 191 before pilot 2 (193 gates it; budget cap stays $0.20); 192 and 190 converge after pilot 2, since both invalidate every cached AI lens verdict.
+
+Worker: dispatch ctx_e06ade2464b5, worktree task-190
 <!-- SECTION:NOTES:END -->
