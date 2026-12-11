@@ -114,6 +114,12 @@ def test_unknown_flag_code_rejected(ctx, dossier):
         _review(ctx(bad), dossier)
 
 
+def test_lens_disagreement_is_a_core_flag_code(ctx, dossier):
+    assert "lens_disagreement" in ToyReviewer.flag_codes
+    flag = {"severity": "warn", "code": "lens_disagreement", "text": "differ", "cites": ["verdict.growth"]}
+    assert _review(ctx({**GOOD, "flags": [flag]}), dossier).flags[0].code == "lens_disagreement"
+
+
 def test_unknown_priority_retried(ctx, dossier):
     bad = {**GOOD, "fit": [{"text": "x", "cites": ["verdict.growth"], "priority": "cost"}]}
     with pytest.raises(UnexpectedModelBehavior, match="priority"):

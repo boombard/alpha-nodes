@@ -9,6 +9,7 @@ import pytest
 from campaign_helpers import (
     ALL_IDS,
     CLEAN,
+    DISAGREE,
     METRIC_STAGE,
     SAFE,
     RejectIds,
@@ -109,6 +110,27 @@ async def test_review_flag_rejects_accepted_only(campaigns: CampaignRegistry, tm
     reviewed = {c for _r, node, c, _h in _node_rows(tmp_path, result) if node == "review"}
     assert reviewed == {d.candidate for d in review}
     assert all(c.id.startswith("bacterium") for c in result.accepted)
+
+
+async def test_lens_disagreement_passes_and_is_recorded(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    """A review raising only `lens_disagreement` does not reject; the pass decision's reason names it."""
+    yeasts = [i for i in ALL_IDS if i.startswith("yeast")]
+    services = _services(flagged_payload=DISAGREE)
+    result = await _run(_config(reject_at_gate=yeasts, review=True), campaigns, tmp_path, services)
+    review = [d for d in result.decisions if d.stage == "review"]
+    flagged = [d for d in review if d.candidate.startswith("archaeon")]
+    assert flagged and all(d.outcome == "pass" and d.rule == "review" for d in flagged)
+    assert all("lens_disagreement: growth up, safety down" in d.reason for d in flagged)
+    assert {d.reason for d in review if not d.candidate.startswith("archaeon")} == {"no rejecting flags"}
+    assert any(c.id.startswith("archaeon") for c in result.accepted)
+
+
+async def test_reject_on_lens_disagreement_is_a_valid_config(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    review = {"reviewer": "toy_reviewer", "reject_on_flags": ["lens_disagreement"]}
+    result = await _run(_with(_config(review=True), review=review), campaigns, tmp_path,
+                        _services(flagged_payload=DISAGREE))
+    rejected = [d for d in result.decisions if d.stage == "review" and d.outcome == "reject"]
+    assert rejected and all("lens_disagreement" in d.reason for d in rejected)
 
 
 async def test_last_stage_gate_rejecting_a_whole_batch_completes(

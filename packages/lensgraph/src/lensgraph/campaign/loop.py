@@ -347,7 +347,10 @@ class _Loop:
                     reason = "; ".join(f"{f.code}: {f.text}" for f in hits)
                     decision = Decision(outcome="reject", rule="review", reason=reason)
                 else:
-                    decision = Decision(outcome="pass", rule="review", reason="no rejecting flags")
+                    # Non-rejecting flags (evidence_gap, lens_disagreement) stay visible in the decision.
+                    noted = "; ".join(f"{f.code}: {f.text}" for f in value.flags)
+                    reason = "no rejecting flags" + (f"; {noted}" if noted else "")
+                    decision = Decision(outcome="pass", rule="review", reason=reason)
             self._record(batch, "review", c, decision, result.run_id)
             if decision.outcome == "pass":
                 out.append(c)

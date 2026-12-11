@@ -74,7 +74,7 @@ def test_m7_config_loads_and_validates_names() -> None:
     assert spec.review is not None and spec.review.reviewer in registry.names()
     for lens in (lens for stage in spec.stages for lens in [*stage.lenses, *stage.nodes]):
         assert lens in registry.names()
-    assert cfg.nodes["review"] == {"show_stances": False}
+    assert "review" not in cfg.nodes  # stances are shown to the reviewer (TASK-193)
     assert cfg.sources is not None and cfg.sources.providers["listings"] == ["yfinance"]
     assert cfg.sources.providers["fundamentals"] == ["yfinance"]
 

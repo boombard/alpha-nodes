@@ -1,4 +1,4 @@
-"""Finance post-panel reviewer: a `DossierReviewer` with a finance prompt.
+"""Finance post-panel reviewer: a `DossierReviewer` with a finance prompt that compares lens outputs.
 
 See documentation/design/finance/lenses.md, Post-panel reviewer, and documentation/design/core/review.md,
 Assessment brief and post-panel review.
@@ -15,15 +15,16 @@ _PROMPTS = Path(__file__).parent / "prompts"
 
 
 class FinanceReviewer(DossierReviewer):
-    """Judges a finished equity dossier's fit to the run's brief from its cited claims, flags and evidence.
+    """Compares a finished equity dossier's lens outputs with each other and with the run's brief.
 
-    Evidence nodes named by `Panel.reviewer_evidence` (or `review.evidence` in a campaign), such as
-    `cash_generation`, are read directly and cited as `<node>.<field>`; their fields are
-    explained by the finance glossary's data dictionary.
+    It reads each lens's stance, conviction, claims and flags (stances are shown on purpose) and cites
+    them; finance runs configure no evidence nodes, so it never sees raw candidate data. The generic
+    context-input mechanism of `DossierReviewer` stays available for a later macro-context input.
 
     Registered as `finance_reviewer`; a panel names it with `panel.reviewer`, and the panel wiring
     runs it as node `review`. It gives no stance or score and never re-scores the lenses. Flags
-    are the core codes only (`brief_conflict`, `evidence_gap`).
+    are the core codes: `brief_conflict` (the only one that rejects in shipped configs), `evidence_gap`
+    and `lens_disagreement` (both notes only). See design/finance/lenses.md, Post-panel reviewer.
     """
 
     name: ClassVar[str] = "finance_reviewer"

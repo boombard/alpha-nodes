@@ -25,6 +25,11 @@ CONFLICT = {
     "flags": [{"severity": "warn", "code": "brief_conflict", "text": "off brief",
                "cites": ["verdict.growth"]}],
 }
+DISAGREE = {
+    "summary": "Lenses point different ways.", "fit": [], "gaps": [],
+    "flags": [{"severity": "warn", "code": "lens_disagreement", "text": "growth up, safety down",
+               "cites": ["verdict.growth"]}],
+}
 CLEAN = {"summary": "Fine.", "fit": [], "gaps": [], "flags": []}
 ALL_IDS = [f"{k}-{i}" for k, n in {"bacterium": 5, "yeast": 4, "archaeon": 2}.items()
            for i in range(1, n + 1)]
@@ -80,17 +85,18 @@ class ExplodingPopulation(ToyPopulation):
         raise AssertionError("snapshot called before validation")
 
 
-def _services(flagged: str = "archaeon", model: str = "test") -> dict[str, Any]:
+def _services(flagged: str = "archaeon", model: str = "test", flagged_payload: dict[str, Any] = CONFLICT
+              ) -> dict[str, Any]:
     """Offline services: fake assays plus a profile answering safety and review by schema.
 
-    The reviewer raises `brief_conflict` for candidates whose id contains `flagged`.
+    The reviewer answers `flagged_payload` (default `brief_conflict`) for candidates whose id contains `flagged`.
     """
 
     def answer(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         schema = info.output_tools[0].parameters_json_schema
         if "summary" in schema.get("properties", {}):
             prompt = "".join(str(getattr(p, "content", "")) for m in messages for p in m.parts)
-            payload = CONFLICT if f'"candidate": "{flagged}' in prompt else CLEAN
+            payload = flagged_payload if f'"candidate": "{flagged}' in prompt else CLEAN
         else:
             payload = SAFE
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, payload)])

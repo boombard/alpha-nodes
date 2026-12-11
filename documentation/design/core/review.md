@@ -23,16 +23,24 @@ The run-level `AssessmentBrief`, why lenses never see it, and the post-panel `Do
   that need reading rather than arithmetic.
 - **Post-panel reviewer (`DossierReviewer`).** A separate tier, not a `LensNode` and never in a
   panel. It is a `consumes_verdicts` node that reads the finished dossier plus the brief (and
-  optional macro context).
+  optional run-level context inputs such as a signal shared by all candidates). Its job is *comparison*: the
+  lens outputs against each other and against the brief, not a second look at raw candidate data.
   - Output is a `DossierReview`: a narrative summary, fit to the brief, gaps ("what evidence
-    would change this"), and flags from a closed list (e.g. `brief_conflict`). It has **no stance
+    would change this"), and flags from a closed list (`brief_conflict`, `evidence_gap`, `lens_disagreement`). It has **no stance
     and no score**, and every statement cites verdict claims, flags or context ids under the
     same citation guard rail.
   - **It can demote, never promote.** It never changes `overall_stance`. Its flags act only
     through explicit acceptance rules, which the dossier records when they fire
     ([campaigns.md](campaigns.md), Acceptance).
-  - Anchoring risk: a reviewer shown the lens stances tends to echo them. For a summary that's
-    fine; any independent fit judgement should be given the evidence and claims, not the stances.
+  - **Closed flag codes.** `brief_conflict`: lens claims or flags clearly contradict a stated
+    priority. `evidence_gap`: a priority no lens speaks to. `lens_disagreement`: the lenses point
+    different ways, or a claim of one lens contradicts a claim of another. Only the codes named in
+    `reject_on_flags` reject; `lens_disagreement` and `evidence_gap` are non-rejecting by default
+    (shipped configs reject on `brief_conflict` only). A pass with non-rejecting flags is still
+    recorded: the campaign's pass decision lists them (`no rejecting flags; lens_disagreement: <text>`).
+  - Anchoring note: a reviewer shown the lens stances tends to echo them. When the job is
+    comparison the stances are shown on purpose (`show_stances=True`, the default); hide them
+    (`show_stances=False`) only for an independent fit re-judgement that should rest on claims alone.
   - Node name `review` (`Panel.reviewer` names the registered class; `panel_registry` wires it
     to the aggregator, and `Panel.targets()` adds it to the run targets). Citable ids:
     `verdict.<lens>`, `verdict.<lens>.claim[<i>]` (0-based), `flag.<lens>.<code>` and the evidence ids
@@ -45,20 +53,20 @@ The run-level `AssessmentBrief`, why lenses never see it, and the post-panel `Do
     reviewer prompt (the review-side counterpart of the AI lenses' `CITE_RULE`). It says to cite
     ids without the heading's brackets, keep the literal brackets of the claim index, copy ids
     exactly as listed and never invent sub-ids. Templates must not restate it.
-  - **Evidence nodes.** `Panel.reviewer_evidence` (campaigns: `review.evidence`, checked
-    at setup against the registry, `ParamsError` for an unknown name) lists nodes the reviewer reads
-    directly, next to the dossier. `panel_registry` wires each as an *optional* input of `review`
-    (kwarg = node name), so a failed evidence node leaves the review running and shows as
-    `NOT AVAILABLE`, not citable. Evidence is rendered by the lens renderer (`render_context`,
-    with the bound units) and cited as `<input>.<field>` under the same guard rail: `review_citables`
-    is the dossier ids plus `citable_ids` of the available evidence. Why: a priority such as dilution
-    is answered by a calc number that otherwise reaches the reviewer only if an AI lens happens to
-    write a claim about it. The reviewer still has no stance or score and cannot promote.
-  - **Data dictionary for evidence.** A reviewer with a `glossary` directory gets the same data
-    dictionary as an AI lens for the evidence fields (`glossary.bind_dictionary`, shared with
-    `AINode`), appended after the cite rule; an evidence field without an entry fails plan build.
-  - Its memo key is the dossier hash plus the brief hash, the evidence input hashes (so a changed
-    evidence value reruns only the review) and the rendered-prompt, dictionary and unit fingerprint.
+  - **Context inputs** (the `evidence` mechanism). `Panel.reviewer_evidence` (campaigns:
+    `review.evidence`, checked at setup against the registry, `ParamsError` for an unknown name)
+    lists nodes the reviewer reads next to the dossier. They are for run-level context, such as a
+    signal shared by all candidates, not raw candidate data: the finance runs configure none
+    (TASK-193 reversed TASK-120, see finance/lenses.md, Post-panel reviewer). `panel_registry` wires
+    each as an *optional* input of `review` (kwarg = node name), so a failed input leaves the
+    review running and shows as `NOT AVAILABLE`, not citable. Inputs are rendered by the lens
+    renderer (`render_context`, with the bound units) and cited as `<input>.<field>` under the same
+    guard rail: `review_citables` is the dossier ids plus `citable_ids` of the available inputs.
+  - **Data dictionary for context inputs.** A reviewer with a `glossary` directory gets the same
+    data dictionary as an AI lens for the input fields (`glossary.bind_dictionary`, shared with
+    `AINode`), appended after the cite rule; an input field without an entry fails plan build.
+  - Its memo key is the dossier hash plus the brief hash, the context-input hashes (so a changed
+    input value reruns only the review) and the rendered-prompt, dictionary and unit fingerprint.
     Dossiers carry no `run_id`, so reviews rerun only when one of these changes.
 - **Caching:** anything the brief is rendered into must include the brief's hash in its memo key
   and provenance. A template-only prompt hash would serve stale results under a new brief.

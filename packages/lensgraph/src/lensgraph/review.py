@@ -32,7 +32,7 @@ REVIEW_CITE_RULE = (
     "of the id, so keep them) and `flag.<lens>.<code>`; evidence ids add `<input>.<field>`. Copy "
     "an id exactly as listed in the context and never invent or extend one, for example by "
     "adding a sub-id or a `.field` suffix. "
-    "Every point and flag needs at least one citation. When the context also has evidence "
+    "Every point and flag needs at least one citation. When the context also has input "
     "blocks (headings like `### [<input>.<field>]`), cite those ids the same way, exactly as "
     "listed; an input marked NOT AVAILABLE cannot be cited."
 )
@@ -136,11 +136,13 @@ class DossierReviewer(Node):
     review. Guard rails (`ModelRetry`): unknown cites, flag codes outside `flag_codes`,
     priorities outside the brief's, and `fit` points when there is no brief.
 
-    Evidence: `Panel.reviewer_evidence` / `ReviewRule.evidence` name nodes that `panel_registry`
-    wires as optional inputs (kwargs named after the nodes). Their fields are citable as
+    Context inputs (the "evidence" mechanism): `Panel.reviewer_evidence` / `ReviewRule.evidence` name
+    nodes that `panel_registry` wires as optional inputs (kwargs named after the nodes). They carry
+    run-level context for the reviewer, such as a signal shared by all candidates, not raw candidate data (a domain may
+    configure none). Their fields are citable as
     `<input>.<field>`, rendered with units like a lens's inputs, and described by the data
     dictionary when the reviewer sets `glossary`. They are node inputs, so their hashes are in
-    the memo key. A failed evidence node shows as NOT AVAILABLE and is not citable.
+    the memo key. A failed input node shows as NOT AVAILABLE and is not citable.
     """
 
     name: ClassVar[str] = "review"
@@ -149,7 +151,9 @@ class DossierReviewer(Node):
     resource = "llm"
     inputs: ClassVar[dict[str, str]] = {"dossier": "dossier"}
     prompt: ClassVar[Path]
-    flag_codes: ClassVar[frozenset[str]] = frozenset({"brief_conflict", "evidence_gap"})
+    flag_codes: ClassVar[frozenset[str]] = frozenset(
+        {"brief_conflict", "evidence_gap", "lens_disagreement"}
+    )  # only brief_conflict rejects in shipped configs; see design/core/review.md
     glossary: ClassVar[Path | None] = None  # glossary directory for the evidence fields; see design/core/glossary-units.md, Glossary
 
     brief: AssessmentBrief | None = None

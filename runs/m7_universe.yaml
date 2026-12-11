@@ -53,8 +53,6 @@ brief:
     - "durable profitability: no loss years in the window and returns on capital well above the cost of capital"
     - avoid heavy dilution
 nodes:
-  review:
-    show_stances: false
   peer_distribution:
     screen: &population_screen  # shared with campaign.population.params so the peer screen cannot drift
       countries: [GB, DE, NL, AT]

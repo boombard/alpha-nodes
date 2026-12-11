@@ -100,8 +100,9 @@ class ReviewRule(_Model):
     Args:
         reviewer: registered `DossierReviewer` class name.
         reject_on_flags: review flag codes that turn an acceptance into a reject.
-        evidence: names of registered nodes the reviewer reads next to the dossier (optional
-            inputs, citable as `<node>.<field>`); see design/core/review.md, Assessment brief and post-panel review.
+        evidence: names of registered nodes the reviewer reads next to the dossier as context inputs
+            (optional inputs, citable as `<node>.<field>`; run-level context such as a signal shared by
+            all candidates); see design/core/review.md, Assessment brief and post-panel review.
     """
 
     reviewer: str

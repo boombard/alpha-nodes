@@ -1,5 +1,5 @@
 # Live run (2026-12-11): the m8_demo campaign (M10 price peer ranks, M15 fundamental peer ranks, ROIC pre-gate,
-# quality floor, reviewer evidence) as a pilot before a full-size run with feedback rounds. Own seed, so its campaign
+# quality floor) as a pilot before a full-size run with feedback rounds. Own seed, so its campaign
 # id differs from the demo campaigns. PILOT VALUES: total_min 20, max_evaluated 100, max_llm_cost_usd 0.20, batch_size 10.
 # Full size: total_min 50, max_evaluated 400, batch_size 20, with a budget the user sets.
 # Pilot 2 rulings (user, 2026-12-11, after pilot 1 campaign-0610b8f7bf94):
@@ -9,6 +9,8 @@
 #   separated its "medium" from its "low" conviction (share 0.600 vs 0.483); 0.45 still needs every lens to deliver.
 # - momentum_context runs beside price_behaviour in stage 0 (5 samples) and feeds acceptance, although its
 #   leakage probe verdict is "not backtest-valid" (design/finance/lenses.md, momentum_context).
+# - The reviewer compares the lenses' outputs with each other and the brief: no evidence nodes, stances shown
+#   (TASK-193).
 #   uv run alpha-nodes campaign runs/live_full.yaml --store .lensgraph
 registry: alpha_nodes.registry:build_registry
 campaign_registry: alpha_nodes.campaigns:build_campaign_registry
@@ -30,8 +32,6 @@ brief:
 nodes:
   momentum_context:
     samples: 5
-  review:
-    show_stances: false
   peer_distribution:
     screen: &population_screen  # shared with campaign.population.params so the peer screen cannot drift
       countries: [GB, DE, NL, AT]
@@ -51,7 +51,7 @@ campaign:
     - lenses: [quality_value]
       gate: {name: lens_gate, params: {lens: quality_value, reject_at_or_below: -1, reject_abstained: true}}
   acceptance: {name: evidence_floor, params: {min_direction: 0.3, min_evidence_share: 0.45}}
-  review: {reviewer: finance_reviewer, reject_on_flags: [brief_conflict], evidence: [cash_generation, balance_sheet]}
+  review: {reviewer: finance_reviewer, reject_on_flags: [brief_conflict]}
   budget: {max_evaluated: 100, max_llm_cost_usd: 0.20}
   batch_size: 10
   seed: 11

@@ -19,7 +19,7 @@ class Panel(BaseModel):
     lenses: list[str]  # registered lens node names
     aggregator: str = "dossier"  # node name of the aggregator; the run target
     reviewer: str | None = None  # registered `DossierReviewer` class name, or None for no review
-    # node names the reviewer reads as optional evidence inputs, citable as `<node>.<field>`
+    # node names the reviewer reads as optional context inputs (run-level context such as a signal shared by all candidates), citable as `<node>.<field>`
     reviewer_evidence: list[str] = []
 
     def targets(self) -> list[str]:
@@ -36,7 +36,7 @@ def panel_registry(
 
     If `panel.reviewer` is set, also register that reviewer class (looked up in `registry`)
     under the name `review`, reading the aggregator's dossier and, as optional inputs (so a failed
-    one leaves the review running), each node in `panel.reviewer_evidence`.
+    one leaves the review running), each context-input node in `panel.reviewer_evidence`.
 
     Each lens is an optional input (kwarg = lens node name), so one failed lens becomes a
     failed verdict instead of skipping the dossier.
