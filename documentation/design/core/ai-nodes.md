@@ -19,11 +19,30 @@ Guard rails for nodes that call an LLM (`AINode`): citations, data limits, conte
   `Provenance.rejections` (empty when the first answer passed) and the run index, so a run can be
   queried for why calls were retried, even when they finally succeeded. A call that exhausts its
   retries still fails the node with the last rejection in the error.
-- One model call per lens run. Repeated sampling (stance mean/spread) is deferred to TASK-17.
+- One model call per lens run by default; `samples = N` repeats it (see Repeated sampling below).
 - In as-of runs, AI nodes are skipped by default (`ai_in_backtests: false`). If enabled,
   `provenance.backtest_valid = false`.
 - Token usage and cost are recorded per call, and are aggregable per run and per campaign.
 - Dossiers from different profiles shouldn't be mixed when comparing runs. The run records its profile(s).
+
+### Repeated sampling
+
+Agreement across repeated samples is a better uncertainty signal than a model's self-stated
+confidence, so an AI lens has a param `samples: int = 1` (>= 1). It is a node param, so it is in
+the memo key. With `samples = N`, `AINode` makes N independent guarded runs, concurrently
+(`asyncio.gather`; `combine_samples` folds them). Each run passes the citation and schema guard
+rails on its own; one that exhausts its retries fails the node, as with a single run. The prompt
+dump is written by the first run only (the prompt is the same for all).
+
+- If more than half the runs abstain, the verdict is abstained (the first abstain reason).
+- Otherwise, over the ok runs: `stance` is the mode, a tie going to the tied value nearest the
+  median of the ok stances (then the lower); `stance_mean` is the mean; `stance_spread` is the
+  population standard deviation; `provenance.stance_samples` lists every ok run's stance in order.
+- Claims, flags, data notes and conviction come from the first run whose stance equals the mode.
+- Tokens, attempts and rejections are summed or concatenated over all runs (cost scales with N).
+
+`samples = 1` is exactly one call, with `stance_spread = None` and no `stance_samples`. The
+dossier reviewer is not sampled. Choosing N for a shipped config is a config decision, not a default.
 
 ### Data notes
 

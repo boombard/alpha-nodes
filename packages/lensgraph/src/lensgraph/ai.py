@@ -5,8 +5,11 @@ used in scoring; its structured answer is validated against the closed set of ci
 retried by pydantic-ai, or the node fails (no placeholder fallback).
 """
 
+import asyncio
 import json
 import re
+import statistics
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Annotated, Any, ClassVar, Literal, Self
@@ -347,6 +350,7 @@ class AINode(LensNode):
     max_claims: int = Field(default=5, ge=1)  # most claims the answer may carry (output schema + prompt)
     max_claim_chars: int = Field(default=300, ge=1)  # longest claim text, in characters (schema + prompt)
     max_data_notes: int = Field(default=3, ge=0)  # most data notes the answer may carry (schema)
+    samples: int = Field(default=1, ge=1)  # independent guarded runs per verdict; see design/core/ai-nodes.md, Repeated sampling
     use_glossary: bool = True  # include the data dictionary in the prompt; False is for ablation only
 
     _bound: bool = PrivateAttr(default=False)
@@ -465,7 +469,7 @@ class AINode(LensNode):
             frame_index=self._frame_index,
         )
         dump = prompt_dump_stem(ctx.services, self.name, ctx.candidate)
-        assessment = await self._sample(registry, usable, user_message, dump)
+        assessment = await self._sample_many(registry, usable, user_message, dump)
         return assessment.model_copy(
             update={"flags": [*assessment.flags, *self._depth_flags(inputs, ctx.services)]}
         )
@@ -494,6 +498,29 @@ class AINode(LensNode):
                     )
                 )
         return flags
+
+    async def _sample_many(
+        self,
+        registry: ProfileRegistry,
+        citables: frozenset[str],
+        user_message: str,
+        dump: Path | None = None,
+    ) -> LensAssessment:
+        """`samples` independent guarded runs, combined; one run is exactly `_sample`.
+
+        The runs go out concurrently. Each must pass the guard rail on its own (a run that
+        exhausts its retries fails the node). See design/core/ai-nodes.md, Repeated sampling.
+        """
+        if self.samples == 1:
+            return await self._sample(registry, citables, user_message, dump)
+        runs = await asyncio.gather(
+            *(
+                # Only the first run writes the prompt dump: the prompt is identical across samples.
+                self._sample(registry, citables, user_message, dump if i == 0 else None)
+                for i in range(self.samples)
+            )
+        )
+        return combine_samples(runs)
 
     async def _sample(
         self,
@@ -534,6 +561,43 @@ class AINode(LensNode):
                 "output_tokens": extra["output_tokens"],
             },
         )
+
+
+def combine_samples(runs: Sequence[LensAssessment]) -> LensAssessment:
+    """Fold several sampled assessments of one lens into one (design/core/ai-nodes.md, Repeated sampling).
+
+    If more than half the runs abstained the result is abstained (first abstain reason). Otherwise,
+    over the ok runs: `stance` is the mode (a tie goes to the tied value nearest the median of
+    the ok stances, then the lower one), `stance_mean` the mean, `stance_spread` the population
+    standard deviation, and provenance `stance_samples` lists every ok stance in order. Claims,
+    flags, data notes and conviction come from the first run whose stance is the mode. Tokens and
+    attempts are summed over all runs, rejections concatenated.
+    """
+    ok = [r for r in runs if r.status == "ok"]
+    first = runs[0].provenance_extra
+    extra = {
+        **first,
+        "attempts": sum(r.provenance_extra["attempts"] for r in runs),
+        "input_tokens": sum(r.provenance_extra["input_tokens"] for r in runs),
+        "output_tokens": sum(r.provenance_extra["output_tokens"] for r in runs),
+        "rejections": [x for r in runs for x in r.provenance_extra["rejections"]],
+    }
+    if (len(runs) - len(ok)) * 2 > len(runs):
+        abstained = next(r for r in runs if r.status == "abstained")
+        return abstained.model_copy(update={"provenance_extra": extra})
+    stances = [r.stance for r in ok if r.stance is not None]
+    counts = Counter(stances)
+    top = max(counts.values())
+    median = statistics.median(stances)
+    mode = min((s for s, n in counts.items() if n == top), key=lambda s: (abs(s - median), s))
+    chosen = next(r for r in ok if r.stance == mode)
+    return chosen.model_copy(
+        update={
+            "stance_mean": statistics.fmean(stances),
+            "stance_spread": statistics.pstdev(stances),
+            "provenance_extra": {**extra, "stance_samples": stances},
+        }
+    )
 
 
 def _registry(services: Mapping[str, Any]) -> ProfileRegistry:

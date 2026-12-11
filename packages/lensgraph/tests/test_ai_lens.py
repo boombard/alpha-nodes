@@ -1015,3 +1015,107 @@ def test_depth_note_is_plain_when_desired_depth_is_met_or_exceeded():
     lens = _SourcedSafety(profile="dev")
     for n in (8, 10):
         assert lens._depth_notes(_tox_inputs(n), services) == {"tox_notes": f"tox_notes: {n} items"}
+
+
+# --- repeated sampling (samples = N); design/core/ai-nodes.md, Repeated sampling ---
+
+ABSTAIN: dict[str, Any] = {"status": "abstained", "abstain_reason": "unclear", "claims": [], "flags": []}
+
+
+def _stance(stance: int, text: str | None = None, conviction: str = "medium") -> dict[str, Any]:
+    """A GOOD-shaped answer with the given stance (claim text and conviction vary per sample)."""
+    claim = {"text": text or f"claim for {stance}", "direction": 1, "cites": ["growth_rate"]}
+    return _with(stance=stance, conviction=conviction, claims=[claim])
+
+
+def _sampled(ai_registry, s1, toy_services, scripted_profiles, tmp_path, *payloads, samples):
+    profiles = scripted_profiles(*payloads)
+    result = _run(ai_registry, s1, toy_services, profiles, tmp_path, samples=samples)
+    return result.values[_key("S1")], profiles
+
+
+def test_samples_mode_mean_spread(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    answers = [_stance(s) for s in (-2, -2, -1, -2, -1)]
+    verdict, profiles = _sampled(
+        ai_registry, s1, toy_services, scripted_profiles, tmp_path, *answers, samples=5
+    )
+    assert verdict.status == "ok"
+    assert verdict.stance == -2
+    assert verdict.stance_mean == pytest.approx(-1.6)
+    assert verdict.stance_spread == pytest.approx(0.4899, abs=1e-3)
+    assert verdict.provenance.stance_samples == [-2, -2, -1, -2, -1]
+    assert len(profiles.model_for("test").calls) == 5
+
+
+def test_samples_tie_toward_median(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    # Three-way tie (-2, 2, 0 twice each); the median of all samples is 0, so 0 wins.
+    answers = [_stance(s) for s in (-2, 2, -2, 2, 0, 0)]
+    verdict, _ = _sampled(ai_registry, s1, toy_services, scripted_profiles, tmp_path, *answers, samples=6)
+    assert verdict.stance == 0
+    tie = [_stance(s) for s in (1, -1)]  # two-way tie, median 0: equidistant, lower stance wins
+    verdict2, _ = _sampled(
+        ai_registry, s1, toy_services, scripted_profiles, tmp_path / "b", *tie, samples=2
+    )
+    assert verdict2.stance == -1
+
+
+def test_majority_abstain(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    verdict, _ = _sampled(
+        ai_registry, s1, toy_services, scripted_profiles, tmp_path,
+        _stance(1), ABSTAIN, ABSTAIN, samples=3,
+    )  # fmt: skip
+    assert verdict.status == "abstained"
+    assert verdict.stance is None and verdict.stance_mean is None and verdict.stance_spread is None
+    assert verdict.error == "unclear"
+
+
+def test_minority_abstain_uses_ok_samples(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    verdict, _ = _sampled(
+        ai_registry, s1, toy_services, scripted_profiles, tmp_path,
+        _stance(1), ABSTAIN, _stance(1), samples=3,
+    )  # fmt: skip
+    assert verdict.status == "ok" and verdict.stance == 1
+    assert verdict.provenance.stance_samples == [1, 1]
+
+
+def test_claims_from_first_mode_sample(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    answers = [
+        _stance(1, "first minority", "low"),
+        _stance(2, "first mode", "high"),
+        _stance(2, "second mode", "low"),
+    ]
+    verdict, _ = _sampled(
+        ai_registry, s1, toy_services, scripted_profiles, tmp_path, *answers, samples=3
+    )
+    assert verdict.stance == 2 and verdict.conviction == "high"
+    assert [c.text for c in verdict.claims] == ["first mode"]
+
+
+def test_tokens_summed(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    single, _ = _sampled(ai_registry, s1, toy_services, scripted_profiles, tmp_path / "a", GOOD, samples=1)
+    triple, _ = _sampled(ai_registry, s1, toy_services, scripted_profiles, tmp_path / "b", GOOD, samples=3)
+    assert triple.provenance.input_tokens == 3 * single.provenance.input_tokens
+    assert triple.provenance.output_tokens == 3 * single.provenance.output_tokens
+    assert triple.provenance.attempts == 3 * single.provenance.attempts
+
+
+def test_samples_in_memo_key(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path, samples=1)
+    again = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path, samples=1)
+    assert again.results[_key("S1")].cache_hit
+    more = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path, samples=2)
+    assert not more.results[_key("S1")].cache_hit
+
+
+def test_one_sample_unchanged(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    verdict, profiles = _sampled(
+        ai_registry, s1, toy_services, scripted_profiles, tmp_path, GOOD, samples=1
+    )
+    assert len(profiles.model_for("test").calls) == 1
+    assert verdict.stance_spread is None and verdict.stance_mean == 1.0
+    assert verdict.provenance.stance_samples == []
+
+
+def test_samples_must_be_positive():
+    with pytest.raises(ValueError):
+        SafetyLens(samples=0)

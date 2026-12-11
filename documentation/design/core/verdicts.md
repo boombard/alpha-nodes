@@ -33,7 +33,7 @@ class LensVerdict(BaseModel):
     error: str | None
     provenance: Provenance                         # model, prompt hash/variant, input hashes,
                                                    # attempts, tokens/cost, as_of, backtest_valid,
-                                                   # stance_samples (AI lenses: one per sampled run),
+                                                   # stance_samples (AI lenses: one per ok sampled run),
                                                    # glossary_terms (AI lenses: entry ids in the prompt)
 
 class Dossier(BaseModel):
