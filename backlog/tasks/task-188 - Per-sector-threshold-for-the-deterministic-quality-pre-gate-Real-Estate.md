@@ -4,7 +4,7 @@ title: Per-sector threshold for the deterministic quality pre-gate (Real Estate)
 status: In Progress
 assignee: []
 created_date: '2026-12-11T04:27:17Z'
-updated_date: '2026-12-11T07:10:57Z'
+updated_date: '2026-12-11T08:42:33Z'
 labels: []
 dependencies: []
 ordinal: 184000
@@ -97,4 +97,6 @@ Rank-based gates; per-stratum thresholds for other policies (`lens_gate`, accept
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_89fbb9f44610, worktree task-188
+
+round 2 sent: 1 findings (user ruled RE floor 0.03; docs only)
 <!-- SECTION:NOTES:END -->
