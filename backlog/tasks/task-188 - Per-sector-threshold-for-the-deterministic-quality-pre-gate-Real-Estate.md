@@ -1,10 +1,10 @@
 ---
 id: TASK-188
 title: Per-sector threshold for the deterministic quality pre-gate (Real Estate)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T04:27:17Z'
-updated_date: '2026-12-11T08:43:03Z'
+updated_date: '2026-12-11T08:43:39Z'
 labels: []
 dependencies: []
 ordinal: 184000
@@ -78,19 +78,19 @@ Rank-based gates; per-stratum thresholds for other policies (`lens_gate`, accept
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 MetricGate accepts by_attr and overrides (per attr value thresholds; both None exempts); NodePolicy.decide_nodes receives the candidate (tests)
-- [ ] #2 Override and exemption reasons name the attr value; default reasons and the identity of configs without the new params are unchanged (tests)
-- [ ] #3 Real Estate row of the pre-gate measurement recorded in research/m7-pilots.md, with drops / caught / false drops per candidate floor
-- [ ] #4 Floor recommendation sent to the coordinator; no shipped config changed
-- [ ] #5 design/core/campaigns.md and design/finance/universe.md describe the override
+- [x] #1 MetricGate accepts by_attr and overrides (per attr value thresholds; both None exempts); NodePolicy.decide_nodes receives the candidate (tests)
+- [x] #2 Override and exemption reasons name the attr value; default reasons and the identity of configs without the new params are unchanged (tests)
+- [x] #3 Real Estate row of the pre-gate measurement recorded in research/m7-pilots.md, with drops / caught / false drops per candidate floor
+- [x] #4 Floor recommendation sent to the coordinator; no shipped config changed
+- [x] #5 design/core/campaigns.md and design/finance/universe.md describe the override
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -120,4 +120,6 @@ Open points / rulings:
 - campaign/__init__.py (export of MetricThresholds) is outside the Files list; the reviewer judged it a justified minimal touch.
 - The evidence is thin: 8 of 30 names have verdicts on the live snapshot, 18 when pilots 3 and 4 (older prompts) are included; no live LLM run was made.
 - The 0.03 floor is in no shipped config yet.
+
+Landed ae8818f..ae8818f on main
 <!-- SECTION:FINAL_SUMMARY:END -->
