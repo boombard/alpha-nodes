@@ -3,10 +3,10 @@ id: TASK-192
 title: >-
   AI call failures: state the data_notes limit, actionable retry hint, usage on
   failure, dev token headroom
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11T04:28:46Z'
-updated_date: '2026-12-11T05:04:01Z'
+updated_date: '2026-12-11T05:07:15Z'
 labels:
   - ai
 dependencies: []
@@ -118,3 +118,28 @@ Worker: dispatch ctx_6fe754f14027, worktree task-192
 
 round 1 sent: 2 findings (head bbce25c)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-192 review summary
+
+Worker summary:
+- The system prompt's Answer limits line now names max_data_notes.
+- Too many data notes is retried with an actionable merge-or-drop-to-N hint. A field_validator on data_notes raises the error, the schema keeps maxItems, and the answer is never truncated.
+- A failed AI call raises AICallFailed with meta (attempts, rejections, token usage). The meta lands on NodeResult/index, and cost.py emits the failed call as an LLMCall, so it counts against max_llm_cost_usd.
+- The dev profile total-token cap is raised to 75k so a 3-attempt call fits; model and effort are unchanged.
+- The profile fingerprint ignores usage_limits.
+- ai-nodes.md and campaigns.md are updated.
+
+Checks: pytest -m '' 2589 passed; ruff clean; pyright 0 errors.
+Rounds: 2.
+- Round 1: two doc findings. The ai-nodes.md data-notes coverage was incomplete, and the llm.py docstring ran two topics together.
+- Round 2: NO FINDINGS.
+
+Open points (rulings to check):
+- A failed call counts retry prompts as rejections, so 3 attempts give 2 rejections (the last answer gets no retry prompt).
+- test_changing_usage_limits_changes_fingerprint is replaced by test_fingerprint_ignores_usage_limits. Changing a cap no longer invalidates cached verdicts.
+- FailureMeta takes an optional meta kwarg.
+- The change alters every AI lens system prompt, so every cached AI verdict misses once. As planned, land it after pilot 2.
+<!-- SECTION:FINAL_SUMMARY:END -->
