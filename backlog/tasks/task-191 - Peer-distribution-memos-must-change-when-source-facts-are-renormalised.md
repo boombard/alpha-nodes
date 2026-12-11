@@ -1,10 +1,10 @@
 ---
 id: TASK-191
 title: Peer distribution memos must change when source facts are renormalised
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T04:27:19Z'
-updated_date: '2026-12-11T05:54:42Z'
+updated_date: '2026-12-11T05:57:15Z'
 labels:
   - peer-ranking
 dependencies: []
@@ -71,18 +71,18 @@ Keying memos on every fact write; other memoized nodes (none of the candidate-sc
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 SourceStore.revision(datasets) is stable across ordinary fetches and changes after renormalise (with and without retract) and expire, per dataset, on read-write and read-only stores (tests)
-- [ ] #2 fundamental_peer_distribution and peer_distribution memo salts include the revision of every dataset they read (tests)
-- [ ] #3 Regression: memoized peer node, renormalise, same-day rerun is not a cache hit (test)
-- [ ] #4 design/core/nodes.md (Memoization), source-store.md, lenses.md (peer memo bullet) and operations.md updated
+- [x] #1 SourceStore.revision(datasets) is stable across ordinary fetches and changes after renormalise (with and without retract) and expire, per dataset, on read-write and read-only stores (tests)
+- [x] #2 fundamental_peer_distribution and peer_distribution memo salts include the revision of every dataset they read (tests)
+- [x] #3 Regression: memoized peer node, renormalise, same-day rerun is not a cache hit (test)
+- [x] #4 design/core/nodes.md (Memoization), source-store.md, lenses.md (peer memo bullet) and operations.md updated
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -113,4 +113,6 @@ Open points (rulings to check):
 - fx is date-axis, so expire on it raises; the fx expire case is not tested.
 - The token uses json.dumps, not content_hash, to keep a hashing import out of the store.
 - The tests were written first but not run red before the implementation.
+
+Landed 73380e0..73380e0 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
