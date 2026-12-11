@@ -4,10 +4,10 @@ title: 'M11.1 AI lens repeated sampling: stance mode, mean and spread'
 status: To Do
 assignee: []
 created_date: '2026-11-23T09:50:03Z'
-updated_date: '2026-12-11T00:32:28Z'
+updated_date: '2026-12-11T00:31:02Z'
 labels:
   - ai-lens
-  - sketch
+milestone: m-11
 dependencies: []
 references:
   - documentation/design/core/ai-nodes.md
@@ -67,6 +67,4 @@ Choosing N for any shipped config (M11.5 sets it for the demo); the reviewer (`D
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-05: frontend milestone inserted as M8 (documentation/design/frontend.md); this milestone is now M9.
-
-Parked indefinitely (user, 2026-12-11): removed from m-11. Not to be started until the user un-parks it.
 <!-- SECTION:NOTES:END -->
