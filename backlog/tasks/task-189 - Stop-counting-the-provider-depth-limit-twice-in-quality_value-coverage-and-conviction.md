@@ -3,10 +3,10 @@ id: TASK-189
 title: >-
   Stop counting the provider depth limit twice in quality_value (coverage and
   conviction)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T04:27:18Z'
-updated_date: '2026-12-11T08:54:07Z'
+updated_date: '2026-12-11T08:58:20Z'
 labels: []
 dependencies: []
 ordinal: 185000
@@ -55,18 +55,18 @@ Changing coverage, `desired` depths or `min_evidence_share`; making `quality_val
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A depth note at the provider's declared limit says it is the most the data source supplies and not a shortfall; below the limit or with no limit the text is unchanged (tests)
-- [ ] #2 quality_value.md.j2 (and any AI lens template with the same depth wording) says a not-a-shortfall note does not lower conviction (test)
-- [ ] #3 Coverage, desired depths and DATA_LIMIT_RULE unchanged
-- [ ] #4 design/core/ai-nodes.md updated; design/finance/universe.md documents the structural evidence_share values beside the acceptance floor
+- [x] #1 A depth note at the provider's declared limit says it is the most the data source supplies and not a shortfall; below the limit or with no limit the text is unchanged (tests)
+- [x] #2 quality_value.md.j2 (and any AI lens template with the same depth wording) says a not-a-shortfall note does not lower conviction (test)
+- [x] #3 Coverage, desired depths and DATA_LIMIT_RULE unchanged
+- [x] #4 design/core/ai-nodes.md updated; design/finance/universe.md documents the structural evidence_share values beside the acceptance floor
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -90,4 +90,6 @@ Open points (deferred rulings, reviewer judged all sound):
 - universe.md table assumes momentum_context coverage 1.0 (reviewer verified: rank inputs count 1.0; flagged in the doc).
 - price_vs_fundamentals.md.j2 and quality_value_buffett_persona.md.j2 also changed (allowed by the task); their memo entries miss once.
 - verdicts.md example changed from 4 of 8 to 3 of 8 so it still illustrates a real shortfall.
+
+Landed 2f02c25..2f02c25 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
