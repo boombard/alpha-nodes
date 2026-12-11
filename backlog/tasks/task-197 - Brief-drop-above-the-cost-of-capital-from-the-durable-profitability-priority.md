@@ -3,9 +3,10 @@ id: TASK-197
 title: >-
   Brief: drop 'above the cost of capital' from the durable profitability
   priority
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T12:03:49Z'
+updated_date: '2026-12-11T12:17:16Z'
 labels: []
 dependencies: []
 priority: low
@@ -48,3 +49,9 @@ A hurdle rate or cost-of-capital calc node; the other pilot 4 evidence gaps (deb
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_5a451c29bae8, worktree task-197
+<!-- SECTION:NOTES:END -->

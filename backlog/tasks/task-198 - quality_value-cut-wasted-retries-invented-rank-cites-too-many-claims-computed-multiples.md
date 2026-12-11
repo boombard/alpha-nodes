@@ -3,9 +3,10 @@ id: TASK-198
 title: >-
   quality_value: cut wasted retries (invented rank cites, too many claims,
   computed multiples)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T12:03:50Z'
+updated_date: '2026-12-11T12:17:17Z'
 labels: []
 dependencies: []
 priority: medium
@@ -54,3 +55,9 @@ Raising `max_retries` or changing the profile; loosening `COMPUTED_MULTIPLE_PATT
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_1aec4fa0e45d, worktree task-198
+<!-- SECTION:NOTES:END -->
