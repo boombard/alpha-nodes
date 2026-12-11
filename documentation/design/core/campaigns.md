@@ -88,7 +88,8 @@ class CampaignSpec(BaseModel):
    - record every draw and decision (and each run, with its batch and stage) as it happens
 3. Budget semantics. After each run the `cost_usd` of its `llm_calls` is added to the spend. The
    cost cap is checked between batches, so the last batch can overshoot it by at most one
-   batch's cost. An unknown price (`cost_usd` NULL) while `max_llm_cost_usd` is set stops the
+   batch's cost. Failed AI calls that named a model count too (their `llm_calls` row carries the
+   tokens spent). An unknown price (`cost_usd` NULL) while `max_llm_cost_usd` is set stops the
    campaign (`cost_unknown`): a cost is never guessed; without a cap unknown prices count as 0.
    The wall clock starts when `acampaign` starts, so a slow population snapshot counts against
    `max_wall_s`; it is injectable for tests.

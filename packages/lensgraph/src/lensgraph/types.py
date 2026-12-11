@@ -4,7 +4,7 @@ Failure-as-data (`Failed`, `Absent`) and the exceptions that control it are desc
 documentation/design/core/nodes.md, Failure semantics.
 """
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -47,6 +47,20 @@ class Failed(_Frozen):
 
 class GlobalFailure(Exception):
     """Raised by a node when the whole run cannot continue (e.g. provider outage)."""
+
+
+class FailureMeta(Exception):
+    """An exception carrying structured detail for the failed node's `NodeResult.meta`.
+
+    The executor copies `meta` onto the result without knowing the node kind (e.g. an AI call's
+    attempts, rejections and token usage); see documentation/design/core/nodes.md, Failure semantics.
+    """
+
+    meta: dict[str, Any]  # JSON-serialisable
+
+    def __init__(self, *args: object, meta: dict[str, Any] | None = None) -> None:
+        super().__init__(*args)
+        self.meta = dict(meta or {})
 
 
 class UpstreamFailed(Exception):

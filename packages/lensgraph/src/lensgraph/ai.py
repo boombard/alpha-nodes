@@ -15,10 +15,23 @@ from pathlib import Path
 from typing import Annotated, Any, ClassVar, Literal, Self
 
 from jinja2 import Environment, StrictUndefined
-from pydantic import BaseModel, Field, PrivateAttr, create_model, model_validator
-from pydantic_ai import Agent, ModelRetry, NativeOutput, PromptedOutput, ToolOutput
-from pydantic_ai.exceptions import UnexpectedModelBehavior
-from pydantic_ai.messages import ModelMessage, ModelRequest, RetryPromptPart, ToolReturnPart
+from pydantic import BaseModel, Field, PrivateAttr, create_model, field_validator, model_validator
+from pydantic_ai import (
+    Agent,
+    ModelRetry,
+    NativeOutput,
+    PromptedOutput,
+    ToolOutput,
+    capture_run_messages,
+)
+from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    RetryPromptPart,
+    ToolReturnPart,
+)
 from pydantic_ai.settings import ModelSettings
 
 from .context import render_context, unavailable_inputs
@@ -27,7 +40,7 @@ from .hashing import content_hash
 from .lens import DepthRequirement, LensAssessment, LensNode
 from .llm import ProfileRegistry, describe_model
 from .node import NodeContext
-from .types import Absent, CandidateRef
+from .types import Absent, CandidateRef, FailureMeta
 from .verdict import Claim, Conviction, Flag, Stance
 
 _JINJA = Environment(undefined=StrictUndefined, keep_trailing_newline=True)
@@ -57,7 +70,8 @@ def assessment_schema(
 ) -> type[AIAssessmentOut]:
     """`AIAssessmentOut` with at most `max_claims` claims and `max_data_notes` data notes.
 
-    Claims and notes are each at most `max_claim_chars` characters.
+    Claims and notes are each at most `max_claim_chars` characters. Too many notes fails validation
+    with an actionable retry text (merge or drop to the limit); the answer is never truncated.
 
     The bounds live in the JSON schema the model sees and are enforced on its answer; an answer
     over them fails validation like any other malformed one. See design/core/ai-nodes.md, Model profiles.
@@ -67,14 +81,30 @@ def assessment_schema(
         __base__=Claim,
         text=(str, Field(max_length=max_claim_chars)),
     )
+
+    def _check_notes(cls: type[BaseModel], notes: list[str]) -> list[str]:
+        if len(notes) > max_data_notes:
+            raise ValueError(_data_notes_hint(len(notes), max_data_notes))
+        return notes
+
     return create_model(
         "AIAssessmentOut",
         __base__=AIAssessmentOut,
+        __validators__={"_check_notes": field_validator("data_notes")(_check_notes)},
         claims=(list[bounded_claim], Field(default=[], max_length=max_claims)),  # type: ignore[valid-type]
         data_notes=(
             list[Annotated[str, Field(max_length=max_claim_chars)]],
-            Field(default=[], max_length=max_data_notes),
+            # The limit is checked by `_check_notes` (a readable retry text), and kept in the JSON schema.
+            Field(default=[], json_schema_extra={"maxItems": max_data_notes}),
         ),
+    )
+
+
+def _data_notes_hint(got: int, limit: int) -> str:
+    """Retry text for an answer with too many data notes: say what to do, never truncate."""
+    return (
+        f"too many data notes: {got}, at most {limit} allowed. "
+        f"Merge related notes into one or drop the least important until there are {limit} or fewer"
     )
 
 
@@ -119,6 +149,19 @@ DATA_LIMIT_PATTERNS: tuple[str, ...] = (
 def data_limit_hit(text: str, patterns: Sequence[str] = DATA_LIMIT_PATTERNS) -> str | None:
     """The first of `patterns` found in `text` (case-insensitive), else None."""
     return next((p for p in patterns if re.search(p, text, re.IGNORECASE)), None)
+
+
+class AICallFailed(UnexpectedModelBehavior, FailureMeta):
+    """A guard-railed call that exhausted its retries or a usage limit.
+
+    `meta` (copied to the failed node's `NodeResult.meta`, see design/core/ai-nodes.md, AI nodes)
+    has the success extras of `call_structured`: model, model_settings, attempts, rejections,
+    input_tokens, output_tokens, plus `reason` ("retries_exhausted" or "usage_limit").
+    """
+
+    def __init__(self, message: str, meta: dict[str, Any]) -> None:
+        UnexpectedModelBehavior.__init__(self, message)
+        self.meta = meta
 
 
 REJECTION_CHARS = 300  # longest recorded rejection text; keeps provenance and the index small
@@ -195,8 +238,9 @@ async def call_structured(
     Builds the agent from the named profile (output mode, retries, settings, usage limits),
     runs `validate` as the output validator (it raises `ModelRetry` to ask the model again) and
     returns the validated output plus provenance fields (model, settings, attempts, rejections, tokens).
-    Callers add their own `prompt_hash` and `variant`. Exhausted retries raise
-    `UnexpectedModelBehavior` naming the last rejection; there is no fallback.
+    Callers add their own `prompt_hash` and `variant`. Exhausted retries or a usage
+    limit raise `AICallFailed` (an `UnexpectedModelBehavior`) naming the last rejection and carrying
+    attempts, rejections and token usage in `meta`; there is no fallback.
     See documentation/design/core/ai-nodes.md, AI nodes (guard rails).
 
     `dump` (a file stem, see `prompt_dump_stem`) writes the exact system prompt, user message and
@@ -217,16 +261,31 @@ async def call_structured(
         _write_dump(dump, "system.md", system_prompt)
         _write_dump(dump, "user.md", user_message)
         _write_dump(dump, "schema.json", json.dumps(output_type.model_json_schema(), indent=2))
-    try:
-        result = await agent.run(
-            user_message,
-            usage_limits=profile.usage_limits.to_limits() if profile.usage_limits else None,
-        )
-    except UnexpectedModelBehavior as exc:
-        if exc.__cause__ is None:
-            raise
-        # Keep the last rejection (e.g. the unknown citation ids) in the node's error.
-        raise UnexpectedModelBehavior(f"{exc.message}; last rejection: {exc.__cause__}") from exc
+    with capture_run_messages() as messages:
+        try:
+            result = await agent.run(
+                user_message,
+                usage_limits=profile.usage_limits.to_limits() if profile.usage_limits else None,
+            )
+        except (UnexpectedModelBehavior, UsageLimitExceeded) as exc:
+            if isinstance(exc, UnexpectedModelBehavior):
+                reason, text = "retries_exhausted", exc.message
+                if exc.__cause__ is not None:
+                    # Keep the last rejection (e.g. the unknown citation ids) in the node's error.
+                    text = f"{text}; last rejection: {exc.__cause__}"
+            else:
+                reason, text = "usage_limit", str(exc)
+            responses = [m for m in messages if isinstance(m, ModelResponse)]
+            meta = {
+                "model": describe_model(model),
+                "model_settings": profile.settings,
+                "attempts": len(responses),
+                "rejections": rejections_from(messages),
+                "input_tokens": sum(r.usage.input_tokens for r in responses),
+                "output_tokens": sum(r.usage.output_tokens for r in responses),
+                "reason": reason,
+            }
+            raise AICallFailed(text, meta) from exc
     if dump is not None:
         _write_dump(dump, "output.json", result.output.model_dump_json(indent=2))
     usage = result.usage
@@ -430,7 +489,8 @@ class AINode(LensNode):
         prompt = template.render(lens=self.lens_name, flag_codes=codes)
         prompt = (
             f"{prompt.rstrip()}\n\n{CITE_RULE}\n\n{DATA_LIMIT_RULE}\n\nAnswer limits: at most {self.max_claims} claims, each claim text "
-            f"at most {self.max_claim_chars} characters."
+            f"at most {self.max_claim_chars} characters, at most "
+            f"{self.max_data_notes} data notes."
         )
         if self.use_glossary and self._dictionary:
             prompt = f"{prompt.rstrip()}\n\n{self._dictionary}"

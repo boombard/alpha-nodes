@@ -33,7 +33,8 @@ def llm_calls_from_result(run_id: str, result: RunResult) -> list[LLMCall]:
     """One `LLMCall` per value whose provenance names a model, skipping cache hits.
 
     Cache hits made no call this run. Tokens and attempts come from the value's provenance.
-    Covers AI lens verdicts and (M3.3) dossier reviews.
+    Covers AI lens verdicts and (M3.3) dossier reviews. A failed node whose `meta` names a model
+    (an `AICallFailed`) also yields a call, so the campaign budget counts what it spent.
     """
     calls: list[LLMCall] = []
     for key, value in result.values.items():
@@ -55,6 +56,23 @@ def llm_calls_from_result(run_id: str, result: RunResult) -> list[LLMCall]:
                 output_tokens=provenance.output_tokens,
                 cost_usd=price_usd(provenance.model, provenance.input_tokens,
                                    provenance.output_tokens),
+            )
+        )
+    for key, node_result in result.results.items():
+        meta = node_result.meta
+        if node_result.status != "failed" or "model" not in meta:
+            continue
+        calls.append(
+            LLMCall(
+                run_id=run_id,
+                candidate=key.candidate,
+                node=key.name,
+                model=meta["model"],
+                attempts=meta["attempts"],
+                rejections=meta["rejections"],
+                input_tokens=meta["input_tokens"],
+                output_tokens=meta["output_tokens"],
+                cost_usd=price_usd(meta["model"], meta["input_tokens"], meta["output_tokens"]),
             )
         )
     return calls

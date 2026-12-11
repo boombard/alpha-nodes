@@ -19,6 +19,13 @@ Guard rails for nodes that call an LLM (`AINode`): citations, data limits, conte
   `Provenance.rejections` (empty when the first answer passed) and the run index, so a run can be
   queried for why calls were retried, even when they finally succeeded. A call that exhausts its
   retries still fails the node with the last rejection in the error.
+- **A failed call keeps its evidence.** Exhausted retries or a usage limit raise `AICallFailed`
+  (an `UnexpectedModelBehavior` and a `lensgraph.types.FailureMeta`). Its `meta` (model,
+  model_settings, attempts, rejections, input and output tokens, `reason`: `retries_exhausted` or
+  `usage_limit`) is summed from the run's captured messages and copied by the executor onto the
+  failed node's `NodeResult.meta` (so into the run index; the executor stays AI-agnostic). A failed
+  call that names a model also becomes an `LLMCall` (`cost.llm_calls_from_result`), so the campaign
+  budget counts what it spent. Failures are still never memoized.
 - One model call per lens run by default; `samples = N` repeats it (see Repeated sampling below).
 - In as-of runs, AI nodes are skipped by default (`ai_in_backtests: false`). If enabled,
   `provenance.backtest_valid = false`.
@@ -51,6 +58,13 @@ each at most `max_claim_chars`) of plain statements of data limits (short or sta
 missing field, a date mismatch). They need no citations and have no direction. They go to
 `LensAssessment.data_notes` and `LensVerdict.data_notes` (so into the run index and report
 data) and never enter stance, weights or aggregation.
+
+The system prompt's "Answer limits" line names `max_data_notes` next to max claims and claim
+length, and the JSON schema keeps it as `maxItems`. An answer with too many notes is retried with
+an actionable hint ("too many data notes: 4, at most 3 allowed. Merge related notes into one or
+drop the least important until there are 3 or fewer"), which is also the recorded rejection text.
+This is checked by a field validator rather than the schema's `max_length` so the text is readable.
+The answer is never truncated.
 
 `AINode._system_prompt` appends one shared, domain-neutral rule (`DATA_LIMIT_RULE`) after
 `CITE_RULE`: short or stale history, missing fields and currency or period mismatches are not
@@ -181,8 +195,12 @@ in config and are selected per run (`llm_profile: dev`) or per lens.
   does not check.
 - Each profile may carry `usage_limits` (request and token ceilings for one call, retries
   included; defaults `request_limit = max_retries + 2`, plus `total_tokens_limit = 50_000` for
-  `dev` and `quality`). Exceeding one raises pydantic-ai's `UsageLimitExceeded`, which fails the
-  node like exhausted retries; there is no fallback. The limits are part of the fingerprint.
+  `quality` and 75_000 for `dev`). Exceeding one raises pydantic-ai's `UsageLimitExceeded`, which
+  fails the node like exhausted retries (as `AICallFailed`, `reason` `usage_limit`); there is no
+  fallback. `dev` has the higher cap because a normal call is about 10k input tokens and each retry
+  resends them all, so a 3-attempt call reached 35-46k and some hit 50k. Model and effort are
+  unchanged. The limits are **not** part of the fingerprint: a cap only decides whether a call
+  succeeds and failed calls are never memoized, so it cannot make a cached answer stale.
 - **Output caps.** Output (thinking included) was about 40% of the cost in the first demo, and
   a first-time pass wrote about 1,800 output tokens, one retry 2,600, two retries 4,300, which
   sets the numbers below. Three caps, all on the profile or the AI node so every AI node gets them:
@@ -193,9 +211,11 @@ in config and are selected per run (`llm_profile: dev`) or per lens.
   - per call over all retries, `UsageCaps.output_tokens_limit`: `dev` and `local` 6,000,
     `quality` 10,000. Exceeding it raises `UsageLimitExceeded`, which fails the node.
   - what the model writes: an AI lens answer carries at most `max_claims` claims (default 5) of at
-    most `max_claim_chars` characters each (default 300). The bounds are node params, go into the
-    output JSON schema (`assessment_schema`) and are stated at the end of the system prompt, so a
-    longer answer fails validation and the model knows the limit up front.
+    most `max_claim_chars` characters each (default 300), and at most `max_data_notes` data notes
+    (default 3; see Data notes). The bounds are node params, go into the output JSON schema
+    (`assessment_schema`) and are stated in the system prompt's "Answer limits" line (claims,
+    claim length and data notes), so a longer answer fails validation and the model knows the
+    limit up front.
   - the **cite rule**: `AINode._system_prompt` adds one shared rule (`CITE_RULE`) after the template:
     evidence headings are `### [id]`, cite the id without the brackets, only ids of the headings
     shown can be cited, a heading's id covers everything under it (never a `.field` or column

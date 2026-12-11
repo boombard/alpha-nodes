@@ -93,25 +93,19 @@ def test_fingerprint_differs_by_model_id_and_override_type():
 
 
 def test_default_usage_limits():
+    expected_tokens = {"dev": 75_000, "quality": 50_000}
     for name in ("dev", "quality"):
         profile = DEFAULT_PROFILES[name]
         assert profile.usage_limits is not None
         assert profile.usage_limits == UsageCaps(
             request_limit=profile.max_retries + 2,
-            total_tokens_limit=50_000,
+            total_tokens_limit=expected_tokens[name],
             output_tokens_limit=profile.usage_limits.output_tokens_limit,
         )
     local = DEFAULT_PROFILES["local"].usage_limits
     assert local is not None and local.total_tokens_limit is None
     assert local.request_limit == DEFAULT_PROFILES["local"].max_retries + 2
 
-
-def test_changing_usage_limits_changes_fingerprint():
-    base = _fp(usage_limits=UsageCaps(request_limit=3))
-    assert base == _fp(usage_limits=UsageCaps(request_limit=3))
-    assert base != _fp(usage_limits=UsageCaps(request_limit=4))
-    assert base != _fp(usage_limits=UsageCaps(request_limit=3, total_tokens_limit=10))
-    assert base != _fp()
 
 
 def test_usage_caps_convert_to_pydantic_ai_limits():
@@ -147,3 +141,17 @@ def test_model_override_needs_no_key(monkeypatch):
         {"cloud": LLMProfile(name="cloud", model="anthropic:fake")}, model_overrides={"cloud": object()}
     )
     registry.require_credentials(["cloud"])
+
+
+def test_dev_profile_token_cap():
+    dev = DEFAULT_PROFILES["dev"]
+    assert dev.usage_limits is not None and dev.usage_limits.total_tokens_limit == 75_000
+    assert dev.model == "anthropic:claude-haiku-5-5"
+    assert dev.settings == {"thinking": "low", "max_tokens": 2_500}
+
+
+def test_fingerprint_ignores_usage_limits():
+    base = _fp(usage_limits=UsageCaps(request_limit=3))
+    assert base == _fp(usage_limits=UsageCaps(request_limit=4, total_tokens_limit=10))
+    assert base == _fp()
+    assert base != _fp(settings={"max_tokens": 1})

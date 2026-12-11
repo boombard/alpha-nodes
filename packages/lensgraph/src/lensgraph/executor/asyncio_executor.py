@@ -13,7 +13,7 @@ from ..node import NodeContext
 from ..observe import Observer, guarded
 from ..plan import ExecutionPlan, NodeKey, NodeResult, NodeStatus, PlannedNode, RunResult
 from ..store.base import BlobStore, RunIndex
-from ..types import Absent, Failed, GlobalFailure, UpstreamFailed
+from ..types import Absent, Failed, FailureMeta, GlobalFailure, UpstreamFailed
 from .base import RunAborted
 from .limits import ResourceLimit, ResourceLimiter
 
@@ -166,6 +166,7 @@ class AsyncioExecutor:
         cache_hit = False
         failure_out: Failed | None = None
         error: str | None = None
+        meta: dict[str, Any] = {}
         try:
             if upstream_failure is not None:
                 try:
@@ -193,6 +194,8 @@ class AsyncioExecutor:
             status, value, out_hash, mkey, cache_hit = "failed", None, None, None, False
             error = f"{type(exc).__name__}: {exc}"
             failure_out = Failed(origin=node.name, candidate=key.candidate, error=error)
+            if isinstance(exc, FailureMeta):
+                meta = exc.meta
 
         result = NodeResult(
             key=key,
@@ -203,6 +206,7 @@ class AsyncioExecutor:
             error=error,
             failure=failure_out,
             duration_s=loop.time() - started,
+            meta=meta,
         )
         if out_hash is not None:
             state.values[key], state.hashes[key] = value, out_hash

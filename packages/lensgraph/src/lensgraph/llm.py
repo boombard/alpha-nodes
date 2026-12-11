@@ -78,7 +78,7 @@ DEFAULT_PROFILES: dict[str, LLMProfile] = {
         name="dev",
         model="anthropic:claude-haiku-5-5",
         settings={"thinking": "low", "max_tokens": 2_500},
-        usage_limits=_caps(2, tokens=50_000, output=6_000),
+        usage_limits=_caps(2, tokens=75_000, output=6_000),
     ),
     "quality": LLMProfile(
         name="quality",
@@ -95,6 +95,9 @@ DEFAULT_PROFILES: dict[str, LLMProfile] = {
     ),
 }
 """Built-in profiles. `dev` is the cheapest and the default everywhere.
+
+`dev` allows 75k total tokens per call: a normal call is about 10k input tokens and each retry
+resends them, so three attempts reach 35-46k and some more.
 
 Output is capped twice: `max_tokens` per response and `output_tokens_limit` per call (all
 retries). Anthropic's adaptive thinking (Haiku 5.5, Sonnet 5.5) sends no fixed `budget_tokens`,
@@ -194,10 +197,14 @@ class ProfileRegistry:
         return self.get(name).model
 
     def fingerprint(self, name: str) -> str:
-        """Hash of what changes a call's behaviour: model id (or override type), settings, mode, limits."""
+        """Hash of what changes a call's answer: model id (or override type), settings, output mode.
+
+        `usage_limits` are left out: a cap only decides whether a call succeeds, and failed calls are
+        never memoized, so a cap cannot make a cached answer stale.
+        """
         profile = self.get(name)
         if name in self._overrides:
             model_id = f"override:{type(self._overrides[name]).__qualname__}"
         else:
             model_id = profile.model
-        return content_hash([model_id, profile.settings, profile.output_mode, profile.usage_limits])
+        return content_hash([model_id, profile.settings, profile.output_mode])

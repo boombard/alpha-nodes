@@ -12,7 +12,7 @@ from lensgraph.executor.limits import ResourceLimit
 from lensgraph.node import CalcNode, FetchNode, Node, NodeContext
 from lensgraph.plan import ExecutionPlan, NodeKey, PlannedNode, RunResult
 from lensgraph.store.memory import InMemoryBlobStore, InMemoryRunIndex
-from lensgraph.types import Absent, CandidateRef, Failed, GlobalFailure
+from lensgraph.types import Absent, CandidateRef, Failed, FailureMeta, GlobalFailure
 from toy.nodes import AssayClean, AssayRaw, GrowthRate, ReferencePanel
 
 
@@ -170,6 +170,22 @@ class Flaky(CalcNode):
         if ctx.services["fail"]:
             raise RuntimeError("flaky")
         return 1
+
+
+class _Detailed(FailureMeta):
+    """Test exception carrying failure detail."""
+
+    def __init__(self) -> None:
+        super().__init__("detailed")
+        self.meta = {"attempts": 3, "model": "x:y"}
+
+
+class DetailedFail(CalcNode):
+    name: ClassVar[str] = "detailed_fail"
+    output: ClassVar[Any] = int
+
+    def run(self, ctx: NodeContext) -> int:
+        raise _Detailed()
 
 
 class SleepA(CalcNode):
@@ -345,6 +361,19 @@ async def test_failures_not_memoized(env: Env):
     second = await env.run(make_plan([Flaky()], [S1], "r2"), {"fail": False})
     res = second.results[k("flaky", "S1")]
     assert res.status == "ok" and not res.cache_hit
+
+
+async def test_failure_meta_lands_on_node_result_and_index(env: Env):
+    result = await env.run(make_plan([DetailedFail()], [S1], "r1"))
+    res = result.results[k("detailed_fail", "S1")]
+    assert res.status == "failed" and res.meta == {"attempts": 3, "model": "x:y"}
+    stored = env.index.node_results("r1")[0]
+    assert stored.meta == {"attempts": 3, "model": "x:y"}
+
+
+async def test_plain_exception_has_empty_meta(env: Env):
+    result = await env.run(make_plan([Flaky()], [S1], "r1"), {"fail": True})
+    assert result.results[k("flaky", "S1")].meta == {}
 
 
 async def test_bypass_memo_forces_rerun(env: Env):

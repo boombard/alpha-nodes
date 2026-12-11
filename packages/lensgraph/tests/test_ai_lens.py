@@ -1119,3 +1119,55 @@ def test_one_sample_unchanged(ai_registry, s1, toy_services, scripted_profiles, 
 def test_samples_must_be_positive():
     with pytest.raises(ValueError):
         SafetyLens(samples=0)
+
+
+# --- failure detail, data-notes limit (TASK-192) ---
+
+
+def _notes(n: int) -> dict[str, Any]:
+    return _with(data_notes=[f"note {i}" for i in range(n)])
+
+
+def test_answer_limits_state_data_notes(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    profiles = scripted_profiles(GOOD)
+    _run(ai_registry, s1, toy_services, profiles, tmp_path, max_data_notes=2)
+    assert "at most 2 data notes" in _system(profiles)
+
+
+def test_too_many_data_notes_retry_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    profiles = scripted_profiles(_notes(4), GOOD)
+    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    verdict = result.values[_key("S1")]
+    assert verdict.provenance.attempts == 2
+    rejection = verdict.provenance.rejections[0]
+    assert "data_notes" in rejection and "merge" in rejection.lower() and "3 or fewer" in rejection
+
+
+def test_failed_call_records_usage(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    from lensgraph.cost import llm_calls_from_result
+
+    profiles = scripted_profiles(_bad_cite("made_up"))
+    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    node_result = result.results[_key("S1")]
+    assert node_result.status == "failed"
+    meta = node_result.meta
+    assert meta["attempts"] == 3 and meta["reason"] == "retries_exhausted"
+    assert len(meta["rejections"]) == 2 and "made_up" in meta["rejections"][0]
+    assert meta["input_tokens"] > 0 and meta["output_tokens"] > 0
+    calls = [c for c in llm_calls_from_result(result.run_id, result) if c.node == "safety_lens"]
+    assert len(calls) == 1 and calls[0].attempts == 3
+    assert calls[0].input_tokens == meta["input_tokens"]
+
+
+def test_usage_limit_failure_records_usage(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+    from lensgraph.llm import UsageCaps
+
+    profiles = scripted_profiles(
+        _bad_cite("made_up"), max_retries=5, usage_limits=UsageCaps(request_limit=2)
+    )
+    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    node_result = result.results[_key("S1")]
+    assert node_result.status == "failed"
+    assert node_result.meta["reason"] == "usage_limit"
+    assert node_result.meta["attempts"] == 2
+    assert node_result.meta["rejections"]
