@@ -3,10 +3,10 @@ id: TASK-193
 title: >-
   Redesign the dossier reviewer: compare lens outputs with each other and the
   brief, no raw evidence
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T04:31:31Z'
-updated_date: '2026-12-11T05:09:24Z'
+updated_date: '2026-12-11T05:58:55Z'
 labels:
   - review
   - ai
@@ -98,21 +98,21 @@ Pilot 2 itself; TASK-194 (share-count fallback) and any dilution data for the re
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 DossierReviewer.flag_codes includes lens_disagreement; a review raising only it passes the campaign review and the pass decision's reason names it (tests)
-- [ ] #2 brief_conflict still rejects; evidence_gap and lens_disagreement never reject in shipped configs (tests)
-- [ ] #3 runs/live_full.yaml, m8_demo.yaml and debug_review.yaml have no reviewer evidence; no finance config sets nodes.review.show_stances false; the finance reviewer's user message shows each lens's stance and conviction (tests)
-- [ ] #4 prompts/reviewer.md.j2 asks for comparison of lens outputs with each other and the brief, defines lens_disagreement and brief_conflict as specified, and has no evidence-value instructions (test on the rendered prompt)
-- [ ] #5 The generic evidence mechanism is kept with its tests green; design/core/review.md describes it as context inputs for later macro signals
-- [ ] #6 design/core/review.md and design/finance/lenses.md (Post-panel reviewer) describe the redesign, the stance-anchoring rationale and the TASK-120 reversal
-- [ ] #7 documentation/research/live-run-pilots.md records pilot 1's reviewer findings and the live check on 4-5 pilot 1 accepted names (cite mix, flags, an excerpt)
+- [x] #1 DossierReviewer.flag_codes includes lens_disagreement; a review raising only it passes the campaign review and the pass decision's reason names it (tests)
+- [x] #2 brief_conflict still rejects; evidence_gap and lens_disagreement never reject in shipped configs (tests)
+- [x] #3 runs/live_full.yaml, m8_demo.yaml and debug_review.yaml have no reviewer evidence; no finance config sets nodes.review.show_stances false; the finance reviewer's user message shows each lens's stance and conviction (tests)
+- [x] #4 prompts/reviewer.md.j2 asks for comparison of lens outputs with each other and the brief, defines lens_disagreement and brief_conflict as specified, and has no evidence-value instructions (test on the rendered prompt)
+- [x] #5 The generic evidence mechanism is kept with its tests green; design/core/review.md describes it as context inputs for later macro signals
+- [x] #6 design/core/review.md and design/finance/lenses.md (Post-panel reviewer) describe the redesign, the stance-anchoring rationale and the TASK-120 reversal
+- [x] #7 documentation/research/live-run-pilots.md records pilot 1's reviewer findings and the live check on 4-5 pilot 1 accepted names (cite mix, flags, an excerpt)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -154,4 +154,6 @@ Open points (rulings to check):
 - Test helper campaign_helpers._services gained an optional flagged_payload param. That file is outside the task's Files; the change is test-only and accepted.
 - The model also raises within-lens contradictions as lens_disagreement, a slight stretch of the definition. This is noted in the research note; the prompt is unchanged.
 - Pilot 2 has not been run. It waits on this task landing.
+
+Landed 08246c0..08246c0 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
