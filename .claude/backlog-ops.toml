@@ -27,3 +27,7 @@ match = ["packages/lensgraph/src/lensgraph/ai.py", "packages/lensgraph/src/lensg
          "packages/lensgraph/src/lensgraph/review.py", "**/tests/**/*ai_lens*.py"]
 worker = ["building-pydantic-ai-agents"]
 review = ["building-pydantic-ai-agents"]
+
+# Milestone waits overriding the lower-numbered rule (see backlog-flow concepts.md).
+[milestone_after]
+"m-15" = ["m-10"]
