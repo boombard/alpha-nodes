@@ -4,7 +4,7 @@ title: Peer distribution memos must change when source facts are renormalised
 status: In Review
 assignee: []
 created_date: '2026-12-11T04:27:19Z'
-updated_date: '2026-12-11T05:54:31Z'
+updated_date: '2026-12-11T05:54:42Z'
 labels:
   - peer-ranking
 dependencies: []
@@ -109,7 +109,7 @@ Rounds: 2.
 
 Open points (rulings to check):
 - The real-store regression fixture was fixed to hold every feed dataset; the worker chose that over filtering to the datasets a store knows. Any future real-store peer test must register them too.
-- runs/debug_review.yaml uses fundamental_peer_distribution without a listings provider. That run already failed before this change (the screen snapshot reads listings); it now fails earlier, at salt time. The config needs a separate fix. It is in TASK-193's Files.
+- runs/debug_review.yaml lacks a listings provider on main, but TASK-193's branch registers listings, prices, profile, fx and fundamentals, so landing TASK-193 covers it.
 - fx is date-axis, so expire on it raises; the fx expire case is not tested.
 - The token uses json.dumps, not content_hash, to keep a hashing import out of the store.
 - The tests were written first but not run red before the implementation.
