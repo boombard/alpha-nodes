@@ -3,10 +3,10 @@ id: TASK-193
 title: >-
   Redesign the dossier reviewer: compare lens outputs with each other and the
   brief, no raw evidence
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T04:31:31Z'
-updated_date: '2026-12-11T04:42:18Z'
+updated_date: '2026-12-11T04:59:45Z'
 labels:
   - review
   - ai
@@ -119,4 +119,6 @@ Pilot 2 itself; TASK-194 (share-count fallback) and any dilution data for the re
 
 <!-- SECTION:NOTES:BEGIN -->
 Planned 2026-12-11 (coordinator). Wave: 193, 191, 192 in parallel (WIP cap 3; disjoint code files); 190 after 192 (both edit lensgraph/ai.py). Doc overlap: design/finance/lenses.md is edited by 191 (Peer ranking), 193 (Post-panel reviewer), 190 (Fundamental peer ranking, Lens use): disjoint sections, rebased at converge. Landing: 193 and 191 before pilot 2 (193 gates it; budget cap stays $0.20); 192 and 190 converge after pilot 2, since both invalidate every cached AI lens verdict.
+
+Worker: dispatch ctx_dcb9175ab8e1, worktree task-193
 <!-- SECTION:NOTES:END -->

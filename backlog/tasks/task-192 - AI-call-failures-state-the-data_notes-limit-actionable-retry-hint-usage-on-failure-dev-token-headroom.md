@@ -3,10 +3,10 @@ id: TASK-192
 title: >-
   AI call failures: state the data_notes limit, actionable retry hint, usage on
   failure, dev token headroom
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T04:28:46Z'
-updated_date: '2026-12-11T04:42:17Z'
+updated_date: '2026-12-11T04:59:44Z'
 labels:
   - ai
 dependencies: []
@@ -113,4 +113,6 @@ Truncating or auto-fixing answers; changing `max_retries`, models or effort; the
 
 <!-- SECTION:NOTES:BEGIN -->
 Planned 2026-12-11 (coordinator). Wave: 193, 191, 192 in parallel (WIP cap 3; disjoint code files); 190 after 192 (both edit lensgraph/ai.py). Doc overlap: design/finance/lenses.md is edited by 191 (Peer ranking), 193 (Post-panel reviewer), 190 (Fundamental peer ranking, Lens use): disjoint sections, rebased at converge. Landing: 193 and 191 before pilot 2 (193 gates it; budget cap stays $0.20); 192 and 190 converge after pilot 2, since both invalidate every cached AI lens verdict.
+
+Worker: dispatch ctx_6fe754f14027, worktree task-192
 <!-- SECTION:NOTES:END -->
