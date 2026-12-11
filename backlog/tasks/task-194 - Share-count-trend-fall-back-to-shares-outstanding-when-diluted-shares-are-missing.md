@@ -3,10 +3,10 @@ id: TASK-194
 title: >-
   Share-count trend: fall back to shares outstanding when diluted shares are
   missing
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T04:31:32Z'
-updated_date: '2026-12-11T07:09:57Z'
+updated_date: '2026-12-11T08:47:38Z'
 labels: []
 dependencies: []
 ordinal: 190000
@@ -73,3 +73,9 @@ A deterministic dilution component (user ruling: no); changing the `dilution` fl
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_dd7f82f22591, worktree task-194
+<!-- SECTION:NOTES:END -->

@@ -3,10 +3,10 @@ id: TASK-189
 title: >-
   Stop counting the provider depth limit twice in quality_value (coverage and
   conviction)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T04:27:18Z'
-updated_date: '2026-12-11T07:09:57Z'
+updated_date: '2026-12-11T08:47:38Z'
 labels: []
 dependencies: []
 ordinal: 185000
@@ -68,3 +68,9 @@ Changing coverage, `desired` depths or `min_evidence_share`; making `quality_val
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_da57abbc6a42, worktree task-189
+<!-- SECTION:NOTES:END -->
