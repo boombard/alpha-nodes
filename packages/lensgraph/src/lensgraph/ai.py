@@ -499,13 +499,21 @@ class AINode(LensNode):
     def _depth_notes(self, inputs: Mapping[str, Any], services: Mapping[str, Any]) -> dict[str, str]:
         """Per input, "<name>: N of M desired items" plus the provider's declared limit if any.
 
-        When N >= M the desired depth is met, so the note just says "<name>: N items".
+        When N >= M the desired depth is met, so the note just says "<name>: N items". When N < M but
+        N has reached the provider's declared limit, the note says it is the most the source supplies
+        and not a shortfall (as `_depth_flags` does), so the model is not told to lower conviction for
+        a known provider maximum. See design/core/ai-nodes.md, Input depth.
         """
         def note(name: str, req: DepthRequirement) -> str:
             if len(inputs[name]) >= req.desired:
                 return f"{name}: {len(inputs[name])} items"
-            text = f"{name}: {len(inputs[name])} of {req.desired} desired items"
             limit = self._history_limit(services, req)
+            if limit is not None and len(inputs[name]) >= limit:
+                return (
+                    f"{name}: {len(inputs[name])} items, the most the data source supplies "
+                    f"({req.desired} desired); not a shortfall"
+                )
+            text = f"{name}: {len(inputs[name])} of {req.desired} desired items"
             return text if limit is None else f"{text}; the data source supplies at most {limit}"
 
         return {

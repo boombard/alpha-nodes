@@ -56,6 +56,20 @@ campaign:
 
 The shipped config is `runs/m7_universe.yaml` (UK + Germany, Netherlands and Austria, the IG UK share-dealing broker list, a brief, `finance_reviewer` rejecting on `brief_conflict` only, yfinance for every dataset); `alpha_nodes.campaigns.build_campaign_registry` registers `listing_screen` next to the generic policies. The yaml above is the shape of the full demo gate; the shipped file holds pilot values (10 accepted, $0.10 LLM cost cap, 60 evaluated, batches of 5), with the full-run values in its header comment. Pilot `min_direction` is 0.3 (user ruling: 0 of 31 candidates passed at 0.5; 2 of 31 at 0.3). Commands: operations.md, Running.
 
+**Structural evidence shares (TASK-189).** `evidence_share = Σ wᵢ / W_max` (design/core/verdicts.md, Aggregation), with `wᵢ = lens_weight × coverage × conviction_factor` (low/medium/high = 0.5/0.75/1.0) and every lens weighted 1, so `W_max` is the lens count. For the `live_full.yaml` panel (`price_behaviour`, `momentum_context`, `quality_value`; `W_max = 3`) on yfinance:
+
+- Fixed: `price_behaviour` is deterministic with conviction low by design, so it always contributes 0.5 (coverage 1). `quality_value` has coverage 0.933 (4 of 8 annual periods, as measured in pilot 1), so it contributes 0.933 × its conviction factor. `momentum_context` is assumed to have full price history (coverage 1.0).
+- Varies: the two AI lenses' conviction. Share = (0.5 + 0.933 × f_qv + f_mc) / 3:
+
+| quality_value \ momentum_context | low | medium | high |
+|---|---|---|---|
+| low | 0.489 | 0.572 | 0.656 |
+| medium | 0.567 | 0.650 | 0.733 |
+| high | 0.644 | 0.728 | 0.811 |
+
+- Pilot 1 had two lenses (`W_max = 2`): (0.5 + 0.933 × 0.75) / 2 = 0.600 for medium and (0.5 + 0.933 × 0.5) / 2 = 0.483 for low, the only two values over 29 candidates. At floor 0.5 the share separated only `quality_value`'s medium from its low conviction. The floor is 0.45 (user ruling after pilot 1): with all three lenses delivering the lowest share is 0.489, so the floor does not discriminate on conviction and `min_direction` decides; without `quality_value` the share is at most (0.5 + 1.0) / 3 = 0.5, and 0.417 or less unless `momentum_context` is high.
+- The depth note no longer tells the model the 4-period depth is a shortfall (design/core/ai-nodes.md), so `quality_value`'s conviction should stop being lowered for it; whether it does is for the next pilot to show.
+
 **Proportional quotas** (`mode: proportional`, user ruling after pilot 4): equal quotas asked small sectors (Real Estate 30 members, Utilities 14, Energy 19) for as many accepted as Industrials (118), and they fell short. The target is per-sector by sector size, leftovers to the largest remainders (`lensgraph.campaign.allocate.stratum_targets`). The sector balance, not the count, is the limit on a full run; an exhausted stratum is reported as an honest shortfall.
 
 The population is `listing_screen` (`alpha_nodes.universe.ListingScreen`), provider-neutral: it reads the `listings`, `profile` and `fx` datasets through the source store, whichever provider the config wires to them. Filters live in the snapshot, not in stages; a gate only reads a partial dossier (design/core/campaigns.md, Campaigns), and an outcome is `pass` or `reject`, never `refer`.

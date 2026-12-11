@@ -91,6 +91,11 @@ the model (the guard rail rejects the code, whatever `flag_codes` says). For eac
 `DepthRequirement` it is raised when the input has fewer items than `desired` and also fewer
 than the provider's declared `history_limit` for the input's `source_dataset`; with no declared
 limit it falls back to fewer than `desired`. So depth the provider cannot supply raises no flag.
+The depth note agrees with the flag (`AINode._depth_notes`): at or above the declared limit but below
+`desired` it reads "N items, the most the data source supplies (M desired); not a shortfall", and the
+lens templates say such a note does not lower conviction. Otherwise a known provider maximum would be
+counted twice, once in coverage and once in conviction (TASK-189). Below the limit, or with no declared
+limit, the note keeps its "N of M desired items" text.
 Severity is `warn` at or below the requirement's `minimum`, else `info`. The flag carries no
 citations and coverage is unchanged.
 

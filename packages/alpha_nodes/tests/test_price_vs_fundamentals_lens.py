@@ -155,6 +155,11 @@ def test_system_prompt_has_data_limit_rule_once(variant):
     assert "invite" not in prompt and "say so when history is thin" not in prompt
 
 
+def test_template_says_not_a_shortfall_note_does_not_lower_conviction():
+    prompt = bound(PriceVsFundamentals(profile="test"))._system_prompt()
+    assert 'marked "not a shortfall"' in prompt and "does not lower it" in prompt
+
+
 # --- TASK-108: stance rule, data notes, flag triggers, neutral wording ---------------------------
 
 

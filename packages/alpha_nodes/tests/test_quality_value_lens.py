@@ -281,7 +281,7 @@ async def test_depth_note_names_provider_limit_and_coverage_is_unchanged(make_mo
     with_limit, without = make_model(GOOD), make_model(GOOD)
     v1 = await _run_with_store(with_limit, LimitStore(fundamentals=4))
     v2 = await _run_with_store(without, None)
-    assert "4 of 8 desired items; the data source supplies at most 4" in parts(with_limit, UserPromptPart)
+    assert "4 items, the most the data source supplies (8 desired); not a shortfall" in parts(with_limit, UserPromptPart)
     assert "supplies at most" not in parts(without, UserPromptPart)
     assert v1.input_sufficiency == v2.input_sufficiency
     assert v1.input_sufficiency["annual_fundamentals"] == pytest.approx(0.5)
@@ -619,3 +619,9 @@ async def test_rank_cite_suffix_still_hinted_by_the_guard_rail(make_model):
         str(p.content) for m in model.calls[1] for p in m.parts if hasattr(p, "content")  # pyright: ignore[reportAttributeAccessIssue]
     )
     assert "cite 'op_margin_mean_rank.percentile'" in retry
+
+
+@pytest.mark.parametrize("variant", ["default", "buffett_persona"])
+def test_template_says_not_a_shortfall_note_does_not_lower_conviction(variant):
+    prompt = bound(QualityValue(profile="test", variant=variant))._system_prompt()
+    assert 'marked "not a shortfall"' in prompt and "does not lower it" in prompt

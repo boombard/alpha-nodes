@@ -825,10 +825,16 @@ def _tox_inputs(n: int) -> dict[str, Any]:
     return {"tox_notes": [f"n{i}" for i in range(n)]}
 
 
-def test_depth_note_names_declared_provider_limit():
+def test_depth_note_at_provider_limit_is_not_a_shortfall():
     services = {"sources": _LimitStore({"notes": 4})}
     notes = _SourcedSafety(profile="dev")._depth_notes(_tox_inputs(4), services)
-    assert notes["tox_notes"] == "tox_notes: 4 of 8 desired items; the data source supplies at most 4"
+    assert notes["tox_notes"] == "tox_notes: 4 items, the most the data source supplies (8 desired); not a shortfall"
+
+
+def test_depth_note_below_provider_limit_keeps_shortfall_text():
+    services = {"sources": _LimitStore({"notes": 4})}
+    notes = _SourcedSafety(profile="dev")._depth_notes(_tox_inputs(3), services)
+    assert notes["tox_notes"] == "tox_notes: 3 of 8 desired items; the data source supplies at most 4"
 
 
 def test_depth_note_unchanged_without_limit():

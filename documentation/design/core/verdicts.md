@@ -93,10 +93,13 @@ The depth actually available is also rendered into AI prompts ("4 of 8 desired y
 available"), so the model's conviction can reflect it. A `DepthRequirement` may name the
 `source_dataset` its input is drawn from. When the provider serving that dataset declares a
 history limit (`ProviderCapabilities.max_history`, see [source-store.md](source-store.md)), the note adds it:
-"annual_fundamentals: 4 of 8 desired items; the data source supplies at most 4", so a provider
+"annual_fundamentals: 3 of 8 desired items; the data source supplies at most 4", so a provider
 limit is not read as a weakness of the company. The lens reaches it through the `sources`
 service (`SourceStore.history_limit(dataset)`; an unknown dataset is a configuration error).
-Without a declared limit the note is unchanged. When the input already has at least the desired
+When the input has reached that limit (but not `desired`) the note reads "annual_fundamentals: 4 items,
+the most the data source supplies (8 desired); not a shortfall", so the model is not asked to lower
+conviction for a known provider maximum (coverage already reflects the depth). Without a declared limit
+the note is unchanged. When the input already has at least the desired
 depth the note is just "annual_fundamentals: 10 items" (no "N of M", no limit). Sufficiency and
 coverage are the same either way. Data limits never move the stance: the shared `DATA_LIMIT_RULE`
 ([ai-nodes.md](ai-nodes.md), Data notes) says so to the model.

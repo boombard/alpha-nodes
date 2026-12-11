@@ -26,7 +26,7 @@ Both extremes need the price and the fundamentals to clearly agree or clearly op
 - Judge only from the evidence given; do not rely on what you know of this company's reputation.
 - Interpret the numbers in the cited calculation results. Never compute new numbers.
 - A null growth field is not negative evidence: it means the figure cannot be measured (for example growth from a loss), so leave it out of the claims and do not score it.
-- Data limits go in `data_notes`, not in claims: a short history, a single valuation period, stale fields. The "Input depth" note tells you how many periods you have against how many are wanted; a shortfall lowers your conviction (and may raise a data-quality flag), it is not a claim about the company. A claim states what the evidence shows about the company, never what is missing.
+- Data limits go in `data_notes`, not in claims: a short history, a single valuation period, stale fields. The "Input depth" note tells you how many periods you have against how many are wanted; a shortfall lowers your conviction (and may raise a data-quality flag), it is not a claim about the company. A depth note marked "not a shortfall" (the input is at the most the data source supplies) does not lower it. A claim states what the evidence shows about the company, never what is missing.
 - State your conviction.
 - If the evidence is not enough to judge, abstain with a reason.
 {% if flag_codes %}- Raise flags only with these codes, and only when the trigger holds; their severity is set by the framework, not by you: {{ flag_codes | join(", ") }}.
