@@ -1,0 +1,46 @@
+# M11 demo gate (TASK-176): the deterministic baseline (`price_behaviour`) and the AI `momentum_context` lens side by side on
+# 20 candidates from the M8/M10 demo campaign (campaign-ae2b67cb3567, its first four batches: GB, DE, NL and AT listings,
+# the AT ones on the pool fallback). `momentum_context` samples 5 times per candidate (stance mode, mean and spread).
+# Same peer screen as runs/m8_demo.yaml. Default `dev` profile (Haiku 5.5, low effort). Needs ANTHROPIC_API_KEY.
+#   uv run lensgraph run runs/m11_demo.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph
+# Procedure and the leakage probe: documentation/operations.md, M11 demo; results: research/m11-ai-momentum-demo.md.
+registry: alpha_nodes.registry:build_registry
+candidates:
+  - id: NFG.L
+  - id: HWDN.L
+  - id: HFG.L
+  - id: RICA.L
+  - id: EUZ.DE
+  - id: BT-A.L
+  - id: GNC.L
+  - id: RBI.VI
+  - id: ITRK.L
+  - id: I1V.DE
+  - id: KPN.AS
+  - id: AAIF.L
+  - id: LHA.DE
+  - id: CCC.L
+  - id: WIE.VI
+  - id: ALLFG.AS
+  - id: SYNC.L
+  - id: BPM.L
+  - id: JSG.L
+  - id: APAM.AS
+panel:
+  lenses: [price_behaviour, momentum_context]
+nodes:
+  momentum_context:
+    samples: 5
+  peer_distribution:
+    screen:  # the m8 demo's screen, so ranks equal the M10 demo's
+      countries: [GB, DE, NL, AT]
+      broker: ig_uk_share_dealing
+      min_mcap_usd: 3.0e8
+      min_adv_usd: 1.0e6
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    listings: [yfinance]
+    prices: [yfinance]
+    profile: [yfinance]
+    fx: [yfinance]
