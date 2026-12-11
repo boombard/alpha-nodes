@@ -3,10 +3,10 @@ id: TASK-198
 title: >-
   quality_value: cut wasted retries (invented rank cites, too many claims,
   computed multiples)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11T12:03:50Z'
-updated_date: '2026-12-11T12:20:56Z'
+updated_date: '2026-12-11T12:22:41Z'
 labels: []
 dependencies: []
 priority: medium
@@ -63,3 +63,23 @@ Worker: dispatch ctx_1aec4fa0e45d, worktree task-198
 
 round 1 sent: 3 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: cuts three causes of wasted quality_value retries seen in pilots 3 and 4.
+1. Invented rank cites: lensgraph _cite_hint now hints "cite <name>_rank" for an id p.<name>_rank when the bare id is citable; both quality_value prompts say rank ids are bare.
+2. Too many claims: both prompts state "at most {{ max_claims }} claims" beside the claims rule. AINode now passes max_claims to the template render (generic, finance-free).
+3. Computed numbers: the retry message names the allowed form ("quote the cited field's value exactly (e.g. `<field>` 12.8), or drop the number").
+Docs: design/core/ai-nodes.md and design/finance/lenses.md updated.
+
+Rounds: 2. Round 1 had 3 findings, all fixed: a finance example (interest_cover) in the lensgraph retry text was replaced with a neutral `<field>`, a lensgraph test was added for max_claims template rendering, and a doc line was re-wrapped.
+Checks: pytest -m "" 2648 passed, 1 skipped; ruff and pyright clean.
+
+Verdict: ready for human review.
+
+Open points:
+- Ruling (deferred): step 1 found that the rank table already renders citable ids, so quality_value.py is unchanged. The cause is the model prefixing a block name, so the fix is the hint plus the prompt.
+- Prompt hashes change for the quality_value default and buffett_persona variants, so cached quality_value verdicts are invalidated once. Other AI lenses' prompts are unchanged.
+- No live LLM check was run, so the effect on the retry rate is unmeasured until the next pilot.
+<!-- SECTION:FINAL_SUMMARY:END -->
