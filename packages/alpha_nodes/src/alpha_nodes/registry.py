@@ -16,6 +16,7 @@ from alpha_nodes.nodes.fundamental_calcs import (
     Profitability,
 )
 from alpha_nodes.nodes.fundamental_peers import FundamentalPeerDistributionNode
+from alpha_nodes.nodes.fundamental_rank import FUNDAMENTAL_RANK_NODES
 from alpha_nodes.nodes.market_state import MarketState
 from alpha_nodes.nodes.news import RecentNews
 from alpha_nodes.nodes.peer_rank import (
@@ -58,6 +59,7 @@ def build_registry() -> NodeRegistry:
         FundamentalTrend, Valuation, ValuationChange, CapitalReturns, RecentNews,
         QualityValue, PriceVsFundamentals, FinanceReviewer, MomentumContext,
         FundamentalPeerDistributionNode,
+        *FUNDAMENTAL_RANK_NODES,
     ):  # fmt: skip
         registry.register(node)
     return registry
