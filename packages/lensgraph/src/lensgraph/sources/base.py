@@ -130,6 +130,16 @@ class SourceStore(Protocol):
         """
         ...
 
+    def revision(self, datasets: Sequence[str]) -> str:
+        """Token that changes whenever stored facts of `datasets` were rebuilt or expired.
+
+        Built from the latest renormalise and expire log rows per dataset (any provider); the same
+        before and after ordinary fetches. A renormalise or expire call is logged even when it
+        changes nothing, which costs one recompute. Used in shared nodes' memo salts
+        (design/core/nodes.md, Memoization). Raises `ValueError` for an unknown dataset.
+        """
+        ...
+
     def attempts(self, dataset: str | None = None, entity: str | None = None) -> list[FetchAttempt]:
         """The fetch-attempt log, optionally filtered."""
         ...

@@ -420,6 +420,23 @@ class DuckDBSourceStore(SourceStore):
             for rid, e, pk, s, en, h, fa, lv in rows
         ]
 
+    def revision(self, datasets: Sequence[str]) -> str:
+        """Memo-salt token: the latest `renormalisations` and `expirations` log `seq` per dataset.
+
+        Ordinary fetches write neither log, so the token is stable across them; a renormalise
+        (with or without retract) or an expire changes it for the dataset touched only. Works on
+        a read-only store. See design/core/nodes.md, Memoization. Raises `ValueError` for an
+        unknown dataset.
+        """
+        state: dict[str, list[int | None]] = {}
+        for name in sorted(set(datasets)):
+            self._dataset(name)
+            state[name] = []
+            for table in ("renormalisations", "expirations"):
+                row = self._con.execute(f"SELECT max(seq) FROM {table} WHERE dataset = ?", [name]).fetchone()
+                state[name].append(row[0] if row else None)
+        return json.dumps(state, sort_keys=True)
+
     def renormalisations(self) -> list[RenormalisationRecord]:
         """The `renormalise` run log, oldest first."""
         has_column = self._con.execute(  # a read-only open of an older file can't add the column

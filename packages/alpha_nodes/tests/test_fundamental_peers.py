@@ -1,5 +1,6 @@
 """`fundamental_peer_distribution` shared node (TASK-182): sector-within-region groups, parity with the candidate's calc nodes."""
 
+import asyncio
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
@@ -110,6 +111,7 @@ class FakeStore:
         self.broken = set[str]()
         self.clock = FakeClock(NOW)
         self.ensured: list[tuple[str, list[str], DateInterval | None]] = []
+        self.revisions: dict[str, int] = {}
 
     def add(
         self, symbol: str, industry: str | None, fundamentals: pd.DataFrame, price: pd.DataFrame
@@ -124,6 +126,9 @@ class FakeStore:
         self.ensured.append((dataset, list(entities), interval))
         if bad := [e for e in entities if e in self.broken]:
             raise SourceUnavailable(f"boom {bad[0]}")
+
+    def revision(self, datasets: Sequence[str]) -> str:
+        return repr(sorted((d, self.revisions.get(d, 0)) for d in datasets))
 
     def query(
         self,
@@ -392,3 +397,22 @@ def test_plan_builds_with_shared_fx_input() -> None:
         },
     )
     assert {k.name for k in plan.nodes} >= {"fundamental_peer_distribution", "fx"}
+
+
+def test_memo_salt_follows_store_revision_of_datasets_read(store: FakeStore) -> None:
+    """A renormalise of any dataset the node reads changes the salt; an unrelated one and an ordinary fetch do not."""
+    node = FundamentalPeerDistributionNode(screen=screen(EUROPE))
+    services = {"sources": store}
+    salt = node.memo_salt(services)
+    asyncio.run(store.ensure("fundamentals", ["AAA"]))
+    assert node.memo_salt(services) == salt
+    store.revisions["news"] = 1
+    assert node.memo_salt(services) == salt
+    for dataset in ("fundamentals", "prices", "profile", "listings", "fx"):
+        store.revisions[dataset] = 1
+        assert node.memo_salt(services) != salt
+        salt = node.memo_salt(services)
+
+
+def test_memo_salt_without_a_store_has_no_revision() -> None:
+    assert "store_revision" not in FundamentalPeerDistributionNode(screen=screen(EUROPE)).memo_salt({})

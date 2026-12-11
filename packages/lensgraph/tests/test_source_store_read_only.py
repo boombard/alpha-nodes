@@ -79,3 +79,18 @@ def test_read_only_store_missing_file(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         _open(path, read_only=True)
     assert not path.exists()
+
+
+def test_read_only_store_revision_follows_the_writer_log(tmp_path: Path) -> None:
+    path = tmp_path / "sources.duckdb"
+    writer = _open(path, read_only=False)
+    asyncio.run(writer.ensure("assays", ["S1"], _interval()))
+    writer.renormalise("assays", "fake")
+    expected = writer.revision(["assays", "strain_info"])
+    writer.close()
+
+    reader = _open(path, read_only=True)
+    try:
+        assert reader.revision(["strain_info", "assays"]) == expected
+    finally:
+        reader.close()

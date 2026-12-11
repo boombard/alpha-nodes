@@ -37,6 +37,12 @@ CHUNK_SIZE: Final = 50
 
 _ERROR_MESSAGE_CHARS = 80
 
+SCREEN_DATASETS: Final = ("listings", "fx", "profile")
+"""Datasets the screen snapshot reads (`ListingScreen.snapshot`); shared peer nodes key their memo on them too."""
+
+PRICE_DATASETS: Final = ("prices", *SCREEN_DATASETS)
+"""Datasets `peer_distribution` and its screen snapshot read; their store revision is in its memo salt."""
+
 GROUPINGS: Final[dict[str, Callable[[Mapping[str, Any]], str | None]]] = {
     "listing_country": lambda attrs: str(attrs["listing_country"]) if attrs.get("listing_country") else None,
 }
@@ -137,7 +143,7 @@ class PeerDistributionNode(CalcNode):
     with_index: bool = True
 
     def memo_salt(self, services: Mapping[str, Any]) -> str:
-        """The effective date (store clock's today), the store's offline state, the screen and node params as JSON.
+        """The effective date (store clock's today), the store's offline state, its `revision` of `prices` and the screen snapshot datasets (`listings`, `fx`, `profile`), the screen and node params as JSON.
 
         An offline run cannot fetch the peers whose prices are missing, so they land in `excluded`;
         keying on `offline` stops a later online run reusing that thinner distribution
@@ -145,8 +151,7 @@ class PeerDistributionNode(CalcNode):
         """
         return json.dumps(
             {
-                "date": today(services.get("sources")).isoformat(),
-                "offline": bool(getattr(services.get("sources"), "offline", False)),
+                **memo_salt_facts(services, PRICE_DATASETS),
                 "screen": self.screen.model_dump(mode="json"),
                 "fields": list(self.fields),
                 "grouping": self.grouping,
@@ -222,6 +227,23 @@ def today(store: Any) -> date:
     """The store clock's today (the system clock when the run has no source store)."""
     clock = getattr(store, "clock", None) or SystemClock()
     return clock.now().date()
+
+
+def memo_salt_facts(services: Mapping[str, Any], datasets: Sequence[str]) -> dict[str, Any]:
+    """The store-dependent part of a shared peer node's memo salt: today, offline state and `store_revision`.
+
+    `store_revision` is `SourceStore.revision(datasets)`, so a renormalise or expire of a dataset
+    the node reads gives the node a new memo key the same day; ordinary fetches do not
+    (design/core/nodes.md, Memoization). With no `sources` service the key is left out.
+    """
+    store = services.get("sources")
+    facts: dict[str, Any] = {
+        "date": today(store).isoformat(),
+        "offline": bool(getattr(store, "offline", False)),
+    }
+    if store is not None:
+        facts["store_revision"] = store.revision(datasets)
+    return facts
 
 
 def screen_label(screen: ListingScreen) -> str:

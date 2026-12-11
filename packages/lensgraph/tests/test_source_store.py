@@ -1001,3 +1001,47 @@ async def test_renormalise_retract_when_normaliser_produces_nothing(
     assert stored_days(store, "S2") == [1, 2, 3, 4, 5]
     assert store.coverage("assays", "S1", "fake").intervals == (march(1, 5),)
     assert store.renormalisations()[-1].rows_retracted == 5
+
+
+async def test_revision_is_stable_across_fetches(make_store: MakeStore) -> None:
+    store = make_store()
+    before = store.revision(["assays", "strain_info"])
+    await get(store, "S1")
+    await store.ensure("assays", ["S2"], march(1, 3))
+    await store.get("strain_info", "S1")
+    assert store.revision(["assays", "strain_info"]) == before
+    assert store.revision(["strain_info", "assays"]) == before  # order does not matter
+
+
+async def test_revision_changes_after_renormalise_retract_and_expire(make_store: MakeStore) -> None:
+    store = make_store()
+    await get(store, "S1")
+    await store.get("strain_info", "S1")
+    seen = {store.revision(["assays"])}
+    store.renormalise("assays", "fake")
+    seen.add(store.revision(["assays"]))
+    store.renormalise("assays", "fake", retract=True)
+    seen.add(store.revision(["assays"]))
+    assert len(seen) == 3
+    info = store.revision(["strain_info"])
+    assert store.expire("strain_info", "fake", ["S1"]) == 1
+    assert store.revision(["strain_info"]) != info
+    store.expire("strain_info", "fake", ["NOPE"])  # a call that expires nothing is still logged
+    assert len(store.expirations()) == 2
+
+
+async def test_revision_is_per_dataset(make_store: MakeStore) -> None:
+    store = make_store()
+    await get(store, "S1")
+    assays, info = store.revision(["assays"]), store.revision(["strain_info"])
+    store.renormalise("assays", "fake")
+    assert store.revision(["assays"]) != assays
+    assert store.revision(["strain_info"]) == info
+    both = store.revision(["assays", "strain_info"])
+    store.expire("strain_info", "fake", ["S1"])
+    assert store.revision(["assays", "strain_info"]) != both
+
+
+def test_revision_unknown_dataset_raises(make_store: MakeStore) -> None:
+    with pytest.raises(ValueError, match="unknown dataset"):
+        make_store().revision(["assays", "typo"])

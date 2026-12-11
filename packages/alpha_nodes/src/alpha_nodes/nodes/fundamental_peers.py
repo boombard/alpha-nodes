@@ -10,7 +10,7 @@ Fundamental peer ranking (M15), and design/core/nodes.md (shared scope, Memoizat
 import json
 from collections.abc import Mapping
 from datetime import date, timedelta
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar, Final, cast
 
 import pandas as pd
 from lensgraph.node import CalcNode, NodeContext
@@ -25,7 +25,7 @@ from alpha_nodes.nodes.fundamental_calcs import (
     FundamentalTrend,
     Profitability,
 )
-from alpha_nodes.nodes.peers import ensure_each, screen_label, today
+from alpha_nodes.nodes.peers import SCREEN_DATASETS, ensure_each, memo_salt_facts, screen_label
 from alpha_nodes.nodes.valuation_calcs import Valuation
 from alpha_nodes.peers import (
     FUNDAMENTAL_FIELD_SOURCES,
@@ -44,6 +44,9 @@ from alpha_nodes.peers import (
 from alpha_nodes.reference import reference_day
 from alpha_nodes.sectors import FINANCIAL_INDUSTRIES
 from alpha_nodes.universe import ListingScreen
+
+FUNDAMENTAL_DATASETS: Final = ("fundamentals", "prices", *SCREEN_DATASETS)
+"""Datasets `fundamental_peer_distribution` and its screen snapshot read; their store revision is in its memo salt."""
 
 _CALC_NODES: dict[str, Any] = {
     "profitability": Profitability(),
@@ -94,15 +97,16 @@ class FundamentalPeerDistributionNode(CalcNode):
     price_lookback_days: int = 30
 
     def memo_salt(self, services: Mapping[str, Any]) -> str:
-        """The effective date (store clock's today), the store's offline state, the screen and the node params as JSON.
+        """The effective date (store clock's today), the store's offline state, its `revision` of the datasets read, the screen and the node params as JSON.
+
+        A renormalise or expire of `fundamentals`, `prices`, `profile`, `listings` or `fx` changes the key the same day.
 
         An offline run cannot fetch missing peers, so they land in `excluded`; keying on `offline`
         stops a later online run reusing that thinner distribution (design/core/nodes.md, Memoization).
         """
         return json.dumps(
             {
-                "date": today(services.get("sources")).isoformat(),
-                "offline": bool(getattr(services.get("sources"), "offline", False)),
+                **memo_salt_facts(services, FUNDAMENTAL_DATASETS),
                 "screen": self.screen.model_dump(mode="json"),
                 "fields": list(self.fields),
                 "max_period_age_months": self.max_period_age_months,

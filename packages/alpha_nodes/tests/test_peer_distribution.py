@@ -1,12 +1,15 @@
 """`peer_distribution` shared node (TASK-168): groups, values, equal-weight index, memo salt."""
 
-from collections.abc import Callable, Sequence
+import asyncio
+from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
 import pandas as pd
 import pytest
+from alpha_nodes.datasets import FX, LISTINGS, PRICES, PROFILE
 from alpha_nodes.nodes.peers import GROUPINGS, PeerDistributionNode
 from alpha_nodes.peers import PEER_FIELDS, POOL_KEY, PeerDistribution
 from alpha_nodes.price_fields import field_value
@@ -14,11 +17,15 @@ from alpha_nodes.registry import build_registry
 from alpha_nodes.series import total_return
 from alpha_nodes.universe import ListingScreen
 from lensgraph.campaign.models import PopulationSnapshot
+from lensgraph.hashing import memo_key
 from lensgraph.node import NodeContext
-from lensgraph.sources import FakeClock, SourceUnavailable
+from lensgraph.sources import DuckDBSourceStore, FakeClock, SourceUnavailable
 from lensgraph.sources.models import DateInterval
+from lensgraph.store.memory import InMemoryBlobStore, InMemoryRunIndex
 from lensgraph.types import CandidateRef
 from pydantic import Field, ValidationError
+
+from .evaluation.conftest import PriceFeed
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 
@@ -54,16 +61,27 @@ class FakeStore:
         self.frames, self.broken = frames, set[str]()
         self.clock = FakeClock(NOW)
         self.ensured: list[list[str]] = []
+        self.revisions: dict[str, int] = {}
         self.queries: list[tuple[str, DateInterval | None, date | None]] = []
 
-    async def ensure(self, dataset: str, entities: Sequence[str], interval: DateInterval | None = None) -> None:
+    async def ensure(
+        self, dataset: str, entities: Sequence[str], interval: DateInterval | None = None
+    ) -> None:
         self.ensured.append(list(entities))
         bad = [e for e in entities if e in self.broken]
         if bad:
             raise SourceUnavailable(f"boom {bad[0]}")
 
+    def revision(self, datasets: Sequence[str]) -> str:
+        return repr(sorted((d, self.revisions.get(d, 0)) for d in datasets))
+
     def query(
-        self, dataset: str, entity: str, interval: DateInterval | None = None, *, as_of: date | None = None
+        self,
+        dataset: str,
+        entity: str,
+        interval: DateInterval | None = None,
+        *,
+        as_of: date | None = None,
     ) -> FakeSlice:
         assert dataset == "prices"
         self.queries.append((entity, interval, as_of))
@@ -78,7 +96,10 @@ class StubScreen(ListingScreen):
 
     async def snapshot(self, services: Any) -> PopulationSnapshot:
         return PopulationSnapshot(
-            members=[CandidateRef(id=s, attrs={"listing_country": c}) for s, c in sorted(self.members.items())]
+            members=[
+                CandidateRef(id=s, attrs={"listing_country": c})
+                for s, c in sorted(self.members.items())
+            ]
         )
 
 
@@ -132,7 +153,13 @@ async def test_short_history_is_none_not_dropped(store: FakeStore) -> None:
     gb = dist.groups["GB"]
     assert "SHORT" in gb.symbols
     i = gb.symbols.index("SHORT")
-    long_fields = ("mom_12_1", "mom_6_1", "season_1y", "vol_252", "max_dd_756")  # need more than 100 bars
+    long_fields = (
+        "mom_12_1",
+        "mom_6_1",
+        "season_1y",
+        "vol_252",
+        "max_dd_756",
+    )  # need more than 100 bars
     assert all(gb.values[f][i] is None for f in long_fields)
     assert gb.values["rev_1m"][i] is not None  # its 22-bar window fits
     assert gb.values["mom_12_1"][gb.symbols.index("AAA")] is not None
@@ -163,7 +190,9 @@ async def test_prices_are_ensured_in_chunks_and_read_as_of(store: FakeStore) -> 
 async def test_equal_weight_index(store: FakeStore) -> None:
     days = pd.bdate_range("2026-01-05", periods=4)
     store.frames["AAA"] = prices(days, [100, 110, 121, 133.1])
-    store.frames["BBB"] = prices(days[1:], [50, 55, 44])  # listed on the second day: joins from its second bar
+    store.frames["BBB"] = prices(
+        days[1:], [50, 55, 44]
+    )  # listed on the second day: joins from its second bar
     dist = await run_node(store, {"AAA": "GB", "BBB": "GB"}, fields=("mom_12_1",))
     gb = dist.groups["GB"]
     assert gb.index_dates == [d.date() for d in days]
@@ -228,3 +257,69 @@ def test_memo_salt_differs_offline(store: FakeStore) -> None:
     online = node.memo_salt({"sources": store})
     store.offline = True  # type: ignore[attr-defined]
     assert node.memo_salt({"sources": store}) != online
+
+
+def test_memo_salt_follows_prices_revision(store: FakeStore) -> None:
+    """A renormalise of `prices` changes the salt; an ordinary fetch or another dataset does not."""
+    node = PeerDistributionNode(screen=screen(MEMBERS))
+    services = {"sources": store}
+    salt = node.memo_salt(services)
+    asyncio.run(store.ensure("prices", ["AAA"]))
+    store.revisions["fundamentals"] = 1
+    assert node.memo_salt(services) == salt
+    for dataset in ("prices", "listings", "fx", "profile"):
+        store.revisions[dataset] = 1
+        assert node.memo_salt(services) != salt
+        salt = node.memo_salt(services)
+
+
+def test_memo_salt_without_a_store_has_no_revision() -> None:
+    assert "store_revision" not in PeerDistributionNode(screen=screen(MEMBERS)).memo_salt({})
+
+
+@pytest.fixture
+def real_store(tmp_path: Path) -> Iterator[DuckDBSourceStore]:
+    """A real `DuckDBSourceStore` serving `prices` from the evaluation tests' fake feed (today 2026-11-30)."""
+    feed = PriceFeed({"AAA.L": date(2025, 1, 2), "BBB.L": date(2025, 6, 2)}, NOW.date())
+    store = DuckDBSourceStore(
+        tmp_path / "s.duckdb",
+        InMemoryBlobStore(),
+        {"listings": LISTINGS, "profile": PROFILE, "fx": FX, "prices": PRICES},
+        {d: [feed] for d in ("listings", "profile", "fx", "prices")},
+        clock=FakeClock(NOW),
+    )
+    yield store
+    store.close()
+
+
+def test_renormalised_prices_are_not_a_same_day_memo_hit(real_store: DuckDBSourceStore) -> None:
+    """The TASK-191 incident: memoize, renormalise the source facts, same day: the second run misses the cache."""
+    node = PeerDistributionNode(screen=screen({"AAA.L": "GB", "BBB.L": "GB"}))
+    ctx = NodeContext(run_id="r", candidate=None, as_of=None, services={"sources": real_store})
+    index = InMemoryRunIndex()
+
+    def key() -> str:
+        return memo_key(node, {}, None, node.memo_salt(ctx.services))
+
+    first = key()
+    asyncio.run(node.run(ctx))
+    index.save_memo(first, "out")
+    assert index.lookup_memo(key()) == "out"  # ordinary fetches by the run did not change the key
+    real_store.renormalise("prices", "pricefeed")
+    assert index.lookup_memo(key()) is None
+
+
+@pytest.mark.parametrize("dataset", ["listings", "fx"])
+def test_screen_dataset_renormalise_or_expire_misses_the_memo(
+    real_store: DuckDBSourceStore, dataset: str
+) -> None:
+    """A renormalise or expire of a dataset the screen snapshot reads changes the salt on a real store."""
+    node = PeerDistributionNode(screen=screen({"AAA.L": "GB"}))
+    services = {"sources": real_store}
+    salt = node.memo_salt(services)
+    real_store.renormalise(dataset, "pricefeed")
+    renormalised = node.memo_salt(services)
+    assert renormalised != salt
+    if dataset == "listings":  # a snapshot dataset; `fx` is date-axis and cannot expire
+        real_store.expire(dataset, "pricefeed", ["AT"])
+        assert node.memo_salt(services) != renormalised

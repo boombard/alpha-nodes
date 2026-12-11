@@ -94,6 +94,7 @@ The core provides the mechanics. Domains define datasets and providers (finance:
     `ValueError`: their settled coverage never expires by design. Each call is logged (an `expirations`
     row: dataset, provider, time, count, unknown entities), as `renormalise` runs are. Only the
     `provider` named is expired; a fallback provider's own coverage is untouched.
+  - **`revision(datasets)`** is the read that exposes these two logs to memo keys: a deterministic token of the latest `renormalisations` and `expirations` `seq` per dataset (any provider), the same across ordinary fetches and changed by any renormalise (with or without `retract`, even one writing 0 rows) or expire of that dataset only. It works on a read-only store and raises `ValueError` for an unknown dataset. Shared nodes put it in their memo salt (design/core/nodes.md, Memoization).
   - Freshness is checked *per requested interval*, not as a global "fetched recently" gate.
 - **As-of queries**: `query(dataset, entity, range, as_of)` returns the latest version of
   each key with `known_at` before the end of the `as_of` day (UTC); `as_of=None` is latest. Datasets whose provider can't supply real publication
