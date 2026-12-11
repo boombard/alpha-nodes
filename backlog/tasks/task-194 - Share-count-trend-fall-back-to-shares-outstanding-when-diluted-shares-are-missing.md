@@ -3,10 +3,10 @@ id: TASK-194
 title: >-
   Share-count trend: fall back to shares outstanding when diluted shares are
   missing
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11T04:31:32Z'
-updated_date: '2026-12-11T08:47:38Z'
+updated_date: '2026-12-11T08:52:12Z'
 labels: []
 dependencies: []
 ordinal: 190000
@@ -79,3 +79,21 @@ A deterministic dilution component (user ruling: no); changing the `dilution` fl
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_dd7f82f22591, worktree task-194
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-194 summary (1 review round, verdict: NO FINDINGS)
+
+Worker: share_count_cagr now uses diluted shares when 2+ annual periods exist, otherwise falls back to shares outstanding (never mixing bases) and writes a fallback note to field_notes. The split-size guard applies on either basis. CashGeneration.version bumped to 3. Glossary share-count-cagr and design/finance/fundamentals.md updated (no new component). Checks: pytest -m '' 2632 passed, ruff clean, pyright 0 errors.
+
+Offline count (SQL approximation over the whole worktree sources.duckdb, not filtered to live_full's countries): 15 of 595 entities had 2+ diluted periods before; 593 have 2+ diluted-or-outstanding periods after.
+
+Reviewer confirmed field_notes reach quality_value's rendered input (dict fields are citable, so cash_generation.field_notes gets its own context block); no end-to-end render test asserts this.
+
+Open points (deferred rulings):
+- Neither basis with 2+ periods: None, no note (unchanged behaviour).
+- Fallback note is written whenever the outstanding basis has 2+ periods, even when the split guard then returns None.
+- Glossary prompt-note change invalidates cached quality_value verdicts once (expected).
+- No test asserts field_notes appear in the rendered quality_value context.
+<!-- SECTION:FINAL_SUMMARY:END -->
