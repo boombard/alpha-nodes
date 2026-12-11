@@ -3,10 +3,10 @@ id: TASK-194
 title: >-
   Share-count trend: fall back to shares outstanding when diluted shares are
   missing
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T04:31:32Z'
-updated_date: '2026-12-11T08:58:47Z'
+updated_date: '2026-12-11T09:00:07Z'
 labels: []
 dependencies: []
 ordinal: 190000
@@ -60,18 +60,18 @@ A deterministic dilution component (user ruling: no); changing the `dilution` fl
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 share_count_cagr uses shares_diluted when it has 2+ periods, else shares_outstanding over its own periods; bases never mixed in one window (tests)
-- [ ] #2 Fallback basis stated in field_notes; split-sized step still gives None on either basis (tests)
-- [ ] #3 CashGeneration version bumped; glossary share-count-cagr and design/finance/fundamentals.md updated, including the no-new-component ruling
-- [ ] #4 Offline count of European candidates gaining a share_count_cagr reported in the worker summary
+- [x] #1 share_count_cagr uses shares_diluted when it has 2+ periods, else shares_outstanding over its own periods; bases never mixed in one window (tests)
+- [x] #2 Fallback basis stated in field_notes; split-sized step still gives None on either basis (tests)
+- [x] #3 CashGeneration version bumped; glossary share-count-cagr and design/finance/fundamentals.md updated, including the no-new-component ruling
+- [x] #4 Offline count of European candidates gaining a share_count_cagr reported in the worker summary
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -99,4 +99,6 @@ Open points (deferred rulings):
 - Neither basis with 2+ periods: None, no note (unchanged behaviour).
 - Fallback note is written whenever the outstanding basis has 2+ periods, even when the split guard then returns None.
 - Glossary prompt-note change invalidates cached quality_value verdicts once (expected).
+
+Landed a13e52f..a13e52f on main
 <!-- SECTION:FINAL_SUMMARY:END -->
