@@ -303,10 +303,14 @@ def _cite_hint(cite: str, citables: frozenset[str]) -> str | None:
     """What the model should have written for one unknown id, or None when there is no clear fix.
 
     `[x]` with a valid `x` (the heading's brackets copied); `p.y...` where the longest dotted
-    prefix `p` is valid (a field or column suffix added to a heading id).
+    prefix `p` is valid (a field or column suffix added to a heading id); `p.<name>_rank` where the
+    bare `<name>_rank` is itself citable (a rank id given an invented heading prefix).
     """
     if cite.startswith("[") and cite.endswith("]") and cite[1:-1] in citables:
         return f"cite '{cite[1:-1]}', without brackets"
+    tail = cite.rsplit(".", 1)[-1]
+    if "." in cite and tail.endswith("_rank") and tail in citables:
+        return f"cite '{tail}' (a rank id stands alone, no heading prefix)"
     prefix = cite
     while "." in prefix:
         prefix = prefix.rsplit(".", 1)[0]
@@ -360,7 +364,7 @@ def guard_rail(
         if data_limit_hit(claim.text, computed_number_patterns) is not None:
             raise ModelRetry(
                 f"Claim states a number you computed: {claim.text!r}. "
-                "Quote evidence values exactly or drop the claim."
+                "Allowed: quote the cited field's value exactly (e.g. `<field>` 12.8), or drop the number."
             )
     computed = sorted({f.code for f in out.flags if f.code == THIN_HISTORY or f.code in computed_flag_codes})
     if computed:
@@ -500,7 +504,7 @@ class AINode(LensNode):
         self._check_bound()
         template = _JINJA.from_string(self._template_path().read_text())
         codes = sorted(self.flag_codes) if self.flag_codes is not None else None
-        prompt = template.render(lens=self.lens_name, flag_codes=codes)
+        prompt = template.render(lens=self.lens_name, flag_codes=codes, max_claims=self.max_claims)
         prompt = (
             f"{prompt.rstrip()}\n\n{CITE_RULE}\n\n{DATA_LIMIT_RULE}\n\nAnswer limits: at most {self.max_claims} claims, each claim text "
             f"at most {self.max_claim_chars} characters, at most "

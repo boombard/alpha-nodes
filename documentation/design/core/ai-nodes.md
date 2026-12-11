@@ -11,8 +11,13 @@ Guard rails for nodes that call an LLM (`AINode`): citations, data limits, conte
 - Output must pass schema and citation validation, or the node fails. There is no placeholder or fallback verdict, anywhere (retries, usage limits and output caps all fail the node).
 - Guard-rail messages name the problem and what is valid: unknown citation ids come with the full
   list of valid ids, and an id written as `[x]` where `x` is valid adds a hint ("cite 'x', without
-  brackets"); an id `p.y` whose longest dotted prefix `p` is valid hints "cite 'p'". Ids are still
-  matched exactly: the bracketed or suffixed form is rejected, never normalised.
+  brackets"); an id `p.y` whose longest dotted prefix `p` is valid hints "cite 'p'"; an id
+  `p.<name>_rank` where the bare `<name>_rank` is citable hints to cite that bare id (a rank id
+  stands alone). Ids are still matched exactly: the bracketed, suffixed or prefixed form is
+  rejected, never normalised. A claim with a computed number (lens `computed_number_patterns`) is
+  told the allowed form: quote the cited field's value exactly (e.g. `<field>` 12.8) or drop the
+  number. A lens template may use `{{ max_claims }}` to state the claim limit beside its claims
+  rule.
 - **Rejections are recorded.** Every retry is kept with its reason, taken from the pydantic-ai
   message history: schema validation errors (`field: message`) and guard-rail `ModelRetry`
   messages. Each text is cut to 300 characters; no extra LLM call. They go into

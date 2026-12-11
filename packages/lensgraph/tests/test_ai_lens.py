@@ -15,6 +15,7 @@ from lensgraph.ai import (
     PROMPT_DUMP_SERVICE,
     AIAssessmentOut,
     AINode,
+    _cite_hint,
     data_limit_hit,
     guard_rail,
 )
@@ -785,6 +786,17 @@ def test_no_prefix_hint_when_no_prefix_is_valid(ai_registry, s1, toy_services, s
     assert "Hint" not in _retry_text(profiles)
 
 
+def test_cite_hint_names_the_bare_rank_id_when_citable():
+    citables = frozenset({"profitability", "op_margin_mean_rank"})
+    hint = _cite_hint("profitability.op_margin_mean_rank", citables)
+    assert hint is not None and "cite 'op_margin_mean_rank'" in hint and "no heading prefix" in hint
+
+
+def test_cite_hint_for_rank_whose_bare_id_is_not_citable_falls_back_to_prefix():
+    hint = _cite_hint("profitability.op_margin_mean_rank", frozenset({"profitability"}))
+    assert hint is not None and "cite 'profitability'" in hint
+
+
 def test_system_prompt_carries_suffix_and_direction_rules(
     ai_registry, s1, toy_services, scripted_profiles, tmp_path
 ):
@@ -853,6 +865,19 @@ def test_declared_limit_enters_memo_salt():
         lens.memo_salt({"sources": _LimitStore(limits)}) for limits in ({}, {"notes": 4}, {"notes": 5})
     }
     assert len(salts) == 3
+
+
+def test_template_renders_configured_max_claims(tmp_path):
+    """A prompt template may use `{{ max_claims }}`; it renders the node's configured limit."""
+    template = tmp_path / "limit.md.j2"
+    template.write_text("Write at most {{ max_claims }} claims.")
+
+    class LimitLens(SafetyLens):
+        prompt: ClassVar[Path] = template
+        variants: ClassVar[dict[str, Path]] = {}
+
+    assert "Write at most 2 claims." in LimitLens(profile="test", max_claims=2)._system_prompt()
+    assert "Write at most 5 claims." in LimitLens(profile="test")._system_prompt()
 
 
 def test_data_limit_rule_appears_once_in_every_system_prompt():
@@ -1004,7 +1029,7 @@ def test_guard_rail_messages_differ_for_data_limits_and_computed_numbers():
     )
     citables = frozenset({"x"})
     guard_rail(out, citables, None)  # no computed patterns by default: passes
-    with pytest.raises(ModelRetry, match=r"states a number you computed.*Quote evidence values exactly or drop"):
+    with pytest.raises(ModelRetry, match=r"states a number you computed.*quote the cited field's value.*or drop the number"):
         guard_rail(out, citables, None, computed_number_patterns=(r"\babout\s+\d",))
     with pytest.raises(ModelRetry, match=r"states a data limit.*Move it to `data_notes`"):
         guard_rail(out, citables, None, data_limit_patterns=(r"\babout\b",))

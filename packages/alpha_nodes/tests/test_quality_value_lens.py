@@ -432,6 +432,17 @@ def test_prompt_states_stance_rule(variant):
 
 
 @pytest.mark.parametrize("variant", VARIANTS)
+def test_prompt_states_claim_limit_beside_the_claims_rule(variant):
+    system = system_prompt(variant)
+    assert "at most 5 claims" in system.split("## Instructions")[1].split("Answer limits")[0]
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_prompt_says_rank_ids_are_bare(variant):
+    assert "never prefix it with a block name" in system_prompt(variant)
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
 def test_prompt_never_invites_data_limit_claims(variant):
     system = system_prompt(variant)
     assert "say so" not in system
