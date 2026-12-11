@@ -1,10 +1,10 @@
 ---
 id: TASK-188
 title: Per-sector threshold for the deterministic quality pre-gate (Real Estate)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11T04:27:17Z'
-updated_date: '2026-12-11T08:42:33Z'
+updated_date: '2026-12-11T08:43:03Z'
 labels: []
 dependencies: []
 ordinal: 184000
@@ -100,3 +100,24 @@ Worker: dispatch ctx_89fbb9f44610, worktree task-188
 
 round 2 sent: 1 findings (user ruled RE floor 0.03; docs only)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-188 summary
+
+Worker: metric_gate gains generic per-attribute overrides (`by_attr`, `overrides`: a per-value threshold, or `{}` to exempt). decide_nodes takes the candidate, so the node-gate path sees stratum attrs. Reasons name the override ('sector=Real Estate', 'exempt'). The stage config keeps the raw params, so campaign ids are unchanged. MetricThresholds is exported from lensgraph.campaign. Docs: campaigns.md, universe.md. Real Estate measurement in research/m7-pilots.md: 30 names, floors exempt and 0.01 to 0.05, with drops / caught / false / unknown.
+
+User ruling (2026-12-11): the Real Estate floor is 0.03, recorded in universe.md and m7-pilots.md. No runs/*.yaml changed; whether to restore the pre-gate in a live run is a later decision.
+
+Checks: pytest -m '' 2626 passed (round 1); ruff and pyright clean; round 2 was docs only.
+
+Rounds: 2 (round 1: reviewer NO FINDINGS; round 2: recorded the floor ruling). Verdict: ready.
+
+Open points / rulings:
+- Overrides without by_attr raise ParamsError in check(), not a pydantic ValidationError.
+- A pass under an override also names it in the reason.
+- campaign/__init__.py (export of MetricThresholds) is outside the Files list; the reviewer judged it a justified minimal touch.
+- The evidence is thin: 8 of 30 names have verdicts on the live snapshot, 18 when pilots 3 and 4 (older prompts) are included; no live LLM run was made.
+- The 0.03 floor is in no shipped config yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
