@@ -1,10 +1,10 @@
 ---
 id: TASK-17
 title: 'M11.1 AI lens repeated sampling: stance mode, mean and spread'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-23T09:50:03Z'
-updated_date: '2026-12-11T00:31:02Z'
+updated_date: '2026-12-11T00:34:55Z'
 labels:
   - ai-lens
 milestone: m-11
@@ -67,4 +67,6 @@ Choosing N for any shipped config (M11.5 sets it for the demo); the reviewer (`D
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-05: frontend milestone inserted as M8 (documentation/design/frontend.md); this milestone is now M9.
+
+Worker: dispatch ctx_8c1057f74707, worktree task-17
 <!-- SECTION:NOTES:END -->
