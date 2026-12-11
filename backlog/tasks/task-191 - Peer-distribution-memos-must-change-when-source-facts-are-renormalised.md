@@ -4,7 +4,7 @@ title: Peer distribution memos must change when source facts are renormalised
 status: In Review
 assignee: []
 created_date: '2026-12-11T04:27:19Z'
-updated_date: '2026-12-11T05:50:43Z'
+updated_date: '2026-12-11T05:54:31Z'
 labels:
   - peer-ranking
 dependencies: []
@@ -102,11 +102,15 @@ TASK-191 review summary
 
 Worker summary: SourceStore.revision(datasets) added to the lensgraph protocol and DuckDBSourceStore. It returns a deterministic JSON token (sorted keys) of the max renormalise/expire log seq per dataset, and raises on an unknown dataset. The finance helper memo_salt_facts() adds store_revision to the memo salts of fundamental_peer_distribution (fundamentals, prices, profile) and peer_distribution (prices). Without a sources service the key is omitted, so the salt is byte-identical to before. Docs: nodes.md (Memoization), source-store.md, lenses.md (peer memo bullets), operations.md (shared peer memos now follow renormalise/expire; there was no --invalidate advice to drop).
 
-Checks: pytest -m '' 2592 passed; ruff clean; pyright 0 errors.
-Rounds: 1. Verdict: NO FINDINGS (generic core kept, deterministic token, unknown-dataset contract per Interfaces).
+Checks: pytest -m '' 2594 passed; ruff clean; pyright 0 errors.
+Rounds: 2.
+- Round 1: NO FINDINGS (generic core kept, deterministic token, unknown-dataset contract per Interfaces).
+- Round 2 (user ruling): the salts also cover the screen snapshot's datasets through a shared SCREEN_DATASETS constant. fundamental_peer_distribution covers fundamentals, prices, listings, fx and profile; peer_distribution covers prices, listings, fx and profile. Tests: listings/fx renormalise and listings expire on a real store. NO FINDINGS. The reviewer confirmed that 'unknown dataset' means a dataset not registered in the store, not an empty one, so fresh stores don't crash. Every production run config that uses peer nodes registers these datasets.
 
 Open points (rulings to check):
-- listings and fx are left out of the salt's datasets. Some test stores hold only some datasets, and revision raises on an unknown dataset. Cost if wrong: a renormalise or expire of listings or fx does not refresh a same-day shared peer memo.
+- The real-store regression fixture was fixed to hold every feed dataset; the worker chose that over filtering to the datasets a store knows. Any future real-store peer test must register them too.
+- runs/debug_review.yaml uses fundamental_peer_distribution without a listings provider. That run already failed before this change (the screen snapshot reads listings); it now fails earlier, at salt time. The config needs a separate fix. It is in TASK-193's Files.
+- fx is date-axis, so expire on it raises; the fx expire case is not tested.
 - The token uses json.dumps, not content_hash, to keep a hashing import out of the store.
 - The tests were written first but not run red before the implementation.
 <!-- SECTION:FINAL_SUMMARY:END -->
