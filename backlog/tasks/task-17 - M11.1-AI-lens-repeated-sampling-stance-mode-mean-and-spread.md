@@ -1,10 +1,10 @@
 ---
 id: TASK-17
 title: 'M11.1 AI lens repeated sampling: stance mode, mean and spread'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-23T09:50:03Z'
-updated_date: '2026-12-11T00:34:55Z'
+updated_date: '2026-12-11T00:40:52Z'
 labels:
   - ai-lens
 milestone: m-11
@@ -70,3 +70,18 @@ Choosing N for any shipped config (M11.5 sets it for the demo); the reviewer (`D
 
 Worker: dispatch ctx_8c1057f74707, worktree task-17
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: AI lens repeated sampling. `samples` node param (default 1, ge=1, in memo key); samples run concurrently via asyncio.gather; combine_samples gives stance mode (ties toward the median of ok stances, then the lower stance), mean, population spread, stance_samples (ok samples only), summed tokens and attempts. Majority abstain (strictly more than half) abstains with the first abstain reason; otherwise claims/flags/conviction come from the first mode sample. Rejections concatenated. Only the first sample writes the prompt dump. Docs: ai-nodes.md Repeated sampling section; verdicts.md stance_samples wording.
+
+Rounds: 1. Reviewer: NO FINDINGS (tests, ruff, pyright clean in worktree; worker reported full run 2528 passed).
+
+Verdict: ready for human review.
+
+Open points:
+- stance_samples lists ok samples only; the task said "every sample's stance".
+- 1 of 2 samples abstaining yields an ok verdict from the other sample (strict majority rule).
+- Branch is 1 commit behind main (rebase on land).
+<!-- SECTION:FINAL_SUMMARY:END -->
