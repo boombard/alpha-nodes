@@ -4,7 +4,7 @@ title: Peer distribution memos must change when source facts are renormalised
 status: In Review
 assignee: []
 created_date: '2026-12-11T04:27:19Z'
-updated_date: '2026-12-11T05:04:50Z'
+updated_date: '2026-12-11T05:50:43Z'
 labels:
   - peer-ranking
 dependencies: []
@@ -91,6 +91,8 @@ Keying memos on every fact write; other memoized nodes (none of the candidate-sc
 Planned 2026-12-11 (coordinator). Wave: 193, 191, 192 in parallel (WIP cap 3; disjoint code files); 190 after 192 (both edit lensgraph/ai.py). Doc overlap: design/finance/lenses.md is edited by 191 (Peer ranking), 193 (Post-panel reviewer), 190 (Fundamental peer ranking, Lens use): disjoint sections, rebased at converge. Landing: 193 and 191 before pilot 2 (193 gates it; budget cap stays $0.20); 192 and 190 converge after pilot 2, since both invalidate every cached AI lens verdict.
 
 Worker: dispatch ctx_7bb2e4bae3fb, worktree task-191
+
+round 2 sent (user ruling: include listings and fx), squashed head faf331e
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
