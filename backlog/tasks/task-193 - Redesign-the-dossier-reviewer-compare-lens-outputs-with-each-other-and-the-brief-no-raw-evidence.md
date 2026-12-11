@@ -3,10 +3,10 @@ id: TASK-193
 title: >-
   Redesign the dossier reviewer: compare lens outputs with each other and the
   brief, no raw evidence
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11T04:31:31Z'
-updated_date: '2026-12-11T05:07:44Z'
+updated_date: '2026-12-11T05:09:24Z'
 labels:
   - review
   - ai
@@ -124,3 +124,34 @@ Worker: dispatch ctx_dcb9175ab8e1, worktree task-193
 
 round 1 sent: 1 finding (head 6a02b64)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-193 review summary
+
+Worker summary: The dossier reviewer now compares lens outputs with each other and with the brief. It reads no raw evidence.
+- Finance run configs drop reviewer evidence and show stances/convictions.
+- The prompt is rewritten around comparison.
+- New core flag lens_disagreement is recorded but doesn't reject. Only brief_conflict rejects in the finance configs.
+- The pass reason lists the non-rejecting flags.
+- The evidence mechanism stays generic as "context inputs".
+- Docs: design/core/review.md and design/finance/lenses.md (Post-panel reviewer, TASK-120 reversal, stance-anchoring note).
+- Research note: documentation/research/live-run-pilots.md (indexed).
+
+Live check (5 pilot 1 names) cost about $0.041 in all; the 5 reviews were $0.0049 of that.
+- 60 cites, all verdict/claim/flag ids, none of raw evidence. Pilot 1 had 145 of 250 citing raw evidence.
+- Flags: lens_disagreement 4/5, evidence_gap 5/5, brief_conflict 0.
+
+Checks: pytest -m '' 2590 passed; ruff clean; pyright 0 errors.
+Rounds: 2.
+- Round 1: one finding. Core docstrings said "a later macro signal", a finance concept in lensgraph.
+- Round 2: fixed in review.py, panel.py, campaign/models.py and review.md.
+
+Open points (rulings to check):
+- Pass decision reason is 'no rejecting flags; <code>: <text>; ...' when there are non-rejecting flags.
+- debug_review.yaml adds momentum_context to the final-stage lens set to match live_full stage 0.
+- Test helper campaign_helpers._services gained an optional flagged_payload param. That file is outside the task's Files; the change is test-only and accepted.
+- The model also raises within-lens contradictions as lens_disagreement, a slight stretch of the definition. This is noted in the research note; the prompt is unchanged.
+- Pilot 2 has not been run. It waits on this task landing.
+<!-- SECTION:FINAL_SUMMARY:END -->
