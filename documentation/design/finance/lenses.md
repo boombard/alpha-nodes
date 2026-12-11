@@ -145,8 +145,9 @@ Planned in TASK-179 (2026-12-10) from [research/sector-relative-quality.md](../.
 - **Storage.** A shared-scope node, `fundamental_peer_distribution` (`alpha_nodes.nodes.fundamental_peers`), produces a `PeerDistribution` with `grouping = "sector_region"`, the fields above plus `period_age_days`, and no index.
   - It takes the `ListingScreen` as a required param and reads the shared `fx` node.
   - It reads profiles from the store to find the industry, and fetches fundamentals in chunks through the source store. The `fundamentals` TTL is 7 days, so a weekly refresh costs one fetch per screen member under the provider's rate limit.
-  - Prices are read over a short window up to the effective date.
-  - A symbol with no fundamentals, no known period, a stale latest period, a financial industry or a failed fetch goes to `excluded` with the reason. Like `peer_distribution`, it is memoized, with the effective date and its params as memo salt.
+  - Prices are read over `price_lookback_days` (30) calendar days up to the effective date.
+  - A member with no region is in its `sector@screen` group only (when the screen spans regions); a member with no sector is excluded as `no sector`.
+  - A symbol with no fundamentals, no known period, a stale latest period, a financial industry, a failed fetch or a raising calc node (`calc error: <type>`) goes to `excluded` with the reason. A missing field value stays None and the symbol stays. Like `peer_distribution`, it is memoized, with the effective date, the store's offline flag and its params as memo salt (an offline run's thinner distribution is never reused online).
 - **Rank nodes.** `alpha_nodes.nodes.fundamental_rank`: one `PeerRankResult` node per field, named `<field>_rank` (e.g. `op_margin_mean_rank`). Each is a candidate-scope calc node, not memoized, with these inputs:
   - the field's calc node
   - `fundamental_peer_distribution`

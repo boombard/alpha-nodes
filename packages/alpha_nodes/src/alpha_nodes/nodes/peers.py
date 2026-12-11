@@ -47,14 +47,19 @@ A later grouping (a sector within a region, say) is a new entry here plus a name
 """
 
 
-def _fetch_error(exc: Exception) -> str:
+def fetch_error(exc: Exception) -> str:
+    """The `excluded` reason of a symbol whose fetch failed."""
     return f"fetch error: {str(exc)[:_ERROR_MESSAGE_CHARS]}"
 
 
-async def _ensure_each(
-    store: SourceStore, symbols: Sequence[str], interval: DateInterval, failures: dict[str, str]
+async def ensure_each(
+    store: SourceStore,
+    dataset: str,
+    symbols: Sequence[str],
+    interval: DateInterval | None,
+    failures: dict[str, str],
 ) -> None:
-    """`store.ensure` prices in chunks; a multi-symbol chunk raising `SourceUnavailable` is retried per symbol.
+    """`store.ensure` a dataset in chunks (`interval` None for datasets with no axis); a multi-symbol chunk raising `SourceUnavailable` is retried per symbol.
 
     Each symbol that still fails goes to `failures` as `fetch error: ...`. `GlobalFailure` propagates
     (the store keeps what finished, so a rerun resumes).
@@ -62,16 +67,16 @@ async def _ensure_each(
     for i in range(0, len(symbols), CHUNK_SIZE):
         chunk = list(symbols[i : i + CHUNK_SIZE])
         try:
-            await store.ensure("prices", chunk, interval)
+            await store.ensure(dataset, chunk, interval)
         except SourceUnavailable as exc:
             if len(chunk) == 1:
-                failures[chunk[0]] = _fetch_error(exc)
+                failures[chunk[0]] = fetch_error(exc)
                 continue
             for symbol in chunk:
                 try:
-                    await store.ensure("prices", [symbol], interval)
+                    await store.ensure(dataset, [symbol], interval)
                 except SourceUnavailable as each:
-                    failures[symbol] = _fetch_error(each)
+                    failures[symbol] = fetch_error(each)
 
 
 def _group_index(tr_index: pd.DataFrame) -> tuple[list[date], list[float], list[int]]:
@@ -140,7 +145,7 @@ class PeerDistributionNode(CalcNode):
         """
         return json.dumps(
             {
-                "date": _today(services.get("sources")).isoformat(),
+                "date": today(services.get("sources")).isoformat(),
                 "offline": bool(getattr(services.get("sources"), "offline", False)),
                 "screen": self.screen.model_dump(mode="json"),
                 "fields": list(self.fields),
@@ -153,14 +158,14 @@ class PeerDistributionNode(CalcNode):
     async def run(self, ctx: NodeContext) -> PeerDistribution:  # type: ignore[override]
         """Snapshot the screen, read prices, compute field values and indices per group."""
         store: SourceStore = ctx.services["sources"]
-        effective = ctx.as_of or _today(store)
+        effective = ctx.as_of or today(store)
         snapshot = await self.screen.snapshot(ctx.services)
         group_of = GROUPINGS[self.grouping]
         keys = {m.id: group_of(m.attrs) for m in snapshot.members}
 
         interval = DateInterval(start=effective - timedelta(days=self.lookback_days), end=effective)
         failures: dict[str, str] = {}
-        await _ensure_each(store, [m.id for m in snapshot.members], interval, failures)
+        await ensure_each(store, "prices", [m.id for m in snapshot.members], interval, failures)
 
         excluded: dict[str, str] = dict(failures)
         values: dict[str, dict[str, float | None]] = {}
@@ -186,7 +191,7 @@ class PeerDistributionNode(CalcNode):
         groups = {key: self._group(key, symbols, values, levels) for key, symbols in members.items() if symbols}
         return PeerDistribution(
             effective_date=effective,
-            screen=_screen_label(self.screen),
+            screen=screen_label(self.screen),
             min_peers=self.min_peers,
             groups=groups,
             excluded=excluded,
@@ -213,13 +218,13 @@ class PeerDistributionNode(CalcNode):
         )
 
 
-def _today(store: Any) -> date:
+def today(store: Any) -> date:
     """The store clock's today (the system clock when the run has no source store)."""
     clock = getattr(store, "clock", None) or SystemClock()
     return clock.now().date()
 
 
-def _screen_label(screen: ListingScreen) -> str:
+def screen_label(screen: ListingScreen) -> str:
     """Human label of the peer screen: countries, floors, broker, excluded sectors."""
     parts = [
         "countries=" + ",".join(screen.selected_countries()),
