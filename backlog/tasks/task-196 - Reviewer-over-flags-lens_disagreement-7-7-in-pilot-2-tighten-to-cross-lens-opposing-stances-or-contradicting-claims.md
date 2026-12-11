@@ -3,10 +3,10 @@ id: TASK-196
 title: >-
   Reviewer over-flags lens_disagreement (7/7 in pilot 2): tighten to cross-lens
   opposing stances or contradicting claims
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T06:45:42Z'
-updated_date: '2026-12-11T07:15:21Z'
+updated_date: '2026-12-11T08:45:52Z'
 labels:
   - review
   - prompt
@@ -59,17 +59,17 @@ Making the flag deterministic (computing opposite stances in code); changing whi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Reviewer prompt limits lens_disagreement to opposite-sign stances or contradicting claims between two different lenses; within-lens tension and conviction-only differences excluded (test)
-- [ ] #2 Live rerun on pilot 2's 7 accepted names (scratch config, debug_review.yaml unchanged) recorded in research/live-run-pilots.md with count and cost; EMG.L raises no lens_disagreement
-- [ ] #3 design/core/review.md and design/finance/lenses.md (Post-panel reviewer) state the tightened rule
+- [x] #1 Reviewer prompt limits lens_disagreement to opposite-sign stances or contradicting claims between two different lenses; within-lens tension and conviction-only differences excluded (test)
+- [x] #2 Live rerun on pilot 2's 7 accepted names (scratch config, debug_review.yaml unchanged) recorded in research/live-run-pilots.md with count and cost; EMG.L raises no lens_disagreement
+- [x] #3 design/core/review.md and design/finance/lenses.md (Post-panel reviewer) state the tightened rule
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -94,4 +94,6 @@ Rounds: 1. Verdict: reviewer NO FINDINGS.
 Open points:
 - 2/7 rests on a single live run (not repeated).
 - Test written together with the template edit rather than red-first; the test pins the final text.
+
+Landed 18e7d29..18e7d29 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
