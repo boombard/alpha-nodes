@@ -1,10 +1,10 @@
 ---
 id: TASK-195
 title: 'Flaky test: test_samples_mode_mean_spread fails ~1 in 3 runs'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T06:02:02Z'
-updated_date: '2026-12-11T08:41:38Z'
+updated_date: '2026-12-11T08:44:45Z'
 labels:
   - tests
   - flaky
@@ -60,19 +60,19 @@ Changing `_sample_many`, `combine_samples`, or the sampling design; adding retri
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Root cause identified and stated in the task notes
-- [ ] #2 test_samples_mode_mean_spread passes 30 consecutive full-file runs
-- [ ] #3 Sibling samples-mode tests checked for the same issue
-- [ ] #4 Sibling test_claims_from_first_mode_sample made order-independent
-- [ ] #5 ScriptedModel hands out each payload once even under concurrent calls
+- [x] #1 Root cause identified and stated in the task notes
+- [x] #2 test_samples_mode_mean_spread passes 30 consecutive full-file runs
+- [x] #3 Sibling samples-mode tests checked for the same issue
+- [x] #4 Sibling test_claims_from_first_mode_sample made order-independent
+- [x] #5 ScriptedModel hands out each payload once even under concurrent calls
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -94,4 +94,6 @@ Rounds: 1. Verdict: reviewer NO FINDINGS.
 
 Open points:
 - The failure was not reproduced before the fix; the 30-run loop is the evidence it is gone.
+
+Landed 0497f65..0497f65 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
