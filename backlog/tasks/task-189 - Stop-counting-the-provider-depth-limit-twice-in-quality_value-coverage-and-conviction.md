@@ -3,10 +3,10 @@ id: TASK-189
 title: >-
   Stop counting the provider depth limit twice in quality_value (coverage and
   conviction)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11T04:27:18Z'
-updated_date: '2026-12-11T08:52:25Z'
+updated_date: '2026-12-11T08:54:07Z'
 labels: []
 dependencies: []
 ordinal: 185000
@@ -76,3 +76,18 @@ Worker: dispatch ctx_da57abbc6a42, worktree task-189
 
 round 1 sent: 3 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-189 summary (2 review rounds, verdict: NO FINDINGS)
+
+Worker: the AI-lens depth note now says an input at the provider's depth limit is "the most the data source supplies (N desired); not a shortfall", and the quality_value templates (default, buffett_persona) plus price_vs_fundamentals tell the model such a note does not lower conviction. Coverage, desired depths and DATA_LIMIT_RULE are unchanged. ai-nodes.md, verdicts.md, universe.md (structural share table, W_max=3, pilot 1 values 0.600/0.483 reproduced) and providers.md updated. Checks: pytest -m '' 2631 passed, ruff clean, pyright 0 errors.
+
+Round 1 fixed: stale providers.md wording, verdicts.md wrap, missing price_vs_fundamentals template test.
+
+Open points (deferred rulings, reviewer judged all sound):
+- universe.md table assumes momentum_context coverage 1.0 (reviewer verified: rank inputs count 1.0; flagged in the doc).
+- price_vs_fundamentals.md.j2 and quality_value_buffett_persona.md.j2 also changed (allowed by the task); their memo entries miss once.
+- verdicts.md example changed from 4 of 8 to 3 of 8 so it still illustrates a real shortfall.
+<!-- SECTION:FINAL_SUMMARY:END -->
