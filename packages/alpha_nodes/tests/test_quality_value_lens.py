@@ -141,6 +141,18 @@ async def test_four_periods_gives_half_sufficiency_and_depth_note(make_model):
     assert "4 of 8" in parts(model, UserPromptPart)
 
 
+async def test_share_basis_note_reaches_rendered_context(make_model):
+    """The shares-outstanding fallback note in cash_generation.field_notes is shown to the model."""
+    note = "basis: shares_outstanding (period-end count); shares_diluted not reported"
+    cash = CashGenerationResult(
+        owner_earnings=10.0, fcf=9.0, fcf_conversion=0.9, share_count_cagr=0.04,
+        field_notes={"share_count_cagr": note}, **window(8),
+    )
+    model = make_model(GOOD)
+    await run_lens(model, cash_generation=cash)
+    assert note in parts(model, UserPromptPart)
+
+
 async def test_persona_variant_changes_prompt_hash_and_memo_salt(make_model):
     default = bound(QualityValue(profile="test"))
     persona = bound(QualityValue(profile="test", variant="buffett_persona"))

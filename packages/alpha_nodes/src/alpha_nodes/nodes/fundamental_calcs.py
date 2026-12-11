@@ -307,6 +307,24 @@ class BalanceSheet(CalcNode):
         )
 
 
+_OUTSTANDING_NOTE = "basis: shares_outstanding (period-end count); shares_diluted not reported"
+
+
+def _share_basis(annual: pd.DataFrame) -> tuple[pd.DataFrame, PeriodWindow, str, str]:
+    """Rows, window, column and note for the share-count trend: one basis for the whole window.
+
+    `shares_diluted` when it has 2 or more periods (no note: the default); otherwise
+    `shares_outstanding` over its own periods, with the note saying so. Never mixes the two columns.
+    """
+    rows, win = values(annual, "shares_diluted")
+    if len(rows) >= 2:
+        return rows, win, "shares_diluted", ""
+    out_rows, out_win = values(annual, "shares_outstanding")
+    if len(out_rows) >= 2:
+        return out_rows, out_win, "shares_outstanding", _OUTSTANDING_NOTE
+    return rows, win, "shares_diluted", ""
+
+
 class CashGeneration(CalcNode):
     """Owner earnings and FCF at the latest period, FCF conversion and share-count trend over the window.
 
@@ -314,10 +332,15 @@ class CashGeneration(CalcNode):
     periods holding all their inputs and are listed in `field_periods` when older. The reported
     window spans from the oldest row any field used (FCF conversion, share count, owner earnings,
     FCF) to the latest period, like `BalanceSheet`.
+
+    `share_count_cagr` rests on one share basis per window: `shares_diluted` when it has 2 or more
+    periods, else `shares_outstanding` over its own periods, with the basis stated in `field_notes`
+    (design/finance/fundamentals.md, Share-count trend). `quality_value` reads it; there is no separate
+    dilution component.
     """
 
     name: ClassVar[str] = "cash_generation"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
     memoize: ClassVar[bool] = False  # see module docstring
     inputs: ClassVar[dict[str, str]] = {"annual": "annual_fundamentals"}
     output: ClassVar = CashGenerationResult
@@ -333,6 +356,7 @@ class CashGeneration(CalcNode):
         _latest_point,
         latest_complete,
         _span,
+        _share_basis,
         opt,
         *_WINDOW_DEPS,
     )
@@ -344,7 +368,7 @@ class CashGeneration(CalcNode):
         )
         fcf_rows = rows["fcf"]
         conv_rows, conv_win = values(annual, "operating_cash_flow", "capex", "net_income")
-        share_rows, share_win = values(annual, "shares_diluted")
+        share_rows, share_win, share_col, share_note = _share_basis(annual)
         oe, _, oe_note = normalised_owner_earnings(annual)
         fcf = opt(float(_fcf(fcf_rows)[0])) if len(fcf_rows) else None
         conversion = (
@@ -356,7 +380,7 @@ class CashGeneration(CalcNode):
         if len(share_rows) >= 2:
             ends = share_rows["period_end"]
             years = years_between(ends.iloc[0], ends.iloc[-1])
-            shares = _col(share_rows, "shares_diluted")
+            shares = _col(share_rows, share_col)
             # a split-sized step between neighbours is a mixed split basis, not dilution: no CAGR
             if not any(split_factor(float(b / a), SPLIT_STEP_TOLERANCE) for a, b in pairwise(shares)):
                 share_cagr = cagr(float(shares[0]), float(shares[-1]), years)
@@ -370,6 +394,8 @@ class CashGeneration(CalcNode):
         )
         if oe_note:
             notes["owner_earnings"] = oe_note
+        if share_note and len(share_rows) >= 2:
+            notes["share_count_cagr"] = share_note
         return CashGenerationResult(
             **window.model_dump(exclude={"field_periods", "field_notes"}),
             field_notes=notes,

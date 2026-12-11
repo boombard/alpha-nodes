@@ -767,3 +767,57 @@ def test_debt_to_equity_note_says_negative_equity(
     )
     assert out.debt_to_equity is None
     assert out.field_notes["debt_to_equity"] == "common_equity negative (-40): ratio not meaningful"
+
+
+_OUTSTANDING_NOTE = "basis: shares_outstanding (period-end count); shares_diluted not reported"
+
+
+def test_share_count_cagr_uses_diluted_when_two_periods_and_no_note(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    frame = annual(
+        {"shares_diluted": 100.0, "shares_outstanding": 50.0},
+        {"shares_diluted": 110.0, "shares_outstanding": 80.0},
+    )
+    out = CashGeneration().run(ctx, annual=frame)
+    assert out.share_count_cagr == pytest.approx(0.1, rel=1e-3)
+    assert "share_count_cagr" not in out.field_notes
+
+
+def test_share_count_cagr_falls_back_to_outstanding_with_note(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    frame = annual({"shares_outstanding": 100.0}, {"shares_outstanding": 105.0}, {"shares_outstanding": 121.0})
+    out = CashGeneration().run(ctx, annual=frame)
+    years = (date(2022, 12, 31) - date(2020, 12, 31)).days / 365.25
+    assert out.share_count_cagr == pytest.approx(1.21 ** (1 / years) - 1)
+    assert out.field_notes["share_count_cagr"] == _OUTSTANDING_NOTE
+    assert out.periods == 3  # window span follows the outstanding periods
+
+
+def test_share_count_cagr_never_mixes_bases(ctx: NodeContext, annual: Callable[..., pd.DataFrame]) -> None:
+    """One diluted period is not a CAGR: use outstanding over all of its own 4 periods."""
+    frame = annual(
+        {"shares_outstanding": 100.0},
+        {"shares_outstanding": 100.0},
+        {"shares_outstanding": 100.0},
+        {"shares_outstanding": 110.0, "shares_diluted": 500.0},
+    )
+    out = CashGeneration().run(ctx, annual=frame)
+    years = (date(2023, 12, 31) - date(2020, 12, 31)).days / 365.25
+    assert out.share_count_cagr == pytest.approx(1.1 ** (1 / years) - 1)
+    assert out.field_notes["share_count_cagr"] == _OUTSTANDING_NOTE
+    assert out.periods == 4
+
+
+def test_share_count_cagr_none_on_split_sized_step_on_outstanding_basis(
+    ctx: NodeContext, annual: Callable[..., pd.DataFrame]
+) -> None:
+    frame = annual({"shares_outstanding": 5.0}, {"shares_outstanding": 20.0}, {"shares_outstanding": 19.0})
+    assert CashGeneration().run(ctx, annual=frame).share_count_cagr is None
+
+
+def test_share_count_cagr_none_without_either_column(ctx: NodeContext, annual: Callable[..., pd.DataFrame]) -> None:
+    out = CashGeneration().run(ctx, annual=annual({"net_income": 1.0}, {"net_income": 2.0}))
+    assert out.share_count_cagr is None
+    assert "share_count_cagr" not in out.field_notes
