@@ -3,10 +3,10 @@ id: TASK-190
 title: >-
   Render fundamental sector ranks beside their levels in the quality_value
   prompt
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T04:27:18Z'
-updated_date: '2026-12-11T05:16:01Z'
+updated_date: '2026-12-11T06:47:03Z'
 labels:
   - peer-ranking
   - ai
@@ -74,19 +74,19 @@ Rank-based flags or stance rules; adding `fundamental_trend` as an input; price 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 AINode.render_inputs exists; its default output equals the previous render_context output (test)
-- [ ] #2 quality_value renders the ten sector ranks as one table after the level blocks, each row printing the level id and the rank id; no per-field rank blocks remain; an unavailable rank shows NOT AVAILABLE (tests)
-- [ ] #3 Citable ids are unchanged and a rank cite passes the guard rail (test)
-- [ ] #4 Before/after live check on 10 ranked names recorded in documentation/research/fundamental-peer-ranks-m7.md: user-message chars, input tokens, failures, share of claims using ranks
-- [ ] #5 design/core/ai-nodes.md (Context assembly) and design/finance/lenses.md (Lens use) updated
+- [x] #1 AINode.render_inputs exists; its default output equals the previous render_context output (test)
+- [x] #2 quality_value renders the ten sector ranks as one table after the level blocks, each row printing the level id and the rank id; no per-field rank blocks remain; an unavailable rank shows NOT AVAILABLE (tests)
+- [x] #3 Citable ids are unchanged and a rank cite passes the guard rail (test)
+- [x] #4 Before/after live check on 10 ranked names recorded in documentation/research/fundamental-peer-ranks-m7.md: user-message chars, input tokens, failures, share of claims using ranks
+- [x] #5 design/core/ai-nodes.md (Context assembly) and design/finance/lenses.md (Lens use) updated
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -129,4 +129,6 @@ Open points (rulings to check):
 - The buffett_persona template is untouched, so it still lists the ten input names. test_prompt_reads_ranks_as_position_not_grade checks the names only for the persona variant.
 - revenue_cagr_3y shows 'not an input' in its row, as planned.
 - This invalidates cached quality_value verdicts, so land after pilot 2 together with TASK-192.
+
+Landed bd461c4..bd461c4 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
