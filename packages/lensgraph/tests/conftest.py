@@ -1,6 +1,7 @@
 """Shared fixtures: the toy strain domain (S1 fine, S2 no tox notes, S3 missing od600)."""
 
 import json
+import threading
 from collections.abc import Callable
 from typing import Any
 
@@ -26,16 +27,24 @@ def _forbid_real_model_requests(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class ScriptedModel(FunctionModel):
-    """A `FunctionModel` that replays canned answers and records every request it received."""
+    """A `FunctionModel` that replays canned answers and records every request it received.
+
+    pydantic-ai runs a sync function in a worker thread, so concurrent calls (repeated sampling)
+    reach `_answer` from several threads. The payload index and the call record are taken under
+    a lock: each payload is handed out exactly once (the last repeats), but *which* concurrent
+    call gets which payload is arbitrary. Tests must not depend on that order.
+    """
 
     def __init__(self, payloads: tuple[dict[str, Any], ...]) -> None:
         self.calls: list[list[ModelMessage]] = []
         self._payloads = payloads
+        self._lock = threading.Lock()
         super().__init__(self._answer)
 
     def _answer(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        payload = self._payloads[min(len(self.calls), len(self._payloads) - 1)]
-        self.calls.append(messages)
+        with self._lock:
+            payload = self._payloads[min(len(self.calls), len(self._payloads) - 1)]
+            self.calls.append(messages)
         if info.output_tools:  # tool output mode
             return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, payload)])
         return ModelResponse(parts=[TextPart(json.dumps(payload))])  # prompted/native mode

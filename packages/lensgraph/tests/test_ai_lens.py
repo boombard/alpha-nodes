@@ -1043,7 +1043,8 @@ def test_samples_mode_mean_spread(ai_registry, s1, toy_services, scripted_profil
     assert verdict.stance == -2
     assert verdict.stance_mean == pytest.approx(-1.6)
     assert verdict.stance_spread == pytest.approx(0.4899, abs=1e-3)
-    assert verdict.provenance.stance_samples == [-2, -2, -1, -2, -1]
+    # Samples run concurrently, so which sample got which payload is arbitrary.
+    assert sorted(verdict.provenance.stance_samples) == [-2, -2, -2, -1, -1]
     assert len(profiles.model_for("test").calls) == 5
 
 
@@ -1078,17 +1079,21 @@ def test_minority_abstain_uses_ok_samples(ai_registry, s1, toy_services, scripte
     assert verdict.provenance.stance_samples == [1, 1]
 
 
-def test_claims_from_first_mode_sample(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_claims_come_from_one_mode_sample(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
     answers = [
-        _stance(1, "first minority", "low"),
+        _stance(1, "minority", "low"),
         _stance(2, "first mode", "high"),
         _stance(2, "second mode", "low"),
     ]
     verdict, _ = _sampled(
         ai_registry, s1, toy_services, scripted_profiles, tmp_path, *answers, samples=3
     )
-    assert verdict.stance == 2 and verdict.conviction == "high"
-    assert [c.text for c in verdict.claims] == ["first mode"]
+    # Either stance-2 sample may come first; claims and conviction come from the same one.
+    assert verdict.stance == 2
+    assert ([c.text for c in verdict.claims], verdict.conviction) in (
+        (["first mode"], "high"),
+        (["second mode"], "low"),
+    )
 
 
 def test_tokens_summed(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
