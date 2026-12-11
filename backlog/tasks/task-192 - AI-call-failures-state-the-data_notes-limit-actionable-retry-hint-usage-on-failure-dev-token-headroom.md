@@ -3,10 +3,10 @@ id: TASK-192
 title: >-
   AI call failures: state the data_notes limit, actionable retry hint, usage on
   failure, dev token headroom
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T04:28:46Z'
-updated_date: '2026-12-11T05:07:15Z'
+updated_date: '2026-12-11T06:46:50Z'
 labels:
   - ai
 dependencies: []
@@ -92,21 +92,21 @@ Truncating or auto-fixing answers; changing `max_retries`, models or effort; the
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The Answer limits line states max_data_notes (test)
-- [ ] #2 Too many data notes is retried with an actionable hint to merge or drop to N, recorded as the rejection text; no truncation (test)
-- [ ] #3 A failed AI call (retries exhausted or usage limit) raises AICallFailed; its attempts, rejections and token usage land in NodeResult.meta and the run index (tests)
-- [ ] #4 llm_calls_from_result yields an LLMCall for a failed AI call, so the campaign budget counts it (test)
-- [ ] #5 dev profile total_tokens_limit is 75_000; model and thinking unchanged (test)
-- [ ] #6 ProfileRegistry.fingerprint ignores usage_limits but still changes with model, settings and output mode (test)
-- [ ] #7 design/core/ai-nodes.md and campaigns.md updated
+- [x] #1 The Answer limits line states max_data_notes (test)
+- [x] #2 Too many data notes is retried with an actionable hint to merge or drop to N, recorded as the rejection text; no truncation (test)
+- [x] #3 A failed AI call (retries exhausted or usage limit) raises AICallFailed; its attempts, rejections and token usage land in NodeResult.meta and the run index (tests)
+- [x] #4 llm_calls_from_result yields an LLMCall for a failed AI call, so the campaign budget counts it (test)
+- [x] #5 dev profile total_tokens_limit is 75_000; model and thinking unchanged (test)
+- [x] #6 ProfileRegistry.fingerprint ignores usage_limits but still changes with model, settings and output mode (test)
+- [x] #7 design/core/ai-nodes.md and campaigns.md updated
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -142,4 +142,6 @@ Open points (rulings to check):
 - test_changing_usage_limits_changes_fingerprint is replaced by test_fingerprint_ignores_usage_limits. Changing a cap no longer invalidates cached verdicts.
 - FailureMeta takes an optional meta kwarg.
 - The change alters every AI lens system prompt, so every cached AI verdict misses once. As planned, land it after pilot 2.
+
+Landed 199f44d..199f44d on main
 <!-- SECTION:FINAL_SUMMARY:END -->
