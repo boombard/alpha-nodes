@@ -7,8 +7,9 @@
 #   (sector median about 3.6%); a per-sector threshold is a backlog task.
 # - min_evidence_share 0.45 (was 0.5): with 4 yfinance years quality_value coverage is 0.933, so 0.5 only
 #   separated its "medium" from its "low" conviction (share 0.600 vs 0.483); 0.45 still needs every lens to deliver.
-# - momentum_context runs beside price_behaviour in stage 0 (5 samples) and feeds acceptance, although its
-#   leakage probe verdict is "not backtest-valid" (design/finance/lenses.md, momentum_context).
+# - momentum_context runs beside price_behaviour in stage 0 (one sample: 5 was only the M11 demo's repeatability
+#   check) and feeds acceptance, although its leakage probe verdict is "not backtest-valid"
+#   (design/finance/lenses.md, momentum_context).
 # - The reviewer compares the lenses' outputs with each other and the brief: no evidence nodes, stances shown
 #   (TASK-193).
 #   uv run alpha-nodes campaign runs/live_full.yaml --store .lensgraph
@@ -30,8 +31,6 @@ brief:
     - "durable profitability: no loss years in the window and returns on capital well above the cost of capital"
     - avoid heavy dilution
 nodes:
-  momentum_context:
-    samples: 5
   peer_distribution:
     screen: &population_screen  # shared with campaign.population.params so the peer screen cannot drift
       countries: [GB, DE, NL, AT]
