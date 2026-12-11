@@ -9,17 +9,17 @@ implemented_by: []
 related: [peer-set, peer-rank-note]
 status: draft
 sources: []
-summary: Whether the broader pool was used because the home market had too few peers.
+summary: Whether a broader group was used because the home group (listing country, or sector within a region) had too few peers.
 category: price
 ---
 
 ## Definition
 
-Whether the broader pool was used because the home market had too few peers.
+Whether a broader group was used because the home group (listing country, or sector within a region) had too few peers.
 
 ## How we calculate it
 
-True when the country group had fewer than the minimum peers with a value and the pool was used instead.
+True when the home group (the listing country, or the sector within its region for fundamentals) had fewer than the minimum peers with a value and the wider group (the pool, or the sector across the screen) was used instead.
 
 ## Why it matters
 
@@ -27,7 +27,7 @@ Avoids ranking against a handful of stocks.
 
 ## Shortcomings and pitfalls
 
-The pool mixes markets, so the rank is less like-for-like.
+The wider group mixes markets or regions, so the rank is less like-for-like.
 
 ## Similar terms
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-True when the home market had too few peers and the wider pool was used instead.
+True when the home group (listing country, or sector within a region) had too few peers and a wider group was used instead.

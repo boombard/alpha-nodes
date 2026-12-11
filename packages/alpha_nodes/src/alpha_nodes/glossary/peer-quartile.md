@@ -15,7 +15,7 @@ category: price
 
 ## Definition
 
-The peer percentile cut into four buckets, 4 being the top.
+The peer percentile cut into four buckets, 4 being the highest values among a listing country's or a sector region's peers.
 
 ## How we calculate it
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-Quartile of the peer percentile, 1 to 4; 4 is the top quarter of peers. Null when not ranked.
+Quartile of the peer percentile, 1 to 4; 4 is the quarter of peers with the highest values, a position, not a grade. Null when not ranked.

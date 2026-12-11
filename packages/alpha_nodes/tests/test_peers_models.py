@@ -5,13 +5,18 @@ from datetime import date, datetime
 import pytest
 from alpha_nodes.evaluation.signals import SIGNALS
 from alpha_nodes.peers import (
+    FUNDAMENTAL_FIELD_SOURCES,
+    FUNDAMENTAL_PEER_FIELDS,
     PEER_FIELDS,
     MarketStateResult,
     PeerDistribution,
     PeerGroup,
     PeerRankResult,
     RiskProfileResult,
+    period_older_than,
+    sector_group_key,
 )
+from alpha_nodes.registry import build_registry
 from pydantic import ValidationError
 
 
@@ -97,3 +102,31 @@ def test_index_counts_default_empty_and_length_checked() -> None:
     assert group(index_counts=[1, 2]).index_counts == [1, 2]
     with pytest.raises(ValidationError):
         group(index_counts=[1])
+
+
+def test_fundamental_field_sources_name_real_fields() -> None:
+    registry = build_registry()
+    for field, node_name in FUNDAMENTAL_FIELD_SOURCES.items():
+        assert field in registry.get(node_name).output.model_fields, (field, node_name)
+
+
+def test_fundamental_fields_and_sources_agree() -> None:
+    assert tuple(FUNDAMENTAL_FIELD_SOURCES) == FUNDAMENTAL_PEER_FIELDS
+    assert len(FUNDAMENTAL_PEER_FIELDS) == 10
+
+
+def test_sector_group_key() -> None:
+    assert sector_group_key("Utilities", "Europe") == "Utilities@Europe"
+
+
+def test_period_older_than() -> None:
+    end = date(2025, 3, 31)
+    assert period_older_than(end, date(2026, 10, 1), 18)
+    assert not period_older_than(end, date(2026, 9, 30), 18)
+
+
+def test_peer_rank_result_accepts_fundamental_field() -> None:
+    r = PeerRankResult(
+        field="op_margin_mean", percentile=0.4, quartile=2, peer_count=35, peer_set="Industrials@Europe", fallback=False
+    )
+    assert r.peer_set == "Industrials@Europe"

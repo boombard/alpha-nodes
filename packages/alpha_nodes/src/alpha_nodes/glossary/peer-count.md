@@ -19,7 +19,7 @@ How many peers had a value for the field, the candidate excluded.
 
 ## How we calculate it
 
-Count of peers in the peer set with a computed value.
+Count of peers in the peer set (a listing country, or a sector within a region for fundamentals) with a computed value.
 
 ## Why it matters
 
@@ -27,7 +27,7 @@ A small count makes a percentile coarse and unreliable.
 
 ## Shortcomings and pitfalls
 
-Peers without a full price window are not counted.
+Peers without a value for the field (no full price window, or no recent annual period) are not counted.
 
 ## Similar terms
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-Number of peers that had a value, the candidate excluded. A small number means a coarse rank.
+Number of peers in the group (a listing country or a sector within a region) that had a value, the candidate excluded. A small number means a coarse rank.

@@ -9,13 +9,13 @@ implemented_by: []
 related: [peer-fallback]
 status: draft
 sources: []
-summary: A short reason a rank is missing, or why the pool was used.
+summary: A short reason a rank is missing, or why a wider peer group was used.
 category: price
 ---
 
 ## Definition
 
-A short reason a rank is missing, or why the pool was used.
+A short reason a rank is missing, or why a wider peer group was used.
 
 ## How we calculate it
 
@@ -39,4 +39,4 @@ Draft, written from model knowledge; not yet researched.
 
 ## Prompt note
 
-Why the percentile is missing or why the fallback applied. Absent when the rank is ordinary.
+Why the percentile is missing (for example too few sector peers, or the latest period is too old) or why the fallback applied. Absent when the rank is ordinary.

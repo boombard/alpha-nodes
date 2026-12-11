@@ -1,12 +1,16 @@
 """Peer-ranking contracts: the stored peer distribution and the blinded results derived from it.
 
-See documentation/design/finance/lenses.md, Peer ranking (M10). Models only; the kernels, the
-`peer_distribution` shared node and the rank, risk and market-state nodes build on them later.
+See documentation/design/finance/lenses.md, Peer ranking (M10) and Fundamental peer ranking (M15).
+Models, the shared names of the fundamental peer ranking and two tiny helpers; the kernels, the
+shared peer nodes and the rank, risk and market-state nodes build on them.
 """
 
+from collections.abc import Mapping
 from datetime import date
+from types import MappingProxyType
 from typing import Annotated, Final, Literal, Self
 
+import pandas as pd
 from lensgraph.units import COUNT, FRACTION, FRACTION_PER_YEAR, NUMBER
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -16,6 +20,46 @@ PeerField = Literal["mom_12_1", "mom_6_1", "rev_1m", "season_1y", "vol_252", "ma
 PEER_FIELDS: tuple[PeerField, ...] = ("mom_12_1", "mom_6_1", "rev_1m", "season_1y", "vol_252", "max_dd_756")
 POOL_KEY: Final = "pool"  # `PeerDistribution.groups` key of the pool of every screen member
 MIN_PEERS_DEFAULT: Final = 30  # fewer peers with a value than this: fall back to the pool
+
+FundamentalPeerField = Literal[
+    "op_margin_mean", "op_margin_min", "roic_pretax_mean", "roe_mean", "capex_to_revenue_mean",
+    "fcf_conversion", "revenue_cagr_3y", "earnings_yield", "owner_earnings_yield", "debt_to_equity",
+]  # fmt: skip
+"""A ranked fundamentals field; see design/finance/lenses.md, Fundamental peer ranking (M15)."""
+
+FUNDAMENTAL_PEER_FIELDS: tuple[FundamentalPeerField, ...] = (
+    "op_margin_mean", "op_margin_min", "roic_pretax_mean", "roe_mean", "capex_to_revenue_mean",
+    "fcf_conversion", "revenue_cagr_3y", "earnings_yield", "owner_earnings_yield", "debt_to_equity",
+)  # fmt: skip
+FUNDAMENTAL_FIELD_SOURCES: Final[Mapping[FundamentalPeerField, str]] = MappingProxyType({
+    "op_margin_mean": "profitability",
+    "op_margin_min": "capital_returns",
+    "roic_pretax_mean": "capital_returns",
+    "roe_mean": "profitability",
+    "capex_to_revenue_mean": "capital_returns",
+    "fcf_conversion": "cash_generation",
+    "revenue_cagr_3y": "fundamental_trend",
+    "earnings_yield": "valuation",
+    "owner_earnings_yield": "valuation",
+    "debt_to_equity": "balance_sheet",
+})  # field -> name of the calc node it comes from
+PERIOD_AGE_FIELD: Final = "period_age_days"  # carried per peer in the distribution, never ranked
+MAX_PEER_PERIOD_AGE_MONTHS: Final = 18  # a peer whose latest period is older is excluded
+SECTOR_REGION_GROUPING: Final = "sector_region"  # `PeerDistribution.grouping` of the fundamentals node
+SCREEN_WIDE: Final = "screen"  # the area of the whole-screen sector group, e.g. "Industrials@screen"
+
+
+def sector_group_key(sector: str, area: str) -> str:
+    """Group key of a sector within an area (a UN region or `SCREEN_WIDE`), e.g. "Industrials@Europe"."""
+    return f"{sector}@{area}"
+
+
+def period_older_than(period_end: date, day: date, months: int) -> bool:
+    """Whether a period ending `period_end` is more than `months` months old on `day`.
+
+    The same month arithmetic as `valuation_on`'s staleness check; exactly `months` old is not older.
+    """
+    return pd.Timestamp(period_end) + pd.DateOffset(months=months) < pd.Timestamp(day)
 
 
 class _Frozen(BaseModel):
@@ -33,7 +77,7 @@ class PeerGroup(_Frozen):
     says how many members had a bar on each index date.
     """
 
-    key: str  # group key: a listing country (ISO alpha-2), a sector within a region, or POOL_KEY
+    key: str  # group key: a listing country (ISO alpha-2), `sector_group_key` (sector@area), or POOL_KEY
     symbols: list[str]  # sorted, unique
     values: dict[str, list[float | None]]
     index_dates: list[date] = []  # ascending
@@ -72,11 +116,11 @@ class PeerRankResult(_Frozen):
         percentile: `(r - 1) / (n - 1)` among peers plus the candidate; None when not ranked.
         quartile: `bucket_of(percentile, 4) + 1`, 4 = top.
         peer_count: peers with a value, the candidate excluded.
-        peer_set: listing country code, POOL_KEY, or "none".
+        peer_set: listing country code, `sector_group_key`, POOL_KEY, or "none".
         note: why percentile is None, or the fallback reason.
     """
 
-    field: str  # a ranked field name; the price fields are `PEER_FIELDS`
+    field: str  # a ranked field name: `PEER_FIELDS` (price) or `FUNDAMENTAL_PEER_FIELDS`
     percentile: Annotated[float | None, FRACTION] = Field(ge=0, le=1)
     quartile: Annotated[int | None, NUMBER] = Field(ge=1, le=4)
     peer_count: Annotated[int, COUNT] = Field(ge=0)
