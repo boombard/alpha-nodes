@@ -21,7 +21,7 @@ brief:
   horizon: 3–5 years
   priorities:
     - balance-sheet resilience
-    - "durable profitability: no loss years in the window and returns on capital well above the cost of capital"
+    - "durable profitability: no loss years in the window and high, stable returns on capital"
 nodes:
   peer_distribution:
     screen: &population_screen

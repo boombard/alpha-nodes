@@ -2,6 +2,8 @@
 # quality floor) as a pilot before a full-size run with feedback rounds. Own seed, so its campaign
 # id differs from the demo campaigns. PILOT VALUES: total_min 20, max_evaluated 100, max_llm_cost_usd 0.20, batch_size 10.
 # Full size: total_min 50, max_evaluated 400, batch_size 20, with a budget the user sets.
+# Brief ruling (TASK-197, 2026-12-11, pilot 4): the durable-profitability priority no longer says "above the cost of capital";
+# no lens measures a cost of capital, so the reviewer kept raising an evidence_gap for it. No hurdle rate is imposed.
 # Pilot 2 rulings (user, 2026-12-11, after pilot 1 campaign-0610b8f7bf94):
 # - No ROIC pre-gate: a 5% pretax ROIC floor rejected 24 of 30 Real Estate names, whose ROIC is a rental yield
 #   (sector median about 3.6%); a per-sector threshold is a backlog task.
@@ -33,7 +35,7 @@ brief:
   horizon: 3–5 years
   priorities:
     - balance-sheet resilience
-    - "durable profitability: no loss years in the window and returns on capital well above the cost of capital"
+    - "durable profitability: no loss years in the window and high, stable returns on capital"
 nodes:
   peer_distribution:
     screen: &population_screen  # shared with campaign.population.params so the peer screen cannot drift
