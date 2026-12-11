@@ -3,10 +3,10 @@ id: TASK-197
 title: >-
   Brief: drop 'above the cost of capital' from the durable profitability
   priority
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11T12:03:49Z'
-updated_date: '2026-12-11T12:17:16Z'
+updated_date: '2026-12-11T12:20:18Z'
 labels: []
 dependencies: []
 priority: low
@@ -55,3 +55,16 @@ A hurdle rate or cost-of-capital calc node; the other pilot 4 evidence gaps (deb
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_5a451c29bae8, worktree task-197
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: the durable profitability priority now reads "durable profitability: no loss years in the window and high, stable returns on capital" in runs/live_full.yaml and runs/debug_review.yaml; the live_full.yaml header records the ruling. test_debug_review_config_loads still passes (it asserts the two briefs are equal). No docs or tests quoted the live brief, so lenses.md and test_finance_reviewer.py are unchanged.
+
+Rounds: 1. Reviewer: NO FINDINGS. Worker checks: pytest -m "" 2641 passed, 1 skipped; ruff and pyright clean.
+
+Verdict: ready for human review.
+
+Open points:
+- Ruling (deferred): runs/m8_demo.yaml, runs/m7_universe.yaml, UI fixtures and research notes still quote the old "above the cost of capital" wording. They are outside Files and are not the live brief. Cost if wrong: demo configs keep the old text.
+<!-- SECTION:FINAL_SUMMARY:END -->
