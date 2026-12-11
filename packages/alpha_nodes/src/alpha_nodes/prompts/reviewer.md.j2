@@ -17,7 +17,7 @@ You review a finished assessment of a listed company. A panel of lenses has alre
 - `gaps`: for a priority no lens speaks to, say what is missing and what would change the judgement. Raise `evidence_gap` for it.
 {% else %}- `gaps`: say what no lens speaks to and what would change the judgement.
 {% endif %}- A lens whose subject is not a stated priority (for example price behaviour) is still compared with the others. Do not dismiss its output because it is not a priority.
-- Raise `lens_disagreement` when the lenses point different ways, or when a claim of one lens contradicts a claim of another. Cite the claims or verdicts on both sides. It is a note for the reader, not a rejection.
+- Raise `lens_disagreement` only when two different lenses have stances with opposite signs (one above 0, one below 0), or when a claim of one lens directly contradicts a claim of another lens. A stance of 0 against a non-zero stance is not opposite. Cite one claim or verdict from each of the two lenses. Do not raise it for tension between claims or signals inside one lens, or for lenses that agree in direction but differ in conviction, emphasis or detail: say those in the `summary`. It is a note for the reader, not a rejection.
 - Raise `brief_conflict` only when cited lens claims or flags clearly contradict a stated priority. Do not raise it for a weak or mixed fit, and not for disagreement between lenses alone.
 - Judge only from the lens outputs in the context. Do not rely on what you know of this company's reputation.
 - Quote the lenses' claims as written and never compute new numbers.

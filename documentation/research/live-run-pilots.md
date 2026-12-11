@@ -44,3 +44,13 @@ Campaign `campaign-e81696e3e52b`, `runs/live_full.yaml` after TASK-191 and TASK-
   - `evidence_gap` was raised on 7 of 7, always dilution (TASK-194).
   - `brief_conflict` on none.
   - The summaries compare the lenses with each other and with the brief, as intended.
+
+### TASK-196 check: tightened `lens_disagreement` on pilot 2's 7 accepted names (2026-12-11)
+
+Run `20261211T071320-1dd908`: a scratch copy of `runs/debug_review.yaml` (not committed; `debug_review.yaml` unchanged) over GAMA.L, GLB.L, TTE.L, EMG.L, FIE.DE, SCT.L, BNR.DE, `dev` profile (Haiku 5.5), `--invalidate review`.
+
+- **Cost $0.034:** `quality_value` $0.0183, `momentum_context` (one sample) $0.0068, `finance_reviewer` $0.0090. None was a memo hit (TASK-190 and TASK-192 changed the lens prompts), so the lenses reran as well as the reviewer.
+- **`lens_disagreement` on 2 of 7** (pilot 2: 7 of 7), both real cross-lens oppositions: SCT.L (`quality_value` +2 against `momentum_context` -1) and FIE.DE (`quality_value` +2 against `momentum_context` -1). Each cites one claim or verdict from each lens.
+- **EMG.L raised none** (stances +1, +1, +1). The other five names had no opposite-sign pair. GLB.L (stances +1, 0, 0) is no longer flagged for `momentum_context`'s own 12-1 against 6-1 split; its summary says that conflict is internal to the lens. BNR.DE's summary records a conviction-only difference between agreeing lenses instead of a flag.
+- Lens stances differ from pilot 2's for some names (the lenses reran on new prompts), so the check is on the flag's behaviour, not the same inputs.
+- `evidence_gap` was raised on 6 of 7 (dilution, TASK-194); `brief_conflict` on none.

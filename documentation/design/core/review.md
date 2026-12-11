@@ -33,8 +33,11 @@ The run-level `AssessmentBrief`, why lenses never see it, and the post-panel `Do
     through explicit acceptance rules, which the dossier records when they fire
     ([campaigns.md](campaigns.md), Acceptance).
   - **Closed flag codes.** `brief_conflict`: lens claims or flags clearly contradict a stated
-    priority. `evidence_gap`: a priority no lens speaks to. `lens_disagreement`: the lenses point
-    different ways, or a claim of one lens contradicts a claim of another. Only the codes named in
+    priority. `evidence_gap`: a priority no lens speaks to. `lens_disagreement`: two **different** lenses
+    whose stances have opposite signs (one above 0, one below 0), or a claim of one lens that directly
+    contradicts a claim of another lens (a stance of 0 against a non-zero one is not opposite). Not a flag:
+    tension between claims or signals inside one lens, and differences only in conviction, emphasis or
+    detail between lenses that agree in direction; those belong in the summary. Only the codes named in
     `reject_on_flags` reject; `lens_disagreement` and `evidence_gap` are non-rejecting by default
     (shipped configs reject on `brief_conflict` only). A pass with non-rejecting flags is still
     recorded: the campaign's pass decision lists them (`no rejecting flags; lens_disagreement: <text>`).

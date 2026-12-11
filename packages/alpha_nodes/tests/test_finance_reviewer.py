@@ -118,9 +118,21 @@ def test_finance_reviewer_bracket_id_retried(dossier):
 def test_prompt_is_about_comparing_lenses_not_evidence():
     system = _bound()._system_prompt()
     assert "compare" in system.lower()
-    assert "different ways" in system and "contradict" in system  # the lens_disagreement definition
+    assert "contradict" in system  # the lens_disagreement definition
     assert "not a rejection" in system
     assert "evidence values" not in system and "data dictionary" not in system.lower()
+
+
+def test_reviewer_prompt_limits_lens_disagreement():
+    """The flag needs two different lenses with opposite-sign stances or contradicting claims; two exclusions."""
+    system = _bound()._system_prompt()
+    bullet = next(line for line in system.splitlines() if "Raise `lens_disagreement`" in line)
+    assert "two different lenses" in bullet
+    assert "opposite signs" in bullet and "directly contradicts" in bullet
+    assert "inside one lens" in bullet  # exclusion 1: within-lens tension
+    assert "conviction" in bullet and "emphasis" in bullet  # exclusion 2: agreement in direction
+    assert "summary" in bullet  # excluded cases go in the summary
+    assert "different ways" not in system
 
 
 def test_user_message_shows_stances_and_convictions(dossier):
