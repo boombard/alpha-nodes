@@ -516,18 +516,25 @@ class AINode(LensNode):
             and hasattr(inputs[name], "__len__")
         }
 
+    def render_inputs(self, inputs: Mapping[str, Any], depth_notes: Mapping[str, str]) -> str:
+        """The user message: the lens's inputs as citable evidence.
+
+        Default: `render_context` with the bound units and frame indexes. A lens overrides it to
+        lay some inputs out differently (e.g. a table); it must keep every citable id citable and
+        mark unavailable inputs, since the guard rail validates against `citable_ids`, not this
+        text. See design/core/ai-nodes.md, Context assembly.
+        """
+        return render_context(
+            inputs, depth_notes, units=self._units, frame_index=self._frame_index
+        )
+
     async def assess(  # type: ignore[override]
         self, ctx: NodeContext, citables: frozenset[str], **inputs: Any
     ) -> LensAssessment:
         """One sampled model run, guard-railed; exhausted retries propagate and fail the node."""
         registry = _registry(ctx.services)
         usable = citables - unavailable_inputs(inputs)
-        user_message = render_context(
-            inputs,
-            self._depth_notes(inputs, ctx.services),
-            units=self._units,
-            frame_index=self._frame_index,
-        )
+        user_message = self.render_inputs(inputs, self._depth_notes(inputs, ctx.services))
         dump = prompt_dump_stem(ctx.services, self.name, ctx.candidate)
         assessment = await self._sample_many(registry, usable, user_message, dump)
         return assessment.model_copy(

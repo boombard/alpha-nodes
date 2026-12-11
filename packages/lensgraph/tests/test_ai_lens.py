@@ -1171,3 +1171,39 @@ def test_usage_limit_failure_records_usage(ai_registry, s1, toy_services, script
     assert node_result.meta["reason"] == "usage_limit"
     assert node_result.meta["attempts"] == 2
     assert node_result.meta["rejections"]
+
+
+# --- render_inputs hook (TASK-190) ---
+
+
+def test_render_inputs_default_equals_render_context(
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+):
+    from lensgraph.context import render_context
+
+    profiles = scripted_profiles(GOOD)
+    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    user = "\n".join(_text_parts(profiles.model_for("test").calls[0], UserPromptPart))
+    lens = SafetyLens()
+    inputs = {"growth_rate": 1.5}
+    assert lens.render_inputs(inputs, {"growth_rate": "note"}) == render_context(
+        inputs, {"growth_rate": "note"}, units=lens._units, frame_index=lens._frame_index
+    )
+    assert "### [growth_rate]" in user  # the default path still feeds the model
+
+
+def test_render_inputs_override_is_what_the_model_sees(
+    s1, toy_services, scripted_profiles, tmp_path
+):
+    class Custom(SafetyLens):
+        def render_inputs(self, inputs, depth_notes):
+            return "CUSTOM EVIDENCE " + ",".join(sorted(inputs))
+
+    registry = build_registry(lenses=(Custom,))
+    profiles = scripted_profiles(GOOD)
+    spec = RunSpec(
+        targets=["safety_lens"], candidates=s1, nodes={"safety_lens": {"profile": "test"}}
+    )
+    run(spec, registry, store_root=tmp_path, services={**toy_services, "profiles": profiles})
+    user = "\n".join(_text_parts(profiles.model_for("test").calls[0], UserPromptPart))
+    assert user.startswith("CUSTOM EVIDENCE growth_rate")

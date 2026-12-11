@@ -10,13 +10,20 @@ from typing import Any, ClassVar
 
 import pandas as pd
 from lensgraph.ai import AINode
+from lensgraph.context import render_context, unavailable_inputs
 from lensgraph.lens import DepthRequirement, LensAssessment
 from lensgraph.node import NodeContext
 from lensgraph.types import Absent
-from pydantic import Field
+from lensgraph.units import format_value
+from pydantic import BaseModel, Field
 
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
-from alpha_nodes.peers import FUNDAMENTAL_PEER_FIELDS
+from alpha_nodes.peers import (
+    FUNDAMENTAL_FIELD_SOURCES,
+    FUNDAMENTAL_PEER_FIELDS,
+    FundamentalPeerField,
+    PeerRankResult,
+)
 from alpha_nodes.sectors import FINANCIAL_INDUSTRIES
 
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
@@ -48,6 +55,15 @@ Evidence values are quoted exactly ("interest cover 12.0x"), so an approximating
 multiple marks a number the model computed itself. Deliberately narrow: it catches the obvious
 cases only; the prompt carries the rule. See documentation/design/finance/lenses.md, `quality_value`.
 """
+
+_RANK_SUFFIX = "_rank"
+_RANK_TABLE_HEADER = (
+    "### Sector ranks\n"
+    "Each row places a level among companies in the same sector and region. Cite the level id "
+    "(first id) for the level and the `<field>_rank` id (second id) for the rank.\n"
+    "| field | level | sector percentile | quartile | peers | peer set / note | cite |\n"
+    "|---|---|---|---|---|---|---|"
+)
 
 _PROFILE_COLUMNS = ["name", "sector", "industry", "country", "business_summary"]
 
@@ -132,6 +148,54 @@ class QualityValue(AINode):
         if isinstance(industry, str) and industry in self.not_applicable_industries:
             return f"not applicable to industry '{industry}'"
         return None
+
+    def render_inputs(self, inputs: Mapping[str, Any], depth_notes: Mapping[str, str]) -> str:
+        """Generic evidence blocks for everything but the ten sector ranks, then one `### Sector ranks` table.
+
+        The table sits right after the level blocks so each level is read beside its rank
+        (design/finance/lenses.md, Fundamental peer ranking, Lens use). Citable ids are unchanged.
+        """
+        rank_names = {f"{f}{_RANK_SUFFIX}" for f in FUNDAMENTAL_PEER_FIELDS}
+        rest = {k: v for k, v in inputs.items() if k not in rank_names}
+        parts = [render_context(rest, None, units=self._units, frame_index=self._frame_index)]
+        rows = [self._rank_row(f, inputs) for f in FUNDAMENTAL_PEER_FIELDS if f"{f}{_RANK_SUFFIX}" in inputs]
+        if rows:
+            parts.append("\n".join([_RANK_TABLE_HEADER, *rows]))
+        if depth_notes:
+            parts.append(render_context({}, depth_notes))
+        return "\n\n".join(p for p in parts if p)
+
+    def _fmt(self, path: str, value: Any, row: Mapping[str, Any]) -> str:
+        """`value` by the bound unit at `path` (`input.field`), else plain; None is `n/a`."""
+        if value is None:
+            return "n/a"
+        unit = self._units.get(path)
+        return (format_value(value, unit, row) if unit else None) or str(value)
+
+    def _rank_row(self, field: FundamentalPeerField, inputs: Mapping[str, Any]) -> str:
+        """One table row: level beside rank, both ids, or a NOT AVAILABLE row for an unavailable rank."""
+        name = f"{field}{_RANK_SUFFIX}"
+        rank = inputs[name]
+        if name in unavailable_inputs(inputs):
+            reason = getattr(rank, "reason", None) or "no data"
+            return f"| {field} | | NOT AVAILABLE ({reason}) | | | | not citable |"
+        assert isinstance(rank, PeerRankResult), f"{name} must be a PeerRankResult"
+        source = FUNDAMENTAL_FIELD_SOURCES[field]
+        level_model = inputs.get(source)
+        if source not in self.inputs.values():
+            level, level_id = "not an input", ""
+        elif isinstance(level_model, BaseModel):
+            level = self._fmt(f"{source}.{field}", getattr(level_model, field, None), level_model.model_dump(mode="json"))
+            level_id = f"`{source}.{field}`, "
+        else:
+            level, level_id = "n/a", ""
+        row = rank.model_dump(mode="json")
+        place = rank.peer_set if rank.note is None else f"{rank.peer_set}; {rank.note}"
+        return (
+            f"| {field} | {level} | {self._fmt(f'{name}.percentile', rank.percentile, row)} "
+            f"| {self._fmt(f'{name}.quartile', rank.quartile, row)} "
+            f"| {self._fmt(f'{name}.peer_count', rank.peer_count, row)} | {place} | {level_id}`{name}` |"
+        )
 
     async def assess(  # type: ignore[override]
         self, ctx: NodeContext, citables: frozenset[str], **inputs: Any

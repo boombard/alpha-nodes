@@ -518,7 +518,10 @@ def test_prompt_reads_ranks_as_position_not_grade(variant):
     assert "a position, not a grade" in system
     assert "Ranks raise no flags" in system
     assert "not evidence" in system
-    assert "`op_margin_mean_rank`" in system and "`debt_to_equity_rank`" in system
+    if variant == "default":  # the default prompt points at the table; the persona variant lists the inputs
+        assert "`### Sector ranks` table" in system and "`<field>_rank`" in system
+    else:
+        assert "`op_margin_mean_rank`" in system and "`debt_to_equity_rank`" in system
     assert "Quality sets the stance" in system and "Valuation does not move the stance" in system
 
 
@@ -553,3 +556,66 @@ def test_configs_set_fundamental_peer_screen(path):
     assert parsed.countries and parsed.min_mcap_usd > 0 and parsed.min_adv_usd > 0
     if "campaign" in doc:
         assert screen == doc["campaign"]["population"]["params"]
+
+
+# --- sector ranks rendered as one table beside the levels (TASK-190) ---
+
+
+def _user_message(model: Scripted) -> str:
+    return parts(model, UserPromptPart)
+
+
+async def test_ranks_render_as_one_table_after_the_level_blocks(make_model):
+    model = make_model(GOOD)
+    await run_lens(model, **rank_inputs())
+    user = _user_message(model)
+    assert user.count("### Sector ranks") == 1
+    assert user.index("### [valuation]") < user.index("### Sector ranks")
+    assert "### [op_margin_mean_rank" not in user and "### [debt_to_equity_rank" not in user
+    row = next(line for line in user.splitlines() if line.startswith("| op_margin_mean |"))
+    assert "`profitability.op_margin_mean`" in row and "`op_margin_mean_rank`" in row
+    assert "| 20% | 80% | 4 | 12 |" in row and "Industrials/Europe" in row
+    assert sum(line.startswith("| ") for line in user.splitlines()) >= len(FUNDAMENTAL_PEER_FIELDS)
+
+
+async def test_rank_row_for_a_non_input_level_and_a_null_percentile(make_model):
+    model = make_model(GOOD)
+    ranks = {**rank_inputs(), "revenue_cagr_3y_rank": rank_result("revenue_cagr_3y", None)}
+    await run_lens(model, **ranks)
+    row = next(l for l in _user_message(model).splitlines() if l.startswith("| revenue_cagr_3y |"))
+    assert "not an input" in row and "n/a" in row and "no peers" in row and "`revenue_cagr_3y_rank`" in row
+
+
+async def test_unavailable_rank_is_a_not_available_row_and_not_citable(make_model):
+    model = make_model(GOOD)
+    ranks = {**rank_inputs(), "roe_mean_rank": Absent(reason="peer node failed")}
+    await run_lens(model, **ranks)
+    row = next(l for l in _user_message(model).splitlines() if l.startswith("| roe_mean |"))
+    assert "NOT AVAILABLE (peer node failed)" in row and "not citable" in row
+    assert "`roe_mean_rank`" not in row
+
+
+async def test_no_rank_inputs_means_no_table_and_depth_note_stays_last(make_model):
+    model = make_model(GOOD)
+    await run_lens(model, periods=4)
+    user = _user_message(model)
+    assert "### Sector ranks" not in user
+    assert user.rindex("## Input depth") > user.rindex("### [")
+
+
+async def test_depth_note_follows_the_rank_table(make_model):
+    model = make_model(GOOD)
+    await run_lens(model, **rank_inputs())
+    user = _user_message(model)
+    assert user.index("### Sector ranks") < user.index("## Input depth")
+
+
+async def test_rank_cite_suffix_still_hinted_by_the_guard_rail(make_model):
+    bad = {**GOOD, "claims": [{**GOOD["claims"][0], "cites": ["op_margin_mean_rank.percentile.x"]}]}
+    model = make_model(bad, GOOD)
+    v = await run_lens(model, **rank_inputs())
+    assert v.status == "ok"
+    retry = "\n".join(
+        str(p.content) for m in model.calls[1] for p in m.parts if hasattr(p, "content")  # pyright: ignore[reportAttributeAccessIssue]
+    )
+    assert "cite 'op_margin_mean_rank.percentile'" in retry

@@ -116,6 +116,12 @@ The set of citable ids is computed by the framework, not the prompt author. Inpu
 to show (an `Absent`, or an empty list) are rendered as `NOT AVAILABLE` and are not citable, even
 though `citable_ids` lists their node-level id.
 
+The user message is built by `AINode.render_inputs(inputs, depth_notes)`. The default is
+`render_context` with the bound units and frame indexes. A lens overrides the hook to lay some
+inputs out differently (finance: `quality_value` renders its ten sector ranks as one table). An
+override changes only the text: citable ids still come from `citable_ids`, unavailable inputs must
+still read `NOT AVAILABLE`, and the text is part of what the model sees, so a change invalidates that lens's cached verdicts.
+
 ### Rendering
 
 Every citable id appears once with its value:

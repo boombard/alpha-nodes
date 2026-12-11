@@ -169,3 +169,27 @@ Every rank note reads "financial industry Banks: not ranked"; `quality_value` ab
 
 - Utilities (14) and Energy (18) have no rank on any field with 30 peers: a different area, or accepted as the design says?
 - Decided: the revenue fallback (`Operating Revenue`) in the yfinance adapter comes before TASK-180 (four of ten fields are blind in Europe without it). TASK-180 now depends on TASK-187.
+
+## Rank table in the quality_value prompt: before/after live check (TASK-190, 2026-12-11)
+
+Change: the ten sector ranks, previously nine-plus blocks each sorted alphabetically away from their levels, render as one
+`### Sector ranks` table after the level blocks (`QualityValue.render_inputs`). Check: `dev` profile (Claude Haiku 5.5), the same 10 names
+from pilot 1 (campaign-0610b8f7bf94: AAF.L, BA.L, BAS.DE, FRES.L, HWDN.L, ITRK.L, NFG.L, SYNC.L, FNTN.DE, 0QF.DE), panel `[quality_value]`,
+live_full's sources and fundamental peer screen, `--invalidate quality_value --dump-prompts`. "Before" ran from the base commit d15fe5b
+(a `git archive` copy), "after" from this branch; one sample per name, so the claim shares are small-number evidence, not a test.
+
+| | before | after |
+|---|---|---|
+| mean user-message chars (10 prompts) | 10,883 | 8,536 (-21.6 %) |
+| mean input tokens per call (retries included) | 18,224 | 13,695 (-24.9 %) |
+| model attempts (10 calls) | 13 | 11 |
+| input tokens per attempt (sum / attempts) | about 14.0k | about 12.4k (-11 %) |
+| failed calls | 0 | 0 |
+| claims (ok verdicts) | 48 | 50 |
+| claims citing a `*_rank` id | 0 | 15 (30 %) |
+| claims whose text mentions rank, peer, sector, percentile or quartile | 1 (2 %) | 12 (24 %) |
+| cost of the 10 calls | $0.0273 | $0.0227 |
+
+The share of claims using ranks rose (0 to 30 % by cite; 2 to 24 % by wording). The token saving is real but partly retry luck (13 vs 11
+attempts); per attempt it is about 11 %. Ranks still do not set the stance: the prompt rule is unchanged. Prompts and answers are
+not kept in the repo (scratch dumps).
