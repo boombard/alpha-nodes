@@ -4,12 +4,13 @@ title: 'Plan M13 in detail: portfolio construction and backtest'
 status: To Do
 assignee: []
 created_date: '2026-12-08T03:02:39Z'
+updated_date: '2026-12-11T12:21:41Z'
 labels:
   - plan
   - sketch
 milestone: m-13
 dependencies:
-  - TASK-124
+  - TASK-199
 references:
   - documentation/design/finance/evaluation.md
 type: task
