@@ -54,3 +54,29 @@ Run `20261211T071320-1dd908`: a scratch copy of `runs/debug_review.yaml` (not co
 - **EMG.L raised none** (stances +1, +1, +1). The other five names had no opposite-sign pair. GLB.L (stances +1, 0, 0) is no longer flagged for `momentum_context`'s own 12-1 against 6-1 split; its summary says that conflict is internal to the lens. BNR.DE's summary records a conviction-only difference between agreeing lenses instead of a flag.
 - Lens stances differ from pilot 2's for some names (the lenses reran on new prompts), so the check is on the flag's behaviour, not the same inputs.
 - `evidence_gap` was raised on 6 of 7 (dilution, TASK-194); `brief_conflict` on none.
+
+## Pilot 3 (2026-12-11)
+
+Campaign `campaign-f939660c5f1a`, `runs/live_full.yaml` after TASK-189 and TASK-194 landed (stage 0 `price_behaviour` and `momentum_context`; the brief still lists "avoid heavy dilution"), `dev` profile (Haiku 5.5). Snapshot `94ca0e9c6f48`.
+
+- Stopped on `budget_cost`: 60 evaluated, 19 accepted, $0.215. Short: Financials 3 of 4, Real Estate 0 of 1.
+- Accepted: AJB.L, BAMNB.AS, BNR.DE, BOWL.L, EMG.L, FIE.DE, GAMA.L, GLB.L, HBH.DE, IAG.L, IMCD.AS, JHD.L, PETS.L, RS1.L, RSW.L, SCT.L, STEM.L, TAM.L, TTE.L.
+- Rejections: quality gate 32, evidence floor at acceptance 8, review none.
+- **TASK-194 works:** 53 of 60 names get a `share_count_cagr`. Seven come out at exactly 0.0 on the `shares_outstanding` basis (BC8.DE, DWNI.DE, P911.DE, R3NK.DE, SREI.L, VIG.VI, WEIR.L): the store holds a constant count over four periods, which looks like a provider quirk rather than a real flat count.
+- **Dilution in the reviewer:** `evidence_gap` for dilution was raised on exactly the 10 of 19 accepted names where `quality_value` wrote no claim citing the share count, although the field was in its input. User ruling: drop "avoid heavy dilution" from the brief.
+- **Missed flag:** WHA.AS grew its share count 4.8% a year and `quality_value` did not raise `dilution` (trigger above 3%). User ruling: raise the flag in code (computed flags, commit 717bb06).
+- `lens_disagreement` on 4 of 19. User ruling: drop `price_behaviour` from stage 0, as it reads the same peer ranks as `momentum_context` (commit e1fa542).
+
+## Pilot 4 (2026-12-11)
+
+Campaign `campaign-bd06cb323a25`, `runs/live_full.yaml` after the pilot 3 rulings (stage 0 `momentum_context` only, no dilution priority, `dilution` computed in code), `dev` profile (Haiku 5.5). Snapshot `b0da252a8707`.
+
+- Stopped on `budget_cost`: 60 evaluated, 14 accepted, $0.206. Short: Consumer Discretionary 2 of 3, Financials 1 of 4, Industrials 3 of 4, Real Estate 0 of 1.
+- Cost: `quality_value` $0.133 (52 calls, 65 attempts), `momentum_context` $0.059 (62 calls), review $0.014 (14). Dropping `price_behaviour` did not lower the cost per candidate noticeably; `quality_value` is about 70% of it.
+- Accepted: ASME.DE, BNR.DE, CMCX.L, FIE.DE, GAMA.L, GFT.DE, GLB.L, HBH.DE, IAG.L, IMCD.AS, PETS.L, RS1.L, STEM.L, TTE.L.
+- Rejections:
+  - **Quality gate, 37 of 60** (pilot 3: 32), mostly a different draw: Financials and Real Estate rejected almost everything.
+  - **Evidence floor at acceptance, 9.** Four sit at direction exactly 0.17 (BOWL.L, OXIG.L, WISE.L, 4S0.DE): `momentum_context` -1 low against `quality_value` +1 medium. With a two-lens panel a negative momentum read blocks any name `quality_value` rates only +1. Others at 0.00, -0.03 and -0.42.
+  - **`quality_value` failure:** BAMNB.AS (accepted in pilot 3) exhausted its retries on the computed-number guard rail: the model kept writing "capex averages about 0.67 times D&A".
+- **Computed `dilution` flag** on 8 names: CHG.DE (14.1%/yr), SRC.L (19.8%), TUI1.DE, LU2.DE, ENR.DE (3.9%), OHB.DE (3.3%), WHA.AS (missed by the model in pilot 3) and NCYF.L. NCYF.L's `quality_value` abstained, but the computed flag was still added. Every flagged name with a stance was -1 or -2.
+- Reviewer: no dilution gaps, no `lens_disagreement` (no accepted name had opposite-sign lenses), no `brief_conflict`. `evidence_gap` 8 times on 7 of 14 names: no cost of capital to compare returns with (4), no debt maturity or liquidity detail (3), durable profitability resting on one lens (2). The cost-of-capital gap follows from the brief's "returns on capital well above the cost of capital", which no lens can measure.
