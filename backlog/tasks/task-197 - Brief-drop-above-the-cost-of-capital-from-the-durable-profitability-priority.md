@@ -3,10 +3,10 @@ id: TASK-197
 title: >-
   Brief: drop 'above the cost of capital' from the durable profitability
   priority
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T12:03:49Z'
-updated_date: '2026-12-11T12:20:18Z'
+updated_date: '2026-12-11T23:50:26Z'
 labels: []
 dependencies: []
 priority: low
@@ -44,10 +44,10 @@ A hurdle rate or cost-of-capital calc node; the other pilot 4 evidence gaps (deb
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -67,4 +67,6 @@ Verdict: ready for human review.
 
 Open points:
 - Ruling (deferred): runs/m8_demo.yaml, runs/m7_universe.yaml, UI fixtures and research notes still quote the old "above the cost of capital" wording. They are outside Files and are not the live brief. Cost if wrong: demo configs keep the old text.
+
+Landed cdb16ac..cdb16ac on main
 <!-- SECTION:FINAL_SUMMARY:END -->
