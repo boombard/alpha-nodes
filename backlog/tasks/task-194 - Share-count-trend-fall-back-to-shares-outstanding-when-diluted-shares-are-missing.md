@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-11T04:31:32Z'
-updated_date: '2026-12-11T08:56:57Z'
+updated_date: '2026-12-11T08:58:47Z'
 labels: []
 dependencies: []
 ordinal: 190000
@@ -85,7 +85,9 @@ round 2 sent: 1 finding (user: add field_notes render test)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-TASK-194 summary (1 review round, verdict: NO FINDINGS)
+TASK-194 summary (2 review rounds, verdict: NO FINDINGS)
+
+Round 2 (user request): added test_share_basis_note_reaches_rendered_context in test_quality_value_lens.py; it runs quality_value with the fallback note in field_notes and asserts the note is in the rendered user prompt. pytest -m '' 2633 passed, ruff clean, pyright 0 errors.
 
 Worker: share_count_cagr now uses diluted shares when 2+ annual periods exist, otherwise falls back to shares outstanding (never mixing bases) and writes a fallback note to field_notes. The split-size guard applies on either basis. CashGeneration.version bumped to 3. Glossary share-count-cagr and design/finance/fundamentals.md updated (no new component). Checks: pytest -m '' 2632 passed, ruff clean, pyright 0 errors.
 
@@ -97,5 +99,4 @@ Open points (deferred rulings):
 - Neither basis with 2+ periods: None, no note (unchanged behaviour).
 - Fallback note is written whenever the outstanding basis has 2+ periods, even when the split guard then returns None.
 - Glossary prompt-note change invalidates cached quality_value verdicts once (expected).
-- No test asserts field_notes appear in the rendered quality_value context.
 <!-- SECTION:FINAL_SUMMARY:END -->
