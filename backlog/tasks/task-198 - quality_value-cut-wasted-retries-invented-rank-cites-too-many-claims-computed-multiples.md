@@ -3,10 +3,10 @@ id: TASK-198
 title: >-
   quality_value: cut wasted retries (invented rank cites, too many claims,
   computed multiples)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11T12:03:50Z'
-updated_date: '2026-12-11T12:22:41Z'
+updated_date: '2026-12-11T23:54:24Z'
 labels: []
 dependencies: []
 priority: medium
@@ -50,10 +50,10 @@ Raising `max_retries` or changing the profile; loosening `COMPUTED_MULTIPLE_PATT
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -82,4 +82,6 @@ Open points:
 - Ruling (deferred): step 1 found that the rank table already renders citable ids, so quality_value.py is unchanged. The cause is the model prefixing a block name, so the fix is the hint plus the prompt.
 - Prompt hashes change for the quality_value default and buffett_persona variants, so cached quality_value verdicts are invalidated once. Other AI lenses' prompts are unchanged.
 - No live LLM check was run, so the effect on the retry rate is unmeasured until the next pilot.
+
+Landed d15fd23..d15fd23 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
