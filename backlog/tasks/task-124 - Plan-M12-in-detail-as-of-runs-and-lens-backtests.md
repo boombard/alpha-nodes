@@ -4,7 +4,7 @@ title: 'Plan M12 in detail: as-of runs and lens backtests'
 status: To Do
 assignee: []
 created_date: '2026-12-08T03:02:39Z'
-updated_date: '2026-12-10T06:03:40Z'
+updated_date: '2026-12-11T01:12:43Z'
 labels:
   - plan
   - sketch
@@ -48,3 +48,9 @@ Design refs: design/finance/evaluation.md (Evaluation, Prices and point-in-time)
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Ruling (user, 2026-12-11, from TASK-176): M12 backtests the AI momentum_context lens anyway. Its as-of results get provenance.backtest_valid=false per the M11.5 probe verdict (D9; research/m11-ai-momentum-demo.md) and are reported as indicative only, next to the deterministic price_behaviour baseline. Today Verdict.backtest_valid defaults to true (verdict.py:68), so M12.1 must set it to false for this lens in as-of runs. A changed model or prompt needs a new probe.
+<!-- SECTION:NOTES:END -->
