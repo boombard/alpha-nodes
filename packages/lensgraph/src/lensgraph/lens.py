@@ -91,6 +91,11 @@ class LensNode(Node):
     _units: dict[str, Unit] = PrivateAttr(default_factory=dict)  # "input.field" -> unit, set by bind_upstream
     _frame_index: dict[str, str] = PrivateAttr(default_factory=dict)  # frame input -> index column
 
+    @property
+    def units(self) -> dict[str, Unit]:
+        """Unit of every input field by `input.field` path, set by `bind_upstream` (empty before it)."""
+        return self._units
+
     def _unit_scope(self) -> set[str] | None:
         """Paths (`input.field`) that must carry a unit if numeric; None means every field of every input."""
         return None
