@@ -184,3 +184,26 @@ Also measured: `loss_years >= 1` is too blunt (19 / 16 / 3 / 2 and 18 / 15 / 3 /
 Four (pilot 3) and three (pilot 4) candidates have no `roic_pretax_mean`.
 
 Why B (see the design note): it had no false drop in either pilot and caught 13 of 22 and 9 of 20 of the quality rejects (abstentions included). A's `loss_years >= 2` wrongly dropped one finally-accepted name in pilot 3 for a gain of one catch, so D was not chosen. C ties B in pilot 3 and catches one more in pilot 4 (10 against 9), also with no false drop. Of the 4 candidates with no ROIC in pilot 3 and 3 in pilot 4, the quality gate rejected 2 in each (both abstained, banks: VLK.AS and NBS.L, "not applicable to industry 'Banks'"); the others (BPM.L, SUPR.L in pilot 3) were left to the AI lenses. Effect: the pre-gate removes 34 percent (pilot 3) and 24 percent (pilot 4) of stage-2 candidates, all ones the quality gate would have rejected anyway, saving about 0.003 USD per name (about 0.0016 per AI lens).
+
+## Real Estate row of the pre-gate measurement (TASK-188, 2026-12-11)
+
+Why: live pilot 1 (`campaign-0610b8f7bf94`, `runs/live_full.yaml`, snapshot `94ca0e9c6f48`) had the rule B pre-gate and rejected 24 of 30 Real Estate members with 0 accepted. Pretax ROIC of a property company is operating income over fair-valued invested capital, about the rental yield, so the global 0.05 floor sits above the sector's middle.
+
+Method (offline, no LLM spend; `scratchpad` script over the stored index and blobs): `capital_returns.roic_pretax_mean` of all 30 Real Estate members, read from the stored `capital_returns` node results of pilot 1 (the 24 gated names too; the gate's reason holds the same value at 4 digits). Quality verdict per name = its stored `quality_value` result, newest first: pilot 1 (`campaign-0610b8f7bf94`), pilot 2 (`campaign-e81696e3e52b`, run without the pre-gate), then pilots 3 and 4 (`campaign-45dc4bad6ec1`, `campaign-03f825ecb88c`, older prompts and a different snapshot, so a weaker signal). "Caught" = the quality gate (`lens_gate`, stance <= -1 or abstained) rejects the name; "false" = it keeps it (stance >= 0). A drop with no stored verdict is "unknown". Names with no ROIC pass, as for every `metric_gate` (SREI.L, PHP.L, SUPR.L).
+
+ROIC of the 30: min -0.007 (PAT.DE), median 0.036, max 0.100 (SVS.L). 3 below 0.01, 5 below 0.02, 10 below 0.03, 17 below 0.04, 24 below 0.05 (SGRO.L 0.028, LAND.L 0.040, VNA.DE 0.002, as in the task).
+
+Real Estate names with a stored verdict: 8 on the live snapshot (pilots 1 and 2: 7 gate rejects, 1 keep), 18 with pilots 3 and 4 (16 rejects, 2 keeps: SUPR.L stance 0, WHA.AS stance 0 in pilots 3 and 4).
+
+| Floor (`reject_below`) | Drops (of 30) | Pilots 1+2 verdicts: caught / false / unknown | With pilots 3+4: caught / false / unknown |
+|---|---|---|---|
+| exempt | 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| 0.01 | 3 | 0 / 0 / 3 | 2 / 0 / 1 |
+| 0.02 | 5 | 1 / 0 / 4 | 3 / 0 / 2 |
+| 0.03 | 10 | 1 / 0 / 9 | 6 / 0 / 4 |
+| 0.04 | 17 | 2 / 0 / 15 | 9 / 0 / 8 |
+| 0.05 (global, as run) | 24 | 3 / 0 / 21 | 12 / 0 / 12 |
+
+Reading: no floor has a known false drop, and the quality gate rejects 16 of the 18 names with a verdict anyway. The only two keeps (SUPR.L, WHA.AS) have ROIC 0.054 (WHA.AS) or none (SUPR.L), so the global floor never dropped a name the quality lens would have kept. The 0.05 floor is therefore not what left Real Estate with 0 accepted; the quality stance did (and pilot 1's 6 survivors: 5 rejected at `quality_value`, 1 at acceptance). The global floor's drops are thinly tested: 12 of its 24 have no stored verdict, so they are untested in either direction. Caveat: the evidence is small (n 30, 8 on the live snapshot) and the older verdicts come from earlier prompts.
+
+**Ruling (user, 2026-12-11): the Real Estate floor is 0.03**, as recommended from this table (10 drops of 30; 6 caught, 0 false among the 6 with a stored verdict). No `runs/*.yaml` carries it yet; restoring the pre-gate in a live run is a later decision.

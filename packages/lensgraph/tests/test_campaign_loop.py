@@ -443,3 +443,13 @@ async def test_review_evidence_is_wired_into_the_review_run(campaigns: CampaignR
     review = {"reviewer": "toy_reviewer", "reject_on_flags": ["brief_conflict"], "evidence": ["growth_rate"]}
     outcome = await _run(_with(_config(), review=review), campaigns, tmp_path)
     assert outcome.decisions
+
+
+async def test_metric_stage_override_reaches_the_gate_through_candidate_attrs(
+        campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    params = {**METRIC_STAGE["gate"]["params"], "by_attr": "kind", "overrides": {"bacterium": {"reject_below": -5}}}
+    stage = {**METRIC_STAGE, "gate": {"name": "metric_gate", "params": params}}
+    result = await _run(_with_metric_stage(_config(total_min=9, batch_size=11), stage), campaigns, tmp_path)
+    metric = {d.candidate: d for d in result.decisions if d.stage == "stage[1]"}
+    assert metric["bacterium-1"].outcome == "pass" and "kind=bacterium" in metric["bacterium-1"].reason
+    assert all(d.outcome == "reject" for c, d in metric.items() if c.endswith("-1") and not c.startswith("bacterium"))

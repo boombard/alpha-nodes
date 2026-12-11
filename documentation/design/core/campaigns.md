@@ -48,6 +48,13 @@ class CampaignSpec(BaseModel):
   `reject_at_or_above`), which gates a node stage: it rejects on one numeric field of a pydantic node
   output, a missing (None) value passes, and its node and field are checked at setup. It is generic
   (any calc node's output model), so finance metrics live in config, not in `lensgraph`.
+  `NodePolicy.decide_nodes(values, candidate)` receives the candidate, so `MetricGate` can vary by
+  a candidate attr: `by_attr` names the attr (e.g. `sector`) and `overrides` maps an attr value
+  (compared as `str`) to `MetricThresholds(reject_below, reject_at_or_above)`. An override replaces
+  both default thresholds; one with both None exempts the value. A candidate without the attr, or
+  with an unlisted value, uses the defaults; `overrides` without `by_attr` is a `ParamsError` at setup.
+  Reasons name the override (`... 0.012 < 0.01 (sector=Real Estate)`, `... exempt (sector=Real Estate)`);
+  default reasons and the campaign id of a config without the new params are unchanged.
 - **`CampaignConfig`** is the YAML file: the `RunWiring` it shares with `RunConfig` (`registry`,
   `services`, `sources`, `brief`; [run-config.md](run-config.md)), `nodes`, `limits`, `profile_override`, an optional
   `campaign_registry` ("module:attr"; default registry otherwise) and the `campaign:` spec.

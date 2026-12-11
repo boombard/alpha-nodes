@@ -320,7 +320,7 @@ class _Loop:
             if any(v is None for v in values.values()):
                 decision = Decision(outcome="reject", rule="run_failed", reason="a stage node failed")
             else:
-                decision = gate.decide_nodes(values)
+                decision = gate.decide_nodes(values, c)
             self._record(batch, f"stage[{k}]", c, decision, result.run_id)
             if decision.outcome == "pass":
                 survivors.append(c)

@@ -26,7 +26,15 @@ from .models import (
     StopReason,
     StratumStats,
 )
-from .policies import Decision, DossierPolicy, EvidenceFloor, LensGate, MetricGate, NodePolicy
+from .policies import (
+    Decision,
+    DossierPolicy,
+    EvidenceFloor,
+    LensGate,
+    MetricGate,
+    MetricThresholds,
+    NodePolicy,
+)
 from .population import Population
 from .registry import CampaignRegistry, default_campaign_registry
 
@@ -34,7 +42,7 @@ __all__ = [
     "BatchProgress", "BetaPrior", "Budget", "CampaignConfig", "CampaignRecord", "CampaignRegistry", "CampaignResult",
     "CampaignRunLink", "CampaignSpec",
     "CandidateDecision", "Decision", "DossierPolicy", "DrawRecord", "EvidenceFloor", "Exclusion",
-    "LensGate", "MetricGate", "NodePolicy", "Outcome", "Population", "PopulationSnapshot", "Quotas", "RegisteredRef",
+    "LensGate", "MetricGate", "MetricThresholds", "NodePolicy", "Outcome", "Population", "PopulationSnapshot", "Quotas", "RegisteredRef",
     "ReviewRule", "Shortfall", "Stage", "StopReason", "StratumState", "StratumStats", "acampaign", "allocate",
     "default_campaign_registry", "draw_order", "pass_rate", "stratum_targets",
 ]

@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..graph import ParamsError
 from ..node import Node
+from ..types import CandidateRef
 from ..verdict import Dossier
 from .models import Outcome
 
@@ -121,9 +122,23 @@ class NodePolicy(BaseModel):
         """Setup validation against the stage's node classes (by name); raise `ParamsError`."""
         raise NotImplementedError
 
-    def decide_nodes(self, values: Mapping[str, Any]) -> Decision:
-        """Pass or reject one candidate given its output of each stage node (by node name)."""
+    def decide_nodes(self, values: Mapping[str, Any], candidate: CandidateRef) -> Decision:
+        """Pass or reject one candidate given its output of each stage node (by node name).
+
+        `candidate` is passed so a policy can vary by the candidate's attrs (e.g. its stratum).
+        """
         raise NotImplementedError
+
+
+class MetricThresholds(BaseModel):
+    """Thresholds of one `MetricGate` override; both None exempts (the value passes).
+
+    See documentation/design/core/campaigns.md, Campaigns (metric_gate).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    reject_below: float | None = None
+    reject_at_or_above: float | None = None
 
 
 class MetricGate(NodePolicy):
@@ -136,6 +151,10 @@ class MetricGate(NodePolicy):
         field: numeric field of that output.
         reject_below: a value strictly below this rejects.
         reject_at_or_above: a value at or above this rejects.
+        by_attr: candidate attr (e.g. `sector`) whose value selects an override; None disables overrides.
+        overrides: attr value (compared as `str`) to thresholds. An override replaces both default
+            thresholds for the matching candidates; one with both thresholds None exempts them.
+            A candidate without the attr, or with an unlisted value, uses the defaults.
     """
 
     name: ClassVar[str] = "metric_gate"
@@ -143,6 +162,8 @@ class MetricGate(NodePolicy):
     field: str
     reject_below: float | None = None
     reject_at_or_above: float | None = None
+    by_attr: str | None = None
+    overrides: dict[str, MetricThresholds] = {}
 
     @model_validator(mode="after")
     def _has_threshold(self) -> Self:
@@ -151,7 +172,9 @@ class MetricGate(NodePolicy):
         return self
 
     def check(self, nodes: Mapping[str, type[Node]]) -> None:
-        """`node` must be a stage node and `field` a numeric (int or float, optionally None) field of its pydantic output."""
+        """`node` must be a stage node and `field` a numeric (int or float, optionally None) field of its pydantic output; `overrides` need `by_attr`."""
+        if self.overrides and self.by_attr is None:
+            raise ParamsError("metric_gate: overrides need by_attr (the candidate attr that selects one)")
         cls = nodes.get(self.node)
         if cls is None:
             raise ParamsError(f"metric_gate: node {self.node!r} is not in the stage; stage nodes: {sorted(nodes)}")
@@ -163,15 +186,28 @@ class MetricGate(NodePolicy):
         if not any(m in (int, float) for m in members) or any(m not in (int, float, type(None)) for m in members):
             raise ParamsError(f"metric_gate: field {self.node}.{self.field} is not numeric ({annotation})")
 
-    def decide_nodes(self, values: Mapping[str, Any]) -> Decision:
-        """Compare the field with the thresholds; None passes."""
+    def _thresholds(self, candidate: CandidateRef) -> tuple[MetricThresholds, str]:
+        """Thresholds for `candidate` and the reason suffix naming the override (empty for the defaults)."""
+        if self.by_attr is not None:
+            raw = candidate.attrs.get(self.by_attr)
+            key = None if raw is None else str(raw)
+            if key in self.overrides:
+                return self.overrides[key], f" ({self.by_attr}={key})"
+        return MetricThresholds(reject_below=self.reject_below, reject_at_or_above=self.reject_at_or_above), ""
+
+    def decide_nodes(self, values: Mapping[str, Any], candidate: CandidateRef) -> Decision:
+        """Compare the field with the candidate's thresholds (default or override); None passes."""
         value = getattr(values[self.node], self.field)
         label = f"{self.node}.{self.field}"
+        limits, suffix = self._thresholds(candidate)
         if value is None:
             return Decision(outcome="pass", rule=self.name, reason=f"{label} missing; passes")
-        if self.reject_below is not None and value < self.reject_below:
-            return Decision(outcome="reject", rule=self.name, reason=f"{label} {value:.4g} < {self.reject_below}")
-        if self.reject_at_or_above is not None and value >= self.reject_at_or_above:
+        if limits.reject_below is None and limits.reject_at_or_above is None:
+            return Decision(outcome="pass", rule=self.name, reason=f"{label} exempt{suffix}")
+        if limits.reject_below is not None and value < limits.reject_below:
             return Decision(outcome="reject", rule=self.name,
-                            reason=f"{label} {value:.4g} >= {self.reject_at_or_above}")
-        return Decision(outcome="pass", rule=self.name, reason=f"{label} not rejected")
+                            reason=f"{label} {value:.4g} < {limits.reject_below}{suffix}")
+        if limits.reject_at_or_above is not None and value >= limits.reject_at_or_above:
+            return Decision(outcome="reject", rule=self.name,
+                            reason=f"{label} {value:.4g} >= {limits.reject_at_or_above}{suffix}")
+        return Decision(outcome="pass", rule=self.name, reason=f"{label} not rejected{suffix}")

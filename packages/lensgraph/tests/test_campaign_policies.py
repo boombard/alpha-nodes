@@ -3,7 +3,13 @@
 from typing import Any
 
 import pytest
-from lensgraph.campaign import EvidenceFloor, LensGate, MetricGate
+from lensgraph.campaign import (
+    EvidenceFloor,
+    LensGate,
+    MetricGate,
+    MetricThresholds,
+    default_campaign_registry,
+)
 from lensgraph.graph import ParamsError
 from lensgraph.node import CalcNode
 from lensgraph.types import CandidateRef
@@ -104,8 +110,8 @@ class _StatsNode(CalcNode):
         (None, {"reject_at_or_above": 3}, "pass"),
     ],
 )
-def test_metric_gate_thresholds_and_missing_value(value: float | None, kwargs: dict[str, float], outcome: str) -> None:
-    d = MetricGate(node="stats", field="mean", **kwargs).decide_nodes({"stats": _Stats(mean=value)})
+def test_metric_gate_thresholds_and_missing_value(value: float | None, kwargs: dict[str, Any], outcome: str) -> None:
+    d = MetricGate(node="stats", field="mean", **kwargs).decide_nodes({"stats": _Stats(mean=value)}, CandidateRef(id="c"))
     assert d.outcome == outcome
     assert d.rule == "metric_gate"
     assert "stats.mean" in d.reason
@@ -130,3 +136,69 @@ def test_metric_gate_non_numeric_field_is_a_setup_error(field: str) -> None:
 
 def test_metric_gate_check_accepts_a_real_field() -> None:
     MetricGate(node="stats", field="mean", reject_below=1).check({"stats": _StatsNode})
+
+
+def _sector_gate(**overrides: MetricThresholds) -> MetricGate:
+    """Gate rejecting a mean below 0.05, with per-`sector` overrides."""
+    return MetricGate(node="stats", field="mean", reject_below=0.05, by_attr="sector", overrides=overrides)
+
+
+def _decide(gate: MetricGate, value: float | None, **attrs: Any) -> Any:
+    return gate.decide_nodes({"stats": _Stats(mean=value)}, CandidateRef(id="c", attrs=attrs))
+
+
+def test_metric_gate_override_applies_to_the_matching_value_only() -> None:
+    gate = _sector_gate(**{"Real Estate": MetricThresholds(reject_below=0.02)})
+    assert _decide(gate, 0.03, sector="Real Estate").outcome == "pass"
+    reject = _decide(gate, 0.012, sector="Real Estate")
+    assert reject.outcome == "reject"
+    assert reject.reason == "stats.mean 0.012 < 0.02 (sector=Real Estate)"
+    assert _decide(gate, 0.03, sector="Tech").outcome == "reject"  # unlisted value: defaults
+
+
+def test_metric_gate_override_replaces_both_default_thresholds() -> None:
+    gate = MetricGate(node="stats", field="mean", reject_at_or_above=3, by_attr="kind",
+                      overrides={"a": MetricThresholds(reject_below=1)})
+    assert _decide(gate, 5.0, kind="a").outcome == "pass"  # the default upper bound no longer applies
+    assert _decide(gate, 5.0, kind="b").outcome == "reject"
+
+
+def test_metric_gate_exemption_passes_and_says_so() -> None:
+    gate = _sector_gate(**{"Real Estate": MetricThresholds()})
+    d = _decide(gate, -1.0, sector="Real Estate")
+    assert d.outcome == "pass"
+    assert d.reason == "stats.mean exempt (sector=Real Estate)"
+
+
+def test_metric_gate_missing_attr_or_unlisted_value_uses_defaults() -> None:
+    gate = _sector_gate(**{"Real Estate": MetricThresholds()})
+    assert _decide(gate, 0.01).outcome == "reject"
+    assert _decide(gate, 0.01, sector=None).outcome == "reject"
+    assert _decide(gate, 0.01, sector="Utilities").reason == "stats.mean 0.01 < 0.05"
+
+
+def test_metric_gate_attr_values_compare_as_str() -> None:
+    gate = MetricGate(node="stats", field="mean", reject_below=1, by_attr="tier", overrides={"2": MetricThresholds()})
+    assert _decide(gate, 0.0, tier=2).outcome == "pass"
+
+
+def test_metric_gate_none_value_passes_under_an_override() -> None:
+    gate = _sector_gate(**{"Real Estate": MetricThresholds(reject_below=0.02)})
+    assert _decide(gate, None, sector="Real Estate").outcome == "pass"
+
+
+def test_metric_gate_overrides_without_by_attr_is_rejected() -> None:
+    gate = MetricGate(node="stats", field="mean", reject_below=1, overrides={"a": MetricThresholds()})
+    with pytest.raises(ParamsError, match="by_attr"):
+        gate.check({"stats": _StatsNode})
+
+
+def test_metric_gate_stage_config_keeps_the_raw_params() -> None:
+    """The campaign id hashes the config dump, which holds the raw gate params: no new field leaks into it."""
+    from campaign_helpers import METRIC_STAGE
+    from lensgraph.campaign.models import Stage
+
+    stage = Stage.model_validate(METRIC_STAGE)
+    assert stage.gate is not None
+    assert stage.gate.params == {"node": "index_stats", "field": "index", "reject_below": 2}
+    assert default_campaign_registry().policy(stage.gate) == MetricGate(node="index_stats", field="index", reject_below=2)

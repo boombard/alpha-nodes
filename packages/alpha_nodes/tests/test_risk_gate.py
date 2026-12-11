@@ -6,6 +6,7 @@ from alpha_nodes.peers import RiskProfileResult
 from alpha_nodes.registry import build_registry
 from lensgraph.campaign import CampaignConfig, MetricGate, loop
 from lensgraph.campaign.models import CampaignSpec, Stage
+from lensgraph.types import CandidateRef
 
 from .m7_replay import RUN_YAML
 
@@ -43,4 +44,4 @@ def test_risk_gate_rejects_high_volatility_and_passes_none(value: float | None, 
     assert stage.gate is not None
     gate = build_campaign_registry().policy(stage.gate)
     assert isinstance(gate, MetricGate)
-    assert gate.decide_nodes({"risk_profile": profile(value)}).outcome == outcome
+    assert gate.decide_nodes({"risk_profile": profile(value)}, CandidateRef(id="c")).outcome == outcome
