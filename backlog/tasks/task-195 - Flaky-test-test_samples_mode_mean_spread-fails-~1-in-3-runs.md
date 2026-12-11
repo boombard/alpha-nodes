@@ -1,10 +1,10 @@
 ---
 id: TASK-195
 title: 'Flaky test: test_samples_mode_mean_spread fails ~1 in 3 runs'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11T06:02:02Z'
-updated_date: '2026-12-11T07:10:58Z'
+updated_date: '2026-12-11T08:41:38Z'
 labels:
   - tests
   - flaky
@@ -80,3 +80,18 @@ Changing `_sample_many`, `combine_samples`, or the sampling design; adding retri
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_0040da6502c9, worktree task-195
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-195 summary
+
+Worker: root cause was concurrent samples (asyncio.gather) with ScriptedModel giving payload i to the i-th call received, so sample order differed from payload order; FunctionModel also runs sync functions in a thread executor, so the index read and calls.append could race. ScriptedModel now takes the sample index and records calls under a threading.Lock. Repeated-sampling tests (tie_toward_median, majority_abstain, minority_abstain_uses_ok_samples, tokens_summed) made order-independent; test_samples_mode_mean_spread's claims check renamed to test_claims_come_from_one_mode_sample.
+
+Checks: 30 consecutive -n0 runs of test_ai_lens.py all passed (107 each); xdist run passes; pytest -m '' 2617 passed; ruff and pyright clean.
+
+Rounds: 1. Verdict: reviewer NO FINDINGS.
+
+Open points:
+- The failure was not reproduced before the fix; the 30-run loop is the evidence it is gone.
+<!-- SECTION:FINAL_SUMMARY:END -->
