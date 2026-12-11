@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from alpha_nodes.units import to_major
 
-FUNDAMENTALS_NORMALISER_VERSION = "1"
+FUNDAMENTALS_NORMALISER_VERSION = "2"
 """Bump when `normalise_fundamentals` changes behaviour; the store then renormalises."""
 
 SPARSE_PERIOD_NAN_SHARE = 0.7
@@ -26,7 +26,7 @@ SCALE_TOLERANCE = 0.2
 """Relative distance from a scale factor (in log10 space, fraction of a decade) that counts."""
 
 _ITEMS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "revenue": ("income", ("Total Revenue",)),
+    "revenue": ("income", ("Total Revenue", "Operating Revenue")),
     "operating_income": ("income", ("Operating Income",)),
     "net_income": ("income", ("Net Income Common Stockholders",)),
     "interest_expense": ("income", ("Interest Expense",)),

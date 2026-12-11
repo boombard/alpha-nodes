@@ -62,7 +62,22 @@ yfinance's income statement has no `Total Revenue` row for it, only `Operating R
 fundamentals adapter maps `revenue` to `("Total Revenue",)` only (`providers/yfinance/fundamentals.py`). So four of the ten ranked fields
 are None for about four in five members, and every group sits under the 30-peer minimum for them. The M15
 nodes behave as designed (None stays None, the chain never lowers the bar). Fixing it is an adapter and normaliser change (a fallback
-label, a normaliser version bump, a re-fetch) outside this task's files. It is now TASK-187 (M15.6, runs before TASK-180), which will record the before and after revenue coverage.
+label and a normaliser version bump, then an offline renormalise). It is TASK-187 (M15.6, runs before TASK-180).
+
+### Fix (TASK-187): `Operating Revenue` fallback, coverage before and after
+
+Row labels in the stored raw yfinance payloads (590 distinct symbols among the 596 stored responses; a few symbols have more than one): `Operating Revenue` is in 589, `Total Revenue` in 147 (all 147 also have `Operating Revenue`), neither in 1. So `Operating Revenue` is the only revenue-like income row besides cost-of-revenue rows. Where both exist the first period's values differ by more than 1% for 5 of 147 (more than 10% for 2: 0QF.DE 72%, NOVO-B.CO 136%), so `Total Revenue` stays preferred.
+
+The adapter now reads `Total Revenue`, else `Operating Revenue` per period (`FUNDAMENTALS_NORMALISER_VERSION` 2); a name mixes the two across periods only when `Total Revenue` is NaN for some periods. A renormalise from the stored payloads (`lensgraph sources renormalise fundamentals yfinance --config runs/m8_demo.yaml`, offline, no re-fetch, 596 raw responses read, 1751 rows written) gave, over the 585 yfinance symbols with a non-rejected period (latest period of each; this is the screen's stored fundamentals, not exactly the 552 kept members, which the node only builds online):
+
+| Latest period holds | Before | After |
+|---|---|---|
+| `revenue` | 146 | 584 |
+| `revenue` and `operating_income` (`op_margin_*`) | 124 | 536 |
+| `revenue` and `capex` (`capex_to_revenue_mean`) | 133 | 551 |
+| 4+ revenue periods spanning 1000+ days (`revenue_cagr_3y` basis) | 132 | 538 |
+
+The one remaining symbol has neither row. Renormalised in the worktree's clone of the store, not the shared main store (a coordinator step; the same command). The LLM demo and the rank node itself were not rerun, so the per-group peer counts above are not refreshed; with about 540 of 585 symbols holding the inputs the four ranks should have candidates.
 
 ## No-rank share per field (the 35 candidates that reached `quality_value`)
 

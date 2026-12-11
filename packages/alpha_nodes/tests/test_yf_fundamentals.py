@@ -6,7 +6,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 from alpha_nodes.datasets import FundamentalsSchema
-from alpha_nodes.providers.yfinance.fundamentals import YFStatementsPayload, normalise_fundamentals
+from alpha_nodes.providers.yfinance.fundamentals import (
+    FUNDAMENTALS_NORMALISER_VERSION,
+    YFStatementsPayload,
+    normalise_fundamentals,
+)
 from lensgraph.sources import NormalisedMeta
 
 from .conftest import YF_FIXTURES
@@ -218,6 +222,48 @@ def test_missing_item_is_nan_not_zero(synthetic: Callable[..., YFStatementsPaylo
     frame = normalise_fundamentals(synthetic())
     assert bool(frame["operating_income"].isna().all())
     assert bool((frame["revenue"] > 0).all())
+
+
+def test_operating_revenue_is_the_revenue_fallback(
+    synthetic: Callable[..., YFStatementsPayload],
+) -> None:
+    income: Rows = {
+        "Operating Revenue": [100.0, 110.0, 120.0],
+        "Net Income Common Stockholders": [10.0, 11.0, 12.0],
+        "Diluted Average Shares": [50.0, 50.0, 50.0],
+    }
+    frame = normalise_fundamentals(synthetic(income=income))
+    assert frame["revenue"].tolist() == [100.0, 110.0, 120.0]
+
+
+def test_total_revenue_wins_over_operating_revenue(
+    synthetic: Callable[..., YFStatementsPayload],
+) -> None:
+    income: Rows = {
+        "Total Revenue": [100.0, 110.0, 120.0],
+        "Operating Revenue": [90.0, 95.0, 99.0],
+        "Net Income Common Stockholders": [10.0, 11.0, 12.0],
+        "Diluted Average Shares": [50.0, 50.0, 50.0],
+    }
+    frame = normalise_fundamentals(synthetic(income=income))
+    assert frame["revenue"].tolist() == [100.0, 110.0, 120.0]
+
+
+def test_revenue_fallback_is_per_period_when_total_revenue_is_nan(
+    synthetic: Callable[..., YFStatementsPayload],
+) -> None:
+    income: Rows = {
+        "Total Revenue": [None, 110.0, 120.0],
+        "Operating Revenue": [90.0, 95.0, 99.0],
+        "Net Income Common Stockholders": [10.0, 11.0, 12.0],
+        "Diluted Average Shares": [50.0, 50.0, 50.0],
+    }
+    frame = normalise_fundamentals(synthetic(income=income))
+    assert frame["revenue"].tolist() == [90.0, 110.0, 120.0]
+
+
+def test_fundamentals_normaliser_version_is_bumped_for_the_revenue_fallback() -> None:
+    assert int(FUNDAMENTALS_NORMALISER_VERSION) >= 2
 
 
 def test_empty_statements_give_empty_frame(

@@ -474,7 +474,7 @@ def test_capabilities_include_fundamentals_and_news_not_pit_reliable(
     assert {"fundamentals", "news"} <= caps.datasets
     assert caps.pit_reliable["fundamentals"] is False
     assert caps.pit_reliable["news"] is False
-    assert provider.normaliser_version("fundamentals") == "1"
+    assert provider.normaliser_version("fundamentals") == "2"
     assert provider.normaliser_version("news") == "1"
 
 
