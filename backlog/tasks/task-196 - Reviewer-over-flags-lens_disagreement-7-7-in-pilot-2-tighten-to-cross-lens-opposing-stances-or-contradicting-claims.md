@@ -3,10 +3,10 @@ id: TASK-196
 title: >-
   Reviewer over-flags lens_disagreement (7/7 in pilot 2): tighten to cross-lens
   opposing stances or contradicting claims
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T06:45:42Z'
-updated_date: '2026-12-11T07:09:59Z'
+updated_date: '2026-12-11T07:10:58Z'
 labels:
   - review
   - prompt
@@ -71,3 +71,9 @@ Making the flag deterministic (computing opposite stances in code); changing whi
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_88d471486788, worktree task-196
+<!-- SECTION:NOTES:END -->

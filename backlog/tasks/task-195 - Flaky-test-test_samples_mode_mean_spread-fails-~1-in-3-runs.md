@@ -1,10 +1,10 @@
 ---
 id: TASK-195
 title: 'Flaky test: test_samples_mode_mean_spread fails ~1 in 3 runs'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T06:02:02Z'
-updated_date: '2026-12-11T07:09:59Z'
+updated_date: '2026-12-11T07:10:58Z'
 labels:
   - tests
   - flaky
@@ -74,3 +74,9 @@ Changing `_sample_many`, `combine_samples`, or the sampling design; adding retri
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_0040da6502c9, worktree task-195
+<!-- SECTION:NOTES:END -->

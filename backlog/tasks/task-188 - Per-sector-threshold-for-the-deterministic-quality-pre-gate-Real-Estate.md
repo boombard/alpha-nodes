@@ -1,10 +1,10 @@
 ---
 id: TASK-188
 title: Per-sector threshold for the deterministic quality pre-gate (Real Estate)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T04:27:17Z'
-updated_date: '2026-12-11T07:09:56Z'
+updated_date: '2026-12-11T07:10:57Z'
 labels: []
 dependencies: []
 ordinal: 184000
@@ -92,3 +92,9 @@ Rank-based gates; per-stratum thresholds for other policies (`lens_gate`, accept
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_89fbb9f44610, worktree task-188
+<!-- SECTION:NOTES:END -->
