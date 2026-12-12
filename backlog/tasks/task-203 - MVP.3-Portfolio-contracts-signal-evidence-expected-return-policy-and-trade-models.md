@@ -3,10 +3,10 @@ id: TASK-203
 title: >-
   MVP.3 Portfolio contracts: signal, evidence, expected-return, policy and trade
   models
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:20:40Z'
-updated_date: '2026-12-12T05:40:09Z'
+updated_date: '2026-12-12T05:46:49Z'
 labels:
   - finance
   - contracts
@@ -89,3 +89,22 @@ Worker: dispatch ctx_33dcdc5087c2, worktree task-203
 
 round 1 sent: 1 findings (head d7b114d)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-203 review summary
+
+Worker summary: portfolio contracts in alpha_nodes/portfolio/models.py (signal, evidence, expected-return, policy and trade models, errors, policy protocol), toy fixtures in tests/portfolio/conftest.py, design/finance/portfolio.md, 8 glossary entries (category portfolio, Draft), README index row and the evaluation.md Portfolio backtest row pointing at portfolio.md. All 4 ACs met. Full suite 2692 passed, 1 skipped; ruff and pyright clean.
+
+Rounds: 2. Round 1: 1 finding (tests for the two extra validators, plus ruff format). Round 2: resolved, NO FINDINGS.
+
+Verdict: ready for human review.
+
+Open points (rulings the task did not dictate):
+1. Extra validators: SignalScores per-symbol lists must be equal length; PolicyInputs.cov_monthly must be square and sized to expected.symbols. Reviewer read them as within the spec's "aligned"/"square" wording. Cost if wrong: a later task relaxes them.
+2. unmeasured SignalEvidence may have an empty source; only prior and measured need one.
+3. Glossary entries use empty fields and implemented_by (portfolio models are not AI-lens inputs, so claim tests would call them stale); 13 existing entries already do this. Later tasks can add claims.
+4. No tests/portfolio/__init__.py (importlib mode; no other test dir has one).
+5. EvidenceAfterFormation is defined but not enforced here; portfolio.md says the guard is pinned in the build task.
+<!-- SECTION:FINAL_SUMMARY:END -->
