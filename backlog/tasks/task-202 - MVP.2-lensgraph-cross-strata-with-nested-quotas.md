@@ -1,10 +1,10 @@
 ---
 id: TASK-202
 title: 'MVP.2 lensgraph: cross strata with nested quotas'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:20:38Z'
-updated_date: '2026-12-12T05:57:31Z'
+updated_date: '2026-12-12T06:08:07Z'
 labels:
   - core
   - campaign
@@ -73,3 +73,22 @@ Moving a short cell's deficit to its siblings; UI grouping of cells by region (t
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_dc445f8b67d1, worktree task-202
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-202 review summary
+
+Worker summary: campaign strata may be a list of attrs; each cell is named by the values joined with " / " (stratum_key, built on stratum_parts). Quotas gain nested levels: level 1 explicit or equal, then proportional splits by largest remainder (ties by name), child values absent under a parent get nothing. An exhausted cell is a shortfall; its deficit is not moved. Members missing any strata attr are excluded (reason names the first missing attr). per_stratum_max applies per cell through the unchanged allocate(). Single-attr strata and existing modes unchanged. The campaign web view recomputes nested targets; CampaignView.strata_attr for list strata is the joined attrs. campaigns.md documents it with an example YAML. All 5 ACs met. Full suite 2703 passed, 1 skipped; ruff and pyright clean. Restacked onto main after TASK-201 landed (checks ok).
+
+Rounds: 1. NO FINDINGS.
+
+Verdict: ready for human review.
+
+Open points:
+1. Campaign id: Quotas.levels (default []) now appears in the hashed config dump (loop.py), so the default campaign id changes once for every existing spec, as TASK-201's draw field already did. Re-running an old campaign YAML without an explicit campaign_id starts a new campaign instead of resuming. Explicit campaign_id unaffected; old stored configs still validate. No test pins the hash.
+2. New public helpers exported from lensgraph.campaign: QuotaLevel, stratum_key, stratum_parts (stratum_parts was not in Interfaces; used by the web view).
+3. A nested explicit per_value naming a value absent from the population is a ParamsError, like per_stratum_min.
+4. The web view test calls the private _strata directly instead of running a nested campaign fixture.
+5. Dead fallbacks (`or ()` in prepare, `or ""` in the web view) after _usable already removed members with missing attrs: taste-level nit.
+<!-- SECTION:FINAL_SUMMARY:END -->
