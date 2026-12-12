@@ -27,6 +27,10 @@ index below says what every file covers.
   for a reader with quant but no accounting background. Open it with
   `uv run --group notebooks marimo edit notebooks/quality_value_guide.py`; a change to those conventions or flag
   thresholds updates it in the same change (`test_quality_value_guide_notebook.py` checks what it can).
+- [notebooks/portfolio_guide.py](../notebooks/portfolio_guide.py): a marimo notebook that explains the M13
+  portfolio-construction recommendations (research/expected-returns.md and its two companion notes) with
+  toy examples and sliders, for the person ruling on R1 to R7. Open it with
+  `uv run --group notebooks marimo edit notebooks/portfolio_guide.py`; `PORTFOLIO_GUIDE_FAST=1` shrinks it.
 - [design/frontend.md](design/frontend.md): the finance app (M8): campaign-first viewer with
   company pages, glossary and live progress. Run it with `uv run alpha-nodes serve`.
 - [design/lessons.md](design/lessons.md): what we learned from alpha-capture and from the

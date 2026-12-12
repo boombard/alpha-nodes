@@ -75,6 +75,8 @@ its gitignored `.spike_state/`), and the report follows this outline:
 
 Portfolio libraries (M13): [library-evaluation-portfolio.md](library-evaluation-portfolio.md) (TASK-199; spike in `spikes/m13-portfolio/`).
 
+Reading guide for the three M13 notes (library evaluation, optimisation methods, expected returns) with toy examples and sliders: [notebooks/portfolio_guide.py](../../notebooks/portfolio_guide.py), open with `uv run --group notebooks marimo edit notebooks/portfolio_guide.py`.
+
 ## Index
 
 | Note | Method | Covers | Date | Verdict |
