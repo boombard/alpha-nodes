@@ -1,10 +1,10 @@
 ---
 id: TASK-202
 title: 'MVP.2 lensgraph: cross strata with nested quotas'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:20:38Z'
-updated_date: '2026-12-12T06:08:07Z'
+updated_date: '2026-12-12T06:16:35Z'
 labels:
   - core
   - campaign
@@ -53,19 +53,19 @@ Moving a short cell's deficit to its siblings; UI grouping of cells by region (t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 strata accepts a list of attrs; each value combination is one stratum named by the values joined with ' / '
-- [ ] #2 Quotas mode nested splits total_min level by level (equal, proportional, or explicit on level 1) by largest remainder
-- [ ] #3 An exhausted cell is reported as a shortfall and its deficit is not moved; per_stratum_max applies per cell
-- [ ] #4 Single-attr strata and existing modes behave as before; the web campaign view reproduces nested targets
-- [ ] #5 design/core/campaigns.md documents list strata and nested levels with an example
+- [x] #1 strata accepts a list of attrs; each value combination is one stratum named by the values joined with ' / '
+- [x] #2 Quotas mode nested splits total_min level by level (equal, proportional, or explicit on level 1) by largest remainder
+- [x] #3 An exhausted cell is reported as a shortfall and its deficit is not moved; per_stratum_max applies per cell
+- [x] #4 Single-attr strata and existing modes behave as before; the web campaign view reproduces nested targets
+- [x] #5 design/core/campaigns.md documents list strata and nested levels with an example
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -91,4 +91,6 @@ Open points:
 3. A nested explicit per_value naming a value absent from the population is a ParamsError, like per_stratum_min.
 4. The web view test calls the private _strata directly instead of running a nested campaign fixture.
 5. Dead fallbacks (`or ()` in prepare, `or ""` in the web view) after _usable already removed members with missing attrs: taste-level nit.
+
+Landed f0d4b5f..f0d4b5f on main
 <!-- SECTION:FINAL_SUMMARY:END -->
