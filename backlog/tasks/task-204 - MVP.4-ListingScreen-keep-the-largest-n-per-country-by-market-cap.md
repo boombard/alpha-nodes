@@ -1,9 +1,10 @@
 ---
 id: TASK-204
 title: 'MVP.4 ListingScreen: keep the largest n per country by market cap'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:20:41Z'
+updated_date: '2026-12-12T05:47:30Z'
 labels:
   - finance
   - universe
@@ -55,3 +56,9 @@ Other countries or brokers; changing the lab's `top_n_by_mcap` (it stays as it i
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_132ca89e1ebf, worktree task-204
+<!-- SECTION:NOTES:END -->

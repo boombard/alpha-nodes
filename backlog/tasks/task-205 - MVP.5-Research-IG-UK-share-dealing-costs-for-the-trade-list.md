@@ -1,9 +1,10 @@
 ---
 id: TASK-205
 title: 'MVP.5 Research: IG UK share-dealing costs for the trade list'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:20:42Z'
+updated_date: '2026-12-12T05:47:31Z'
 labels:
   - finance
   - research
@@ -55,3 +56,9 @@ Tax treatment of gains and dividends; account type advice; any broker other than
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_898c0e19bc8b, worktree task-205
+<!-- SECTION:NOTES:END -->
