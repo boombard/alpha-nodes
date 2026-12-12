@@ -1249,6 +1249,72 @@ def _(alt, figure, mo, pd, quoted_table):
 
 
 @app.cell
+def _(SIZES, mo, np, pd, stats):
+    # Toy for factor-regression.md 1: the Fama-MacBeth slope on standardised scores is the correlation-aware blend.
+    _rng = np.random.default_rng(31)
+    _n, _dates = 270, max(40, SIZES.draws // 4)
+    _corr = np.array([[1.0, -0.3, 0.1], [-0.3, 1.0, 0.0], [0.1, 0.0, 1.0]])
+    _beta = np.array([0.003, 0.002, 0.001])  # assumed monthly return per unit score
+    _fm, _ic, _icrank, _dispersion, _rmat = [], [], [], [], []
+    for _ in range(_dates):
+        _raw = _rng.normal(size=(_n, 3)) @ np.linalg.cholesky(_corr).T
+        _z = (_raw - _raw.mean(0)) / _raw.std(0)
+        _r = _z @ _beta + 0.08 * _rng.standard_t(4, size=_n) / np.sqrt(2.0)
+        _fm.append(np.linalg.lstsq(_z, _r - _r.mean(), rcond=None)[0])
+        _ic.append([np.corrcoef(_z[:, j], _r)[0, 1] for j in range(3)])
+        _icrank.append([stats.spearmanr(_z[:, j], _r)[0] for j in range(3)])
+        _dispersion.append(_r.std())
+        _rmat.append(_z.T @ _z / _n)
+    _d, _rbar = np.mean(_dispersion), np.mean(_rmat, axis=0)
+    # per date: univariate slope = IC x dispersion; multivariate slope = dispersion x R^-1 IC (exact)
+    _gap_multi = max(
+        float(np.abs(_fm[t] - _dispersion[t] * np.linalg.solve(_rmat[t], _ic[t])).max())
+        for t in range(_dates)
+    )
+    _blend = _d * np.linalg.solve(_rbar, np.mean(_ic, axis=0))
+    _blend_rank = _d * np.linalg.solve(_rbar, np.mean(_icrank, axis=0))
+    _table = pd.DataFrame(
+        {
+            "signal": ["signal 1", "signal 2", "signal 3"],
+            "true slope (assumed)": _beta,
+            "time-mean FM slope": np.mean(_fm, axis=0),
+            "D x R^-1 IC (Pearson, averaged)": _blend,
+            "same with rank IC": _blend_rank,
+        }
+    ).round(5)
+    mo.vstack(
+        [
+            mo.md(
+                rf"""
+        ### Fama-MacBeth slopes are the correlation-aware blend (factor-regression.md, 1)
+
+        On each date, regress next returns on the standardised scores $Z$ (mean 0, variance 1).
+        The OLS slope is $\hat\gamma = (Z'Z)^{{-1}}Z'r = R^{{-1}} c$, with $R = Z'Z/N$ the score
+        correlation matrix and $c_k = \mathrm{{cov}}(z_k, r) = \mathrm{{IC}}_k \cdot D$ ($D$ = the
+        cross-sectional standard deviation of returns, IC = the **Pearson** correlation). So with one signal
+        the slope is exactly **IC x D**, and with several it is exactly **D x R^-1 IC**: the
+        blend of expected-returns.md 2.1, with `b = R^-1 IC`. Largest per-date gap in this toy
+        ({_dates} dates, {_n} names, heavy-tailed returns): **{_gap_multi:.1e}** (rounding error).
+
+        What differs in practice is not the algebra but the inputs: the lab's IC is a **rank** (Spearman)
+        IC, the FM mean uses per-date $R$ and $D$ where the blend uses averages, and returns have fat tails.
+        The last column shows the rank-IC version: with fat-tailed returns the Pearson IC is smaller than
+        the rank IC, so IC x D from a rank IC runs larger than the FM slope. A common factor does not
+        change the weights (scale is irrelevant up to `lambda`, expected-returns.md 3.4); a
+        different factor per signal would.
+        """
+            ),
+            mo.ui.table(_table, selection=None),
+            mo.md(
+                "*Illustrative toy: seeded synthetic data, assumed slopes, not evidence about returns. "
+                "Check script: `spikes/m13-portfolio/fm_vs_ic_blend.py`.*"
+            ),
+        ]
+    )
+    return
+
+
+@app.cell
 def _(mo):
     n_names7 = mo.ui.slider(10, 30, step=1, value=15, label="max names held", show_value=True)
     cap7 = mo.ui.slider(
