@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-12T02:20:59Z'
-updated_date: '2026-12-12T02:33:39Z'
+updated_date: '2026-12-12T05:37:02Z'
 labels:
   - finance
   - signal-lab
@@ -74,3 +74,9 @@ Out of scope: cap-weighted index fetches; Fama-French 3- or 5-factor residuals; 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+DEFERRED 2026-12-12 by the user: not to be started until they say so
+<!-- SECTION:NOTES:END -->
