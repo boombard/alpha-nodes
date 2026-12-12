@@ -1,9 +1,10 @@
 ---
 id: TASK-202
 title: 'MVP.2 lensgraph: cross strata with nested quotas'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:20:38Z'
+updated_date: '2026-12-12T05:57:31Z'
 labels:
   - core
   - campaign
@@ -66,3 +67,9 @@ Moving a short cell's deficit to its siblings; UI grouping of cells by region (t
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_dc445f8b67d1, worktree task-202
+<!-- SECTION:NOTES:END -->
