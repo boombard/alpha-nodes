@@ -4,7 +4,7 @@ title: 'MVP.4 ListingScreen: keep the largest n per country by market cap'
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:20:41Z'
-updated_date: '2026-12-12T05:47:30Z'
+updated_date: '2026-12-12T05:55:38Z'
 labels:
   - finance
   - universe
@@ -61,4 +61,6 @@ Other countries or brokers; changing the lab's `top_n_by_mcap` (it stays as it i
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_132ca89e1ebf, worktree task-204
+
+round 1 sent: 3 findings (head 4f71074); ruling: empty top_n_by_mcap keeps memo salts stable
 <!-- SECTION:NOTES:END -->
