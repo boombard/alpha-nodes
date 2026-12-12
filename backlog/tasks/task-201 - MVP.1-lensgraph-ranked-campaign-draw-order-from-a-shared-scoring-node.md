@@ -4,7 +4,7 @@ title: 'MVP.1 lensgraph: ranked campaign draw order from a shared scoring node'
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:20:37Z'
-updated_date: '2026-12-12T05:33:16Z'
+updated_date: '2026-12-12T05:40:10Z'
 labels:
   - core
   - campaign
@@ -69,4 +69,6 @@ Nested or cross-attribute quotas (next task); any finance scoring node; re-scori
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_dd51f35f21dd, worktree task-201
+
+worker ask: gen:types allowed; DrawRecord.score not persisted in campaign_draws, deferred to a later task (open point)
 <!-- SECTION:NOTES:END -->
