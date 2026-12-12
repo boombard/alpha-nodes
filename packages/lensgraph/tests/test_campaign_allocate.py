@@ -10,6 +10,7 @@ from lensgraph.campaign import (
     allocate,
     draw_order,
     pass_rate,
+    ranked_order,
     stratum_targets,
 )
 from lensgraph.graph import ParamsError
@@ -144,3 +145,24 @@ def test_draw_order_differs_by_seed_and_stratum():
     base = draw_order(members, seed=1, stratum="a")
     assert base != draw_order(members, seed=2, stratum="a")
     assert base != draw_order(members, seed=1, stratum="b")
+
+
+def test_ranked_order_descending_ties_by_id():
+    scores = {"a": 1.0, "b": 3.0, "c": 3.0, "d": 2.0}
+    assert ranked_order(["d", "c", "b", "a"], scores) == ["b", "c", "d", "a"]
+
+
+def test_ranked_order_none_and_nan_last():
+    scores = {"a": None, "b": float("nan"), "c": 1.0, "d": 5.0}
+    assert ranked_order(["a", "b", "c", "d", "e"], scores) == ["d", "c", "a", "b", "e"]
+
+
+def test_ranked_order_ascending():
+    scores = {"a": 1.0, "b": 3.0, "c": 3.0, "d": None}
+    assert ranked_order(["a", "b", "c", "d"], scores, descending=False) == ["a", "b", "c", "d"]
+
+
+@given(st.permutations(["a", "b", "c", "d", "e"]))
+def test_ranked_order_is_permutation_independent_of_input_order(members):
+    scores = {"a": 2.0, "b": 2.0, "c": None, "d": 9.0}
+    assert ranked_order(members, scores) == ["d", "a", "b", "c", "e"]

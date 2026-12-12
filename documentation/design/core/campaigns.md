@@ -21,8 +21,13 @@ class CampaignSpec(BaseModel):
     batch_size: int
     seed: int
     prior: BetaPrior                     # Beta(alpha, beta) prior on each stratum's pass rate
+    draw: DrawSpec | None                # ranked draw: a shared node scoring every member (None: seeded shuffle)
 ```
 
+- **Ranked draw (`draw`).** `DrawSpec(node, descending=True)` names a registered **shared** node whose output
+  satisfies the `DrawScores` protocol (`score(candidate_id) -> float | None`); lensgraph knows nothing else
+  about it. Unknown, non-shared or no `score()` on its output class is a `ParamsError` at setup. Without
+  `draw` the draw is the seeded shuffle and nothing else changes. See Loop, the draw step.
 - **Stratum = a candidate attr.** `strata` names a `CandidateRef.attrs` key. The population fills
   it; members without it are excluded at snapshot time, with a reason in
   `PopulationSnapshot.excluded`. There is no stratum-key registry. `PopulationSnapshot.notes` holds
@@ -76,12 +81,23 @@ class CampaignSpec(BaseModel):
    - **allocate** the next batch across strata in deficit, sized by
      deficit ÷ estimated pass rate (Beta prior, updated by observed pass/fail per stratum),
      capped by remaining budget
-   - draw seeded samples without replacement (`lensgraph.campaign.allocate`). A stratum requests
+   - draw without replacement (`lensgraph.campaign.allocate`). A stratum requests
      `ceil(deficit / posterior pass rate)`, capped by its undrawn members; requests scale down to
      `min(batch_size, remaining evaluations)` by largest remainder, each requesting stratum
-     getting at least 1 while the cap allows. Each stratum's members are shuffled once by
-     `random.Random(hash(seed, stratum))` and drawn in that order. Because a batch is sized by
+     getting at least 1 while the cap allows. Each stratum's members get a fixed order once,
+     and are drawn in that order: shuffled by `random.Random(hash(seed, stratum))`, or, with `draw`, ranked
+     (below). Because a batch is sized by
      pass rate, a stratum can end a little above its target.
+   - **the draw step (ranked draw).** With `draw`, before the first batch (after `start_campaign`) the loop runs the draw
+     node once as a targets-only `arun` over all snapshot members (no panel, no LLM), linked to the campaign with batch number 0
+     (the same number as the first real batch; told apart by stage `draw`). A failed node or an output without `score()` is a `ParamsError` before any
+     batch. Each stratum is then ordered by `ranked_order`: score descending (ascending with
+     `descending: false`), ties by id; members with no score (None, NaN or missing) go last, by id. The order is
+     fixed once, never re-scored, so a resumed campaign draws the same sequence (the score run is a cache
+     hit) and `quotas_met` means the top-ranked accepted names per stratum. `DrawRecord.score` holds the
+     member's score (None when unranked or unscored; NaN is stored as None), showing why a name came first. For now it lives only on
+     `CampaignResult.draws`: it is not yet written to `campaign_draws`, so index and observer reads show None, and
+     the app views do not show it.
    - a node stage k is one `arun` over the batch's survivors with `targets` = the stage's nodes and
      no panel; its `NodePolicy` gate reads their outputs (see Spec, node stage).
    - a lens stage k is one `arun` over the batch's survivors with the panel of `stage_lenses(k)`; its

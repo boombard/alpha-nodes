@@ -110,6 +110,20 @@ class ReviewRule(_Model):
     evidence: list[str] = []
 
 
+class DrawSpec(_Model):
+    """Ranked draw: order each stratum by a shared node's scores instead of a seeded shuffle.
+
+    See documentation/design/core/campaigns.md, Loop (the draw step).
+
+    Args:
+        node: registered shared node whose output satisfies `DrawScores`; it runs once before the first batch, linked as a run with batch number 0 (shared with the first batch) and stage "draw".
+        descending: draw the highest score first (False: the lowest first).
+    """
+
+    node: str
+    descending: bool = True
+
+
 class CampaignSpec(_Model):
     """The whole campaign definition; see documentation/design/core/campaigns.md, Campaigns.
 
@@ -120,6 +134,7 @@ class CampaignSpec(_Model):
         acceptance: registered dossier policy deciding acceptance.
         review: optional reject-only post-acceptance review.
         seed: seeds draws, so a campaign is reproducible.
+        draw: optional ranked draw; None keeps the seeded shuffle.
     """
 
     population: RegisteredRef
@@ -132,6 +147,7 @@ class CampaignSpec(_Model):
     batch_size: int = Field(default=20, ge=1)
     seed: int
     prior: BetaPrior = BetaPrior()
+    draw: DrawSpec | None = None
 
     @model_validator(mode="after")
     def _lenses_unique(self) -> Self:
@@ -192,11 +208,12 @@ StopReason = Literal[
 
 
 class DrawRecord(_Model):
-    """One candidate drawn into a batch."""
+    """One candidate drawn into a batch. `score` is why it came first under a ranked draw; it lives only on `CampaignResult.draws` for now (not in the index or app views)."""
 
     batch: int
     stratum: str
     candidate: str
+    score: float | None = None  # the draw node's score for this candidate; None when unranked or unscored
 
 
 class CandidateDecision(_Model):

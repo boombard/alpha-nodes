@@ -128,3 +128,21 @@ def draw_order(members: Sequence[str], *, seed: int, stratum: str) -> list[str]:
     order = sorted(members)
     rng.shuffle(order)
     return order
+
+
+def ranked_order(members: Sequence[str], scores: Mapping[str, float | None], *, descending: bool = True) -> list[str]:
+    """A stratum's draw order under a ranked draw: best score first, ties by id.
+
+    Members with no score (missing from `scores`, None or NaN) go last, by id. Independent of
+    input order, so a resumed campaign draws the same sequence; see design/core/campaigns.md,
+    Loop (the draw step).
+    """
+    scored: list[tuple[float, str]] = []
+    unscored: list[str] = []
+    for m in members:
+        s = scores.get(m)
+        if s is None or math.isnan(s):
+            unscored.append(m)
+        else:
+            scored.append((-s if descending else s, m))
+    return [m for _, m in sorted(scored)] + sorted(unscored)

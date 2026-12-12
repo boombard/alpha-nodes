@@ -66,9 +66,42 @@ class IndexStatsNode(CalcNode):
         return IndexStats(index=None if n == 3 else n)
 
 
+class ToyScores(BaseModel):
+    """Output of `ToyScoreNode`; satisfies `DrawScores` (score = the id's trailing number, None for "-3")."""
+
+    sign: int = 1
+
+    def score(self, candidate_id: str) -> float | None:
+        n = int(candidate_id.rsplit("-", 1)[1])
+        return None if n == 3 else float(self.sign * n)
+
+
+class ToyScoreNode(CalcNode):
+    """Test shared node whose output scores every candidate id (the draw node of a ranked campaign)."""
+
+    name: ClassVar[str] = "toy_score"
+    scope: ClassVar = "shared"
+    output: ClassVar[Any] = ToyScores
+
+    def run(self, ctx: NodeContext) -> ToyScores:
+        return ToyScores()
+
+
+class NoScoreNode(CalcNode):
+    """Test shared node whose output has no `score()`."""
+
+    name: ClassVar[str] = "no_score"
+    scope: ClassVar = "shared"
+    output: ClassVar[Any] = IndexStats
+
+    def run(self, ctx: NodeContext) -> IndexStats:
+        return IndexStats(index=1)
+
+
 def _registry() -> Any:
     registry = build_registry()
-    registry.register(IndexStatsNode)
+    for cls in (IndexStatsNode, ToyScoreNode, NoScoreNode):
+        registry.register(cls)
     return registry
 
 

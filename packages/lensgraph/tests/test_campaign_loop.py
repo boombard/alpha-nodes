@@ -24,6 +24,7 @@ from lensgraph.campaign import (
     CampaignResult,
     acampaign,
     default_campaign_registry,
+    draw_order,
 )
 from lensgraph.executor.base import RunAborted
 from lensgraph.graph import ParamsError
@@ -453,3 +454,74 @@ async def test_metric_stage_override_reaches_the_gate_through_candidate_attrs(
     metric = {d.candidate: d for d in result.decisions if d.stage == "stage[1]"}
     assert metric["bacterium-1"].outcome == "pass" and "kind=bacterium" in metric["bacterium-1"].reason
     assert all(d.outcome == "reject" for c, d in metric.items() if c.endswith("-1") and not c.startswith("bacterium"))
+
+
+# -- ranked draw (design/core/campaigns.md, Loop: the draw step) -----------------------------
+
+
+def _ranked(**kw: Any) -> CampaignConfig:
+    """A pass-all, one-per-stratum config drawing one candidate per batch, ranked by `toy_score`."""
+    return _with(_config(total_min=3, batch_size=1, **kw), draw={"node": "toy_score"})
+
+
+async def test_ranked_draw_takes_best_first(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    result = await _run(_ranked(), campaigns, tmp_path)
+    assert result.stop_reason == "quotas_met"
+    assert sorted(c.id for c in result.accepted) == ["archaeon-2", "bacterium-5", "yeast-4"]
+    assert [d.candidate for d in result.draws if d.stratum == "bacterium"] == ["bacterium-5"]
+
+
+async def test_draw_run_linked_with_batch_number_0_stage_draw(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    result = await _run(_ranked(), campaigns, tmp_path)
+    runs = _rows(tmp_path, "SELECT run_id, batch, stage FROM campaign_runs WHERE campaign_id = ? ORDER BY seq",
+                 result.campaign_id)
+    assert runs[0][1:] == (0, "draw") and runs[0][0] == result.run_ids[0]
+    assert sum(r[2] == "draw" for r in runs) == 1  # scored once, not per batch
+    assert {r[1] for r in _node_rows(tmp_path, result) if r[0] == result.run_ids[0]} == {"toy_score"}
+
+
+async def test_draw_records_carry_score(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    result = await _run(_ranked(), campaigns, tmp_path)
+    assert {d.candidate: d.score for d in result.draws}["bacterium-5"] == 5.0
+    unranked = await _run(_config(total_min=3, batch_size=1), campaigns, tmp_path / "plain")
+    assert all(d.score is None for d in unranked.draws)
+
+
+async def test_unscored_members_are_drawn_last(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    result = await _run(_with(_config(total_min=5, batch_size=20, reject_at_acceptance=ALL_IDS),
+                              draw={"node": "toy_score"}), campaigns, tmp_path)
+    order = [d.candidate for d in result.draws if d.stratum == "bacterium"]
+    assert order == ["bacterium-5", "bacterium-4", "bacterium-2", "bacterium-1", "bacterium-3"]
+    assert next(d for d in result.draws if d.candidate == "bacterium-3").score is None
+
+
+@pytest.mark.parametrize("node", ["no_such_node", "growth_rate", "no_score"])
+async def test_draw_node_not_shared_or_unknown_raises_params_error(
+        node: str, campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    config = _with(_config(), draw={"node": node})
+    with pytest.raises(ParamsError, match=node):
+        await _run(config, campaigns, tmp_path)
+
+
+async def test_draw_output_without_score_raises_params_error(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    with pytest.raises(ParamsError, match="score"):
+        await _run(_with(_config(), draw={"node": "no_score"}), campaigns, tmp_path)
+    assert not (tmp_path / "index.duckdb").exists()  # failed in setup, before any run
+
+
+async def test_no_draw_spec_keeps_seeded_shuffle(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    result = await _run(_config(total_min=9, seed=3), campaigns, tmp_path)
+    for stratum in ("bacterium", "yeast", "archaeon"):
+        members = [i for i in ALL_IDS if i.startswith(stratum)]
+        drawn = [d.candidate for d in result.draws if d.stratum == stratum]
+        assert drawn == draw_order(members, seed=3, stratum=stratum)[:len(drawn)]
+    assert all(r[2] != "draw" for r in _rows(
+        tmp_path, "SELECT run_id, batch, stage FROM campaign_runs WHERE campaign_id = ?", result.campaign_id))
+
+
+async def test_ranked_campaign_resumes_with_same_order(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    config = _with(_config(total_min=6, batch_size=2), draw={"node": "toy_score"})
+    first = await _run(config, campaigns, tmp_path)
+    second = await _run(config, campaigns, tmp_path)
+    assert first.draws == second.draws
+    assert all(r[3] for r in _node_rows(tmp_path, second) if r[1] == "toy_score")  # score node: cache hit

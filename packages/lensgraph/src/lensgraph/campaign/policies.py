@@ -6,7 +6,7 @@
 
 from collections.abc import Mapping
 from types import UnionType
-from typing import Any, ClassVar, Self, Union, get_args, get_origin
+from typing import Any, ClassVar, Protocol, Self, Union, get_args, get_origin, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -15,6 +15,16 @@ from ..node import Node
 from ..types import CandidateRef
 from ..verdict import Dossier
 from .models import Outcome
+
+
+@runtime_checkable
+class DrawScores(Protocol):
+    """What a ranked draw needs from its shared node's output: a score per candidate id.
+
+    See documentation/design/core/campaigns.md, Loop (the draw step). None means "no score" (drawn last).
+    """
+
+    def score(self, candidate_id: str) -> float | None: ...
 
 
 class Decision(BaseModel):

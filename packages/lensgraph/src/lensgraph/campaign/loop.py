@@ -6,6 +6,7 @@ review (reject-only), and record every draw and decision in the run index (Artif
 index). Per-candidate work is delegated to `arun`, so the memo cache makes reruns cheap.
 """
 
+import math
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -29,7 +30,7 @@ from ..store.duckdb_index import DuckDBRunIndex
 from ..store.files import FileBlobStore
 from ..types import CandidateRef
 from ..verdict import Dossier, DossierReview
-from .allocate import StratumState, allocate, draw_order, pass_rate, stratum_targets
+from .allocate import StratumState, allocate, draw_order, pass_rate, ranked_order, stratum_targets
 from .config import CampaignConfig
 from .models import (
     CampaignResult,
@@ -42,7 +43,7 @@ from .models import (
     StopReason,
     StratumStats,
 )
-from .policies import Decision, DossierPolicy, NodePolicy
+from .policies import Decision, DossierPolicy, DrawScores, NodePolicy
 from .population import Population
 from .registry import CampaignRegistry
 
@@ -131,6 +132,8 @@ def _validate(config: CampaignConfig, registry: NodeRegistry, campaigns: Campaig
             gate.check({n: registry.get(n) for n in stage.nodes})
         elif isinstance(gate, NodePolicy):
             raise ParamsError(f"gate {gate.name!r} reads node outputs; it belongs on a node stage, not a lens stage")
+    if spec.draw is not None:
+        _check_draw_node(spec.draw.node, registry)
     if spec.review is not None:
         name = spec.review.reviewer
         try:
@@ -146,6 +149,18 @@ def _validate(config: CampaignConfig, registry: NodeRegistry, campaigns: Campaig
         if missing:
             raise ParamsError(f"review.evidence names unknown nodes {missing}; known nodes: {sorted(known)}")
     return _Setup(population=population, gates=gates, acceptance=acceptance)
+
+
+def _check_draw_node(name: str, registry: NodeRegistry) -> None:
+    """The draw node must be registered, shared, and declare an output with `score(candidate_id)`; else `ParamsError`."""
+    try:
+        cls = registry.get(name)
+    except UnknownNodeError as exc:
+        raise ParamsError(f"draw.node {name!r} is not a registered node") from exc
+    if cls.scope != "shared":
+        raise ParamsError(f"draw.node {name!r} is not a shared node: it scores the whole population once")
+    if not (isinstance(cls.output, type) and issubclass(cls.output, DrawScores)):
+        raise ParamsError(f"draw.node {name!r} output {cls.output!r} has no score(candidate_id) method (DrawScores)")
 
 
 @contextmanager
@@ -202,6 +217,7 @@ class _Loop:
         self.cost = 0.0
         self.cost_unknown = False
         self._flushed = 0  # decisions already written to the index
+        self.scores: dict[str, float | None] = {}  # ranked draw only: the draw node's score per member
 
     def prepare(self, snapshot: PopulationSnapshot) -> None:
         """Group the snapshot's members into strata with targets and seeded draw orders."""
@@ -242,6 +258,8 @@ class _Loop:
 
     async def run(self) -> StopReason:
         """Run batches until a stop condition holds; returns the stop reason."""
+        if self.spec.draw is not None:
+            await self._rank(self.spec.draw.node, self.spec.draw.descending)
         batch = 0
         while (reason := self.stop_reason()) is None:
             counts = allocate(
@@ -256,6 +274,22 @@ class _Loop:
             batch += 1
         return reason
 
+    async def _rank(self, node: str, descending: bool) -> None:
+        """Ranked draw: score every member once with the shared `node` (a draw run: batch number 0, stage "draw") and reorder each stratum.
+
+        The order is fixed here and never recomputed, so a resumed campaign draws the same sequence.
+        Raises `ParamsError` if the node failed or its output is not a `DrawScores`.
+        """
+        result = await self._arun(0, "draw", [], list(self.members.values()), targets=[node])
+        value = result.values.get(NodeKey(name=node, candidate=None))
+        if not isinstance(value, DrawScores):
+            raise ParamsError(f"draw.node {node!r} produced no usable scores (failed, or its output has no score())")
+        for i in self.members:
+            s = value.score(i)
+            self.scores[i] = None if s is None or math.isnan(s) else float(s)
+        for s in self.strata.values():
+            s.order = ranked_order(s.order, self.scores, descending=descending)
+
     async def _batch(self, batch: int, counts: Mapping[str, int]) -> None:
         """Draw, run every stage, review, and record one batch."""
         drawn: list[DrawRecord] = []
@@ -263,7 +297,7 @@ class _Loop:
             s = self.strata[name]
             ids = s.order[s.cursor:s.cursor + n]
             s.cursor += len(ids)
-            drawn += [DrawRecord(batch=batch, stratum=name, candidate=i) for i in ids]
+            drawn += [DrawRecord(batch=batch, stratum=name, candidate=i, score=self.scores.get(i)) for i in ids]
         self.draws += drawn
         self.evaluated += len(drawn)
         with _open_index(self.store_root) as index:
