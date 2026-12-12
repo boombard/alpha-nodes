@@ -469,7 +469,7 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   short-lived copy), as long as the campaign is never blocked.
 - The exact finance column list and statement line-item order (from existing result models and
   `AnnualFundamentalsSchema`; glossary terms give the labels).
-- Chart details (MUI X Charts as today).
+- Chart details (ECharts, tree-shaken, SVG renderer; `generic/EChart.tsx` registers the chart types).
 - Task breakdown and ordering beyond F16 (rolling-wave: the milestone plan task details it).
 - The stalled-activity threshold value.
 - **As built** (TASK-103): `Home` lists campaigns newest first (status chip with the `SourceNote`

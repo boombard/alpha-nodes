@@ -14,6 +14,14 @@ globalThis.DOMMatrixReadOnly ??= class {
   constructor(_transform?: string) {}
 } as unknown as typeof DOMMatrixReadOnly;
 
+// jsdom has no canvas; ECharts only needs text widths from it (and logs "not implemented" otherwise).
+HTMLCanvasElement.prototype.getContext = function () {
+  return {
+    font: "",
+    measureText: (text: string) => ({ width: text.length * 6 }),
+  };
+} as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
 afterEach(() => {
   cleanup();
   window.location.hash = "";

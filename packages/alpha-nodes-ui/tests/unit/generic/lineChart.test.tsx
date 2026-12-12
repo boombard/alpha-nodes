@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { renderWithRun } from "../helpers/render";
-import { LineChartView, pointFormatter } from "@/generic/LineChartView";
+import { LineChartView, lineChartOptions, pointText } from "@/generic/LineChartView";
 import type { LineChart } from "@/generic/types/contracts";
 
 const chart: LineChart = {
@@ -11,10 +11,20 @@ const chart: LineChart = {
 };
 
 test("renders the title and a legend entry per series", () => {
-  renderWithRun(<LineChartView chart={chart} />);
+  const { container } = renderWithRun(<LineChartView chart={chart} />);
   expect(screen.getByText("Prices")).toBeInTheDocument();
-  expect(screen.getByText("AAA")).toBeInTheDocument();
-  expect(screen.getByText("BBB")).toBeInTheDocument();
+  const svg = container.querySelector("svg");
+  expect(svg).not.toBeNull();
+  expect(svg!.textContent).toContain("AAA");
+  expect(svg!.textContent).toContain("BBB");
+});
+
+test("options: one line per series on a time axis, null values kept as gaps", () => {
+  const option = lineChartOptions(chart, ["#111", "#222"]);
+  const series = option.series as { name: string; connectNulls: boolean; data: [number, number | null][] }[];
+  expect(series.slice(0, 2).map((s) => s.name)).toEqual(["AAA", "BBB"]);
+  expect(series[0].connectNulls).toBe(false);
+  expect(series[0].data[2]).toEqual([new Date("2024-01-03").getTime(), null]);
 });
 
 const noted: LineChart = {
@@ -23,13 +33,29 @@ const noted: LineChart = {
 };
 
 test("a point's note joins its value in the tooltip text; a point without one shows the value alone", () => {
-  const fmt = pointFormatter(noted, "AAA");
-  expect(fmt(1, { dataIndex: 0 })).toBe("1");
-  expect(fmt(2, { dataIndex: 1 })).toBe("2 (thin earnings)");
-  expect(fmt(null, { dataIndex: 2 })).toBe("no value (no price on or before 2024-01-03)");
+  expect(pointText(noted, "AAA", 0)).toBe("1");
+  expect(pointText(noted, "AAA", 1)).toBe("2 (thin earnings)");
+  expect(pointText(noted, "AAA", 2)).toBe("no value (no price on or before 2024-01-03)");
 });
 
 test("a series without notes is formatted as the value alone", () => {
-  expect(pointFormatter(noted, "BBB")(3, { dataIndex: 0 })).toBe("3");
-  expect(pointFormatter(chart, "AAA")(null, { dataIndex: 2 })).toBe("no value");
+  expect(pointText(noted, "BBB", 0)).toBe("3");
+  expect(pointText(chart, "AAA", 2)).toBe("no value");
+});
+
+test("the tooltip shows every series with its note at a date where all values are null", () => {
+  const allNull: LineChart = {
+    ...chart,
+    series: { AAA: [null, null, null] },
+    notes: { AAA: [null, "thin earnings", null] },
+  };
+  const option = lineChartOptions(allNull, ["#111"]);
+  const series = option.series as { name: string; data: unknown[] }[];
+  const anchor = series[series.length - 1];
+  expect(anchor.data).toHaveLength(3); // a point per date, so the axis tooltip always fires
+  const formatter = (option.tooltip as { formatter: (p: unknown) => string }).formatter;
+  const html = formatter([{ seriesName: anchor.name, dataIndex: 1, marker: "" }]);
+  expect(html).toContain("2024-01-02");
+  expect(html).toContain("AAA: no value (thin earnings)");
+  expect(html).not.toContain("anchor");
 });
