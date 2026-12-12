@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:05Z'
-updated_date: '2026-12-12T06:24:04Z'
+updated_date: '2026-12-12T22:00:45Z'
 labels:
   - finance
   - portfolio
@@ -70,4 +70,6 @@ Measuring ICs (lab); the regression blend (M13); expected-return scaling (`mu` i
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_803a4b57c86d, worktree task-208
+
+worker stopped: Claude weekly usage limit (resets 2026-12-12T22:00Z); worktree left as is
 <!-- SECTION:NOTES:END -->
