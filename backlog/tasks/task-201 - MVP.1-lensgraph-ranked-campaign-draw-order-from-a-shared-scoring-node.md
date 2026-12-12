@@ -1,10 +1,10 @@
 ---
 id: TASK-201
 title: 'MVP.1 lensgraph: ranked campaign draw order from a shared scoring node'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:20:37Z'
-updated_date: '2026-12-12T05:47:42Z'
+updated_date: '2026-12-12T05:56:30Z'
 labels:
   - core
   - campaign
@@ -74,3 +74,21 @@ worker ask: gen:types allowed; DrawRecord.score not persisted in campaign_draws,
 
 round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-201 review summary
+
+Worker summary: optional ranked campaign draw in lensgraph. CampaignSpec.draw (DrawSpec) names a registered shared node; before the first batch it runs once over all snapshot members (linked with batch number 0, stage "draw"); its output must satisfy the DrawScores protocol, else ParamsError before any batch. Each stratum is drawn by score (descending by default), ties by id, unscored/NaN last; DrawRecord.score carries the score. No draw spec keeps the seeded shuffle; resume replays the same order (draw node is a memo cache hit). campaigns.md updated. contracts.ts and BUILD_INFO.json regenerated (approved generated consequences of the schema change). All 5 ACs met. Full suite 2687 passed in round 1; round 2 was docstring/doc-only (quick suite passed).
+
+Rounds: 2. Round 1: 2 wording findings (score visibility, batch numbering). Round 2: resolved, NO FINDINGS.
+
+Verdict: ready for human review.
+
+Open points:
+1. DrawRecord.score is not persisted in the DuckDB campaign_draws table (store/duckdb_index.py was outside Files; coordinator decision). Index/observer reads and the app show score=None; only CampaignResult.draws carries it. A later task should extend the table if the app should show why a name came first.
+2. The draw node is validated statically (registered, shared scope, output class satisfies DrawScores) and again on the runtime output value; a failed node run also gives ParamsError. The score step runs at the start of _Loop.run, so prepare is unchanged.
+3. NaN scores are stored as None.
+4. Pre-existing "batch 0" wording in packages/alpha_nodes/tests/web/test_views_campaign.py:36 left alone.
+<!-- SECTION:FINAL_SUMMARY:END -->
