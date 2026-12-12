@@ -47,6 +47,14 @@ from alpha_nodes.kernels.inference import (
     nw_fixed_b_null,
     nw_fixed_b_p,
 )
+from alpha_nodes.kernels.portfolio import (
+    blend_coefficients,
+    composite,
+    ledoit_wolf,
+    return_dispersion,
+    to_base_returns,
+    unit_score,
+)
 from alpha_nodes.kernels.returns import (
     equal_weight_index,
     log_returns,
@@ -72,12 +80,14 @@ __all__ = [
     "FIXED_B_REPS",
     "FIXED_B_SEED",
     "banded_members",
+    "blend_coefficients",
     "bucket_means",
     "bucket_of",
     "bucket_turnover",
     "cagr",
     "capitalised_value",
     "coefficient_of_variation",
+    "composite",
     "drawdown",
     "drawdown_extent",
     "equal_weight_index",
@@ -90,6 +100,7 @@ __all__ = [
     "guarded_sum_ratio",
     "incremental_return",
     "invested_capital",
+    "ledoit_wolf",
     "linreg_slope",
     "llsw_nw_lag",
     "log_returns",
@@ -114,6 +125,7 @@ __all__ = [
     "quartile_of",
     "rank_ic",
     "realised_volatility",
+    "return_dispersion",
     "rolling_skip_return",
     "rolling_std",
     "rolling_volatility",
@@ -124,5 +136,7 @@ __all__ = [
     "sma",
     "split_factor",
     "sum_ratio",
+    "to_base_returns",
     "total_return_index",
+    "unit_score",
 ]

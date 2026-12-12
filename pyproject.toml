@@ -25,6 +25,7 @@ dev = [
     "ta-lib==0.8.3.post1",
     "httpx>=0.29.0",
     "statsmodels==0.15.0",
+    "scikit-learn==1.9.1",
 ]
 # The signal lab guide (notebooks/signal_lab_guide.py); not a runtime dependency of any package.
 notebooks = [

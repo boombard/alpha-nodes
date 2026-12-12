@@ -53,3 +53,16 @@ The backtest loop, the regression blend (`R b = IC`), the own-volatility scaling
 ## Survivorship
 
 Free data has survivorship bias, so every `PortfolioResult.notes` carries a survivorship note and one line per prior used.
+
+## Kernels
+
+`alpha_nodes.kernels.portfolio` (TASK-206): numpy only, tested against hand values and, for Ledoit-Wolf, an oracle.
+
+| Kernel | Rule |
+|---|---|
+| `unit_score(pct, sign)` | `z = (pct - 0.5) * sqrt(12)` (unit variance for uniform percentiles); `sign=-1` uses `1 - pct`. NaN percentile gives `z = 0` (neutral, never model-filled). |
+| `blend_coefficients` | Admits only signals flagged `admitted` (status `measured` or `prior`) with `ic > 0` (NaN IC is excluded); signs are fixed in advance, never flipped by an estimate. Base `b_k = ic_k` (`weighting="ic"`, signals treated as close to uncorrelated; the regression blend is M13) or `1` (`"equal"`). Shrink `b = (1 - delta) b + delta mean(b)` over admitted signals. Prior cap: if `sum(b[prior]) > cap * sum(b)` the prior coefficients are scaled so their share equals the cap (`cap = 0` drops them; with no non-prior signal the share cannot change, so they are left alone). Non-admitted entries are 0. |
+| `composite(z, b)` | `(N, K) @ (K,)`; NaN scores count as 0, but a row with every score NaN gives NaN ("no signal", distinct from neutral 0). |
+| `return_dispersion(levels, window, n_windows)` | `D` = mean over `n_windows` non-overlapping trailing windows of the cross-sectional sample (ddof 1) standard deviation of window simple returns, using only names with a bar at both window ends. Windows with fewer than 2 such names, or beyond the history, are skipped; none usable gives NaN. Expected-return scale `mu = D * s`, so `mu` scales linearly with `D`. |
+| `ledoit_wolf(returns)` | `(T, N)` returns, no NaN (raises `ValueError` on NaN/inf or `T < 2`). Mean-centred, constant-variance target `mu I`, `mu = trace(S)/N`; returns the shrunk covariance and the shrinkage (0 for a single asset, as scikit-learn). Matches scikit-learn `LedoitWolf` to 1e-12 (scikit-learn is a dev-group dependency, oracle only). |
+| `to_base_returns(local, fx)` | `(1 + r_local)(1 + r_fx) - 1`, `r_fx` being the return of the base-currency value of one unit of the listing currency. |

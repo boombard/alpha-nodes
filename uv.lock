@@ -62,6 +62,7 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "pytest-xdist" },
     { name = "ruff" },
+    { name = "scikit-learn" },
     { name = "statsmodels" },
     { name = "ta-lib" },
 ]
@@ -83,6 +84,7 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "pytest-xdist" },
     { name = "ruff" },
+    { name = "scikit-learn", specifier = "==1.9.1" },
     { name = "statsmodels", specifier = "==0.15.0" },
     { name = "ta-lib", specifier = "==0.8.3.post1" },
 ]
