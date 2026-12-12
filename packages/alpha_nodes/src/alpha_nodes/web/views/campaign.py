@@ -16,6 +16,8 @@ from lensgraph.campaign import (
     CampaignSpec,
     PopulationSnapshot,
     pass_rate,
+    stratum_key,
+    stratum_parts,
     stratum_targets,
 )
 from lensgraph.campaign.models import (
@@ -83,8 +85,9 @@ def _strata(
     accepted: dict[str, list[str]],
 ) -> tuple[list[StratumView], list[Shortfall]]:
     """Per-stratum progress against target (sorted by name, as `CampaignResult`) and the shortfall."""
-    sizes = Counter(str(m.attrs[spec.strata]) for m in snapshot.members)
-    targets = stratum_targets(spec.quotas, sizes)
+    keyed = [(stratum_key(m.attrs, spec.strata_attrs) or "", stratum_parts(m.attrs, spec.strata_attrs) or ()) for m in snapshot.members]
+    sizes = Counter(name for name, _ in keyed)
+    targets = stratum_targets(spec.quotas, sizes, dict(keyed))
     drawn = Counter(d.stratum for d in draws)
     rejected: dict[str, Counter[str]] = {}
     for d in decisions:
@@ -184,7 +187,7 @@ def build_campaign_view(
         finished_at=record.finished_at,
         config=record.config,
         brief=config.brief,
-        strata_attr=spec.strata,
+        strata_attr=" / ".join(spec.strata_attrs),
         snapshot_hash=record.snapshot_hash,
         members=len(snapshot.members),
         excluded=len(snapshot.excluded),

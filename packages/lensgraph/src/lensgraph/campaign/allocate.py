@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict
 
 from ..graph import ParamsError
 from ..hashing import content_hash
-from .models import BetaPrior, Quotas
+from .models import BetaPrior, QuotaLevel, Quotas
 
 
 class StratumState(BaseModel):
@@ -52,13 +52,73 @@ def _largest_remainder(weights: Mapping[str, int], total: int) -> dict[str, int]
     return out
 
 
-def stratum_targets(quotas: Quotas, sizes: Mapping[str, int]) -> dict[str, int]:
+STRATUM_SEP = " / "
+
+
+def stratum_key(attrs: Mapping[str, object], strata: Sequence[str]) -> str | None:
+    """A candidate's stratum name: its `strata` attr values joined with " / " in order.
+
+    None if it lacks any of the attrs. See design/core/campaigns.md, Cross strata.
+    """
+    parts = stratum_parts(attrs, strata)
+    return None if parts is None else STRATUM_SEP.join(parts)
+
+
+def stratum_parts(attrs: Mapping[str, object], strata: Sequence[str]) -> tuple[str, ...] | None:
+    """A candidate's per-level stratum values, in `strata` order; None if any attr is missing."""
+    if any(a not in attrs for a in strata):
+        return None
+    return tuple(str(attrs[a]) for a in strata)
+
+
+def _split_level(level: QuotaLevel, sizes: Mapping[str, int], total: int) -> dict[str, int]:
+    """Split `total` over one level's values; `sizes` maps value -> member count under the parent."""
+    if level.mode == "explicit":
+        unknown = sorted(set(level.per_value) - set(sizes))
+        if unknown:
+            raise ParamsError(f"level {level.attr!r} per_value names values not in the population: {unknown}")
+        return {v: level.per_value.get(v, 0) for v in sizes}
+    if level.mode == "equal":
+        return _largest_remainder(dict.fromkeys(sizes, 1), total)
+    return _largest_remainder(dict(sizes), total)
+
+
+def _nested_targets(
+    levels: Sequence[QuotaLevel], sizes: Mapping[str, int], parts: Mapping[str, tuple[str, ...]], total: int,
+) -> dict[str, int]:
+    """Recursive worker of `stratum_targets` for `nested`: `parts` here are the still-unsplit tails."""
+    by_value: dict[str, dict[str, int]] = {}
+    for name, size in sizes.items():
+        by_value.setdefault(parts[name][0], {})[name] = size
+    shares = _split_level(levels[0], {v: sum(c.values()) for v, c in by_value.items()}, total)
+    if len(levels) == 1:
+        return {name: shares[v] for v, cells in by_value.items() for name in cells}
+    out: dict[str, int] = {}
+    for v, cells in by_value.items():
+        tails = {n: parts[n][1:] for n in cells}
+        out |= _nested_targets(levels[1:], cells, tails, shares[v])
+    return out
+
+
+def stratum_targets(
+    quotas: Quotas, sizes: Mapping[str, int], parts: Mapping[str, tuple[str, ...]] | None = None,
+) -> dict[str, int]:
     """Split `quotas` into per-stratum accepted-count targets; `sizes` maps stratum -> members.
 
     A target is never lowered because a stratum is small (quotas are never relaxed silently;
-    the shortfall report shows it later). Raises `ParamsError` if `explicit` names a stratum
-    not in `sizes`, or `proportional` has no members at all.
+    the shortfall report shows it later). `nested` quotas split level by level (largest
+    remainder, ties by name) and need `parts`: stratum name -> its value per strata attr (see
+    `stratum_parts`); a child value absent under a parent gets nothing. Raises `ParamsError` if
+    `explicit` names a stratum (or a level value) not in `sizes`, `proportional` has no members at
+    all, or `nested` lacks `parts`.
     """
+    if quotas.mode == "nested":
+        if parts is None or set(parts) != set(sizes):
+            raise ParamsError("nested quotas need `parts` for every stratum")
+        top = quotas.levels[0]
+        if top.mode == "proportional" and sum(sizes.values()) == 0:
+            raise ParamsError("proportional quotas need a population with members")
+        return _nested_targets(quotas.levels, sizes, parts, quotas.total_min)
     if quotas.mode == "explicit":
         unknown = sorted(set(quotas.per_stratum_min) - set(sizes))
         if unknown:

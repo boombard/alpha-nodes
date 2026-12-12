@@ -52,20 +52,39 @@ class Stage(_Model):
         return self
 
 
+class QuotaLevel(_Model):
+    """One level of a nested quota: how a parent's share splits over this strata attr's values.
+
+    See documentation/design/core/campaigns.md, Cross strata.
+
+    Args:
+        attr: the strata attr this level splits on (must match `CampaignSpec.strata`, in order).
+        mode: `equal` over the values present, `proportional` to member count, or `explicit`
+            (level 1 only) with `per_value` counts.
+        per_value: value -> count; required for `explicit` (summing to `total_min`), forbidden otherwise.
+    """
+
+    attr: str
+    mode: Literal["equal", "proportional", "explicit"]
+    per_value: dict[str, NonNegativeInt] = {}
+
+
 class Quotas(_Model):
     """How many accepted candidates the campaign wants, in total and per stratum.
 
     Args:
         total_min: target number of accepted candidates.
-        mode: how the total splits over strata.
+        mode: how the total splits over strata; `nested` splits level by level (see `levels`).
         per_stratum_min: stratum -> target; required for `explicit`, forbidden otherwise.
-        per_stratum_max: optional cap on accepted candidates per stratum.
+        per_stratum_max: optional cap on accepted candidates per stratum (per cell for cross strata).
+        levels: for `nested`, one `QuotaLevel` per strata attr, in order; forbidden otherwise.
     """
 
     total_min: int = Field(ge=1)
-    mode: Literal["equal", "proportional", "explicit"] = "equal"
+    mode: Literal["equal", "proportional", "explicit", "nested"] = "equal"
     per_stratum_min: dict[str, NonNegativeInt] = {}
     per_stratum_max: int | None = Field(default=None, ge=1)
+    levels: list[QuotaLevel] = []
 
     @model_validator(mode="after")
     def _check_mode(self) -> Self:
@@ -76,7 +95,19 @@ class Quotas(_Model):
         cap = self.per_stratum_max
         if cap is not None and any(v > cap for v in self.per_stratum_min.values()):
             raise ValueError(f"per_stratum_min exceeds per_stratum_max ({cap})")
+        self._check_levels()
         return self
+
+    def _check_levels(self) -> None:
+        if (self.mode == "nested") != bool(self.levels):
+            raise ValueError("levels are required for mode 'nested' and only allowed there")
+        for i, level in enumerate(self.levels):
+            if level.mode == "explicit" and i > 0:
+                raise ValueError(f"explicit is only allowed on level 1, not level {i + 1} ({level.attr!r})")
+            if (level.mode == "explicit") != bool(level.per_value):
+                raise ValueError(f"per_value is required for, and only allowed with, mode 'explicit' (level {i + 1})")
+        if self.levels and self.levels[0].mode == "explicit" and sum(self.levels[0].per_value.values()) != self.total_min:
+            raise ValueError(f"level 1 per_value must sum to total_min ({self.total_min})")
 
 
 class Budget(_Model):
@@ -128,7 +159,9 @@ class CampaignSpec(_Model):
     """The whole campaign definition; see documentation/design/core/campaigns.md, Campaigns.
 
     Args:
-        strata: name of the `CandidateRef.attrs` key the population fills with the stratum.
+        strata: name of the `CandidateRef.attrs` key the population fills with the stratum; or a list
+            of keys, where each combination of values is one stratum named by the values joined with
+            " / " (cross strata, see design/core/campaigns.md).
         stages: cumulative lens stages, optionally with node stages between; the last (lens) stage's
             dossier goes to `acceptance`.
         acceptance: registered dossier policy deciding acceptance.
@@ -138,7 +171,7 @@ class CampaignSpec(_Model):
     """
 
     population: RegisteredRef
-    strata: str
+    strata: str | list[str]
     quotas: Quotas
     stages: list[Stage] = Field(min_length=1)
     acceptance: RegisteredRef
@@ -159,7 +192,17 @@ class CampaignSpec(_Model):
                 seen.add(lens)
         if not self.stages[-1].lenses:
             raise ValueError("the last stage must be a lens stage: acceptance reads its dossier")
+        attrs = self.strata_attrs
+        if not attrs or len(set(attrs)) != len(attrs):
+            raise ValueError("strata needs at least one attr, each named once")
+        if self.quotas.mode == "nested" and [lv.attr for lv in self.quotas.levels] != attrs:
+            raise ValueError(f"quota levels must list the strata attrs {attrs} in order")
         return self
+
+    @property
+    def strata_attrs(self) -> list[str]:
+        """`strata` as a list of attr names (one element when it is a plain string)."""
+        return [self.strata] if isinstance(self.strata, str) else list(self.strata)
 
     def stage_lenses(self, k: int) -> list[str]:
         """Cumulative lenses of stages 0..k, in stage order."""

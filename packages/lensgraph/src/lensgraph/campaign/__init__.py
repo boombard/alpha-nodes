@@ -3,7 +3,16 @@
 See documentation/design/core/campaigns.md, Campaigns. `acampaign` (M7.5) is the loop.
 """
 
-from .allocate import StratumState, allocate, draw_order, pass_rate, ranked_order, stratum_targets
+from .allocate import (
+    StratumState,
+    allocate,
+    draw_order,
+    pass_rate,
+    ranked_order,
+    stratum_key,
+    stratum_parts,
+    stratum_targets,
+)
 from .config import CampaignConfig
 from .loop import BatchProgress, acampaign
 from .models import (
@@ -19,6 +28,7 @@ from .models import (
     Exclusion,
     Outcome,
     PopulationSnapshot,
+    QuotaLevel,
     Quotas,
     RegisteredRef,
     ReviewRule,
@@ -44,7 +54,7 @@ __all__ = [
     "BatchProgress", "BetaPrior", "Budget", "CampaignConfig", "CampaignRecord", "CampaignRegistry", "CampaignResult",
     "CampaignRunLink", "CampaignSpec",
     "CandidateDecision", "Decision", "DossierPolicy", "DrawRecord", "DrawScores", "DrawSpec", "EvidenceFloor", "Exclusion",
-    "LensGate", "MetricGate", "MetricThresholds", "NodePolicy", "Outcome", "Population", "PopulationSnapshot", "Quotas", "RegisteredRef",
+    "LensGate", "MetricGate", "MetricThresholds", "NodePolicy", "Outcome", "Population", "PopulationSnapshot", "QuotaLevel", "Quotas", "RegisteredRef",
     "ReviewRule", "Shortfall", "Stage", "StopReason", "StratumState", "StratumStats", "acampaign", "allocate",
-    "default_campaign_registry", "draw_order", "pass_rate", "ranked_order", "stratum_targets",
+    "default_campaign_registry", "draw_order", "pass_rate", "ranked_order", "stratum_key", "stratum_parts", "stratum_targets",
 ]

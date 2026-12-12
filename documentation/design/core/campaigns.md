@@ -11,9 +11,9 @@ A campaign is the first "downstream, cross-candidate" consumer of dossiers.
 ```python
 class CampaignSpec(BaseModel):
     population: RegisteredRef            # registered Population class + params (filters live here)
-    strata: str                          # a CandidateRef.attrs key the population fills
-    quotas: Quotas                       # total_min, mode: equal | proportional | explicit,
-                                         # per_stratum_min (explicit only), per_stratum_max
+    strata: str | list[str]              # a CandidateRef.attrs key the population fills, or several (cross strata)
+    quotas: Quotas                       # total_min, mode: equal | proportional | explicit | nested,
+                                         # per_stratum_min (explicit only), levels (nested only), per_stratum_max
     stages: list[Stage]                  # cumulative lens sets or node stages, each with a gate policy (optional on lens stages)
     acceptance: RegisteredRef            # registered DossierPolicy over the last stage's dossier
     review: ReviewRule | None            # reject-only post-acceptance review (reviewer + flag codes)
@@ -32,6 +32,28 @@ class CampaignSpec(BaseModel):
   it; members without it are excluded at snapshot time, with a reason in
   `PopulationSnapshot.excluded`. There is no stratum-key registry. `PopulationSnapshot.notes` holds
   population-level remarks that are not exclusions (e.g. an uncovered country); it is part of the hash.
+- **Cross strata and nested quotas.** `strata` may be a list of attrs: each combination of values is one
+  stratum (a cell), named by the values joined with `" / "` in list order (`"Europe / Technology"`;
+  `allocate.stratum_key`). A member lacking any listed attr is excluded with reason `no <attr>` (the first
+  missing). Non-nested modes work over the combined cells as they do over single values. `Quotas.mode =
+  "nested"` takes `levels: list[QuotaLevel]`, one per strata attr, same order: level 1 splits `total_min`
+  over its values; each later level splits its parent's share over the child values *present under that
+  parent* (a child with no cell there gets nothing). A level's `mode` is `equal`, `proportional` (by
+  member count) or `explicit` (level 1 only; `per_value` must sum to `total_min`). All splits are largest
+  remainder, ties by name. Quotas are never relaxed: a cell that runs out of members is a shortfall and its
+  deficit is **not** moved to its siblings; `per_stratum_max` applies per cell. Drawing, stopping and the
+  shortfall rule are unchanged (one target per cell). The web view recomputes cell targets with the same
+  `stratum_targets(quotas, sizes, parts)`, where `parts` maps a cell to its per-level values.
+
+  ```yaml
+  strata: [region, sector]
+  quotas:
+    total_min: 40
+    mode: nested
+    levels:
+      - {attr: region, mode: explicit, per_value: {Europe: 20, US: 20}}
+      - {attr: sector, mode: proportional}   # each region's 20 split by sector size inside it
+  ```
 - **A lens stage is a cumulative lens set.** Lens stage k runs the panel over the lenses of the lens
   stages among 0..k (`CampaignSpec.stage_lenses(k)`; node stages add none, earlier lenses are cache
   hits) and its gate reads that partial dossier. A lens may appear in only one stage. The last stage

@@ -22,6 +22,7 @@ from lensgraph.campaign import (
     CampaignConfig,
     CampaignRegistry,
     CampaignResult,
+    PopulationSnapshot,
     acampaign,
     default_campaign_registry,
     draw_order,
@@ -31,6 +32,7 @@ from lensgraph.graph import ParamsError
 from lensgraph.llm import LLMProfile, ProfileRegistry
 from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.types import CandidateRef
 from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -525,3 +527,71 @@ async def test_ranked_campaign_resumes_with_same_order(campaigns: CampaignRegist
     second = await _run(config, campaigns, tmp_path)
     assert first.draws == second.draws
     assert all(r[3] for r in _node_rows(tmp_path, second) if r[1] == "toy_score")  # score node: cache hit
+
+
+class RegionPopulation(ToyPopulation):
+    """Toy strains with a second attr: even-numbered ones are "EU", odd ones "US"."""
+
+    name: ClassVar[str] = "region_population"
+
+    async def snapshot(self, services: Any) -> PopulationSnapshot:
+        base = await super().snapshot(services)
+        members = [
+            CandidateRef(id=m.id, attrs={**m.attrs, "region": "EU" if int(m.id.rsplit("-", 1)[1]) % 2 == 0 else "US"})
+            for m in base.members
+        ]
+        return PopulationSnapshot(members=members)
+
+
+def _cross(campaigns: CampaignRegistry, **kw: Any) -> CampaignConfig:
+    campaigns.register_population(RegionPopulation)
+    quotas = {"total_min": 4, "mode": "nested", "levels": [
+        {"attr": "region", "mode": "explicit", "per_value": {"EU": 2, "US": 2}},
+        {"attr": "kind", "mode": "proportional"},
+    ]}
+    return _with(_config(), population={"name": "region_population"}, strata=["region", "kind"], quotas=quotas, **kw)
+
+
+async def test_cross_strata_campaign_meets_nested_targets(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    result = await _run(_cross(campaigns), campaigns, tmp_path)
+    assert result.stop_reason == "quotas_met" and result.shortfall == []
+    by_name = {s.stratum: s for s in result.strata}
+    assert all(" / " in name for name in by_name)
+    for region in ("EU", "US"):
+        assert sum(s.target for n, s in by_name.items() if n.startswith(region)) == 2
+    assert all(s.accepted >= s.target for s in result.strata)
+
+
+async def test_cross_strata_exhausted_cell_is_shortfall_not_moved(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    quotas = {"total_min": 12, "mode": "nested", "levels": [
+        {"attr": "region", "mode": "equal"}, {"attr": "kind", "mode": "equal"},
+    ]}
+    campaigns.register_population(RegionPopulation)
+    cfg = _with(_config(), population={"name": "region_population"}, strata=["region", "kind"], quotas=quotas)
+    result = await _run(cfg, campaigns, tmp_path)
+    # each region has one archaeon: its cell wants 2 and cannot get them; the deficit stays there
+    assert result.stop_reason == "exhausted"
+    assert {s.stratum: (s.target, s.accepted, s.reason) for s in result.shortfall} == {
+        "EU / archaeon": (2, 1, "exhausted"), "US / archaeon": (2, 1, "exhausted"),
+    }
+    assert {s.stratum: s.target for s in result.strata} == {
+        "EU / archaeon": 2, "EU / bacterium": 2, "EU / yeast": 2,
+        "US / archaeon": 2, "US / bacterium": 2, "US / yeast": 2,
+    }
+
+
+async def test_member_missing_one_attr_excluded(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    class Partial(RegionPopulation):
+        name: ClassVar[str] = "partial_region"
+
+        async def snapshot(self, services: Any) -> PopulationSnapshot:
+            base = await super().snapshot(services)
+            extra = CandidateRef(id="zz-noregion", attrs={"kind": "yeast"})
+            return PopulationSnapshot(members=[*base.members, extra])
+
+    campaigns.register_population(Partial)
+    cfg = _cross(campaigns)
+    cfg = _with(cfg, population={"name": "partial_region"})
+    result = await _run(cfg, campaigns, tmp_path)
+    snap = FileBlobStore(tmp_path / "blobs").get(result.snapshot_hash)
+    assert [(e.id, e.reason) for e in snap.excluded] == [("zz-noregion", "no region")]

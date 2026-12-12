@@ -226,3 +226,29 @@ def test_list_items(finished: CampaignView) -> None:
     assert item.llm_cost_usd == finished.llm_cost_usd
     assert item.brief == finished.brief
     assert item.source == SOURCE
+
+
+def test_view_recomputes_nested_cross_strata_targets() -> None:
+    """The view derives a cross-strata campaign's targets the way the loop does (via `parts`)."""
+    from alpha_nodes.web.views.campaign import _strata
+    from lensgraph.campaign import CampaignSpec
+    from lensgraph.types import CandidateRef
+
+    spec = CampaignSpec.model_validate({
+        "population": {"name": "p"}, "strata": ["region", "sector"],
+        "quotas": {"total_min": 8, "mode": "nested", "levels": [
+            {"attr": "region", "mode": "explicit", "per_value": {"EU": 4, "US": 4}},
+            {"attr": "sector", "mode": "proportional"},
+        ]},
+        "stages": [{"lenses": ["l"]}], "acceptance": {"name": "a"}, "budget": {"max_evaluated": 10}, "seed": 1,
+    })
+    cells = [("EU", "tech", 3), ("EU", "health", 1), ("US", "tech", 1), ("US", "health", 1)]
+    members = sorted(
+        (CandidateRef(id=f"{r}-{s}-{i}", attrs={"region": r, "sector": s}) for r, s, n in cells for i in range(n)),
+        key=lambda m: m.id,
+    )
+    strata, shortfall = _strata(spec, PopulationSnapshot(members=members), [], [], {})
+    assert {s.stratum: s.target for s in strata} == {
+        "EU / health": 1, "EU / tech": 3, "US / health": 2, "US / tech": 2,
+    }
+    assert {s.stratum for s in shortfall} == {s.stratum for s in strata}

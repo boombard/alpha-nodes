@@ -30,7 +30,16 @@ from ..store.duckdb_index import DuckDBRunIndex
 from ..store.files import FileBlobStore
 from ..types import CandidateRef
 from ..verdict import Dossier, DossierReview
-from .allocate import StratumState, allocate, draw_order, pass_rate, ranked_order, stratum_targets
+from .allocate import (
+    StratumState,
+    allocate,
+    draw_order,
+    pass_rate,
+    ranked_order,
+    stratum_key,
+    stratum_parts,
+    stratum_targets,
+)
 from .config import CampaignConfig
 from .models import (
     CampaignResult,
@@ -173,15 +182,20 @@ def _open_index(store_root: Path) -> Iterator[DuckDBRunIndex]:
         index.close()
 
 
-def _usable(snapshot: PopulationSnapshot, attr: str) -> PopulationSnapshot:
-    """Move members lacking the stratum `attr` to `excluded` (reason "no <attr>").
+def _first_missing(m: CandidateRef, strata: Sequence[str]) -> str | None:
+    """The first of the `strata` attrs the member lacks, or None."""
+    return next((a for a in strata if a not in m.attrs), None)
+
+
+def _usable(snapshot: PopulationSnapshot, strata: Sequence[str]) -> PopulationSnapshot:
+    """Move members lacking any stratum attr to `excluded` (reason "no <attr>", the first missing one).
 
     Every other snapshot field carries over; the snapshot is returned unchanged if none is moved.
     """
-    kept = [m for m in snapshot.members if attr in m.attrs]
+    kept = [m for m in snapshot.members if _first_missing(m, strata) is None]
     if len(kept) == len(snapshot.members):
         return snapshot
-    dropped = [Exclusion(id=m.id, reason=f"no {attr}") for m in snapshot.members if attr not in m.attrs]
+    dropped = [Exclusion(id=m.id, reason=f"no {a}") for m in snapshot.members if (a := _first_missing(m, strata))]
     return PopulationSnapshot.model_validate({
         **snapshot.model_dump(),
         "members": [m.model_dump() for m in kept],
@@ -219,13 +233,22 @@ class _Loop:
         self._flushed = 0  # decisions already written to the index
         self.scores: dict[str, float | None] = {}  # ranked draw only: the draw node's score per member
 
+    def stratum_of(self, c: CandidateRef) -> str:
+        """The member's stratum name (`_usable` already removed members lacking a strata attr)."""
+        name = stratum_key(c.attrs, self.spec.strata_attrs)
+        assert name is not None
+        return name
+
     def prepare(self, snapshot: PopulationSnapshot) -> None:
         """Group the snapshot's members into strata with targets and seeded draw orders."""
         groups: dict[str, list[str]] = {}
+        parts: dict[str, tuple[str, ...]] = {}
         for m in snapshot.members:
             self.members[m.id] = m
-            groups.setdefault(str(m.attrs[self.spec.strata]), []).append(m.id)
-        targets = stratum_targets(self.spec.quotas, {s: len(ids) for s, ids in groups.items()})
+            name = self.stratum_of(m)
+            groups.setdefault(name, []).append(m.id)
+            parts[name] = stratum_parts(m.attrs, self.spec.strata_attrs) or ()
+        targets = stratum_targets(self.spec.quotas, {s: len(ids) for s, ids in groups.items()}, parts)
         for name in sorted(groups):
             self.strata[name] = _Stratum(
                 name=name, target=targets[name],
@@ -314,7 +337,7 @@ class _Loop:
         if survivors and self.spec.review is not None:
             survivors = await self._review(batch, survivors)
         for c in survivors:
-            self.strata[str(c.attrs[self.spec.strata])].accepted.append(c)
+            self.strata[self.stratum_of(c)].accepted.append(c)
         if self.on_batch is not None:
             self.on_batch(BatchProgress(
                 batch=batch, drawn={n: c for n, c in counts.items() if c}, evaluated=self.evaluated,
@@ -411,7 +434,7 @@ class _Loop:
 
     def _record(self, batch: int, stage: str, c: CandidateRef, decision: Decision, run_id: str) -> None:
         """Remember one decision (written to the index by `_flush_decisions`) and count rejections."""
-        stratum = str(c.attrs[self.spec.strata])
+        stratum = self.stratum_of(c)
         self.decisions.append(CandidateDecision(
             candidate=c.id, stratum=stratum, batch=batch, stage=stage, outcome=decision.outcome,
             rule=decision.rule, reason=decision.reason, run_id=run_id,
@@ -538,7 +561,7 @@ async def acampaign(
         source_store = build_source_store(config.sources, store_root, blobs)
         wired["sources"] = source_store
     try:
-        snapshot = _usable(await setup.population.snapshot(wired), config.campaign.strata)
+        snapshot = _usable(await setup.population.snapshot(wired), config.campaign.strata_attrs)
         snapshot_hash = blobs.put(snapshot)
         loop = _Loop(config, registry, setup, store_root=store_root, services=wired, blobs=blobs,
                      clock=clock, started=started, on_batch=on_batch, observer=watch)

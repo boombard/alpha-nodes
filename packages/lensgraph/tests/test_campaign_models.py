@@ -12,6 +12,7 @@ from lensgraph.campaign import (
     CampaignSpec,
     Exclusion,
     PopulationSnapshot,
+    QuotaLevel,
     Quotas,
     RegisteredRef,
     default_campaign_registry,
@@ -135,3 +136,50 @@ async def test_toy_population_snapshot() -> None:
 def test_quota_and_budget_numbers_bounded(build: Callable[[], object]) -> None:
     with pytest.raises(ValidationError):
         build()
+
+
+def _nested(*levels: dict[str, Any], total_min: int = 40) -> dict[str, Any]:
+    return {"total_min": total_min, "mode": "nested", "levels": list(levels)}
+
+
+def test_single_strata_string_unchanged() -> None:
+    spec = CampaignSpec.model_validate(_spec_dict())
+    assert spec.strata == "kind" and spec.strata_attrs == ["kind"]
+    assert CampaignSpec.model_validate(_spec_dict(strata=["a", "b"])).strata_attrs == ["a", "b"]
+
+
+def test_nested_requires_levels_matching_strata() -> None:
+    level = {"attr": "region", "mode": "equal"}
+    with pytest.raises(ValidationError, match="levels"):
+        Quotas(total_min=4, mode="nested")
+    with pytest.raises(ValidationError, match="levels"):
+        Quotas(total_min=4, levels=[QuotaLevel(attr="region", mode="equal")])  # levels without nested
+    ok = _spec_dict(strata=["region", "sector"], quotas=_nested(level, {"attr": "sector", "mode": "proportional"}))
+    assert [lv.attr for lv in CampaignSpec.model_validate(ok).quotas.levels] == ["region", "sector"]
+    for strata, quotas in [
+        (["region", "sector"], _nested(level)),  # too few levels
+        ("region", _nested(level, {"attr": "sector", "mode": "equal"})),  # too many
+        (["sector", "region"], _nested(level, {"attr": "sector", "mode": "equal"})),  # wrong order
+    ]:
+        with pytest.raises(ValidationError, match="levels"):
+            CampaignSpec.model_validate(_spec_dict(strata=strata, quotas=quotas))
+
+
+def test_explicit_only_on_level_one() -> None:
+    with pytest.raises(ValidationError, match="level 1"):
+        Quotas.model_validate(_nested(
+            {"attr": "region", "mode": "equal"},
+            {"attr": "sector", "mode": "explicit", "per_value": {"a": 40}},
+        ))
+    with pytest.raises(ValidationError, match="per_value"):
+        Quotas.model_validate(_nested({"attr": "region", "mode": "equal", "per_value": {"EU": 40}}))
+
+
+def test_explicit_per_value_sums_to_total_min() -> None:
+    explicit = {"attr": "region", "mode": "explicit", "per_value": {"EU": 20, "US": 19}}
+    with pytest.raises(ValidationError, match="total_min"):
+        Quotas.model_validate(_nested(explicit))
+    explicit["per_value"] = {"EU": 20, "US": 20}
+    assert Quotas.model_validate(_nested(explicit)).levels[0].per_value == {"EU": 20, "US": 20}
+    with pytest.raises(ValidationError, match="per_value"):
+        Quotas.model_validate(_nested({"attr": "region", "mode": "explicit"}))

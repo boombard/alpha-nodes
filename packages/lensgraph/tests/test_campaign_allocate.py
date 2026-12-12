@@ -5,12 +5,14 @@ from hypothesis import given
 from hypothesis import strategies as st
 from lensgraph.campaign import (
     BetaPrior,
+    QuotaLevel,
     Quotas,
     StratumState,
     allocate,
     draw_order,
     pass_rate,
     ranked_order,
+    stratum_key,
     stratum_targets,
 )
 from lensgraph.graph import ParamsError
@@ -166,3 +168,75 @@ def test_ranked_order_ascending():
 def test_ranked_order_is_permutation_independent_of_input_order(members):
     scores = {"a": 2.0, "b": 2.0, "c": None, "d": 9.0}
     assert ranked_order(members, scores) == ["d", "a", "b", "c", "e"]
+
+
+SIZES = {"EU / Tech": 30, "EU / Health": 10, "EU / Energy": 0, "US / Tech": 50, "US / Health": 25, "US / Energy": 25}
+PARTS = {name: tuple(name.split(" / ")) for name in SIZES}
+
+
+def _nested(*levels: QuotaLevel, total_min: int = 40) -> Quotas:
+    return Quotas(total_min=total_min, mode="nested", levels=list(levels))
+
+
+def test_stratum_key_joins_values_in_order():
+    attrs = {"region": "Europe", "sector": "Technology", "x": 1}
+    assert stratum_key(attrs, ["region", "sector"]) == "Europe / Technology"
+    assert stratum_key(attrs, ["sector", "region"]) == "Technology / Europe"
+    assert stratum_key(attrs, ["region"]) == "Europe"
+
+
+def test_stratum_key_missing_attr_none():
+    assert stratum_key({"region": "Europe"}, ["region", "sector"]) is None
+
+
+def test_nested_explicit_then_proportional():
+    q = _nested(
+        QuotaLevel(attr="region", mode="explicit", per_value={"EU": 20, "US": 20}),
+        QuotaLevel(attr="sector", mode="proportional"),
+    )
+    t = stratum_targets(q, SIZES, PARTS)
+    assert t == {"EU / Tech": 15, "EU / Health": 5, "EU / Energy": 0, "US / Tech": 10, "US / Health": 5, "US / Energy": 5}
+    assert t["EU / Tech"] + t["EU / Health"] + t["EU / Energy"] == 20
+
+
+def test_nested_equal_then_proportional():
+    q = _nested(QuotaLevel(attr="region", mode="equal"), QuotaLevel(attr="sector", mode="proportional"), total_min=41)
+    t = stratum_targets(q, SIZES, PARTS)
+    assert t["EU / Tech"] + t["EU / Health"] == 21  # tie on regions: the first by name takes the extra
+    assert t["US / Tech"] + t["US / Health"] + t["US / Energy"] == 20
+
+
+def test_nested_proportional_regions_by_member_count():
+    q = _nested(QuotaLevel(attr="region", mode="proportional"), QuotaLevel(attr="sector", mode="equal"), total_min=19)
+    t = stratum_targets(q, SIZES, PARTS)  # EU 40 members, US 100 -> 5.43 / 13.57
+    assert sum(v for k, v in t.items() if k.startswith("EU")) == 5
+    assert sum(v for k, v in t.items() if k.startswith("US")) == 14
+
+
+def test_nested_child_absent_under_parent_gets_nothing():
+    sizes = {"EU / Tech": 5, "US / Tech": 5, "US / Energy": 5}  # no EU energy cell exists
+    parts = {n: tuple(n.split(" / ")) for n in sizes}
+    q = _nested(QuotaLevel(attr="region", mode="equal"), QuotaLevel(attr="sector", mode="equal"), total_min=10)
+    t = stratum_targets(q, sizes, parts)
+    assert t == {"EU / Tech": 5, "US / Tech": 2, "US / Energy": 3}  # tie: Energy sorts first
+
+
+@given(
+    total=st.integers(1, 200),
+    cells=st.dictionaries(st.tuples(st.sampled_from("ab"), st.sampled_from("xyz")), st.integers(1, 50), min_size=1),
+    first=st.sampled_from(["equal", "proportional"]),
+    second=st.sampled_from(["equal", "proportional"]),
+)
+def test_nested_targets_sum_to_total_min(total, cells, first, second):
+    sizes = {" / ".join(k): v for k, v in cells.items()}
+    parts = {" / ".join(k): k for k in cells}
+    q = _nested(QuotaLevel(attr="r", mode=first), QuotaLevel(attr="s", mode=second), total_min=total)  # type: ignore[arg-type]
+    assert sum(stratum_targets(q, sizes, parts).values()) == total
+
+
+def test_nested_needs_parts_and_known_explicit_values():
+    q = _nested(QuotaLevel(attr="region", mode="explicit", per_value={"EU": 20, "ZZ": 20}))
+    with pytest.raises(ParamsError, match="parts"):
+        stratum_targets(q, SIZES)
+    with pytest.raises(ParamsError, match="ZZ"):
+        stratum_targets(q, SIZES, PARTS)
