@@ -476,14 +476,18 @@ def _(D_GB, IC_WHOLE, mo):
 
         **The pairing rule** (Qian and Hua, 2004): the scale in mu must match what the IC was measured
         against. An IC on *raw* next-month returns pairs with a raw-return dispersion; an IC on
-        *volatility-scaled* returns pairs with own volatility (the textbook Grinold-Kahn form, which uses
-        *residual* volatility). Our lab IC is a rank IC on raw returns. Mixing the two is the error.
+        *volatility-scaled* returns pairs with own volatility. Grinold's own rule (1994, read in full)
+        multiplies by each stock's own *residual* volatility (against the benchmark) and does not say which
+        basis the IC is measured on, so the dispersion default is **our variant**, not his. Our lab IC is a
+        rank IC on raw returns. Mixing the two is the error.
 
         **Recommendation (R1): dispersion as the default, own volatility as a tested arm.** Not because
         own volatility is forbidden (it is not: volatility is an ordinary input). The real GB checks
         below cannot separate the two: at matched portfolio volatility they earned the same. The default
         pairs with the IC we actually measure, adds no per-name estimate, and leaves the book's volatility
-        exposure to be chosen on purpose (`lambda`, a cap, a target). **Neither is volatility-neutral**:
+        exposure to be chosen on purpose (`lambda`, a cap, a target). Grinold's "alpha eating" warning is the
+        same effect: alphas not proportional to volatility are consumed into a calm-name tilt, which he asks
+        to be an explicit choice. **Neither is volatility-neutral**:
         own-volatility mu holds more volatile names, dispersion mu holds calmer ones than average.
 
         Toy (illustrative, 100 names, IC {IC_WHOLE}). Both versions use the same covariance and
@@ -1803,7 +1807,9 @@ def _(mo):
 
         **Why the note still keeps market state out of the cross-sectional mu (R6).** Not because volatility is
         barred. The crash is mostly in the **loser leg** (Daniel and Moskowitz, 2016), which a long-only book
-        does not hold, so the evidence for scaling is for long-short or levered momentum. Our own check on a
+        does not hold, so the evidence for scaling is for long-short or levered momentum (in the full text, both
+        Barroso and Santa-Clara and Moreira and Muir scale the long-short factor without constraints, with weights up
+        to 2.00 in the first, and neither reports a long-only result). Our own check on a
         long-only, unlevered GB book (below) shows **no Sharpe gain** from scaling, and the momentum IC is lower in
         high-volatility and post-decline states but the difference is not established.
 
@@ -2199,7 +2205,7 @@ def _(mo):
             "R1",
             "Which volatility in Grinold's rule",
             "**One cross-sectional dispersion as the default; own (residual) volatility as a tested arm.**",
-            "The scale must match how the IC is measured (raw rank IC: dispersion). The two earned the same at matched portfolio volatility on GB; own-vol mu holds names 31 to 33 % more volatile, a property, not a violation.",
+            "The default pairs with the IC we measure (raw rank IC); Grinold's own rule is the own-volatility arm, so dispersion is our departure from him. The two earned the same at matched portfolio volatility on GB; own-vol mu holds names 31 to 33 % more volatile, a property, not a violation.",
         ),
         (
             "R2",
