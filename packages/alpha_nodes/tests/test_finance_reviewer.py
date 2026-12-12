@@ -147,7 +147,8 @@ def test_debug_review_config_loads():
     live = CampaignConfig.from_yaml(RUNS / "live_full.yaml")
     assert config.panel is not None
     assert config.panel.reviewer == "finance_reviewer"
-    assert config.brief == live.brief and config.brief is not None and config.brief.priorities
+    assert config.brief == live.brief and config.brief is not None
+    assert config.brief.priorities == []  # no priorities by default (design/finance/lenses.md, reviewer)
     campaign_lenses = {lens for stage in live.campaign.stages for lens in stage.lenses}
     assert set(config.panel.lenses) == campaign_lenses
     assert 4 <= len(config.candidates) <= 5
@@ -164,3 +165,13 @@ def test_finance_configs_have_no_reviewer_evidence_and_show_stances(name):
     if review is not None:
         assert "evidence" not in review
         assert review["reject_on_flags"] == ["brief_conflict"]  # only brief_conflict rejects
+
+
+def test_prompt_without_priorities_only_compares_lenses():
+    """A brief with no priorities (the shipped default) drops fit, priority wording and brief_conflict."""
+    system = _bound(brief=BRIEF.model_copy(update={"priorities": []}))._system_prompt()
+    assert BRIEF.purpose in system and "3-5 years" in system
+    assert "Priorities:" not in system and "priority" not in system
+    assert "brief_conflict" not in system
+    assert "Leave `fit` empty" in system
+    assert "evidence_gap" in system and "lens_disagreement" in system

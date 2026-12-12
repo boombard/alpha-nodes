@@ -19,6 +19,12 @@
 #   wrote no share-count claim (10 of 19 accepted), although share_count_cagr now reaches the lens (TASK-194).
 # - price_behaviour dropped from stage 0: momentum_context reads the same peer ranks, so the panel is
 #   momentum_context + quality_value (W_max = 2; design/finance/universe.md, Structural evidence shares).
+# Pilot 6 ruling (user, 2026-12-12, after pilot 5 campaign-35eb63bf60a7): the brief has no priorities. Each priority
+# made the reviewer grade names against our wording instead of comparing the lenses (dilution gaps in pilot 3,
+# cost-of-capital gaps in pilot 4, "only one lens covers durable profitability" in pilot 5, which holds for every name
+# on a two-lens panel). Purpose and horizon stay as context. Requirements such as "no loss years" belong in the lens
+# (a computed flag) and a gate, not in reviewer prose; with no priorities brief_conflict cannot arise, so the review
+# no longer rejects in practice.
 #   uv run alpha-nodes campaign runs/live_full.yaml --store .lensgraph
 registry: alpha_nodes.registry:build_registry
 campaign_registry: alpha_nodes.campaigns:build_campaign_registry
@@ -33,9 +39,7 @@ sources:
 brief:
   purpose: Screen listed UK and European equities for a long-only private portfolio
   horizon: 3–5 years
-  priorities:
-    - balance-sheet resilience
-    - "durable profitability: no loss years in the window and high, stable returns on capital"
+  priorities: []  # none by default (user ruling 2026-12-12, after pilot 5); see the header
 nodes:
   peer_distribution:
     screen: &population_screen  # shared with campaign.population.params so the peer screen cannot drift

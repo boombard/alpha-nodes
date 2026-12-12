@@ -1,6 +1,6 @@
 # Minimal live run for debugging the post-panel reviewer (TASK-76, redesigned in TASK-193): live_full.yaml's brief,
 # sources, nodes and final-stage lenses over five of pilot 1's accepted names, plus `finance_reviewer`. The reviewer
-# compares the lenses' outputs with each other and the brief (stances shown, no evidence nodes). One extra
+# compares the lenses' outputs with each other (stances shown, no evidence nodes; the brief has no priorities). One extra
 # guard-railed call per candidate on the default `dev` profile (about a cent). `lensgraph run` loads a .env in
 # the working directory (never overriding set variables), so put ANTHROPIC_API_KEY and ALPHA_NODES_SEC_USER_AGENT
 # there; sources are fetched live, so do not use --offline. To rerun only the review, add --invalidate review.
@@ -19,9 +19,7 @@ panel:
 brief:
   purpose: Screen listed UK and European equities for a long-only private portfolio
   horizon: 3–5 years
-  priorities:
-    - balance-sheet resilience
-    - "durable profitability: no loss years in the window and high, stable returns on capital"
+  priorities: []  # none by default (user ruling 2026-12-12, after pilot 5); see the header
 nodes:
   peer_distribution:
     screen: &population_screen
