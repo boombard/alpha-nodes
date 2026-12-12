@@ -46,6 +46,18 @@ For each name `i` and signal `k`:
 
 Policies sit behind one protocol, `PortfolioPolicy.target_weights(PolicyInputs) -> TargetWeights`: `mean_variance` (default) and `top_n_equal` (proves the swap). `TargetWeights.weights` plus `cash` sum to one; `ex_ante_vol` is annualised. Costs are per listing country (`CostModel`; GB buy includes stamp duty) with a flat fee in the base currency.
 
+## Trade list
+
+`trade_list(target, holdings, quotes, spec) -> TradeList` (`alpha_nodes.portfolio.trades`) sizes the monthly hand-placed orders (decisions, user, 2026-12-12).
+
+- Target value per name = weight x `PortfolioSpec.account_value`; current value from `holdings` (optional, none for a fresh account) and `Quote` (price in major units; GBp is converted by the caller with `units.py`).
+- **Sells first, then buys.** Buys round down to whole shares; sells are whole shares, never above the shares held (a fractional remainder stays); a symbol held but absent from the target (or weight 0) is a full exit and sells every whole share.
+- **Buys are funded from cash**: uninvested cash plus sell proceeds net of their costs. Buys are walked in a fixed order, top-ups of held names first, then new names in target order; the first that does not fit is cut to what fits, and a buy that cash cuts to zero or under the minimum is skipped with reason `insufficient cash` (a buy already under the minimum before any cut is `below minimum trade`). Weights summing to 1 therefore never overspend.
+- `min_trade_value` (base currency) applies to buys and partial sells only, reason `below minimum trade`; a full exit bypasses it so a dropped name is never left as a stub. A buy whose target cannot afford one share is skipped, reason `one share exceeds target`; a symbol with no quote is skipped, reason `missing quote`, which also covers held names the target drops.
+- Cost per trade = `flat_fee[country]` + value x `buy_bps|sell_bps[country]` / 1e4 (GB buy includes stamp duty, GB sell does not) + value x `fx_bps` / 1e4, on buys and sells alike, when the quote currency differs from the base currency. This is how the IG cost note's per-listing FX figure is read. A listing country missing from the cost model raises `MissingCostEntry` (a `PortfolioError`) naming the country and symbol.
+- Turnover = sum of |trade value| / (2 x account value). `cash_left(...)` reports the base-currency cash after the trades and their costs. A held symbol with no quote counts as zero value, which understates holdings (and so overstates cash), not cash itself.
+- `load_holdings(path)` reads a YAML list of `{symbol, shares}`.
+
 ## Deferred to M13
 
 The backtest loop, the regression blend (`R b = IC`), the own-volatility scaling arm, parametric and score-tilt policies, and the market-state overlay. No Black-Litterman, CVaR or robust risk (portfolio-optimisation-methods.md 2).
