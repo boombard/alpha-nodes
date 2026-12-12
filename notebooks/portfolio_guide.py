@@ -331,7 +331,7 @@ def _(mo):
         `library-evaluation-portfolio.md`, `portfolio-optimisation-methods.md`.
 
         **Contents.** 1 Pipeline, 2 Scores, 3 Grinold and R1, 4 Scale invariance, 5 IC uncertainty
-        and R2, 6 Blending and R3/R4, 7 The optimiser, 8 Costs and turnover and R7, 9 Market state
+        and R2, 6 Blending, R3/R4 and low-risk signals (R8), 7 The optimiser, 8 Costs and turnover and R7, 9 Market state
         and R6, 10 What we leave out, 11 Alternatives ranked, 12 The rulings checklist.
         """
     )
@@ -350,8 +350,10 @@ def _(mo):
         Seven steps turn raw signals into a list of trades. Each later section zooms into one.
 
         Two rules hold all the way through. **AI lens stances never become numbers in mu.** Only
-        deterministic calc fields and their peer ranks do. And **volatility is a risk input, not a
-        return signal** (the 2026-12-08 ruling): it goes in the risk model, never in mu.
+        deterministic calc fields and their peer ranks do. **Volatility is an ordinary input**, judged on
+        evidence like any other: it is in the risk model, it can set the scale of mu (section 3), and
+        low-risk signals may be tested as signals (section 6). The one restriction is narrow: volatility
+        is not part of the `price_behaviour` lens's stance, which is momentum only.
         """
             ),
             mo.mermaid(
@@ -472,10 +474,17 @@ def _(D_GB, IC_WHOLE, mo):
         - **own volatility**: each stock's own volatility, so a volatile name gets a bigger mu for
           the same score.
 
-        **Recommendation: dispersion** (R1). Our IC is a rank IC on raw returns, which pairs with a
-        raw-return dispersion. Own-volatility scaling in a long-only book puts expected return
-        *up with risk by construction*: a volatility bet inside mu, which the 2026-12-08 ruling
-        forbids. Own volatility belongs in the covariance only.
+        **The pairing rule** (Qian and Hua, 2004): the scale in mu must match what the IC was measured
+        against. An IC on *raw* next-month returns pairs with a raw-return dispersion; an IC on
+        *volatility-scaled* returns pairs with own volatility (the textbook Grinold-Kahn form, which uses
+        *residual* volatility). Our lab IC is a rank IC on raw returns. Mixing the two is the error.
+
+        **Recommendation (R1): dispersion as the default, own volatility as a tested arm.** Not because
+        own volatility is forbidden (it is not: volatility is an ordinary input). The real GB checks
+        below cannot separate the two: at matched portfolio volatility they earned the same. The default
+        pairs with the IC we actually measure, adds no per-name estimate, and leaves the book's volatility
+        exposure to be chosen on purpose (`lambda`, a cap, a target). **Neither is volatility-neutral**:
+        own-volatility mu holds more volatile names, dispersion mu holds calmer ones than average.
 
         Toy (illustrative, 100 names, IC {IC_WHOLE}). Both versions use the same covariance and
         the same scores, and both are scaled to the same *average* mu. Lower lambda to concentrate
@@ -553,6 +562,35 @@ def _(IC_WHOLE, alt, figure, lam3, mo, np, pd, quoted_table, solve_mv, stats, to
             "mean own vol, monthly (lambda 4)": [0.0793, 0.1056, 0.1048, 0.1039],
         }
     )
+    _gb_ret = pd.DataFrame(
+        {
+            "Variant": [
+                "dispersion, lambda 1",
+                "own volatility, lambda 1",
+                "dispersion, lambda 4",
+                "own volatility, lambda 4",
+            ],
+            "net return": ["18.33 %", "23.48 %", "14.92 %", "18.21 %"],
+            "volatility": ["13.68 %", "19.64 %", "11.11 %", "13.08 %"],
+            "Sharpe": [1.30, 1.17, 1.30, 1.34],
+            "max drawdown": ["-37.7 %", "-44.5 %", "-35.1 %", "-41.1 %"],
+            "names": [24.1, 20.1, 24.9, 24.9],
+            "held-name monthly vol": [0.0972, 0.1546, 0.0796, 0.1081],
+        }
+    )
+    _gb_ic = pd.DataFrame(
+        {
+            "Quantity": [
+                "rank IC against raw returns",
+                "rank IC against return / own volatility",
+                "Pearson fit of return to z",
+                "Pearson fit of return to volatility x z",
+            ],
+            "mean": [0.0293, 0.0292, 0.0310, 0.0268],
+            "sd across months": [0.173, 0.156, 0.172, 0.177],
+            "naive t": [2.64, 2.92, 2.82, 2.36],
+        }
+    )
     mo.vstack(
         [
             mo.md(
@@ -569,18 +607,31 @@ def _(IC_WHOLE, alt, figure, lam3, mo, np, pd, quoted_table, solve_mv, stats, to
             figure(
                 _bars,
                 "Average volatility of the portfolio's names",
-                "own-volatility scaling holds more volatile names than the universe average or the dispersion version.",
+                f"own-volatility scaling holds the more volatile names ({_summary.iloc[1, 2]:.3f} against {_summary.iloc[0, 2]:.3f}; universe {UNI['vol'].mean():.3f}); compare each bar with the universe bar, neither scaling is neutral.",
                 width=420,
                 height=230,
             ),
             mo.md(
-                "**Real GB check (quoted).** Same direction on 41 dates of the GB lab panel, "
-                "no returns used, median 267 names, IC 0.0396, cap 10 %:"
+                "**Real GB check, construction only (quoted).** 41 dates of the GB lab panel, "
+                "no returns used, median 267 names, IC 0.0396, cap 10 %. It is a *property* of the "
+                "scaling, not a flaw:"
             ),
             quoted_table(
                 _gb,
                 "expected-returns.md 3.2, check `spikes/m13-portfolio/vol_scale_check.py`; at matched name counts own-volatility mu holds names about 31 to 33 % more volatile",
             ),
+            mo.md(
+                "**Real GB checks with returns (quoted, new).** 243 months 2006 to 2026, survivorship-biased, in sample, "
+                "net of the spike's costs. Mean-variance book, cap 10 %, at most 25 names. "
+                "Matched portfolio volatility (own at lambda 4, dispersion at lambda 1) gives the same return:"
+            ),
+            quoted_table(_gb_ret, "expected-returns.md 3.2b, `spikes/m13-portfolio/vol_returns_check.py`"),
+            mo.md(
+                "**The IC pairing check (quoted).** Rank IC of 12-1 momentum against raw next-month returns "
+                "and against returns divided by own trailing volatility: the same mean, a smaller spread on the "
+                "scaled basis. The level fit prefers the plain score slightly. None of it is a tested difference:"
+            ),
+            quoted_table(_gb_ic, "expected-returns.md 3.2b, same script; naive t, no autocorrelation correction"),
         ]
     )
     return (UNI,)
@@ -1087,6 +1138,7 @@ def _(
         |---|---|---|
         | Momentum (12-1 and lab signals) | measured IC with standard error | `measured`: weight from its IC |
         | Value, quality (fundamental sector ranks) | free, short, not point-in-time data: **no honest IC yet** | **only with a ruled prior IC**, labelled `prior`, total weight capped, or after validation (TASK-180-style) |
+        | Low risk (low volatility, low beta, residual volatility) | lab `vol_252` GB IC about zero; literature mixed (below) | **test in the lab first** (R8), then `measured` or out |
         | AI lens stance, verdict, flag, coverage weight | not a number we may use | **never** |
 
         **R3 recommendation:** a signal without a measurable IC does not enter mu on its own estimate.
@@ -1096,7 +1148,99 @@ def _(
 
         **R4 recommendation:** equal weight over the admitted signals as the shrinkage target, IC-proportional as
         the data end, and `delta` set by months of history. Do not orthogonalise scores (the result depends
-        on the order); neutralise volatility and size with constraints or risk terms instead.
+        on the order); handle size, sector and (if you do not want a risk tilt) volatility exposures with
+        constraints or risk terms, which are explicit.
+        """
+            ),
+        ]
+    )
+    return
+
+
+@app.cell
+def _(alt, figure, mo, pd, quoted_table):
+    # Figures quoted from expected-returns.md 5.4 (Baker, Bradley, Wurgler 2011, Table 1, US 1968-2008, all stocks).
+    _q = pd.DataFrame(
+        {
+            "volatility quintile": ["1 (lowest)", "2", "3", "4", "5 (highest)"],
+            "average excess return, % a year": [5.15, 4.75, 5.04, 4.18, -1.73],
+            "standard deviation, %": [13.10, 16.72, 21.38, 26.98, 32.00],
+            "Sharpe": [0.39, 0.28, 0.24, 0.16, -0.05],
+        }
+    )
+    _chart = (
+        alt.Chart(_q)
+        .mark_bar()
+        .encode(
+            x=alt.X("volatility quintile:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("average excess return, % a year:Q"),
+            color=alt.Color("volatility quintile:N", legend=None),
+        )
+    )
+    _gb = pd.DataFrame(
+        {
+            "Check (GB lab panel, in sample, survivorship-biased)": [
+                "lab `vol_252` rank IC, 1 month, whole sample",
+                "lab `vol_252` rank IC, 3 months, pre-2009 / post-2009",
+                "low-volatility IC, spike window 2006-2026 (243 months)",
+                "top 20 by low volatility: net return, volatility, Sharpe",
+                "top 20 by momentum: net return, volatility, Sharpe",
+                "equal-weight universe: net return, volatility, Sharpe",
+                "top 20 by the average of momentum and low-volatility ranks",
+            ],
+            "Result": [
+                "-0.0072 (EWC t -0.78)",
+                "-0.038 (t -1.57) / +0.025 (t 1.20)",
+                "+0.0063 (naive t 0.57) against momentum 0.0293",
+                "6.62 %, 8.68 %, 0.78",
+                "20.76 %, 18.65 %, 1.10",
+                "11.85 %, 15.23 %, 0.81",
+                "7.71 %, 12.00 %, 0.68",
+            ],
+        }
+    )
+    mo.vstack(
+        [
+            mo.md(
+                r"""
+        ### Volatility and low risk as candidate signals (R8)
+
+        Low volatility, low beta and idiosyncratic volatility are legitimate candidates for the blend:
+        volatility is an ordinary input and is judged on evidence. For a **long-only, monthly, GB** book
+        the evidence is weaker than the headline. In the US 1968-2008 (Baker, Bradley and Wurgler) the
+        calmest quintile earned about the *market* return at less than half the risk, the loss is in the
+        most volatile quintile, and against the market its information ratio was 0.16 (momentum 0.64,
+        value 0.51 in the same paper's comparison). Hou, Xue and Zhang find that 15 of 16 volatility measures
+        have no significant spread once microcaps are kept in check; the large published spreads
+        (Blitz and van Vliet, Frazzini and Pedersen) are mostly the short or the levered side, and the
+        UK betting-against-beta result in Frazzini and Pedersen's own sample is insignificant.
+        """
+            ),
+            figure(
+                _chart,
+                "Average excess return by volatility quintile (quoted, US 1968-2008)",
+                "the first four quintiles earn about the same; the loss sits in the top quintile, so the benefit of calm stocks is lower risk, not a higher return.",
+                width=420,
+            ),
+            quoted_table(_q, "expected-returns.md 5.4, quoting Baker, Bradley and Wurgler (2011), Table 1"),
+            quoted_table(_gb, "expected-returns.md 5.4, `spikes/m13-portfolio/vol_returns_check.py` and the lab report"),
+            mo.md(
+                r"""
+        **What its correlation with momentum implies.** In GB the per-date rank correlation of the momentum
+        and own-volatility scores averages **-0.115**: winners are slightly *calmer*, so low volatility and
+        momentum are weakly positively correlated. It does not diversify momentum the way value does
+        (factor returns -0.60). The equal-rank blend above did worse than momentum alone, a warning that adding a
+        signal with no measured IC at equal weight costs return (it is case B of the section's toy: a third
+        signal with no real IC).
+
+        **Do not count a risk preference twice.** The optimiser already holds calmer names for a given
+        `lambda`. A low-volatility score in mu pays for the same names again on the return side. A risk
+        *preference* is a `lambda`, a cap or a risk target; a *signal* claims that calm stocks earn more than
+        the market model says, which is the claim that is weak here.
+
+        **R8 recommendation:** test the low-risk signals in the **lab** first (sign fixed in advance, 1-month
+        horizon, GB then DE and US, net of costs, as a rank signal and as an avoid-the-top-quintile filter).
+        They enter the blend only as `measured`.
         """
             ),
         ]
@@ -1585,16 +1729,23 @@ def _(mo):
         long-short momentum portfolio, which is short them, loses. A tempting fix is to cut the
         momentum tilt in mu when the market looks stressed.
 
-        **Why the note keeps it out of mu (R6).** The crash is mostly in the **loser leg**
-        (Daniel and Moskowitz, 2016), which a long-only book does not hold. The only forecasts of IC with
-        out-of-sample support are for the long-short strategy. Scaling by market or momentum
-        volatility is a **timing decision on total exposure**, not a cross-sectional return signal: it must not
-        enter `mu_i` as a name-level volatility term.
+        **Volatility is a legitimate input here.** Volatility-managed momentum (Barroso and Santa-Clara;
+        Moreira and Muir) scales a strategy's exposure by its own recent volatility, and Daniel and
+        Moskowitz forecast momentum's mean from a bear-market indicator times market variance. Both use
+        volatility to decide *how much* momentum to hold. What differs from a per-name volatility term is
+        the object: they scale a whole strategy over time; they do not rank the names.
 
-        **What to do instead:** keep mu static in market state. Later, a **separate optional overlay**
-        (`exposure_scale` between 0 and 1, a cash share, from deterministic `MarketStateResult` fields)
-        applied *after* the optimiser and recorded in the output. The walk-forward backtest decides if it
-        adds anything.
+        **Why the note still keeps market state out of the cross-sectional mu (R6).** Not because volatility is
+        barred. The crash is mostly in the **loser leg** (Daniel and Moskowitz, 2016), which a long-only book
+        does not hold, so the evidence for scaling is for long-short or levered momentum. Our own check on a
+        long-only, unlevered GB book (below) shows **no Sharpe gain** from scaling, and the momentum IC is lower in
+        high-volatility and post-decline states but the difference is not established.
+
+        **What to do instead:** keep mu static in market state for now. Test, as walk-forward arms,
+        (a) a **separate optional overlay** (`exposure_scale` between 0 and 1, a cash share, from
+        deterministic `MarketStateResult` fields, applied *after* the optimiser and recorded in the output) and
+        (b) a **conditional IC** chosen by market-state tercile from earlier months. Either enters if it adds
+        net of costs; a lab report of the IC by market state is the cheap first step.
         """
             ),
         ]
@@ -1647,6 +1798,52 @@ def _(alt, figure, mo, pd, quoted_table):
                 "lose. That is why the note does not scale a long-only tilt on market state. "
                 "(Winner beta can exceed 2 after large market rises, so this is not a claim of safety.)"
             ),
+        ]
+    )
+    return
+
+
+@app.cell
+def _(mo, pd, quoted_table):
+    _ic = pd.DataFrame(
+        {
+            "market state (tercile, 81 months each)": [
+                "market volatility, lowest third",
+                "market volatility, middle third",
+                "market volatility, highest third",
+                "24-month market return, lowest third",
+                "24-month market return, middle third",
+                "24-month market return, highest third",
+            ],
+            "momentum rank IC": [0.0467, 0.0318, 0.0095, 0.0050, 0.0413, 0.0417],
+            "naive t": [3.03, 1.97, 0.38, 0.22, 2.11, 2.81],
+        }
+    )
+    _managed = pd.DataFrame(
+        {
+            "Book (GB, 2006-2026, in sample)": ["top 20 momentum", "mean-variance book"],
+            "Sharpe unmanaged": ["1.08 to 1.09", "1.25 to 1.27"],
+            "Sharpe managed, no leverage": ["1.03 to 1.09", "1.18 to 1.27"],
+            "max drawdown unmanaged": ["-45.7 %", "-39.2 %"],
+            "max drawdown managed": ["-44.7 to -45.3 %", "-36.5 to -38.5 %"],
+        }
+    )
+    mo.vstack(
+        [
+            mo.md(
+                "**Our checks on the GB panel (quoted, new).** The momentum IC by the equal-weight market's "
+                "state: weaker in high-volatility states and after market falls, as Daniel and Moskowitz found, "
+                "but the low-minus-high difference of about 0.037 has a standard error near 0.03, so it is "
+                "not established:"
+            ),
+            quoted_table(_ic, "expected-returns.md 7, `spikes/m13-portfolio/ic_by_state.py` (terciles over the whole sample, overlapping windows)"),
+            mo.md(
+                "Scaling each day's return by `min(1, target / trailing volatility of the book)` (windows 63 and "
+                "126 sessions, daily or monthly steps, the rest in cash, no scaling costs): no reliable Sharpe "
+                "gain, a small drawdown gain, and net return lower by about 2 to 2.7 points. With leverage "
+                "(cap 1.5, not allowed for us) the Sharpe rose by 0.02 to 0.08."
+            ),
+            quoted_table(_managed, "expected-returns.md 7, `spikes/m13-portfolio/vol_managed_check.py`; ranges over the four window and step settings"),
         ]
     )
     return
@@ -1935,8 +2132,8 @@ def _(mo):
         (
             "R1",
             "Which volatility in Grinold's rule",
-            "**One cross-sectional dispersion**; own volatility goes in the covariance only.",
-            "Our IC is a rank IC on raw returns; own-vol mu adds a volatility bet (about +31 to 33 % held-name volatility in GB).",
+            "**One cross-sectional dispersion as the default; own (residual) volatility as a tested arm.**",
+            "The scale must match how the IC is measured (raw rank IC: dispersion). The two earned the same at matched portfolio volatility on GB; own-vol mu holds names 31 to 33 % more volatile, a property, not a violation.",
         ),
         (
             "R2",
@@ -1965,14 +2162,20 @@ def _(mo):
         (
             "R6",
             "Market state",
-            "**Not in mu**; a separate optional exposure overlay decided later.",
-            "The crash is in the loser leg, which long-only does not hold; timing is an exposure decision.",
+            "**Not in the cross-sectional mu for now**; test an optional exposure overlay and a conditional IC as arms.",
+            "The evidence is for long-short momentum; our long-only unlevered check shows no Sharpe gain and the IC-by-state difference is not established. Volatility is an allowed input.",
         ),
         (
             "R7",
             "Cost handling",
             "**Asymmetric penalty** (60 / 10 bps) **plus a minimum trade**; test a hard limit and a holding band as arms.",
             "The lab and the literature disagree on the band, and a flat fee punishes small trades.",
+        ),
+        (
+            "R8",
+            "Volatility or low risk as a signal",
+            "**Test it in the lab first** (low volatility, low beta, residual volatility; sign fixed in advance); it enters the blend only as `measured`.",
+            "GB lab IC about zero, calm stocks earn about the market return at less risk, and a risk preference already lives in lambda.",
         ),
         (
             "L1",
@@ -2009,7 +2212,7 @@ def _(mo):
     mo.vstack(
         [
             mo.md(
-                f"**{len(_items)} items**: R1 to R7 from the expected-returns note, L1 to L5 from the library evaluation."
+                f"**{len(_items)} items**: R1 to R8 from the expected-returns note, L1 to L5 from the library evaluation."
             ),
             *[
                 mo.hstack(
@@ -2040,7 +2243,9 @@ def _(mo):
 
         - A walk-forward backtest of the four policy arms with asymmetric costs: if equal-weight top-N with a
           band or a parametric policy is within noise of the optimiser net of costs, the simpler policy wins.
-        - The own-volatility check with realised returns: only a clear gain across several markets reopens R1.
+        - The own-volatility arm walk-forward and in more markets: a clear net gain per unit of risk moves the R1 default to
+          own volatility (with the IC measured on volatility-scaled returns).
+        - A lab test of the low-risk signals and an IC split by market state (R8, R6).
         - Measured value and quality ICs with point-in-time data, and measured score correlations.
         - A reliable transfer-coefficient estimate for a 15 to 30 name capped book.
 

@@ -1,5 +1,7 @@
 # Portfolio library evaluation and spike: optimiser, risk model, backtest (M13.1, TASK-199)
 
+> **Correction 2026-12-12.** Two statements below rest on a rule that was a misunderstanding: requirement R2 ("volatility is a risk input here, never a return signal (user ruling 2026-12-08)") and section 5.1, where "cross-sectional volatility" is read as dispersion "which keeps volatility out of the return side (user ruling)". The user has clarified that the restriction only applies to the `price_behaviour` lens's stance; elsewhere volatility is an ordinary input judged on evidence. **What the spike ran and its figures are unchanged**: the tilt used one cross-sectional dispersion `D`, and the own-volatility reading was not run here. The reading of "cross-sectional volatility" as dispersion is now a choice made on other grounds, not a requirement, and the own-volatility alternative has been run since; see `expected-returns.md` (Correction 2026-12-12, 3.2b): at matched portfolio volatility the two earn the same on this panel. R2 also does not mean volatility cannot be an expected-return input: low-risk signals are candidate lab signals (`expected-returns.md` 5.4).
+
 ## 1. Header
 
 - **Date:** 2026-12-11. Library facts were checked on this date (PyPI JSON, GitHub API, installs, source read in the installed packages).

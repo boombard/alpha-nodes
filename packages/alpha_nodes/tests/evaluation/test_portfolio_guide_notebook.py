@@ -62,3 +62,10 @@ def test_guide_uses_repo_kernels_and_no_banned_constructs() -> None:
         r"^\s*def (peer_percentile|realised_volatility|max_drawdown)\(", source, re.MULTILINE
     )
     assert "requests" not in source and "urllib" not in source
+
+
+def test_guide_does_not_call_volatility_a_non_return_signal() -> None:
+    """The withdrawn 2026-12-08 rule ("volatility is a risk input, not a return signal") must not reappear."""
+    text = " ".join(GUIDE.read_text().lower().split())
+    assert "risk input, not a return signal" not in text
+    assert "2026-12-08" not in text
