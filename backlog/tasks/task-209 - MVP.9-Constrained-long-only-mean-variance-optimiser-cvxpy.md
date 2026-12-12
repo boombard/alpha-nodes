@@ -1,9 +1,10 @@
 ---
 id: TASK-209
 title: MVP.9 Constrained long-only mean-variance optimiser (cvxpy)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:07Z'
+updated_date: '2026-12-12T06:28:25Z'
 labels:
   - finance
   - portfolio
@@ -65,3 +66,9 @@ True cardinality (MIP); turnover limit as a hard constraint (penalty only); Blac
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_f80e7608fc7b, worktree task-209
+<!-- SECTION:NOTES:END -->
