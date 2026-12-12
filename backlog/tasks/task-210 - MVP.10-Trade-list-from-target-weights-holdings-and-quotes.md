@@ -4,7 +4,7 @@ title: MVP.10 Trade list from target weights, holdings and quotes
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:08Z'
-updated_date: '2026-12-12T06:10:47Z'
+updated_date: '2026-12-12T06:18:42Z'
 labels:
   - finance
   - portfolio
@@ -64,4 +64,6 @@ Placing orders; limit prices; tax lots; the cost numbers themselves (the IG cost
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_91d60260eac4, worktree task-210
+
+round 1 sent: 6 findings (head 03dd907); ruling: full exits bypass min_trade_value, buys funded from cash
 <!-- SECTION:NOTES:END -->
