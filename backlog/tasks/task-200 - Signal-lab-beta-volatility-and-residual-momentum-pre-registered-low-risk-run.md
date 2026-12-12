@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-12T02:20:59Z'
+updated_date: '2026-12-12T02:33:39Z'
 labels:
   - finance
   - signal-lab
@@ -40,7 +41,7 @@ The market factor is the **equal-weight return of the lab panel's own members** 
 - Consumes: `PricePanel.tr` (`alpha_nodes.evaluation.models`), `compute_signal(name, panel, tolerance_days)` and `_per_symbol` (`evaluation/signals.py`), `kernels.returns.skip_return`, `kernels.risk.realised_volatility`, and the lab runner `alpha-nodes lab CONFIG --offline --store PATH`.
 - Produces:
   - `kernels.risk.rolling_beta(x: np.ndarray, m: np.ndarray, window: int = BARS_PER_YEAR) -> float`: OLS slope of the asset's daily log TR returns on the market's over the last `window` returns (aligned arrays of levels); `nan` if fewer than `window + 1` levels.
-  - `kernels.returns.residual_momentum(x: np.ndarray, m: np.ndarray, reg_window: int = 36 * BARS_PER_MONTH, lookback: int = BARS_PER_YEAR, skip: int = BARS_PER_MONTH) -> float`: Blitz-Huij-Martens residual momentum on a market model. Regress daily log returns on the market's over `reg_window`, then take the sum of residuals from `lookback` to `skip` bars ago, divided by the residual standard deviation over the same span. `nan` when there is too little history.
+  - `kernels.returns.residual_momentum(x: np.ndarray, m: np.ndarray, reg_months: int = 36, lookback_months: int = 12, skip_months: int = 1) -> float`: Blitz-Huij-Martens residual momentum on a market model, at monthly frequency, as verified in documentation/research/factor-regression.md (section on residual momentum; spike `spikes/m13-portfolio/residual_momentum_check.py`, variant C). Take month-end levels, then regress the 36 monthly log returns on the market's, **with an intercept**. Residuals exclude the alpha. The signal is the sum of the 11 monthly residuals from months m-11 to m-1, divided by the standard deviation of the 36 residuals. `nan` when there is too little history. That spike measured a rank correlation of 0.73 with `mom_12_1` on GB (below the 0.8 bar); a no-intercept proxy gave 0.92, which is why the candidates note deferred it.
   - Signals `beta_252` (high = predicted winner, as the lab reads every signal; the registered expected sign is negative) and `resid_mom_12_1` (registered expected sign positive). `vol_252` exists already.
 
 ## Steps
