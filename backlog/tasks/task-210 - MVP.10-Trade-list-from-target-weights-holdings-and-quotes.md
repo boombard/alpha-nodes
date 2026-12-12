@@ -1,10 +1,10 @@
 ---
 id: TASK-210
 title: MVP.10 Trade list from target weights, holdings and quotes
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:08Z'
-updated_date: '2026-12-12T06:23:12Z'
+updated_date: '2026-12-12T06:27:50Z'
 labels:
   - finance
   - portfolio
@@ -69,3 +69,23 @@ round 1 sent: 6 findings (head 03dd907); ruling: full exits bypass min_trade_val
 
 round 2 sent: 4 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-210 review summary
+
+Worker summary: alpha_nodes/portfolio/trades.py turns target weights, holdings and quotes into a TradeList: sells first (full exits sell floor(held) and bypass min_trade_value; partial sells min(round, floor(held))), then buys funded from uninvested cash plus sell proceeds net of costs, walked held top-ups first then new names in target order, each cut to what fits (flat fee included) or skipped ("insufficient cash", "below minimum trade", "one share exceeds target", "missing quote"). Costs: flat fee per order (base currency) + buy/sell bps per listing country (UK stamp duty in GB buy bps) + FX bps per side when the quote currency differs from the base currency. MissingCostEntry(PortfolioError) for a country with no cost entry. cash_left helper; load_holdings YAML. portfolio.md Trade list section. All 3 ACs met. Full suite 2728 passed in round 2; round 3 quick suite 2675 passed; ruff and pyright clean.
+
+Rounds: 3. Round 1: 6 findings (buys not funded from cash; full-exit oversell on fractional holdings; full exits must bypass the minimum; bare KeyError; FX rule documented; FX-on-sell test). Round 2: 4 small findings (buy order documented, minimum checked before cash, flat-fee cut test, reverted reflows). Round 3: resolved (coordinator read the delta).
+
+Verdict: ready for human review.
+
+Open points:
+1. Coordinator rulings: full exits always sell in full (no stranded stub under min_trade_value); buys never overspend cash.
+2. FX applies when the quote currency differs from the base currency (not "every non-GB listing" as the IG note words it); a GB listing quoted in USD pays FX.
+3. TradeList has no cash field (models.py outside Files), so cash left is a separate cash_left helper. A held symbol with no quote counts as zero value there, understating holdings and overstating cash.
+4. Whole shares only: a fractional holding's remainder stays after a sell.
+5. Buy cut order: held top-ups first, then new names in target order; the last affordable buy is cut.
+6. One docstring line in trade_list runs past 100 characters (cosmetic).
+<!-- SECTION:FINAL_SUMMARY:END -->
