@@ -12,7 +12,7 @@ import type { CompanyView, Fact as CompanyFact, LineChart } from "../../generic/
 import { statusText } from "./status";
 import { Anchored, anchorId, Gate } from "./shared";
 
-/** Non-null points of the series with the most (a line needs two to be drawn). */
+/** Non-null points of the series with the most. */
 function mostPoints(chart: LineChart): number {
   return Math.max(0, ...Object.values(chart.series).map((ys) => ys.filter((y) => y != null).length));
 }
@@ -36,18 +36,18 @@ function PointNotes({ chart }: { chart: LineChart }) {
 }
 
 /**
- * The chart, or, when no series has two values to join, a note saying how few there are (never axes
- * alone); either way followed by the list of noted points.
+ * The chart (a lone value is drawn as a point), or, when no series has any value, a note saying so
+ * (never axes alone); either way followed by the list of noted points.
  */
 function ChartOrNote({ chart }: { chart: LineChart }) {
   const n = mostPoints(chart);
   return (
     <Stack spacing={1}>
-      {n >= 2 ? (
+      {n >= 1 ? (
         <LineChartView chart={chart} />
       ) : (
         <Alert severity="info" icon={false} data-testid="chart-note">
-          {chart.title}: not enough values to draw a line ({n} of {chart.x.length} periods have one).
+          {chart.title}: no values to draw ({n} of {chart.x.length} periods have one).
         </Alert>
       )}
       <PointNotes chart={chart} />

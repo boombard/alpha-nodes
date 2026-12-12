@@ -59,3 +59,18 @@ test("the tooltip shows every series with its note at a date where all values ar
   expect(html).toContain("AAA: no value (thin earnings)");
   expect(html).not.toContain("anchor");
 });
+
+test("a long series gets a zoom bar and no markers; a short one gets markers and no zoom bar", () => {
+  const n = 200;
+  const long: LineChart = {
+    title: "Long",
+    x: Array.from({ length: n }, (_, i) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10)),
+    series: { A: Array.from({ length: n }, (_, i) => i) },
+  };
+  const longOpt = lineChartOptions(long, ["#111"]);
+  expect((longOpt.dataZoom as { type: string }[]).map((z) => z.type)).toEqual(["inside", "slider"]);
+  expect((longOpt.series as { showSymbol: boolean }[])[0].showSymbol).toBe(false);
+  const shortOpt = lineChartOptions(chart, ["#111", "#222"]);
+  expect(shortOpt.dataZoom).toBeUndefined();
+  expect((shortOpt.series as { showSymbol: boolean }[])[0].showSymbol).toBe(true);
+});

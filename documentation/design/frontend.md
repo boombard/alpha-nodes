@@ -378,7 +378,7 @@ alongside raw values for sorting.
     Each missing or caveated point carries a `LineChart.notes` entry: the result's `field_notes`
     text, else the plain reason (no price, no FX rate, no usable period), else a note that an older
     period was used. `LineChartView` shows the note in the tooltip and `ChartOrNote` lists
-    `<date>: <note>` under the chart (also under "not enough values"). Computed over the run's
+    `<date>: <note>` under the chart (also under "no values to draw"). Computed over the run's
     `prices`, `fundamentals` and `fx`; the valuation status needs those three fetch nodes as well.
   - `anchors` prefer `financials#<line>` (a `annual_fundamentals.<line>` cite), then `price#<fact
     key>`, then `overview#<key metric key>`, else `verdicts#<cited id>`.
@@ -506,13 +506,13 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   tab through the hash and scrolls to it; key metrics are in the header, so `overview#` anchors highlight there. A
   `not_fetched` section whose company is not rejected yet says "Not fetched yet (<lenses or stage> at <stage>)".
   The statement is a plain MUI table (rows need ids), not a DataGrid.
-  Round 4: a chart with no series of two or more values is replaced by a note ("not enough values to draw a line"),
+  Round 4 (revised 2026-12-12, see Charts below): a chart with no series value is replaced by a note ("no values to draw"),
   never axes alone; price and valuation fact labels are the glossary entry's name when the entry covers only that
   field, else the field humanised with abbreviations (P/E, MA, FX); the header shows each attribute once (snapshot
   attributes a profile fact already shows are dropped); `FinancialsSection.notes` no longer repeats the currency and scale.
-  Round 7: the full header (attributes, profile facts, key metrics, data date, business summary) is shown on the
-  Overview tab only; every other tab has a compact header (name, ticker and one line of exchange and trading /
-  reporting currencies), so its content starts near the top. The verdict strip stays on every tab. Key metrics exist only in the full header, so an `overview#<key>` cite's "show in Overview"
+  Round 7 (revised 2026-12-12): the header above the tabs is the same on every tab (name, ticker, one line of
+  exchange and trading / reporting currencies, the verdict strip); the details (attributes, profile facts, key
+  metrics, data date, business summary) are the top of the Overview tab, below the tab bar. The verdict strip stays on every tab. Key metrics exist only in the full header, so an `overview#<key>` cite's "show in Overview"
   action switches to Overview and highlights the metric there.
   Round 7 addendum: key metrics that no stage of the campaign uses (`not_fetched` with no stage) are not shown;
   those that explain a rejection ("Not fetched at this stage ...") stay. The business summary is clamped to three
@@ -527,3 +527,8 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
 <company>`, whose campaign link is the way back and keeps the list state; Previous / Next icon buttons with "k of n";
 source chip; Glossary), the company header with verdict strip, the tabs, then the tab's content. List navigation,
 identity and page navigation each sit in their own place, and the tabs sit directly above their content.
+
+**Charts** (2026-12-12): a line chart with more than 40 points gets a zoom / scan bar (and wheel / drag zoom in the
+plot); a series with few values draws a marker on each, and a lone value is drawn as a point, not refused. A chart is
+replaced by a note only when no series has any value. Long single-line facts on the lens cards (input sufficiency,
+components, provenance) are cut with an ellipsis and show in full in a tooltip, so card rows stay shallow.

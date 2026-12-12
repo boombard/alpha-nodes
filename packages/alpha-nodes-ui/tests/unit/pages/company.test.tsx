@@ -67,12 +67,15 @@ test("accepted company: the header shows name, venue, currencies and the busines
   expect(screen.getByTestId("review-flags").textContent).toBe("0");
 });
 
-test("the full header is on Overview only; every other tab has the compact header and the verdict strip", async () => {
+test("the details are on Overview only, below the tabs; every tab has the identity header and the verdict strip", async () => {
   const view = loadAccepted();
   await openCompany(view);
   expect(screen.getByTestId("business-summary")).toBeInTheDocument();
   expect(screen.getByTestId("metric-momentum.total_return")).toBeInTheDocument();
-  expect(screen.queryByTestId("compact-line")).toBeNull();
+  expect(screen.getByTestId("compact-line")).toBeInTheDocument();
+  const tabs = screen.getByRole("tablist");
+  expect(tabs.compareDocumentPosition(screen.getByTestId("business-summary")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(tabs.compareDocumentPosition(screen.getByTestId("ticker")) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   for (const [label, path] of [["Financials", "financials"], ["Price", "price"], ["Verdicts & claims", "verdicts"], ["Review", "review"], ["Data", "data"]]) {
     await userEvent.click(screen.getByRole("tab", { name: label }));
     await waitFor(() => expect(window.location.hash).toContain(`/${path}`));
@@ -193,7 +196,7 @@ test("price tab renders the charts and facts; valuation shown", async () => {
   expect(screen.getByTestId(`fact-${fact.key}`).textContent).toBe(fact.display);
 });
 
-test("valuation charts with no line to draw show a note and every point reason (BP.L)", async () => {
+test("a valuation chart with no value shows a note; one with a single value is drawn; every point reason is listed (BP.L)", async () => {
   const view = loadAccepted();
   const [pe, ey] = view.price.valuation_charts;
   expect(Object.values(pe.series).flat().filter((y) => y != null)).toHaveLength(0);
@@ -201,9 +204,9 @@ test("valuation charts with no line to draw show a note and every point reason (
   await openCompany(view, "/price");
   const notes = await screen.findAllByTestId("chart-note");
   expect(notes.map((n) => n.textContent)).toEqual([
-    `${pe.title}: not enough values to draw a line (0 of ${pe.x.length} periods have one).`,
-    `${ey.title}: not enough values to draw a line (1 of ${ey.x.length} periods have one).`,
+    `${pe.title}: no values to draw (0 of ${pe.x.length} periods have one).`,
   ]);
+  expect(screen.getByText(ey.title)).toBeInTheDocument(); // one value is drawn as a point
   for (const chart of [pe, ey]) {
     for (const [i, note] of Object.values(chart.notes ?? {})[0].entries()) {
       if (note) expect(screen.getAllByText(`${chart.x[i]}: ${note}`).length).toBeGreaterThan(0);

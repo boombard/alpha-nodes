@@ -65,9 +65,9 @@ export function VerdictCard({ verdict, candidate, renderCites }: { verdict: Lens
             { label: "Stance", value: `${verdict.stance ?? "—"} (mean ${fmt(verdict.stance_mean)})` },
             { label: "Conviction", value: verdict.conviction ?? "—" },
             { label: "Coverage", value: fmt(verdict.coverage) },
-            { label: "Input sufficiency", value: list(verdict.input_sufficiency) },
-            { label: "Components", value: list(verdict.components) },
-            { label: "Provenance", value: provenanceText(p) },
+            { label: "Input sufficiency", value: list(verdict.input_sufficiency), clamp: true },
+            { label: "Components", value: list(verdict.components), clamp: true },
+            { label: "Provenance", value: provenanceText(p), clamp: true },
           ]}
         />
         {verdict.error && (

@@ -35,7 +35,7 @@ import { campaignHref, COMPANY_TABS, companyHref, homeHref, type CompanyTab } fr
 import { finalStageOf, orderedCompanyIds } from "../campaign/columns";
 import { Data } from "./Data";
 import { Financials } from "./Financials";
-import { Header } from "./Header";
+import { Details, Header } from "./Header";
 import { Overview } from "./Overview";
 import { Price } from "./Price";
 import { Review } from "./Review";
@@ -119,14 +119,19 @@ export function CompanyPage({ campaignId, candidate, tab, list }: {
       <Container maxWidth="xl" component="main">
         <Stack spacing={2} sx={{ py: 2 }}>
           {error && <Alert severity="warning">Could not refresh the company: {error}</Alert>}
-          <Header view={view} highlight={highlight?.id ?? null} full={tab === "overview"} />
+          <Header view={view} />
           <Tabs value={tab} variant="scrollable" scrollButtons="auto" aria-label="Company pages" sx={{ borderBottom: 1, borderColor: "divider" }}>
             {COMPANY_TABS.map((t) => (
               <Tab key={t} value={t} label={COMPANY_TAB_LABELS[t]} component="a" href={companyHref(campaignId, candidate, list, t)} />
             ))}
           </Tabs>
           <Box>
-            {tab === "overview" && <Overview view={view} />}
+            {tab === "overview" && (
+              <Stack spacing={2}>
+                <Details view={view} highlight={highlight?.id ?? null} />
+                <Overview view={view} />
+              </Stack>
+            )}
             {tab === "financials" && <Financials view={view} highlight={highlight?.id ?? null} />}
             {tab === "price" && <Price view={view} highlight={highlight?.id ?? null} />}
             {tab === "verdicts" && <Verdicts view={view} onShow={onShow} />}

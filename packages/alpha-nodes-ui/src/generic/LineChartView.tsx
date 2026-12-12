@@ -27,6 +27,12 @@ export function seriesColors(theme: Theme): string[] {
   return [p.primary, p.secondary, p.success, p.warning, p.error, p.info].map((c) => c.main);
 }
 
+/** Charts with more points than this get a zoom / scan bar (mouse wheel and drag inside the plot too). */
+export const ZOOM_MIN_POINTS = 40;
+
+/** Series with at most this many values draw a marker on each (annual or quarterly data reads as points). */
+const MARKER_MAX_VALUES = 24;
+
 /** Name of the invisible series that makes the axis tooltip fire at every date (see below). */
 const ANCHOR = "\u0000anchor";
 
@@ -39,10 +45,12 @@ const escapeHtml = (s: string) =>
  */
 export function lineChartOptions(chart: LineChart, colors: string[]): EChartOption {
   const names = Object.keys(chart.series);
+  const zoom = chart.x.length > ZOOM_MIN_POINTS;
   return {
     color: colors,
     legend: { top: 0, data: names },
-    grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
+    grid: { left: 8, right: 16, top: 32, bottom: zoom ? 48 : 8, containLabel: true },
+    dataZoom: zoom ? [{ type: "inside" }, { type: "slider", height: 20, bottom: 8 }] : undefined,
     tooltip: {
       trigger: "axis",
       // Values are not passed through as-is: the note text lives outside the data. The anchor
@@ -68,7 +76,7 @@ export function lineChartOptions(chart: LineChart, colors: string[]): EChartOpti
       ...names.map((name) => ({
       name,
       type: "line" as const,
-      showSymbol: false,
+      showSymbol: chart.series[name].filter((y) => y != null).length <= MARKER_MAX_VALUES,
       connectNulls: false,
       data: chart.x.map((d, i) => [new Date(d).getTime(), chart.series[name][i] ?? null]),
       })),
@@ -93,7 +101,7 @@ export function LineChartView({ chart }: { chart: LineChart }) {
   return (
     <Box>
       <Typography variant="subtitle2">{chart.title}</Typography>
-      <EChart option={option} height={300} />
+      <EChart option={option} height={chart.x.length > ZOOM_MIN_POINTS ? 340 : 300} />
     </Box>
   );
 }

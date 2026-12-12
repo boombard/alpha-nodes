@@ -10,10 +10,11 @@
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import { LineChart } from "echarts/charts";
-import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
+import { DataZoomComponent, GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import { init, use, type ComposeOption, type ECharts } from "echarts/core";
 import type { LineSeriesOption } from "echarts/charts";
 import type {
+  DataZoomComponentOption,
   GridComponentOption,
   LegendComponentOption,
   TooltipComponentOption,
@@ -22,11 +23,11 @@ import { SVGRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 
 // SVG rather than canvas: crisp at any zoom, text stays selectable, and it renders under jsdom.
-use([LineChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
+use([LineChart, GridComponent, LegendComponent, TooltipComponent, DataZoomComponent, SVGRenderer]);
 
 /** The options the registered chart types and components accept; grows with `use([...])`. */
 export type EChartOption = ComposeOption<
-  LineSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption
+  LineSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption | DataZoomComponentOption
 >;
 
 /**

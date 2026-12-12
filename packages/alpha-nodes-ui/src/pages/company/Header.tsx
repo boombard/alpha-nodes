@@ -1,7 +1,7 @@
 /**
- * The company header: name and ticker, snapshot attributes, profile facts (or why they are
- * unavailable), key metrics (not those no stage of the campaign uses), data date and the business
- * summary (clamped, expandable), then the verdict strip. Key
+ * The company header (identity and verdict strip, above the tabs) and the company details (snapshot
+ * attributes, profile facts or why they are unavailable, key metrics not those no stage of the
+ * campaign uses, data date, business summary clamped and expandable; the top of the Overview tab). Key
  * metrics are anchor targets for claims whose cites are shown here (`overview#<key>`). See
  * documentation/design/frontend.md, Views (`CompanyView`).
  */
@@ -75,42 +75,49 @@ function compactLine(view: CompanyView): string {
 }
 
 /**
- * Name and ticker, then either the full header (`full`, on the Overview tab: attributes, profile
- * facts, key metrics, data date, business summary) or one compact line, then the verdict strip on
- * every tab. `highlight` marks the key metric a claim was sent to (key metrics only exist in the
- * full header, so a cite to one switches to Overview).
+ * The company's identity, on every tab above the tab bar: name and ticker, one line of exchange and
+ * currencies, and the verdict strip.
  */
-export function Header({ view, highlight, full }: { view: CompanyView; highlight: string | null; full: boolean }) {
+export function Header({ view }: { view: CompanyView }) {
   const h = view.header;
-  const profileText = statusText(h.profile_status, view.verdict);
   return (
     <Stack spacing={1.5} component="header">
       <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "baseline" }}>
         <Typography variant="h5" component="h1">
           {h.name ?? h.candidate} <Typography component="span" color="text.secondary" data-testid="ticker">{h.candidate}</Typography>
         </Typography>
-        {!full && <Typography variant="body2" color="text.secondary" data-testid="compact-line">{compactLine(view)}</Typography>}
+        <Typography variant="body2" color="text.secondary" data-testid="compact-line">{compactLine(view)}</Typography>
       </Stack>
-      {full && (
-        <>
-          {profileText && <Alert severity="info" icon={false} data-testid="profile-status">Profile: {profileText}</Alert>}
-          <Facts facts={[
-            ...(profileText ? [] : h.profile.map((f) => ({ label: f.label, term: f.term, value: shown(f, view), testId: `profile-${f.key}` }))),
-            ...attrFacts(h.attrs, new Set(profileText ? [] : h.profile.map((f) => f.key))),
-          ]} />
-          <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap" }} aria-label="Key metrics">
-            {h.key_metrics.filter((m) => !(m.status.state === "not_fetched" && m.status.stage == null)).map((m) => (
-              <Anchored key={m.key} id={anchorId("overview", m.key)} highlight={highlight}>
-                <Typography variant="caption" color="text.secondary" component="div"><TermLabel label={m.label} term={m.term} /></Typography>
-                <Typography variant="body2" data-testid={`metric-${m.key}`}>{shown(m, view)}</Typography>
-              </Anchored>
-            ))}
-          </Stack>
-          <Typography variant="caption" color="text.secondary" data-testid="data-date">Data as of {h.data_date ?? "—"}</Typography>
-          {h.business_summary && <BusinessSummary text={h.business_summary} />}
-        </>
-      )}
       <VerdictStrip verdict={view.verdict} />
+    </Stack>
+  );
+}
+
+/**
+ * The company's details, at the top of the Overview tab (below the tab bar): profile facts and
+ * snapshot attributes, key metrics, data date and business summary. `highlight` marks the key
+ * metric a claim was sent to (key metrics only live here, so a cite to one switches to Overview).
+ */
+export function Details({ view, highlight }: { view: CompanyView; highlight: string | null }) {
+  const h = view.header;
+  const profileText = statusText(h.profile_status, view.verdict);
+  return (
+    <Stack spacing={1.5}>
+      {profileText && <Alert severity="info" icon={false} data-testid="profile-status">Profile: {profileText}</Alert>}
+      <Facts facts={[
+        ...(profileText ? [] : h.profile.map((f) => ({ label: f.label, term: f.term, value: shown(f, view), testId: `profile-${f.key}` }))),
+        ...attrFacts(h.attrs, new Set(profileText ? [] : h.profile.map((f) => f.key))),
+      ]} />
+      <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap" }} aria-label="Key metrics">
+        {h.key_metrics.filter((m) => !(m.status.state === "not_fetched" && m.status.stage == null)).map((m) => (
+          <Anchored key={m.key} id={anchorId("overview", m.key)} highlight={highlight}>
+            <Typography variant="caption" color="text.secondary" component="div"><TermLabel label={m.label} term={m.term} /></Typography>
+            <Typography variant="body2" data-testid={`metric-${m.key}`}>{shown(m, view)}</Typography>
+          </Anchored>
+        ))}
+      </Stack>
+      <Typography variant="caption" color="text.secondary" data-testid="data-date">Data as of {h.data_date ?? "—"}</Typography>
+      {h.business_summary && <BusinessSummary text={h.business_summary} />}
     </Stack>
   );
 }
