@@ -95,3 +95,13 @@ Campaign `campaign-35eb63bf60a7`, `runs/live_full.yaml` after TASK-197 (brief pr
   - **Review, 1:** CGEO.L `brief_conflict`: `quality_value` reports a loss year and erratic net income against the brief's "no loss years in the window". The name had passed the quality gate (stance not at or below -1).
 - Reviewer, TASK-197 check: no cost-of-capital gaps (pilot 4: 4). `evidence_gap` 4 times: durable profitability covered by one lens only (BNR.DE, TTE.L; true of every name on a two-lens panel), no lens on balance-sheet resilience (CGEO.L, a Financials name without debt fields), cash flow resting on one year's drop (CMCX.L). No `lens_disagreement`.
 - Outcome: the user ruled that the brief carries no priorities by default (design/finance/lenses.md, Post-panel reviewer): each pilot's reviewer flags came mostly from the priorities' wording, not from comparing the lenses.
+
+## Pilot 6 (2026-12-12)
+
+Campaign `campaign-62902acef3cc`, `runs/live_full.yaml` with no brief priorities (user ruling after pilot 5; purpose and horizon kept), `dev` profile (Haiku 5.5). Same seed and snapshot as pilot 5 (`b0da252a8707`), so the lens verdicts of pilot 5's names came from the memo and only the reviews were new for them.
+
+- Stopped on `budget_evaluated`: 100 evaluated, 19 accepted, $0.10 (lens memo hits for the first 70 names). Short: Financials 3 of 4, Real Estate 0 of 1.
+- Cost: `quality_value` $0.057 (26 new calls, 27 attempts), `momentum_context` $0.029 (30), review $0.015 (19, all new: the prompt changed).
+- Accepted: pilot 5's 15 names plus CGEO.L (pilot 5's only review rejection), JET2.L, SBRE.L, ANDR.VI. The draws match pilot 5 for four batches, then diverge because CGEO.L's acceptance changed which quotas were open.
+- Reviewer without priorities: no `fit` points, no `brief_conflict`, no rejections. `evidence_gap` 3 times (pilot 5: 4, two of them priority-driven), each about the lens outputs themselves: RS1.L's operating income fall that no lens explains, JET2.L's net cash wording in `quality_value` (GBP -238m called net cash) and no valuation lens, ANDR.VI's momentum read resting on the pooled peer fallback. No `lens_disagreement`.
+- Rejections: quality gate 45 of 100 (Financials 28 of 35, Real Estate 20 of 25); evidence floor 16, four at exactly 0.17 again (AO.L, OSB.L, BOWL.L, IAG.L). With the other quotas filled, the last three batches drew only Financials, Industrials and Real Estate, and Real Estate took 25 draws without one acceptance (TASK-188 measures its gate).
