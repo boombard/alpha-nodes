@@ -4,7 +4,7 @@ title: 'MVP.5 Research: IG UK share-dealing costs for the trade list'
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:20:42Z'
-updated_date: '2026-12-12T05:47:31Z'
+updated_date: '2026-12-12T05:56:51Z'
 labels:
   - finance
   - research
@@ -61,4 +61,6 @@ Tax treatment of gains and dividends; account type advice; any broker other than
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_898c0e19bc8b, worktree task-205
+
+round 1 sent: 3 findings (head 531708d)
 <!-- SECTION:NOTES:END -->
