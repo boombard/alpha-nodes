@@ -1,0 +1,70 @@
+---
+id: TASK-214
+title: >-
+  MVP.14 MVP config and demo gate: live ranked Europe + US run to portfolio
+  weights
+status: To Do
+assignee: []
+created_date: '2026-12-12T05:21:13Z'
+labels:
+  - finance
+  - demo
+  - portfolio
+milestone: m-16
+dependencies:
+  - TASK-202
+  - TASK-204
+  - TASK-205
+  - TASK-211
+  - TASK-213
+ordinal: 208000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Part of milestone m-16; the **demo gate**. One config that runs the whole MVP workflow: a ranked Europe + US campaign on Haiku, then the portfolio, reviewed in the app. Live spend needs the user's go at each step (memory: minimal live LLM checks).
+
+## Decisions taken in planning (user, 2026-12-12)
+- Screen: GB, DE, NL, AT, US on `broker: ig_uk_share_dealing`, `min_mcap_usd: 3.0e8`, `min_adv_usd: 1.0e6`, `top_n_by_mcap: {US: 500}`; the same screen (YAML anchor) for `peer_distribution`, `fundamental_peer_distribution` and the population.
+- Strata `[un_region, sector]`, `quotas: {total_min: 40, mode: nested, levels: [{attr: un_region, mode: explicit, per_value: {Europe: 20, Americas: 20}}, {attr: sector, mode: proportional}]}`.
+- `draw: {node: signal_scores}` with the four signals; evidence from the lab notes (cite each: research/signal-lab-momentum.md, signal-lab-us-broad.md, signal-lab-candidates-run.md; post-2009 or most recent window, `window_end` before today); priors at half of momentum's IC per market, `source: prior:mvp-2026-12-12`; `blend` defaults (shrink 0.25, prior cap 0.4).
+- Stages and acceptance as `runs/live_full.yaml` (momentum_context, then quality_value with its gate; evidence floor; reviewer with no brief priorities); brief purpose updated to UK, European and US equities.
+- Budget: `max_llm_cost_usd: 10`, `max_evaluated: 600`, `batch_size: 20`. Profile `dev` (Haiku 5.5, low effort); no change to defaults.
+- `portfolio:` block with the defaults (GBP, account 50,000, cap 10%, 20 names, sector cap 25%, weekly 104-week covariance) and `cost:` from the IG cost research note.
+
+## Files
+- Create: `runs/mvp.yaml`, `documentation/research/mvp-demo.md` (the run log: campaign id, cost, funnel per cell, shortfalls, portfolio summary, what looked wrong; screenshots under `documentation/research/mvp-demo-screenshots/`)
+- Modify: `documentation/operations.md` (how to run the MVP workflow end to end), `documentation/research/README.md` (index row), `documentation/README.md` (one line: the MVP workflow and where it is described)
+
+## Steps
+1. Validate offline: `uv run alpha-nodes campaign runs/mvp.yaml --store <main checkout>/.lensgraph` validation path (or a dry plan) so config errors surface with no spend. Fetch-heavy steps go to the main checkout's store, one at a time (workflow.md, Worktree setup); ask the coordinator for a store turn.
+2. Warm the data with no LLM: run the draw's score node only (both peer distributions over the full screen); report fetch time, screen sizes per country, excluded counts, and the top 20 by composite per region. **Ask** before step 3.
+3. Pilot: the same config with `max_llm_cost_usd: 0.50`; report cost per candidate and the funnel. **Ask** before step 4.
+4. Full run at the USD 10 cap; then `uv run alpha-nodes portfolio runs/mvp.yaml --campaign <id> --store <main>/.lensgraph`.
+5. `uv run alpha-nodes serve`, review the campaign and Portfolio tabs; screenshots.
+6. Write mvp-demo.md; list follow-ups as proposed tasks (titles only) in the note, not in the backlog.
+7. `uv run pytest -m ""`, ruff, pyright.
+
+## Demo gate (user signs off)
+A campaign that drew best-first within each region x sector cell, about 40 accepted (shortfalls named), a portfolio of up to 20 names with weights, sector and region split, trade list and costs, shown in the app; total LLM cost within USD 10.
+
+## Out of scope
+Backtesting (M13); changing lens prompts or gates (findings become proposed tasks).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 runs/mvp.yaml configures the ranked, nested-quota Europe + US campaign and the portfolio block
+- [ ] #2 Score-only warm-up and a USD 0.50 pilot run before the full run, each after the user's go
+- [ ] #3 The full run stays within USD 10 and its portfolio is shown in the app
+- [ ] #4 documentation/research/mvp-demo.md logs the run, cost, funnel, shortfalls and portfolio with screenshots
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->

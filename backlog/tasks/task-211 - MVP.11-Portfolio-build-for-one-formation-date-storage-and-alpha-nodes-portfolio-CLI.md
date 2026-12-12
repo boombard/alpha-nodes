@@ -1,0 +1,75 @@
+---
+id: TASK-211
+title: >-
+  MVP.11 Portfolio build for one formation date, storage and alpha-nodes
+  portfolio CLI
+status: To Do
+assignee: []
+created_date: '2026-12-12T05:21:09Z'
+labels:
+  - finance
+  - portfolio
+  - cli
+milestone: m-16
+dependencies:
+  - TASK-207
+  - TASK-208
+  - TASK-209
+  - TASK-210
+ordinal: 205000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Part of milestone m-16. Wires the pieces into **one formation date**: a finished campaign's accepted names -> expected returns -> covariance -> policy -> trade list -> a stored `PortfolioResult`, plus an `alpha-nodes portfolio` command. This function is the step M13's backtest loop will call per month, so it takes the formation date and its inputs explicitly and reads nothing dated after it.
+
+## Decisions taken in planning (user, 2026-12-12)
+- The scores come from the campaign itself: the `signal_scores` output stored by the campaign's draw run (`CampaignRunLink` with stage `"draw"`), read through the run index and blob store. The formation date is that output's `effective_date`. No re-scoring, so the weights match what drove the draw. A campaign without a draw run is refused with a clear message (`draw: {node: signal_scores}` needed).
+- `mu_i = D * composite_i` over the accepted names that have a composite; `D` from `return_dispersion` over the **whole screen's** daily base-currency levels (`load_levels` on `SignalScores.symbols`, `dispersion_windows` x `dispersion_window_sessions`). Accepted names with no composite, or excluded by the returns loader, are dropped from the optimisation with a note each.
+- Covariance: `load_returns` (weekly, `cov_window`, `min_obs` = 80% of the window) -> `ledoit_wolf` -> scaled to monthly (weekly x 52/12, daily x 21).
+- Walk-forward guard: any `SignalEvidence.window_end >= formation_date` raises `EvidenceAfterFormation`.
+- Policies: `MeanVariancePolicy` (cvxpy optimiser with costs from `PortfolioSpec.cost` by listing country) and `TopNEqualPolicy` (equal weight on the `max_names` highest composites, sector cap respected by skipping, never relaxed). Chosen by `PortfolioSpec.policy`.
+- Quotes for the trade list: latest close on or before the formation date from the store, converted to major units and to base currency with the `fx` dataset.
+- Stored at `<store>/portfolios/<campaign_id>/<portfolio_id>.json`; `portfolio_id` = content hash of (campaign id, spec, evidence, holdings, formation date). Re-running with the same inputs rewrites the same file. JSON only, no pickle.
+- Config: the campaign YAML gains a top-level `portfolio:` block (`PortfolioSpec`); the command reads it from the same file the campaign ran from.
+- CLI: `alpha-nodes portfolio CONFIG --campaign ID [--holdings PATH] [--store PATH] [--offline]` prints a text summary (names, weights, sectors, ex-ante volatility, priors used, trades, total cost, notes) and the JSON path last. Exit 2 with the message on `PortfolioError`.
+
+## Files
+- Create: `packages/alpha_nodes/src/alpha_nodes/portfolio/build.py`, `packages/alpha_nodes/src/alpha_nodes/portfolio/policies.py`, `packages/alpha_nodes/src/alpha_nodes/portfolio/store.py`, `packages/alpha_nodes/tests/portfolio/test_build.py`, `packages/alpha_nodes/tests/portfolio/test_policies.py`, `packages/alpha_nodes/tests/portfolio/test_portfolio_cli.py`
+- Modify: `packages/alpha_nodes/src/alpha_nodes/cli.py`, `documentation/operations.md` (the command), `documentation/design/finance/portfolio.md` (Build and storage section)
+
+## Interfaces
+- Produces:
+  - `async build_portfolio(campaign_id: str, spec: PortfolioSpec, *, store_root: Path, sources: SourceStore, holdings: Sequence[Holding] = (), offline: bool = False) -> PortfolioResult`
+  - `expected_returns(scores: SignalScores, symbols: Sequence[str], dispersion: float) -> ExpectedReturns`
+  - `class MeanVariancePolicy`, `class TopNEqualPolicy` (both `PortfolioPolicy`); `policy_for(spec: PortfolioSpec) -> PortfolioPolicy`
+  - `save_portfolio(store_root: Path, result: PortfolioResult) -> Path`; `latest_portfolio(store_root: Path, campaign_id: str) -> PortfolioResult | None` (newest `created_at`); `list_portfolios(store_root: Path, campaign_id: str) -> list[PortfolioResult]`
+- Consumes: `CampaignReader.campaign_runs`, `campaign_decisions` / the campaign result blob for the accepted list; `RunReader.node_results` and the blob store; contracts models; `load_returns`, `load_levels`; `ledoit_wolf`, `return_dispersion`; `optimise_mean_variance`; `trade_list`, `load_holdings`.
+
+## Steps
+1. Read design/finance/portfolio.md as it stands, design/core/artifact-store.md (reads), web/finance/sections.py (`merged_results`, how outputs are read from runs).
+2. Tests first (toy store with a fake finished campaign: a draw run holding a toy `SignalScores`, seeded prices and fx): `test_build_end_to_end_toy_campaign`, `test_formation_date_is_scores_effective_date`, `test_evidence_after_formation_raises`, `test_campaign_without_draw_run_refused`, `test_accepted_without_composite_or_returns_dropped_with_note`, `test_expected_returns_mu_is_dispersion_times_composite`, `test_mean_variance_and_top_n_policies_swap_by_config`, `test_top_n_respects_sector_cap_without_relaxing`, `test_saved_json_roundtrip_and_latest`, `test_same_inputs_same_portfolio_id`, `test_cli_prints_summary_and_path`, `test_cli_portfolio_error_exit_2`, `test_build_reads_nothing_after_formation_date` (store holds later bars; results unchanged when they are removed).
+3. Implement.
+4. operations.md and portfolio.md sections.
+5. `uv run pytest -m ""`, ruff, pyright.
+
+## Out of scope
+The backtest loop (M13); web view; scheduling; executing trades.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 build_portfolio reads the campaign's stored signal_scores, accepted names, returns and fx, and returns a PortfolioResult
+- [ ] #2 Evidence dated on or after the formation date raises; nothing after the formation date is read
+- [ ] #3 Mean-variance and top-N equal policies swap by config; results saved as JSON per campaign with a content-hash id
+- [ ] #4 alpha-nodes portfolio prints a summary and the JSON path; operations.md and portfolio.md updated
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->

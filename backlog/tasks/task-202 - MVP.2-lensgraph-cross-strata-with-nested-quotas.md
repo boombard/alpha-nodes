@@ -1,0 +1,68 @@
+---
+id: TASK-202
+title: 'MVP.2 lensgraph: cross strata with nested quotas'
+status: To Do
+assignee: []
+created_date: '2026-12-12T05:20:38Z'
+labels:
+  - core
+  - campaign
+milestone: m-16
+dependencies:
+  - TASK-201
+ordinal: 196000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Part of milestone m-16. A campaign stratifies on one attribute today (`strata: sector`). The MVP needs Europe and the US split 20/20 with sectors proportional within each region, so one sector cannot crowd out the rest (otherwise a later 25% sector cap in the optimiser can be infeasible). This task adds **cross strata with nested quotas**, generic in lensgraph. The loop already works with one target per stratum; only how the targets are split changes, so drawing, stopping and the shortfall rule stay as they are.
+
+## Decisions taken in planning (user, 2026-12-12)
+- `CampaignSpec.strata: str | list[str]`. A list makes each combination of values one stratum; the stratum name is the values joined with `" / "` in list order (e.g. `"Europe / Technology"`). A member lacking any listed attr is excluded with reason `no <attr>` (as today).
+- `Quotas.mode` gains `"nested"` with `levels: list[QuotaLevel]`, one per strata attr, same order. Level 1 splits `total_min` across its values; each later level splits its parent's share across the child values present under that parent. Each level's `mode` is `equal`, `proportional` (by member count) or `explicit` (only on level 1: `per_value` counts, which must sum to `total_min`). All splits use the existing largest-remainder rule; ties by name.
+- Quotas are never relaxed: a cell that runs out of members is a shortfall, its deficit is not moved elsewhere. `per_stratum_max` applies per cell.
+- Non-nested modes with a list `strata` behave as today over the combined cells.
+
+## Files
+- Modify: `packages/lensgraph/src/lensgraph/campaign/models.py` (`QuotaLevel`, `Quotas.levels`, validation, `CampaignSpec.strata` type), `packages/lensgraph/src/lensgraph/campaign/allocate.py` (`stratum_key`, nested `stratum_targets`), `packages/lensgraph/src/lensgraph/campaign/loop.py` (grouping by the combined key; `_usable` over every attr), `documentation/design/core/campaigns.md`
+- Modify if needed: `packages/alpha_nodes/src/alpha_nodes/web/views/campaign.py` (it recomputes targets with `stratum_targets`, frontend.md Views; it must pass `parts` for nested quotas) and `packages/alpha_nodes/tests/web/test_views_campaign.py`
+- Test: `packages/lensgraph/tests/test_campaign_allocate.py`, `packages/lensgraph/tests/test_campaign_loop.py`, `packages/lensgraph/tests/test_campaign_models.py`
+
+## Interfaces
+- Produces:
+  - `class QuotaLevel(_Model): attr: str; mode: Literal["equal", "proportional", "explicit"]; per_value: dict[str, NonNegativeInt] = {}`
+  - `Quotas.mode: Literal["equal", "proportional", "explicit", "nested"]`; `Quotas.levels: list[QuotaLevel] = []`
+  - `CampaignSpec.strata: str | list[str]`; `CampaignSpec.strata_attrs -> list[str]` (property)
+  - `allocate.stratum_key(attrs: Mapping[str, object], strata: Sequence[str]) -> str | None`
+  - `allocate.stratum_targets(quotas: Quotas, sizes: Mapping[str, int], parts: Mapping[str, tuple[str, ...]] | None = None) -> dict[str, int]` (`parts` maps stratum name to its per-level values; required for `nested`)
+- Consumes: TASK ranked draw (`loop.py` after its change).
+
+## Steps
+1. Tests first (models): `test_nested_requires_levels_matching_strata`, `test_explicit_only_on_level_one`, `test_explicit_per_value_sums_to_total_min`, `test_single_strata_string_unchanged`.
+2. Tests first (allocate): `test_stratum_key_joins_values_in_order`, `test_stratum_key_missing_attr_none`, `test_nested_explicit_then_proportional` (Europe 20 / Americas 20; sectors by size inside each; totals per region exact), `test_nested_equal_then_proportional`, `test_nested_child_absent_under_parent_gets_nothing`, `test_nested_targets_sum_to_total_min`.
+3. Tests first (loop): `test_cross_strata_campaign_meets_nested_targets`, `test_cross_strata_exhausted_cell_is_shortfall_not_moved`, `test_member_missing_one_attr_excluded`.
+4. Implement. Check the web campaign view still reproduces a finished campaign's targets (its existing test); fix it to pass `parts` if it calls `stratum_targets`.
+5. campaigns.md: list strata, nested levels, the shortfall rule with an example YAML.
+6. `uv run pytest -m ""`, ruff, pyright.
+
+## Out of scope
+Moving a short cell's deficit to its siblings; UI grouping of cells by region (the strata grid shows the joined names); finance configs (the demo task writes them).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 strata accepts a list of attrs; each value combination is one stratum named by the values joined with ' / '
+- [ ] #2 Quotas mode nested splits total_min level by level (equal, proportional, or explicit on level 1) by largest remainder
+- [ ] #3 An exhausted cell is reported as a shortfall and its deficit is not moved; per_stratum_max applies per cell
+- [ ] #4 Single-attr strata and existing modes behave as before; the web campaign view reproduces nested targets
+- [ ] #5 design/core/campaigns.md documents list strata and nested levels with an example
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->

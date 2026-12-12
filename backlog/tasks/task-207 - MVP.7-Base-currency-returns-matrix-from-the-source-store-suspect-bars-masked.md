@@ -1,0 +1,66 @@
+---
+id: TASK-207
+title: MVP.7 Base-currency returns matrix from the source store, suspect bars masked
+status: To Do
+assignee: []
+created_date: '2026-12-12T05:21:04Z'
+labels:
+  - finance
+  - portfolio
+  - data
+milestone: m-16
+dependencies:
+  - TASK-203
+  - TASK-206
+ordinal: 201000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Part of milestone m-16; covers the data part of M13.3 (library-evaluation-portfolio.md sections 7 and 8: the spike's blunt [-80%, +100%] guard is replaced by the store's `suspect` flags). Loads a returns matrix in the base currency for any symbol set from the source store, read-only, for the covariance (accepted names, weekly) and the dispersion scale (the whole screen, monthly windows).
+
+## Decisions taken in planning
+- Read through the source store like the lab panel does (`alpha_nodes.evaluation.panel` is the model: `ensure` unless offline, `rejected` rows never used). A return whose start or end bar is `suspect` becomes NaN; the count is reported.
+- Local total-return index from `series.total_return`; FX from the `fx` dataset (daily rate to USD per currency; base-currency value of one unit = `usd_per_unit(ccy) / usd_per_unit(base)`); minor units (GBp) need no conversion for returns but the listing currency must be normalised to its major code (`units.py`).
+- Weekly frequency: last bar of each calendar week (W-FRI) per symbol, then returns between consecutive week-ends; daily: each symbol's own consecutive sessions on the union calendar.
+- A symbol with fewer than `min_obs` returns in the window goes to `excluded` with the reason; the caller decides what to do (the build task drops it from the optimisation and says so).
+- NaN handling for covariance is the caller's: `ReturnsMatrix.complete()` returns the columns with no NaN over the window, after filling a NaN return with 0 only where the symbol had no bar because its market was closed (holiday) and both neighbours exist. Keep this rule simple and documented; do not interpolate prices.
+
+## Files
+- Create: `packages/alpha_nodes/src/alpha_nodes/portfolio/returns.py`, `packages/alpha_nodes/tests/portfolio/test_returns.py`
+- Modify: `documentation/design/finance/portfolio.md` (Returns section)
+
+## Interfaces
+- Produces:
+  - `class ReturnsMatrix(BaseModel)` (frozen, arbitrary types): `returns: pd.DataFrame` (index: period end dates; columns: symbols; simple returns in base currency), `frequency: Literal["weekly", "daily"]`, `base_currency: str`, `excluded: dict[str, str]`, `suspect_masked: int`, `holiday_filled: int`; method `complete() -> pd.DataFrame`
+  - `async load_returns(store: SourceStore, symbols: Sequence[str], *, end: date, periods: int, frequency: Literal["weekly", "daily"], base_currency: str, min_obs: int, offline: bool = False) -> ReturnsMatrix`
+  - `async load_levels(store: SourceStore, symbols: Sequence[str], *, end: date, sessions: int, base_currency: str, offline: bool = False) -> tuple[pd.DataFrame, dict[str, str]]` (daily base-currency total-return levels on the union calendar, for `kernels.portfolio.return_dispersion`)
+- Consumes: `kernels.portfolio.to_base_returns`, `series.total_return`, `money.usd_per_unit`, the `prices`, `profile` (listing currency) and `fx` datasets, the toy fixtures from the contracts task.
+
+## Steps
+1. Read `evaluation/panel.py` (how it reads, masks and counts), `money.py`, `units.py`, `series.py`.
+2. Tests first (fake store with seeded bars, as the panel tests do): `test_weekly_returns_from_week_end_bars`, `test_suspect_bar_masks_both_adjacent_returns`, `test_rejected_rows_never_used`, `test_fx_conversion_to_gbp` (a USD listing whose local return is 0 earns the FX return), `test_gbp_minor_unit_listing_same_as_major`, `test_short_history_excluded_with_reason`, `test_complete_fills_holiday_only`, `test_offline_never_fetches`, `test_load_levels_union_calendar`.
+3. Implement.
+4. portfolio.md Returns section: frequency choice and why (non-synchronous closes), masking, holiday rule, exclusions.
+5. `uv run pytest -m ""`, ruff, pyright.
+
+## Out of scope
+Covariance itself (kernel); writing to the store; the lab panel (unchanged).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 load_returns gives weekly or daily simple returns in the base currency for any symbol set, read-only
+- [ ] #2 Returns touching a suspect bar are NaN and counted; rejected rows never used; short histories excluded with a reason
+- [ ] #3 load_levels gives daily base-currency levels for the dispersion; offline mode never fetches
+- [ ] #4 portfolio.md Returns section documents frequency, masking and the holiday rule
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->

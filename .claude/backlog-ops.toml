@@ -30,5 +30,6 @@ review = ["building-pydantic-ai-agents"]
 
 # Milestone waits overriding the lower-numbered rule (see backlog-flow concepts.md).
 [milestone_after]
-"m-13" = ["m-10"]
+"m-13" = ["m-10", "m-16"]  # M13 builds its backtest on the MVP contracts
 "m-15" = ["m-10"]
+"m-16" = ["m-11", "m-15"]  # MVP: only finished milestones; not m-12, m-13 or m-14

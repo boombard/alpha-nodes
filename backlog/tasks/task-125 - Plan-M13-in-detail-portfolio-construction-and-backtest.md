@@ -4,13 +4,14 @@ title: 'Plan M13 in detail: portfolio construction and backtest'
 status: To Do
 assignee: []
 created_date: '2026-12-08T03:02:39Z'
-updated_date: '2026-12-11T12:21:41Z'
+updated_date: '2026-12-12T05:21:42Z'
 labels:
   - plan
   - sketch
 milestone: m-13
 dependencies:
   - TASK-199
+  - TASK-214
 references:
   - documentation/design/finance/evaluation.md
 type: task
@@ -42,3 +43,9 @@ Design refs: design/finance/evaluation.md (Evaluation), overview.md (goals).
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-12: m-16 (MVP) builds M13.2, M13.4, part of M13.3, M13.5 and M13.7 as one live formation date (TASK-203, 206, 207, 209, 210). Plan only the rest here (backtest loop and metrics, report, demo, walk-forward arms) on top of those contracts, after the m-16 demo gate (TASK-214).
+<!-- SECTION:NOTES:END -->

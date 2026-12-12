@@ -86,9 +86,10 @@ test in the owning task:
 | M10 Peer ranking in lenses | task-122 (plan, with M11) → task-165 (trim lens); task-166 (contracts) → task-167 (kernels) → {task-168, task-169} → {task-170 (needs task-165), task-171} → task-172 | detailed (planned with M11, 2026-12-10; design: design/finance/lenses.md, Peer ranking) |
 | M11 AI momentum lens | task-17 (sampling, no deps); {task-168, task-169} → task-173 → task-174 → task-175; {task-172, task-17, task-175} → task-176 | detailed (planned with M10 in task-122; task-123 superseded) |
 | M12 As-of runs and lens backtests | task-124 (plan) | sketched |
-| M13 Portfolio construction and backtest | task-125 (plan; starts with a library evaluation) | sketched |
+| M13 Portfolio construction and backtest | task-125 (plan; after the m-16 demo gate: backtest loop, metrics, demo, reusing m-16's contracts) | sketched |
 | M14 Postgres storage | task-154 (plan; infrastructure, not domain: no edge in the chain below) | sketched |
 | M15 Fundamental peer ranking | task-179 (plan) → task-181 (contracts; after task-172) → {task-182, task-183} → task-184 (needs task-170) → task-185; task-180 (US lab check, deferred, no milestone) after {task-182, task-183} | detailed (planned 2026-12-10; design: design/finance/lenses.md, Fundamental peer ranking (M15)) |
+| M16 MVP ranked universe to portfolio weights | {task-201, task-203, task-204, task-205} → {task-202, task-206, task-210} → {task-207, task-208, task-209} → task-211 → task-212 → task-213 → task-214 (demo gate) | detailed (planned 2026-12-12; design: design/finance/portfolio.md, design/core/campaigns.md); takes M13.2/.4/.5/.7 and part of M13.3 |
 
 ```mermaid
 flowchart LR
