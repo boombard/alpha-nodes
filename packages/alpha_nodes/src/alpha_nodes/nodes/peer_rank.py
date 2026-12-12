@@ -183,7 +183,7 @@ class Season1yRank(PeerRank):
 
 
 class VolatilityRank(PeerRank):
-    """Rank of 252-bar volatility among peers (a risk input, not a return signal)."""
+    """Rank of 252-bar volatility among peers (feeds the risk profile; not a `price_behaviour` input)."""
 
     name: ClassVar[str] = "volatility_rank"
     field: ClassVar[PeerField] = "vol_252"

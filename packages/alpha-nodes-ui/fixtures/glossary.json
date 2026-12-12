@@ -2035,7 +2035,7 @@
    "sections": {
     "definition": "How volatile the candidate has been against its peers, 1 being the most volatile.",
     "calculation": "The peer percentile of one-year realised volatility.",
-    "relevance": "Volatility is a risk input, not a return signal.",
+    "relevance": "Volatility is not part of the `price_behaviour` stance. It is a risk-profile input, and like any other signal it is judged on evidence elsewhere (a lab signal, an expected-return input, a risk-model or sizing input).",
     "shortcomings": "Past volatility changes; it says nothing about direction.",
     "similar": "See [risk-drawdown-percentile](risk-drawdown-percentile.md), [risk-level](risk-level.md), [volatility](volatility.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",

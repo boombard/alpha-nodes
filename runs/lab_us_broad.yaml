@@ -1,6 +1,6 @@
 # Signal lab on a broad US screen: the top 1000 US listings by market cap (TASK-140; design/finance/evaluation.md, Evaluation, Signal lab).
 #   uv run alpha-nodes lab runs/lab_us_broad.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph
-# Same lab settings as runs/m9_lab.yaml, minus vol_252 (volatility is a risk input, not a return signal).
+# Same lab settings as runs/m9_lab.yaml, minus vol_252 (left out under a 2026-12-08 rule the user withdrew on 2026-12-12; add it back when a run needs it).
 # Expected fetch time: the first run lists US venues and downloads about 30 years of daily prices for up to
 # 1000 listings at yfinance's rate limit (tens of minutes to about an hour); later runs read the source store.
 # Add --offline to use only what the store already holds.

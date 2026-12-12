@@ -23,7 +23,7 @@ The peer percentile of one-year realised volatility.
 
 ## Why it matters
 
-Volatility is a risk input, not a return signal.
+Volatility is not part of the `price_behaviour` stance. It is a risk-profile input, and like any other signal it is judged on evidence elsewhere (a lab signal, an expected-return input, a risk-model or sizing input).
 
 ## Shortcomings and pitfalls
 
