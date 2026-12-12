@@ -63,7 +63,7 @@ of building a generic layout/renderer registry. That keeps the code simpler.
   with the no-placeholder rule). A node no stage ran may be computed by the viewer only if it is a
   deterministic calc or transform node, its inputs are frames this company's runs stored `ok`, and it
   uses the run's node params. It is marked computed by the viewer (`SectionStatus.derived`), is never
-  cited, and a node that ran and failed is never recomputed.
+  cited (cites come from stored outputs only), and a node that ran and failed is never recomputed.
 - Finance concepts leaking back into `lensgraph`.
 - A second formatter or unit table in TypeScript. Values arrive formatted from Python (as RunView's
   `display` does today); the UI sorts on raw values.
@@ -293,7 +293,7 @@ alongside raw values for sorting.
     and the existing caveats (thin history, older-period fallbacks, `field_periods`) attached to the
     affected cells;
   - price: total return, moving averages and drawdowns from the price calc outputs (trend,
-    momentum, volatility and drawdown are recomputed from the stored prices when the run did not store
+    the price nodes (momentum, price_chart, trend, volatility, drawdown) are recomputed from the stored prices when the run did not store
     them; see CompanyView, Price); valuation
     history (P/E, earnings yield) when the valuation stage ran; benchmark overlay only if a benchmark
     series exists in the run's outputs (no new fetch);

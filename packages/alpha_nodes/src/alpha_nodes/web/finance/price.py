@@ -5,6 +5,7 @@ outputs only (no fetch, no benchmark: no benchmark series exists in the outputs)
 the same records as every other finance view.
 """
 
+import logging
 from collections.abc import Collection, Mapping
 from datetime import date
 from typing import Any
@@ -56,6 +57,7 @@ PEER_SKIP = {"field", "note"}
 VALUATION_FACT_NODES = ("valuation", "valuation_change")
 """Nodes whose result fields are the valuation facts (`valuation_change` only when it ran)."""
 OK = SectionStatus(state="ok")
+log = logging.getLogger(__name__)
 
 
 _ACRONYMS = {"ma": "MA", "pe": "P/E", "fx": "FX", "pct": "%"}
@@ -244,7 +246,8 @@ def _price_part(
     try:
         tr = total_return_frame(outputs, node_params, candidate)
         results = derived_results(tr, outputs, node_params, candidate)
-    except Exception as exc:  # noqa: BLE001  (view boundary: any node error is shown as a failed section)
+    except Exception as exc:
+        log.exception("price node failed for %s", candidate)
         return SectionStatus(state="failed", error=f"{type(exc).__name__}: {exc}"), [], []
     facts: list[Fact] = []
     for node in FACT_NODES:

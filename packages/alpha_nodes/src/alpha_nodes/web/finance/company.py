@@ -308,9 +308,12 @@ def build_company_view(
         status = status_of(found.node)
         value, display = None, None
         derived = next((f for f in price.facts if f.key == column.key), None)
-        if found.node in DERIVED_NODES and status.state == "not_fetched" and derived is not None:
-            metrics.append(derived.model_copy(update={"label": names.get(derived.term or "", column.label)}))
-            continue
+        if found.node in DERIVED_NODES and status.state == "not_fetched":
+            if derived is not None:
+                metrics.append(derived.model_copy(update={"label": names.get(derived.term or "", column.label)}))
+                continue
+            if price.status.state == "failed":  # header and Price tab say the same thing
+                status = price.status
         if status.state == "ok":
             model = stored(found.node)
             if not isinstance(model, found.model):

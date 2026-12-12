@@ -491,5 +491,21 @@ def test_failed_price_node_is_not_recomputed(build: Build, index: DuckDBRunIndex
 def test_stored_price_outputs_are_not_marked_derived(build: Build) -> None:
     view = build("BP.L")
 
-    assert view.price.status.derived == [] or set(view.price.status.derived) <= PRICE_VIEW_NODES
+    assert view.price.status.derived == ["trend", "volatility", "drawdown"]  # the nodes this store's stages never ran
     assert all(not f.status.derived for f in view.price.facts if f.key.startswith("momentum."))
+    assert all(f.status.derived == [f.key.split(".")[0]] for f in view.price.facts if f.key.startswith("trend."))
+
+
+def test_header_metric_says_failed_when_the_price_section_failed(build: Build, index: DuckDBRunIndex) -> None:
+    def fail_total_return(results: list[NodeResult]) -> list[NodeResult]:
+        kept = [r for r in results if r.key.name not in {"momentum", "price_chart"}]
+        return [
+            r.model_copy(update={"status": "failed", "error": "boom", "output_hash": None})
+            if r.key.name == "total_return" else r
+            for r in kept
+        ]
+
+    view = build("BP.L", reader=Doctored(index, results=fail_total_return))
+
+    metric = {m.key: m for m in view.header.key_metrics}["momentum.total_return"]
+    assert metric.status.state == "failed" and metric.status.error == "boom"
