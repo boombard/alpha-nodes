@@ -61,7 +61,7 @@ export function lineChartOptions(chart: LineChart, colors: string[]): EChartOpti
     },
     xAxis: { type: "time" },
     yAxis: [
-      { type: "value", scale: true, name: chart.y_label ?? undefined, nameLocation: "end" },
+      { type: "value", scale: true, name: chart.y_label ?? undefined, nameLocation: "end", nameTextStyle: { align: "left" } },
       { type: "value", show: false, min: 0, max: 1 },
     ],
     series: [

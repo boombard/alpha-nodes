@@ -83,7 +83,7 @@ test("the full header is on Overview only; every other tab has the compact heade
     expect(screen.queryByTestId("metric-momentum.total_return")).toBeNull();
     expect(screen.queryByTestId("data-date")).toBeNull();
     expect(screen.getByTestId("outcome-chip")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to campaign" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: `Campaign ${CAMPAIGN_ID}` })).toBeInTheDocument();
   }
 });
 
@@ -347,7 +347,7 @@ test("a cite with an anchor on another tab switches to it and highlights the val
   expect(scroll.mock.contexts[0]).toBe(row);
 });
 
-test("Back, Previous and Next follow the sorted, filtered order; k of n counts the filtered list", async () => {
+test("The campaign breadcrumb, Previous and Next follow the sorted, filtered order; k of n counts the filtered list", async () => {
   const table = loadCampaignTable();
   const list = { ...EMPTY_LIST, presets: ["rejected"], sort: { field: "candidate", dir: "desc" as const } };
   const ids = orderedCompanyIds(table, list, finalStageOf(loadCampaignView()));
@@ -361,7 +361,7 @@ test("Back, Previous and Next follow the sorted, filtered order; k of n counts t
   const hrefOf = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
   expect(hrefOf("Previous")).toBe(companyHref(CAMPAIGN_ID, ids[0], list));
   expect(hrefOf("Next")).toBe(companyHref(CAMPAIGN_ID, ids[2], list));
-  expect(hrefOf("Back to campaign")).toBe(`#/campaigns/${CAMPAIGN_ID}/companies?${listToQuery(list)}`);
+  expect(hrefOf(`Campaign ${CAMPAIGN_ID}`)).toBe(`#/campaigns/${CAMPAIGN_ID}/companies?${listToQuery(list)}`);
 });
 
 test("the company route parses its tab and list state", () => {

@@ -1,23 +1,28 @@
 /**
- * A company's page (`#/campaigns/<id>/companies/<candidate>/<tab>`): header with verdict strip,
- * Back / Previous / Next along the campaign table's current order ("k of n"), and the tabs. The
+ * A company's page (`#/campaigns/<id>/companies/<candidate>/<tab>`). Top to bottom: the app bar
+ * (breadcrumb home > campaign > company, with Previous / Next along the campaign table's current
+ * order, "k of n"), the company header with verdict strip, the tabs, then the tab's content, so
+ * list navigation, identity and page navigation each have their own place. The
  * company view is live (a change notice refetches it, so a company whose run finishes fills in);
  * the campaign table is fetched once and kept live for the order. A claim's "show in <tab>" action
  * switches tab and highlights the anchor. See documentation/design/frontend.md, App and Views
  * (`CompanyView`).
  */
+import ChevronLeft from "@mui/icons-material/ChevronLeft";
+import ChevronRight from "@mui/icons-material/ChevronRight";
 import Alert from "@mui/material/Alert";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
+import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Container from "@mui/material/Container";
+import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { routePath } from "../../generic/data/client";
 import { CAMPAIGN, CAMPAIGN_EVENTS, CAMPAIGN_TABLE, COMPANY } from "../../generic/data/routes";
 import { listNeighbours } from "../../generic/listOrder";
@@ -43,21 +48,22 @@ export const HIGHLIGHT_MS = 4000;
 /** A claim's target: the DOM id to scroll to and mark, and the tab that shows it. */
 interface Highlight { id: string; tab: CompanyTab }
 
-/** Back to the campaign's companies tab and Previous / Next / "k of n" over the table's order. */
+/** Previous / Next icon buttons and "k of n" over the campaign table's order, for the app bar. */
 function CompanyNav({ campaignId, candidate, tab, list, table, view }: {
   campaignId: string; candidate: string; tab: CompanyTab; list: ListState; table: CampaignTable | null; view: CampaignView | null;
 }) {
   const pos = table && view ? listNeighbours(orderedCompanyIds(table, list, finalStageOf(view)), candidate) : null;
-  const step = (label: string, target: string | null | undefined) =>
-    target ? <Button size="small" href={companyHref(campaignId, target, list, tab)}>{label}</Button> : <Button size="small" disabled>{label}</Button>;
+  const step = (label: string, icon: ReactNode, target: string | null | undefined) =>
+    target
+      ? <IconButton size="small" color="inherit" aria-label={label} title={label} href={companyHref(campaignId, target, list, tab)}>{icon}</IconButton>
+      : <IconButton size="small" color="inherit" aria-label={label} disabled>{icon}</IconButton>;
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-      <Button size="small" href={campaignHref(campaignId, "companies", list)}>Back to campaign</Button>
-      {step("Previous", pos?.prev)}
-      {step("Next", pos?.next)}
-      <Typography variant="body2" color="text.secondary" data-testid="position">
+    <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+      {step("Previous", <ChevronLeft fontSize="small" />, pos?.prev)}
+      <Typography variant="body2" data-testid="position">
         {pos ? (pos.index >= 0 ? `${pos.index + 1} of ${pos.total}` : "not in the current list") : "…"}
       </Typography>
+      {step("Next", <ChevronRight fontSize="small" />, pos?.next)}
     </Stack>
   );
 }
@@ -99,24 +105,26 @@ export function CompanyPage({ campaignId, candidate, tab, list }: {
   return (
     <>
       <AppBar position="static" color="default" enableColorOnDark>
-        <Toolbar variant="dense" sx={{ gap: 1 }}>
-          <Link href={homeHref()} color="inherit" underline="hover">alpha-nodes</Link>
-          <Link href={campaignHref(campaignId, "companies", list)} color="inherit" underline="hover">Campaign {campaignId}</Link>
-          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>{candidate}</Typography>
+        <Toolbar variant="dense" sx={{ gap: 2 }}>
+          <Breadcrumbs separator="›" sx={{ flexGrow: 1, color: "inherit" }} aria-label="Breadcrumb">
+            <Link href={homeHref()} color="inherit" underline="hover">alpha-nodes</Link>
+            <Link href={campaignHref(campaignId, "companies", list)} color="inherit" underline="hover">Campaign {campaignId}</Link>
+            <Typography variant="h6" component="span" aria-current="page">{candidate}</Typography>
+          </Breadcrumbs>
+          <CompanyNav campaignId={campaignId} candidate={candidate} tab={tab} list={list} table={table} view={campaign} />
           <SourceChip source={view.source} />
           <Link href={glossaryHref(undefined, campaignId)} color="inherit" underline="hover">Glossary</Link>
         </Toolbar>
-        <Tabs value={tab} variant="scrollable" scrollButtons="auto" aria-label="Company pages">
-          {COMPANY_TABS.map((t) => (
-            <Tab key={t} value={t} label={COMPANY_TAB_LABELS[t]} component="a" href={companyHref(campaignId, candidate, list, t)} />
-          ))}
-        </Tabs>
       </AppBar>
       <Container maxWidth="xl" component="main">
         <Stack spacing={2} sx={{ py: 2 }}>
           {error && <Alert severity="warning">Could not refresh the company: {error}</Alert>}
-          <CompanyNav campaignId={campaignId} candidate={candidate} tab={tab} list={list} table={table} view={campaign} />
           <Header view={view} highlight={highlight?.id ?? null} full={tab === "overview"} />
+          <Tabs value={tab} variant="scrollable" scrollButtons="auto" aria-label="Company pages" sx={{ borderBottom: 1, borderColor: "divider" }}>
+            {COMPANY_TABS.map((t) => (
+              <Tab key={t} value={t} label={COMPANY_TAB_LABELS[t]} component="a" href={companyHref(campaignId, candidate, list, t)} />
+            ))}
+          </Tabs>
           <Box>
             {tab === "overview" && <Overview view={view} />}
             {tab === "financials" && <Financials view={view} highlight={highlight?.id ?? null} />}
