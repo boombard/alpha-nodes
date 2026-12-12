@@ -28,7 +28,7 @@ Commands: `uv sync`, `uv run pytest` (quick run: skips `e2e`-marked tests that r
 `uv run ruff check`, `uv run pyright`. Use the quick run while iterating; the full run is required before
 reporting done and on landing, and always for changes to the pipeline, stores, hashing or campaigns.
 Tests run in parallel (pytest-xdist, `-n 4` in addopts); pass `-n0` to debug one test serially.
-Finance app: `uv run alpha-nodes serve`. Signal lab guide (marimo notebook, `notebooks` group): `uv run --group notebooks marimo edit notebooks/signal_lab_guide.py` (`run` for read-only; a change to the lab's conventions updates it in the same change). UI (`packages/alpha-nodes-ui`, only when changing it): `pnpm -C packages/alpha-nodes-ui install|test|typecheck|bundle`.
+Finance app: `uv run alpha-nodes serve`. Signal lab guide (marimo notebook, `notebooks` group): `uv run --group notebooks marimo edit notebooks/signal_lab_guide.py` (`run` for read-only; a change to the lab's conventions updates it in the same change). `quality_value` terms guide: `notebooks/quality_value_guide.py`, same commands (updated with changes to the fundamentals calcs, flag thresholds or peer ranks). UI (`packages/alpha-nodes-ui`, only when changing it): `pnpm -C packages/alpha-nodes-ui install|test|typecheck|bundle`.
 
 Hard rules (see `documentation/design/overview.md` for why):
 - `lensgraph` must never import `alpha_nodes` or contain finance concepts.

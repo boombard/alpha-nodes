@@ -22,6 +22,11 @@ index below says what every file covers.
 - [notebooks/signal_lab_guide.py](../notebooks/signal_lab_guide.py): a marimo notebook explaining the
   signal lab's terms and method with figures and simulations (design/finance/evaluation.md, Signal lab,
   Guide). Open it with `uv run --group notebooks marimo edit notebooks/signal_lab_guide.py`.
+- [notebooks/quality_value_guide.py](../notebooks/quality_value_guide.py): a marimo notebook explaining every term
+  the `quality_value` lens reads (margins, ROIC, interest cover, owner earnings, value range, sector ranks, flags)
+  for a reader with quant but no accounting background. Open it with
+  `uv run --group notebooks marimo edit notebooks/quality_value_guide.py`; a change to those conventions or flag
+  thresholds updates it in the same change (`test_quality_value_guide_notebook.py` checks what it can).
 - [design/frontend.md](design/frontend.md): the finance app (M8): campaign-first viewer with
   company pages, glossary and live progress. Run it with `uv run alpha-nodes serve`.
 - [design/lessons.md](design/lessons.md): what we learned from alpha-capture and from the
