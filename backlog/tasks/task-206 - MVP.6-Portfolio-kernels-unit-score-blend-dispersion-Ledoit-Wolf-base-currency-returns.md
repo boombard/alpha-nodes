@@ -3,10 +3,10 @@ id: TASK-206
 title: >-
   MVP.6 Portfolio kernels: unit score, blend, dispersion, Ledoit-Wolf,
   base-currency returns
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:03Z'
-updated_date: '2026-12-12T06:20:48Z'
+updated_date: '2026-12-12T06:23:23Z'
 labels:
   - finance
   - kernels
@@ -78,3 +78,22 @@ round 1 sent: 3 findings (repo-wide reformat revert, sklearn pin, pyright)
 
 round 2 sent: 1 findings (ledoit_wolf p==1 shrinkage)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-206 review summary
+
+Worker summary: six pure-numpy portfolio kernels in alpha_nodes/kernels/portfolio.py (unit_score, blend_coefficients, composite, return_dispersion, ledoit_wolf, to_base_returns), exported from kernels/__init__, with tests in tests/test_kernels_portfolio.py and a Kernels section in design/finance/portfolio.md. Ledoit-Wolf matches scikit-learn LedoitWolf to 1e-12 (covariance and shrinkage, incl. N > T and a single asset); scikit-learn==1.9.1 added to the dev group only as the oracle (the version already locked transitively; uv.lock +2 lines). All 4 ACs met. Full suite 2725 passed, 1 skipped; ruff and pyright clean.
+
+Rounds: 3. Round 1: 3 findings (a repo-wide ruff reformat of ~185 files reverted; scikit-learn pin moved from a 1.7.2 downgrade to 1.9.1; pyright errors gone with them). Round 2: 1 finding (single-asset shrinkage 0 as scikit-learn). Round 3: resolved.
+
+Verdict: ready for human review. The branch history contains the reformat commit and its revert; squashed to one commit.
+
+Open points:
+1. return_dispersion uses the sample std (ddof=1); windows with fewer than 2 names or beyond the history are skipped; none usable gives NaN.
+2. Prior cap: with no non-prior signal the prior coefficients are left unscaled (their share cannot change); cap = 0 drops them.
+3. NaN IC is not admitted to the blend.
+4. composite treats a NaN z as 0; a row with every score NaN gives NaN ("no signal").
+5. The Files list named documentation/design/finance/pyproject.toml and uv.lock; the root files were meant and used.
+<!-- SECTION:FINAL_SUMMARY:END -->
