@@ -1,9 +1,10 @@
 ---
 id: TASK-210
 title: MVP.10 Trade list from target weights, holdings and quotes
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:08Z'
+updated_date: '2026-12-12T06:10:47Z'
 labels:
   - finance
   - portfolio
@@ -58,3 +59,9 @@ Placing orders; limit prices; tax lots; the cost numbers themselves (the IG cost
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_91d60260eac4, worktree task-210
+<!-- SECTION:NOTES:END -->
