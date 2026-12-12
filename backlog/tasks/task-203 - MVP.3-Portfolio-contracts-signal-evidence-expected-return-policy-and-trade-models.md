@@ -3,10 +3,10 @@ id: TASK-203
 title: >-
   MVP.3 Portfolio contracts: signal, evidence, expected-return, policy and trade
   models
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:20:40Z'
-updated_date: '2026-12-12T05:46:49Z'
+updated_date: '2026-12-12T05:49:00Z'
 labels:
   - finance
   - contracts
@@ -68,18 +68,18 @@ Any computation (kernels, node, optimiser, loader, trades come in later tasks); 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 alpha_nodes.portfolio.models defines the models and errors listed in Interfaces with validators and JSON round-trips
-- [ ] #2 SignalSpec.source accepts only the two deterministic peer-distribution nodes
-- [ ] #3 PortfolioPolicy protocol and PolicyInputs exist; toy fixtures in tests/portfolio/conftest.py
-- [ ] #4 design/finance/portfolio.md exists with the pipeline, formulas, defaults and what M13 defers; glossary entries added
+- [x] #1 alpha_nodes.portfolio.models defines the models and errors listed in Interfaces with validators and JSON round-trips
+- [x] #2 SignalSpec.source accepts only the two deterministic peer-distribution nodes
+- [x] #3 PortfolioPolicy protocol and PolicyInputs exist; toy fixtures in tests/portfolio/conftest.py
+- [x] #4 design/finance/portfolio.md exists with the pipeline, formulas, defaults and what M13 defers; glossary entries added
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -107,4 +107,6 @@ Open points (rulings the task did not dictate):
 3. Glossary entries use empty fields and implemented_by (portfolio models are not AI-lens inputs, so claim tests would call them stale); 13 existing entries already do this. Later tasks can add claims.
 4. No tests/portfolio/__init__.py (importlib mode; no other test dir has one).
 5. EvidenceAfterFormation is defined but not enforced here; portfolio.md says the guard is pinned in the build task.
+
+Landed 0ac5255..0ac5255 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
