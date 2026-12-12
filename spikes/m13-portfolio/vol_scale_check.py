@@ -1,3 +1,4 @@
+# pyright: reportMissingImports=false, reportMissingModuleSource=false
 """Construction check for research/expected-returns.md, section 3.2 (throwaway research code, no returns used).
 
 Does scaling mu by each stock's own volatility (Grinold, residual or total) tilt a long-only mean-variance book to
