@@ -1,10 +1,10 @@
 ---
 id: TASK-205
 title: 'MVP.5 Research: IG UK share-dealing costs for the trade list'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:20:42Z'
-updated_date: '2026-12-12T06:01:59Z'
+updated_date: '2026-12-12T06:05:49Z'
 labels:
   - finance
   - research
@@ -44,17 +44,17 @@ Tax treatment of gains and dividends; account type advice; any broker other than
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 documentation/research/ig-dealing-costs.md answers each question with IG or gov.uk URLs and dates checked
-- [ ] #2 The note ends with a CostModel YAML block for GB, DE, NL, AT and US, marking published vs assumed values
-- [ ] #3 No code changes; research README lists the note
+- [x] #1 documentation/research/ig-dealing-costs.md answers each question with IG or gov.uk URLs and dates checked
+- [x] #2 The note ends with a CostModel YAML block for GB, DE, NL, AT and US, marking published vs assumed values
+- [x] #3 No code changes; research README lists the note
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -82,4 +82,6 @@ Open points:
 3. Spreads kept from runs/m9_lab.yaml (GB 10, US 10, DE 15); NL and AT assumed 15 like DE.
 4. DE/NL/AT zero transaction tax is unverified.
 5. IG's comparison page could not be fetched; its figures come from a search snippet.
+
+Landed 7e71fed..7e71fed on main
 <!-- SECTION:FINAL_SUMMARY:END -->
