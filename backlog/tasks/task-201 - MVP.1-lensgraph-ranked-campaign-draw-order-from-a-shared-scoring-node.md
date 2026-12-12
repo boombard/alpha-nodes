@@ -1,10 +1,10 @@
 ---
 id: TASK-201
 title: 'MVP.1 lensgraph: ranked campaign draw order from a shared scoring node'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:20:37Z'
-updated_date: '2026-12-12T05:56:30Z'
+updated_date: '2026-12-12T06:01:33Z'
 labels:
   - core
   - campaign
@@ -50,19 +50,19 @@ Nested or cross-attribute quotas (next task); any finance scoring node; re-scori
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 CampaignSpec.draw names a shared node; the loop runs it once before batch 1 as a draw run linked as batch 0, stage draw
-- [ ] #2 Each stratum is drawn by score (descending by default), ties by id, unscored members last; DrawRecord carries the score
-- [ ] #3 A draw node that is unknown, not shared or whose output lacks score() fails with ParamsError before any batch
-- [ ] #4 Without draw the seeded shuffle is unchanged; a ranked campaign resumes with the same order
-- [ ] #5 design/core/campaigns.md describes the draw setting and order rule
+- [x] #1 CampaignSpec.draw names a shared node; the loop runs it once before batch 1 as a draw run linked as batch 0, stage draw
+- [x] #2 Each stratum is drawn by score (descending by default), ties by id, unscored members last; DrawRecord carries the score
+- [x] #3 A draw node that is unknown, not shared or whose output lacks score() fails with ParamsError before any batch
+- [x] #4 Without draw the seeded shuffle is unchanged; a ranked campaign resumes with the same order
+- [x] #5 design/core/campaigns.md describes the draw setting and order rule
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -91,4 +91,6 @@ Open points:
 2. The draw node is validated statically (registered, shared scope, output class satisfies DrawScores) and again on the runtime output value; a failed node run also gives ParamsError. The score step runs at the start of _Loop.run, so prepare is unchanged.
 3. NaN scores are stored as None.
 4. Pre-existing "batch 0" wording in packages/alpha_nodes/tests/web/test_views_campaign.py:36 left alone.
+
+Landed 7c24f7e..7c24f7e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
