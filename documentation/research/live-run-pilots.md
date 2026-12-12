@@ -80,3 +80,18 @@ Campaign `campaign-bd06cb323a25`, `runs/live_full.yaml` after the pilot 3 ruling
   - **`quality_value` failure:** BAMNB.AS (accepted in pilot 3) exhausted its retries on the computed-number guard rail: the model kept writing "capex averages about 0.67 times D&A".
 - **Computed `dilution` flag** on 8 names: CHG.DE (14.1%/yr), SRC.L (19.8%), TUI1.DE, LU2.DE, ENR.DE (3.9%), OHB.DE (3.3%), WHA.AS (missed by the model in pilot 3) and NCYF.L. NCYF.L's `quality_value` abstained, but the computed flag was still added. Every flagged name with a stance was -1 or -2.
 - Reviewer: no dilution gaps, no `lens_disagreement` (no accepted name had opposite-sign lenses), no `brief_conflict`. `evidence_gap` 8 times on 7 of 14 names: no cost of capital to compare returns with (4), no debt maturity or liquidity detail (3), durable profitability resting on one lens (2). The cost-of-capital gap follows from the brief's "returns on capital well above the cost of capital", which no lens can measure.
+
+## Pilot 5 (2026-12-12)
+
+Campaign `campaign-35eb63bf60a7`, `runs/live_full.yaml` after TASK-197 (brief priority without "above the cost of capital") and TASK-198 (rank-id cite hint, claim limit in the prompt, computed-number retry message) landed, `dev` profile (Haiku 5.5). Snapshot `b0da252a8707` (same as pilot 4).
+
+- Stopped on `budget_cost`: 70 evaluated, 15 accepted, $0.217. Short: Financials 1 of 4, Industrials 3 of 4, Real Estate 0 of 1.
+- Cost: `quality_value` $0.134 (57 calls, 64 attempts), `momentum_context` $0.068 (70 calls), review $0.016 (16). Cost per candidate is unchanged from pilot 4; the saved retries went into more names evaluated.
+- **`quality_value` retries, TASK-198 check:** 7 retries in 57 calls (12%; pilot 4: 13 in 52, 25%). Invented rank cites 0 (pilot 4: 6), too many claims 1 (AG1.DE wrote 6; pilot 4: 4), computed number 1 (WIX.L "capex runs at about 0.31x D&A", passed on retry; pilot 4: 2). Remaining: data limit stated as a claim 4 (CHG.DE, CGEO.L, ALLFG.AS, KGX.DE), invented cite `profitability.roe_max` 1 (CHG.DE). No `quality_value` failures; BAMNB.AS (pilot 4's failure) was accepted.
+- Accepted: GAMA.L, TTE.L, FIE.DE, BNR.DE, GLB.L, BAMNB.AS, RPI.L, STEM.L, PETS.L, RS1.L, OXIG.L, IMCD.AS, GRG.L, CMCX.L, MOON.L.
+- Rejections:
+  - **Quality gate, 44 of 70** (pilot 4: 37 of 60): Financials 20 of 25, Real Estate 8 of 9.
+  - **Evidence floor at acceptance, 10.** Four at direction exactly 0.17 (AO.L, OSB.L, BOWL.L, IAG.L), the same `momentum_context` -1 against `quality_value` +1 pattern as pilot 4; IAG.L was accepted in pilot 4. Others at 0.00 (HBH.DE, PSN.L), -0.23, -0.42 (WHA.AS, LSEG.L) and -0.52.
+  - **Review, 1:** CGEO.L `brief_conflict`: `quality_value` reports a loss year and erratic net income against the brief's "no loss years in the window". The name had passed the quality gate (stance not at or below -1).
+- Reviewer, TASK-197 check: no cost-of-capital gaps (pilot 4: 4). `evidence_gap` 4 times: durable profitability covered by one lens only (BNR.DE, TTE.L; true of every name on a two-lens panel), no lens on balance-sheet resilience (CGEO.L, a Financials name without debt fields), cash flow resting on one year's drop (CMCX.L). No `lens_disagreement`.
+- Outcome: the user ruled that the brief carries no priorities by default (design/finance/lenses.md, Post-panel reviewer): each pilot's reviewer flags came mostly from the priorities' wording, not from comparing the lenses.
