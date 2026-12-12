@@ -1,10 +1,10 @@
 ---
 id: TASK-204
 title: 'MVP.4 ListingScreen: keep the largest n per country by market cap'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:20:41Z'
-updated_date: '2026-12-12T06:06:08Z'
+updated_date: '2026-12-12T06:10:13Z'
 labels:
   - finance
   - universe
@@ -44,17 +44,17 @@ Other countries or brokers; changing the lab's `top_n_by_mcap` (it stays as it i
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 ListingScreen.top_n_by_mcap keeps each listed country's largest n members after all other filters
-- [ ] #2 Cut members are excluded with a reason; unknown countries are rejected
-- [ ] #3 screen_label mentions the cut; universe.md documents it
+- [x] #1 ListingScreen.top_n_by_mcap keeps each listed country's largest n members after all other filters
+- [x] #2 Cut members are excluded with a reason; unknown countries are rejected
+- [x] #3 screen_label mentions the cut; universe.md documents it
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -82,4 +82,6 @@ Open points:
 3. Missing market cap is already excluded by the floors ("no market cap") before the cut.
 4. Tests were written with the code in one commit (no observed red step).
 5. The last full suite ran just before a ruff import-order auto-fix in universe.py; test_universe.py and pyright were re-run after (landing reruns checks if needed).
+
+Landed 9f417f7..9f417f7 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
