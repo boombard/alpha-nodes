@@ -1,0 +1,306 @@
+"""Portfolio contracts: signals, evidence, expected returns, policy inputs, target weights and trades.
+
+These are the shared interfaces of the portfolio step (design/finance/portfolio.md); the MVP live
+portfolio is one formation date of M13's backtest, so the backtest reuses them unchanged. Everything
+here is data and validation: no computation. No model carries AI output (design/finance/portfolio.md,
+Boundary).
+"""
+
+from datetime import date, datetime
+from typing import ClassVar, Literal, Protocol, Self
+
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from alpha_nodes.peers import FUNDAMENTAL_PEER_FIELDS, PEER_FIELDS
+
+SignalSource = Literal["peer_distribution", "fundamental_peer_distribution"]
+"""The only nodes a signal may come from: the two deterministic peer-distribution nodes (never a lens or AI node)."""
+
+EvidenceStatus = Literal["measured", "prior", "unmeasured"]
+"""How a signal's IC is known: measured in the signal lab, a ruled prior, or not at all."""
+
+WEIGHT_SUM_TOLERANCE = 1e-9
+
+
+class _Frozen(BaseModel):
+    """Base of the portfolio models: immutable, unknown fields rejected."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class PortfolioError(Exception):
+    """Base of the portfolio step's failures."""
+
+
+class EvidenceAfterFormation(PortfolioError):
+    """A signal's evidence window ends on or after the formation date (walk-forward guard)."""
+
+
+class InfeasibleConstraints(PortfolioError):
+    """The caps, name limit and budget admit no portfolio."""
+
+
+class OptimiserFailed(PortfolioError):
+    """The optimiser returned a status other than optimal."""
+
+
+class SignalSpec(_Frozen):
+    """One signal that enters the score: a ranked field of a peer-distribution node.
+
+    `markets` are the listing countries where it applies; empty means all.
+    """
+
+    signal_id: str
+    source: SignalSource
+    field: str
+    sign: Literal[1, -1] = 1
+    markets: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _field_matches_source(self) -> Self:
+        allowed = PEER_FIELDS if self.source == "peer_distribution" else FUNDAMENTAL_PEER_FIELDS
+        if self.field not in allowed:
+            raise ValueError(f"field {self.field!r} is not a {self.source} field")
+        return self
+
+
+class SignalEvidence(_Frozen):
+    """Dated evidence on one signal's rank IC in one market (design/finance/portfolio.md, Evidence).
+
+    `source` is `lab:<report or research note>` or `prior:<ruling>`; `window_end` must precede the
+    formation date at use (`EvidenceAfterFormation`).
+    """
+
+    signal_id: str
+    market: str
+    status: EvidenceStatus
+    ic_mean: float
+    ic_se: float | None = None
+    n_months: int | None = None
+    horizon_months: int = 1
+    window_start: date | None = None
+    window_end: date
+    source: str
+
+    @model_validator(mode="after")
+    def _sourced(self) -> Self:
+        if self.status in ("prior", "measured") and not self.source.strip():
+            raise ValueError(f"{self.status} evidence needs a source")
+        return self
+
+
+class BlendSpec(_Frozen):
+    """How signals are combined: IC-proportional or equal, shrunk to equal, with a cap on prior-IC weight."""
+
+    weighting: Literal["equal", "ic"] = "ic"
+    shrink_to_equal: float = Field(default=0.25, ge=0, le=1)
+    max_prior_weight: float = Field(default=0.4, ge=0, le=1)
+
+
+class SignalScores(_Frozen):
+    """Per-symbol signal percentiles and the blended composite at one date.
+
+    All per-symbol lists align with `symbols`. `weights_used[market][signal_id]` is the blend
+    coefficient `b`. `score` satisfies lensgraph's `DrawScores` (ranked draw), checked structurally.
+    """
+
+    effective_date: date
+    signals: list[SignalSpec]
+    symbols: list[str]
+    markets: list[str]
+    sectors: list[str | None]
+    percentiles: dict[str, list[float | None]]
+    groups: dict[str, list[str | None]]
+    weights_used: dict[str, dict[str, float]]
+    composite: list[float | None]
+    evidence: list[SignalEvidence]
+
+    @model_validator(mode="after")
+    def _aligned(self) -> Self:
+        n = len(self.symbols)
+        columns = [
+            self.markets,
+            self.sectors,
+            self.composite,
+            *self.percentiles.values(),
+            *self.groups.values(),
+        ]
+        if any(len(c) != n for c in columns):
+            raise ValueError("every per-symbol list must have one entry per symbol")
+        return self
+
+    def index_of(self, symbol: str) -> int | None:
+        """Position of `symbol` in the per-symbol lists, or None when it was not scored."""
+        try:
+            return self.symbols.index(symbol)
+        except ValueError:
+            return None
+
+    def score(self, candidate_id: str) -> float | None:
+        """Composite score of a candidate; None when unknown or without a composite."""
+        i = self.index_of(candidate_id)
+        return None if i is None else self.composite[i]
+
+
+class ExpectedReturns(_Frozen):
+    """Monthly expected returns with their provenance (design/finance/portfolio.md, Expected returns).
+
+    `mu` is a monthly decimal return; `contributions[signal_id][i]` is that signal's part of `mu[i]`;
+    `coverage` counts the signals that ranked each name; `flags` per symbol are from
+    `prior_used`, `no_rank:<signal_id>`, `ic_unmeasured:<signal_id>`.
+    """
+
+    formation_date: date
+    symbols: list[str]
+    mu: list[float]
+    composite: list[float]
+    contributions: dict[str, list[float]]
+    scale: float
+    coverage: list[int]
+    flags: dict[str, list[str]]
+
+
+class CostModel(_Frozen):
+    """Trading costs by listing country: buy and sell bps, flat fee per trade (base currency), FX bps.
+
+    `buy_bps["GB"]` includes stamp duty. `source` says where the numbers come from.
+    """
+
+    buy_bps: dict[str, float]
+    sell_bps: dict[str, float]
+    flat_fee: dict[str, float]
+    fx_bps: float = 0.0
+    source: str
+
+
+class PortfolioSpec(_Frozen):
+    """Everything configurable about one portfolio run: account, constraints, policy, covariance and costs."""
+
+    base_currency: str = "GBP"
+    account_value: float = 50_000
+    policy: Literal["mean_variance", "top_n_equal"] = "mean_variance"
+    max_weight: float = 0.10
+    max_names: int = 20
+    sector_cap: float | None = 0.25
+    risk_aversion: float = 1.0
+    cov_frequency: Literal["weekly", "daily"] = "weekly"
+    cov_window: int = 104
+    dispersion_windows: int = 12
+    dispersion_window_sessions: int = 21
+    min_trade_value: float = 500.0
+    cost: CostModel
+
+
+class TargetWeights(_Frozen):
+    """A policy's output: long-only weights and cash summing to one; `ex_ante_vol` is annualised."""
+
+    formation_date: date
+    policy: str
+    weights: dict[str, float]
+    cash: float
+    solver_status: str | None
+    ex_ante_vol: float | None
+    binding: list[str]
+
+    @model_validator(mode="after")
+    def _sums_to_one(self) -> Self:
+        if abs(sum(self.weights.values()) - (1 - self.cash)) > WEIGHT_SUM_TOLERANCE:
+            raise ValueError("weights must sum to 1 - cash")
+        return self
+
+
+class Holding(_Frozen):
+    """A current position: shares held of one symbol."""
+
+    symbol: str
+    shares: float
+
+
+class Quote(_Frozen):
+    """A price for sizing trades: `price` in major units of `currency`, `fx_to_base` converts to the base."""
+
+    symbol: str
+    price: float
+    currency: str
+    fx_to_base: float
+    listing_country: str
+    as_of: date
+
+
+class Trade(_Frozen):
+    """One whole-share order; `value_base` and `cost_base` are in the base currency."""
+
+    symbol: str
+    side: Literal["buy", "sell"]
+    shares: int
+    price: float
+    currency: str
+    value_base: float
+    cost_base: float
+
+
+class SkippedTrade(_Frozen):
+    """A trade not made, with the reason (e.g. below the minimum trade value)."""
+
+    symbol: str
+    reason: str
+
+
+class TradeList(_Frozen):
+    """The orders to place, those skipped, their total cost and the turnover they imply."""
+
+    trades: list[Trade]
+    skipped: list[SkippedTrade]
+    total_cost_base: float
+    turnover: float
+
+
+class PortfolioResult(_Frozen):
+    """The stored outcome of one portfolio run, with its spec, evidence and notes.
+
+    `notes` always carries the survivorship note and one line per prior used.
+    """
+
+    portfolio_id: str
+    campaign_id: str
+    created_at: datetime
+    formation_date: date
+    spec: PortfolioSpec
+    scores_effective_date: date
+    expected: ExpectedReturns
+    target: TargetWeights
+    trades: TradeList
+    evidence: list[SignalEvidence]
+    notes: list[str]
+
+
+class PolicyInputs(_Frozen):
+    """What a policy reads. `cov_monthly` is square and aligned with `expected.symbols`;
+    `current` maps symbol to current weight."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
+
+    formation_date: date
+    expected: ExpectedReturns
+    cov_monthly: np.ndarray
+    sectors: list[str | None]
+    current: dict[str, float]
+    spec: PortfolioSpec
+
+    @model_validator(mode="after")
+    def _square(self) -> Self:
+        n = len(self.expected.symbols)
+        if self.cov_monthly.shape != (n, n):
+            raise ValueError("cov_monthly must be square and aligned with expected.symbols")
+        return self
+
+
+class PortfolioPolicy(Protocol):
+    """Swappable weighting policy: inputs to target weights (design/finance/portfolio.md, Policies)."""
+
+    name: ClassVar[str]
+
+    def target_weights(self, inputs: PolicyInputs) -> TargetWeights:
+        """Return the long-only target weights for one formation date."""
+        ...

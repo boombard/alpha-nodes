@@ -18,6 +18,7 @@ Its first use is **equity universe construction**: deciding which tickers belong
 | `fundamentals.md` | Fundamentals datasets, canonical line items, EDGAR and yfinance adapters, checks, pinned conventions, lens inputs and abstention |
 | `lenses.md` | v1 lenses (`price_behaviour`, `quality_value`, `price_vs_fundamentals`, `finance_reviewer`, `investability`), peer ranking (M10 prices, M15 fundamentals), glossary policy, calculation layers, TA-Lib |
 | `evaluation.md` | Evaluation layers (signal lab, lens backtest, portfolio backtest) and the signal lab design and conventions |
+| `portfolio.md` | The MVP portfolio step: signal scores, expected returns, covariance, policies, target weights, trade list; contracts, formulas, defaults and what M13 defers |
 | `universe.md` | Brokers, the universe campaign, the deterministic quality pre-gate |
 
 Evidence and runbooks live outside the design: `documentation/research/m7-pilots.md`, `documentation/research/yfinance-live-findings.md`, `documentation/operations.md`.

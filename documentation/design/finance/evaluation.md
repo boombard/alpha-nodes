@@ -10,7 +10,7 @@ Evaluation answers three questions, each with its own milestone. All three sit o
 |---|---|---|
 | Signal lab | Does a signal, computed with our kernels, predict returns in a market: by horizon, period and peer group, after costs? | M9 |
 | Lens backtest | Do as-of panel runs reproduce the lab, with no look-ahead, and do lens and panel stances rank candidates? | M12 |
-| Portfolio backtest | From accepted universes to a long-only optimised portfolio: return, risk, turnover and costs against a benchmark? | M13 |
+| Portfolio backtest | From accepted universes to a long-only optimised portfolio: return, risk, turnover and costs against a benchmark? Contracts and the one-formation-date MVP step: [portfolio.md](portfolio.md) | M13 |
 
 - **Shared foundations**, built once: a point-in-time price panel from the source store, forward returns, a peer-rank kernel, and metrics (rank IC with overlap-robust t-stats, quantile spreads, decay). The lens backtest evaluates stances with the lab's metrics, not a second evaluation module.
 - **Libraries before code.** M9 and M13 each start with a library evaluation (maintenance, licence, versions, dependency weight, correctness, fit with our conventions) that the user approves before anything is built. Research-only dependencies stay out of the app.
