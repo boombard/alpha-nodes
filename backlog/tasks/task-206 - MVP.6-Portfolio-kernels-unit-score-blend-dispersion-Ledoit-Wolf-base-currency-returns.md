@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:03Z'
-updated_date: '2026-12-12T06:08:36Z'
+updated_date: '2026-12-12T06:17:03Z'
 labels:
   - finance
   - kernels
@@ -73,4 +73,6 @@ Loading data; the regression blend and time-averaged `R` (M13); own-volatility s
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_ae4b43762eb7, worktree task-206
+
+round 1 sent: 3 findings (repo-wide reformat revert, sklearn pin, pyright)
 <!-- SECTION:NOTES:END -->
