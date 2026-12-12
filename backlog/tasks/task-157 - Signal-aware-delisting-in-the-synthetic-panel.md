@@ -4,6 +4,7 @@ title: Signal-aware delisting in the synthetic panel
 status: To Do
 assignee: []
 created_date: '2026-12-09T02:18:33Z'
+updated_date: '2026-12-12T05:30:58Z'
 labels:
   - finance
   - sketch
@@ -36,3 +37,9 @@ This validates the direction of the bias and any fix for it, such as a terminal-
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-12 (backlogger): the delisting sensitivity grid it mentions as a consumer was built in TASK-160 (archived done), so the unpark condition now rests on the terminal-return rule (TASK-155) alone. The grid exists and could take this synthetic panel as an extra test bed.
+<!-- SECTION:NOTES:END -->

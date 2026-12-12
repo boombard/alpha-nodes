@@ -4,6 +4,7 @@ title: 'Delisted detection: stop topping up dead tickers'
 status: To Do
 assignee: []
 created_date: '2026-11-25T05:17:05Z'
+updated_date: '2026-12-12T05:30:58Z'
 labels:
   - finance
   - sketch
@@ -37,3 +38,9 @@ Sketch, parked (user, 2026-11-25: note it, plan it with M7 universe construction
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-12 (backlogger): not a duplicate of TASK-155 to 158. Those are the signal-lab side of delisting (terminal returns, delisted-data provider, point-in-time universe), parked while there is no paid data. TASK-158 supersedes this task for the lab only; this task stays about the store not topping up dead tickers.
+<!-- SECTION:NOTES:END -->
