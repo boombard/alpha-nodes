@@ -323,6 +323,75 @@ async def test_duplicates_become_exclusions(feed_store) -> None:
     assert [(e.id, e.reason) for e in snap.excluded] == [("ABC.DE", "duplicate_of ABC.L")]
 
 
+def _gb_caps(feed, caps: dict[str, float]) -> None:
+    """GB listings named after `caps` (symbol -> market cap in quote currency), all with profiles."""
+    feed.listings["GB"] = [
+        _quote(sym, name=f"{sym} plc", market_cap=cap) for sym, cap in caps.items()
+    ]
+    feed.profiles.update({sym: {} for sym in caps})
+
+
+async def test_top_n_by_mcap_keeps_largest_per_country(feed_store) -> None:
+    store, feed = feed_store
+    _gb_caps(feed, {"A.L": 3e11, "B.L": 5e11, "C.L": 1e11, "D.L": 4e11})
+    snap = await _run(store, top_n_by_mcap={"GB": 2})
+    assert [m.id for m in snap.members] == ["B.L", "D.L"]
+
+
+async def test_top_n_by_mcap_tie_goes_to_lower_symbol(feed_store) -> None:
+    store, feed = feed_store
+    _gb_caps(feed, {"B.L": 5e11, "A.L": 5e11})
+    snap = await _run(store, top_n_by_mcap={"GB": 1})
+    assert [m.id for m in snap.members] == ["A.L"]
+
+
+async def test_top_n_by_mcap_other_countries_untouched(feed_store) -> None:
+    store, feed = feed_store
+    _gb_caps(feed, {"A.L": 3e11, "B.L": 5e11})
+    de = ["X.DE", "Y.DE", "Z.DE"]
+    feed.listings["DE"] = [
+        _quote(s, name=f"{s} ag", exchange="XETR", currency="EUR", market_cap=1e9 * i)
+        for i, s in enumerate(de, 1)
+    ]
+    feed.profiles.update({s: {"exchange": "XETR"} for s in de})
+    snap = await _run(store, countries=["GB", "DE"], top_n_by_mcap={"GB": 1})
+    assert [m.id for m in snap.members] == ["B.L", "X.DE", "Y.DE", "Z.DE"]
+
+
+async def test_top_n_by_mcap_applies_after_floors_and_dedupe(feed_store) -> None:
+    store, feed = feed_store
+    # BIG.L is the largest but fails the ADV floor; DUP.L duplicates the home DUP.DE listing.
+    feed.listings["GB"] = [
+        _quote("BIG.L", name="Big plc", market_cap=9e11, avg_volume_3m=1),
+        _quote("DUP.L", name="Dup plc", market_cap=8e11),
+        _quote("MID.L", name="Mid plc", market_cap=5e11),
+        _quote("LOW.L", name="Low plc", market_cap=1e11),
+    ]
+    feed.listings["DE"] = [_quote("DUP.DE", name="Dup plc", exchange="XETR", currency="EUR")]
+    feed.profiles.update({s: {} for s in ["BIG.L", "DUP.L", "MID.L", "LOW.L"]})
+    feed.profiles["DUP.DE"] = {"exchange": "XETR", "country": "DE"}
+    snap = await _run(store, countries=["GB", "DE"], min_adv_usd=1e3, top_n_by_mcap={"GB": 1})
+    assert [m.id for m in snap.members] == ["DUP.DE", "MID.L"]
+    reasons = {e.id: e.reason for e in snap.excluded}
+    assert reasons["BIG.L"] == "below min_adv_usd"
+    assert reasons["DUP.L"] == "duplicate_of DUP.DE"
+    assert reasons["LOW.L"] == "below top 1 by market cap in GB"
+
+
+async def test_top_n_by_mcap_excluded_reason(feed_store) -> None:
+    store, feed = feed_store
+    _gb_caps(feed, {"A.L": 3e11, "B.L": 5e11})
+    snap = await _run(store, top_n_by_mcap={"GB": 1})
+    assert [(e.id, e.reason) for e in snap.excluded] == [("A.L", "below top 1 by market cap in GB")]
+
+
+def test_top_n_by_mcap_unknown_country_rejected() -> None:
+    with pytest.raises(ValidationError, match="not selected"):
+        _screen(top_n_by_mcap={"DE": 5})
+    with pytest.raises(ValidationError, match=">= 1"):
+        _screen(top_n_by_mcap={"GB": 0})
+
+
 @pytest.mark.parametrize("main_in_screen", [False, True])
 async def test_secondary_line_is_excluded_with_its_main_listing(feed_store, main_in_screen) -> None:
     store, feed = feed_store

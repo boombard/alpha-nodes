@@ -16,7 +16,13 @@ from lensgraph.campaign.models import Exclusion, PopulationSnapshot
 from lensgraph.campaign.population import Population
 from lensgraph.sources import DateInterval, SourceUnavailable
 from lensgraph.types import CandidateRef
-from pydantic import Field, field_validator, model_validator
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from alpha_nodes.brokers import broker_allows, brokers
 from alpha_nodes.geography import (
@@ -112,6 +118,11 @@ class ListingScreen(Population):
             and a listing on an exchange it does not offer is still excluded
             (`exchange not offered by <broker>: <MIC>`) before profiles are fetched. Exclusion counts for the
             venues that are not fetched do not appear.
+        top_n_by_mcap: country code -> n. After every other filter (floors, broker, sectors,
+            secondary lines, de-duplication), keep only that listing country's n largest members by
+            USD market cap (ties by symbol); the rest are excluded as
+            `below top <n> by market cap in <CC>`. Countries not listed are unchanged. Keys must be
+            selected countries, values >= 1 (design/finance/universe.md, Snapshot steps).
     """
 
     name: ClassVar[str] = "listing_screen"
@@ -122,6 +133,7 @@ class ListingScreen(Population):
     min_adv_usd: float = Field(ge=0)
     exclude_sectors: list[str] = Field(default_factory=list)
     broker: str | None = None
+    top_n_by_mcap: dict[str, int] = Field(default_factory=dict)
 
     @field_validator("regions")
     @classmethod
@@ -144,7 +156,27 @@ class ListingScreen(Population):
     def _something_selected(self) -> Self:
         if not self.regions and not self.countries:
             raise ValueError("listing_screen needs at least one of regions or countries")
+        unselected = sorted(set(self.top_n_by_mcap) - set(self.selected_countries()))
+        if unselected:
+            raise ValueError(f"top_n_by_mcap countries not selected: {', '.join(unselected)}")
         return self
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_top_n(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave an empty `top_n_by_mcap` out of the dump, so the memo salts that dump the screen
+        (peer_distribution, fundamental_peers) keep their keys for screens that do not use it."""
+        dumped = handler(self)
+        if not self.top_n_by_mcap:
+            dumped.pop("top_n_by_mcap", None)
+        return dumped
+
+    @field_validator("top_n_by_mcap")
+    @classmethod
+    def _top_n_positive(cls, caps: dict[str, int]) -> dict[str, int]:
+        for country, n in caps.items():
+            if n < 1:
+                raise ValueError(f"top_n_by_mcap[{country!r}] must be >= 1, got {n}")
+        return caps
 
     def selected_countries(self) -> list[str]:
         """Countries selected: regions (resolved) plus countries, minus exclude_countries; sorted."""
@@ -258,6 +290,8 @@ class ListingScreen(Population):
             frame["name"] = frame["name"].where(frame["name"].notna(), frame["profile_name"])
             kept, duplicates = dedupe_listings(frame)
             excluded.extend(duplicates)
+            kept, cut = self._cut_top_n(kept)
+            excluded.extend(cut)
             for row in kept.to_dict("records"):
                 company_country, name = row["company_country"], row["name"]
                 listing_country = str(row["listing_country"])
@@ -281,6 +315,20 @@ class ListingScreen(Population):
             + [f"listings not covered: {entity}" for entity in uncovered]
             + fetch_notes,
         )
+
+    def _cut_top_n(self, kept: pd.DataFrame) -> tuple[pd.DataFrame, list[Exclusion]]:
+        """Apply `top_n_by_mcap` to the de-duplicated survivors: the cut rows' exclusions and the rest."""
+        cut: list[Exclusion] = []
+        for country, n in self.top_n_by_mcap.items():
+            rows = kept.loc[kept["listing_country"] == country]
+            ranked = rows.sort_values(["mcap_usd", "symbol"], ascending=[False, True])
+            beyond = ranked.iloc[n:]
+            cut.extend(
+                Exclusion(id=str(symbol), reason=f"below top {n} by market cap in {country}")
+                for symbol in beyond["symbol"]
+            )
+            kept = kept.drop(index=beyond.index)
+        return kept, cut
 
     async def _load_listings(
         self, store: Any, selected: list[str]

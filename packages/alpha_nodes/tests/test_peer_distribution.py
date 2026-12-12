@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from alpha_nodes.datasets import FX, LISTINGS, PRICES, PROFILE
-from alpha_nodes.nodes.peers import GROUPINGS, PeerDistributionNode
+from alpha_nodes.nodes.peers import GROUPINGS, PeerDistributionNode, screen_label
 from alpha_nodes.peers import PEER_FIELDS, POOL_KEY, PeerDistribution
 from alpha_nodes.price_fields import field_value
 from alpha_nodes.registry import build_registry
@@ -232,6 +232,26 @@ def test_memo_salt_carries_screen_and_params(store: FakeStore) -> None:
     ]
     assert len({v().memo_salt(services) for v in variants} | {base}) == 4
     assert "2026-11-30" in base
+
+
+def test_screen_label_mentions_top_n() -> None:
+    plain = StubScreen(countries=["GB", "US"], min_mcap_usd=1e8, min_adv_usd=1e5)
+    cut = plain.model_copy(update={"top_n_by_mcap": {"US": 500, "GB": 50}})
+    assert "top_n_by_mcap" not in screen_label(plain)
+    assert "top_n_by_mcap=GB:50,US:500" in screen_label(cut)
+
+
+def test_empty_top_n_keeps_the_memo_salt_and_a_set_one_changes_it(store: FakeStore) -> None:
+    """Existing peer memo keys stay valid: an empty `top_n_by_mcap` is not part of the salted dump."""
+    services = {"sources": store}
+    plain = screen(MEMBERS)
+    explicit_empty = plain.model_copy(update={"top_n_by_mcap": {}})
+    cut = plain.model_copy(update={"top_n_by_mcap": {"GB": 5}})
+    assert "top_n_by_mcap" not in plain.model_dump(mode="json")
+    salt = PeerDistributionNode(screen=plain).memo_salt(services)
+    assert PeerDistributionNode(screen=explicit_empty).memo_salt(services) == salt
+    assert "top_n_by_mcap" not in salt
+    assert PeerDistributionNode(screen=cut).memo_salt(services) != salt
 
 
 def test_screen_required() -> None:

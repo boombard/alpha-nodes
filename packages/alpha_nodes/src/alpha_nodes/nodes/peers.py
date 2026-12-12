@@ -247,7 +247,7 @@ def memo_salt_facts(services: Mapping[str, Any], datasets: Sequence[str]) -> dic
 
 
 def screen_label(screen: ListingScreen) -> str:
-    """Human label of the peer screen: countries, floors, broker, excluded sectors."""
+    """Human label of the peer screen: countries, floors, broker, excluded sectors, per-country top-n cut."""
     parts = [
         "countries=" + ",".join(screen.selected_countries()),
         f"min_mcap_usd={screen.min_mcap_usd:g}",
@@ -257,4 +257,6 @@ def screen_label(screen: ListingScreen) -> str:
         parts.append(f"broker={screen.broker}")
     if screen.exclude_sectors:
         parts.append("exclude_sectors=" + ",".join(screen.exclude_sectors))
+    if screen.top_n_by_mcap:
+        parts.append("top_n_by_mcap=" + ",".join(f"{c}:{n}" for c, n in sorted(screen.top_n_by_mcap.items())))
     return " ".join(parts)
