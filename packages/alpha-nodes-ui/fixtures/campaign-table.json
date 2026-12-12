@@ -133,7 +133,7 @@
    "rule": "metric_gate",
    "reason": "capital_returns.roic_pretax_mean 0.03929 < 0.05",
    "overall_stance": null,
-   "run_id": "20261210T092002-4c0f42",
+   "run_id": "20261212T025101-1b03ce",
    "cells": {
     "name": {
      "raw": "Vodafone Group Public Limited Company",
@@ -231,8 +231,8 @@
    "stage": "review",
    "rule": "review",
    "reason": "no rejecting flags",
-   "overall_stance": 0.5961538461538461,
-   "run_id": "20261210T092002-8756c3",
+   "overall_stance": 0.6,
+   "run_id": "20261212T025102-09b140",
    "cells": {
     "name": {
      "raw": "BP p.l.c.",
@@ -305,9 +305,9 @@
      "status": "ok"
     },
     "fundamental_trend.revenue_cagr_3y": {
-     "raw": null,
-     "display": null,
-     "status": "not_fetched"
+     "raw": -0.07775983751526816,
+     "display": "-7.78%/yr",
+     "status": "ok"
     },
     "valuation.pe": {
      "raw": null,
@@ -331,7 +331,7 @@
    "rule": "lens_gate",
    "reason": "quality_value abstained",
    "overall_stance": 0.08333333333333331,
-   "run_id": "20261210T092002-74a614",
+   "run_id": "20261212T025101-ce6cdc",
    "cells": {
     "name": {
      "raw": "HSBC Holdings plc",
@@ -404,9 +404,9 @@
      "status": "ok"
     },
     "fundamental_trend.revenue_cagr_3y": {
-     "raw": null,
-     "display": null,
-     "status": "not_fetched"
+     "raw": 0.09750969032167967,
+     "display": "9.75%/yr",
+     "status": "ok"
     },
     "valuation.pe": {
      "raw": 13.119835791060519,
@@ -429,8 +429,8 @@
    "stage": "review",
    "rule": "review",
    "reason": "no rejecting flags",
-   "overall_stance": 0.5961538461538461,
-   "run_id": "20261210T092002-8756c3",
+   "overall_stance": 0.6,
+   "run_id": "20261212T025102-09b140",
    "cells": {
     "name": {
      "raw": "ASML Holding N.V.",
@@ -503,9 +503,9 @@
      "status": "ok"
     },
     "fundamental_trend.revenue_cagr_3y": {
-     "raw": null,
-     "display": null,
-     "status": "not_fetched"
+     "raw": 0.1554732453968879,
+     "display": "15.5%/yr",
+     "status": "ok"
     },
     "valuation.pe": {
      "raw": 48.178208876597715,
@@ -529,7 +529,7 @@
    "rule": "lens_gate",
    "reason": "price_behaviour stance -1 <= -1",
    "overall_stance": -0.5,
-   "run_id": "20261210T092001-dd1999",
+   "run_id": "20261212T025100-2f1503",
    "cells": {
     "name": {
      "raw": "SAP SE",

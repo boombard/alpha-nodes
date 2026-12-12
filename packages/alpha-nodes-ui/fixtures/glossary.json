@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "content_hash": "b452aa7253e0fab38a310fce305f3b36920d4b54490881f05ded6e29caf64f51",
+ "content_hash": "46f5e26c9ddc6629fe2c308bd33a415065a761a61ac3133fdf357c0f215c1d37",
  "entries": [
   {
    "id": "capex",
@@ -547,16 +547,16 @@
    ],
    "status": "draft",
    "sources": [],
-   "summary": "How many times operating income covers interest expense at the latest period.",
+   "summary": "How many times operating income (EBIT) covers interest expense at the latest period.",
    "category": "leverage",
    "sections": {
     "definition": "A measure of how comfortably the company can pay the interest on its debt out of operating profit.",
-    "calculation": "$\\text{operating income} / \\text{interest expense}$ at the latest complete point; null when interest expense is missing or not positive.",
+    "calculation": "$\\text{operating income (EBIT)} / \\text{interest expense}$ at the latest complete point; null when interest expense is missing or not positive.",
     "relevance": "Thin cover means a small drop in profit can threaten payments.",
-    "shortcomings": "Interest expense can be missing or netted against interest income by the provider, which flatters or hides the figure.",
+    "shortcomings": "The basis is EBIT, not EBITDA. Rating-agency bands are on EBITDA (S&P's corporate methodology: 3-6 significant, 2-3 aggressive, below 2 highly leveraged), so an EBIT cover of 3 is stricter than the same EBITDA cover. Interest expense can be missing or netted against interest income by the provider, which flatters or hides the figure.",
     "similar": "See [debt to equity](debt-to-equity.md), [operating income](operating-income.md), [interest expense](interest-expense.md).",
-    "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Operating income divided by interest expense at the latest complete period; 8 means operating income covers interest eight times. Null when interest expense is missing or zero (not the same as infinite cover). May come from an older period."
+    "sources": "Draft. The EBIT basis versus the EBITDA rating bands is in `documentation/research/sector-relative-quality.md`, Evidence 7 (interest cover).",
+    "prompt_note": "Operating income (EBIT, not EBITDA) divided by interest expense at the latest complete period; 8 means eight times. Rating-agency bands are on EBITDA, so this reads stricter than the same number there. Null when interest expense is missing or zero (not the same as infinite cover). May come from an older period."
    }
   },
   {
@@ -1439,12 +1439,12 @@
    "category": "price",
    "sections": {
     "definition": "How many peers had a value for the field, the candidate excluded.",
-    "calculation": "Count of peers in the peer set with a computed value.",
+    "calculation": "Count of peers in the peer set (a listing country, or a sector within a region for fundamentals) with a computed value.",
     "relevance": "A small count makes a percentile coarse and unreliable.",
-    "shortcomings": "Peers without a full price window are not counted.",
+    "shortcomings": "Peers without a value for the field (no full price window, or no recent annual period) are not counted.",
     "similar": "See [peer-set](peer-set.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Number of peers that had a value, the candidate excluded. A small number means a coarse rank."
+    "prompt_note": "Number of peers in the group (a listing country or a sector within a region) that had a value, the candidate excluded. A small number means a coarse rank."
    }
   },
   {
@@ -1463,16 +1463,16 @@
    ],
    "status": "draft",
    "sources": [],
-   "summary": "Whether the broader pool was used because the home market had too few peers.",
+   "summary": "Whether a broader group was used because the home group (listing country, or sector within a region) had too few peers.",
    "category": "price",
    "sections": {
-    "definition": "Whether the broader pool was used because the home market had too few peers.",
-    "calculation": "True when the country group had fewer than the minimum peers with a value and the pool was used instead.",
+    "definition": "Whether a broader group was used because the home group (listing country, or sector within a region) had too few peers.",
+    "calculation": "True when the home group (the listing country, or the sector within its region for fundamentals) had fewer than the minimum peers with a value and the wider group (the pool, or the sector across the screen) was used instead.",
     "relevance": "Avoids ranking against a handful of stocks.",
-    "shortcomings": "The pool mixes markets, so the rank is less like-for-like.",
+    "shortcomings": "The wider group mixes markets or regions, so the rank is less like-for-like.",
     "similar": "See [peer-set](peer-set.md), [peer-rank-note](peer-rank-note.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "True when the home market had too few peers and the wider pool was used instead."
+    "prompt_note": "True when the home group (listing country, or sector within a region) had too few peers and a wider group was used instead."
    }
   },
   {
@@ -1492,16 +1492,16 @@
    ],
    "status": "draft",
    "sources": [],
-   "summary": "Where the candidate stands among its peers on one field, from 0 (lowest) to 1 (highest).",
+   "summary": "Where the candidate's value stands among its peers on one field, from 0 (lowest value) to 1 (highest value); a position, not a grade.",
    "category": "price",
    "sections": {
-    "definition": "Where the candidate stands among its peers on one field, from 0 (lowest) to 1 (highest).",
-    "calculation": "Rank of the candidate among its peers plus itself, scaled so the lowest is 0 and the highest 1: $(r-1)/(n-1)$.",
+    "definition": "Where the candidate's value stands among its peers on one field, from 0 (lowest value) to 1 (highest value). Peers are a listing country (price fields) or a sector within a region (fundamentals). It is a position, not a grade: 0 is the lowest value, not the worst.",
+    "calculation": "Rank of the candidate among its peers plus itself, scaled so the lowest is 0 and the highest 1: $(r-1)/(n-1)$. Fundamentals peers each use their latest annual period known on the day.",
     "relevance": "Peer-relative ranks, not absolute levels, are what the signal evidence supports.",
-    "shortcomings": "Percentiles say nothing about how large the gap to peers is. Null when too few peers have a value.",
+    "shortcomings": "Percentiles say nothing about how large the gap to peers is, and a high one is not better for fields where less is better (debt to equity, capex to revenue). Null when too few peers have a value.",
     "similar": "See [peer-quartile](peer-quartile.md), [peer-count](peer-count.md), [peer-ranked-field](peer-ranked-field.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Position among peers on the named field: 0 is the lowest peer, 1 the highest. Null when it could not be ranked; see the note."
+    "prompt_note": "Position among peers on the named field: 0 is the lowest value, 1 the highest. A position, not a grade: a high percentile is not automatically good. Peers are a listing country or a sector within a region, on each one's latest annual period known on the day. Null when it could not be ranked; see the note."
    }
   },
   {
@@ -1522,13 +1522,13 @@
    "summary": "The peer percentile cut into four buckets, 4 being the top.",
    "category": "price",
    "sections": {
-    "definition": "The peer percentile cut into four buckets, 4 being the top.",
+    "definition": "The peer percentile cut into four buckets, 4 being the highest values among a listing country's or a sector region's peers.",
     "calculation": "The percentile is cut into four equal buckets, `min(floor(pct * 4), 3) + 1`.",
     "relevance": "Coarser than the percentile and less noisy at the edges.",
     "shortcomings": "A candidate near a quartile edge may flip bucket on small changes.",
     "similar": "See [peer-percentile](peer-percentile.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Quartile of the peer percentile, 1 to 4; 4 is the top quarter of peers. Null when not ranked."
+    "prompt_note": "Quartile of the peer percentile, 1 to 4; 4 is the quarter of peers with the highest values, a position, not a grade. Null when not ranked."
    }
   },
   {
@@ -1546,16 +1546,16 @@
    ],
    "status": "draft",
    "sources": [],
-   "summary": "A short reason a rank is missing, or why the pool was used.",
+   "summary": "A short reason a rank is missing, or why a wider peer group was used.",
    "category": "price",
    "sections": {
-    "definition": "A short reason a rank is missing, or why the pool was used.",
+    "definition": "A short reason a rank is missing, or why a wider peer group was used.",
     "calculation": "Free text set by the rank node.",
     "relevance": "Tells a reader why there is no rank instead of hiding it.",
     "shortcomings": "Not for scoring.",
     "similar": "See [peer-fallback](peer-fallback.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Why the percentile is missing or why the fallback applied. Absent when the rank is ordinary."
+    "prompt_note": "Why the percentile is missing (for example too few sector peers, or the latest period is too old) or why the fallback applied. Absent when the rank is ordinary."
    }
   },
   {
@@ -1605,13 +1605,13 @@
    "summary": "Which group of stocks the candidate was compared with.",
    "category": "price",
    "sections": {
-    "definition": "Which group of stocks the candidate was compared with.",
-    "calculation": "The candidate's listing country when it has enough peers, otherwise the pool of every stock passing the same screen; \"none\" when no group qualified.",
+    "definition": "Which group of stocks the candidate was compared with: a listing country, or a sector within a region (fundamentals).",
+    "calculation": "For price fields, the candidate's listing country when it has enough peers, otherwise the pool of every stock passing the same screen. For fundamentals, its sector within its region (`Industrials@Europe`), otherwise the sector across the whole screen (`Industrials@screen`). \"none\" when no group qualified.",
     "relevance": "Comparing like with like keeps a rank from reflecting a market's level.",
-    "shortcomings": "A country code names a market, not a business similarity.",
+    "shortcomings": "A country code names a market, not a business similarity; a sector group is as coarse as the sector label.",
     "similar": "See [peer-fallback](peer-fallback.md), [peer-count](peer-count.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Which comparison group was used: a listing country code, \"pool\" (all screened markets) or \"none\"."
+    "prompt_note": "Which comparison group was used: a listing country code, \"pool\" (all screened markets), a sector within a region (Industrials@Europe), a sector across the whole screen (Industrials@screen), or \"none\"."
    }
   },
   {
@@ -2162,20 +2162,21 @@
     "alpha_nodes.kernels.fundamentals.cagr"
    ],
    "related": [
-    "shares-diluted"
+    "shares-diluted",
+    "shares-outstanding"
    ],
    "status": "draft",
    "sources": [],
-   "summary": "The compound annual change in diluted shares from the first to the last period of the window.",
+   "summary": "The compound annual change in diluted shares (period-end shares outstanding when diluted is not reported) from the first to the last period of the window.",
    "category": "cash generation",
    "sections": {
     "definition": "How fast the number of shares has been growing (dilution) or shrinking (buybacks).",
-    "calculation": "$(\\text{shares}_{last} / \\text{shares}_{first})^{1/y} - 1$ on weighted-average diluted shares, with $y$ the years between the two `period_end`s. Needs at least 2 periods.",
+    "calculation": "$(\\text{shares}_{last} / \\text{shares}_{first})^{1/y} - 1$ on weighted-average diluted shares, with $y$ the years between the two `period_end`s. Needs at least 2 periods. When `shares_diluted` has fewer than 2 periods, it uses period-end `shares_outstanding` over its own periods instead, and `field_notes` says `basis: shares_outstanding`. One basis per window, never mixed; the window span follows the basis used.",
     "relevance": "Dilution shares the same profit among more owners; buybacks do the opposite.",
-    "shortcomings": "Splits not adjusted by the provider show up as huge changes; stock-based pay dilutes quietly.",
+    "shortcomings": "Splits not adjusted by the provider show up as huge changes; stock-based pay dilutes quietly. Split restatements are detected from diluted shares only, so on the outstanding basis an unrestated split shows as a split-sized step and the result is null. Period-end counts can move with year-end timing of issues and buybacks, unlike the weighted average.",
     "similar": "See [diluted shares](shares-diluted.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
-    "prompt_note": "Compound annual change in diluted share count across the window; positive means dilution, negative means buybacks. Needs 2 or more periods. An unadjusted split can distort it."
+    "prompt_note": "Compound annual change in diluted share count across the window; positive means dilution, negative means buybacks. Needs 2 or more periods. Uses period-end shares outstanding when diluted is not reported; `field_notes` then says so. An unadjusted split can distort it."
    }
   },
   {

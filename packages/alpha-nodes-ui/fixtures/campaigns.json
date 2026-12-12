@@ -25,7 +25,7 @@
   "target_total": 4,
   "accepted": 2,
   "evaluated": 5,
-  "llm_cost_usd": 0.0008665999999999999,
+  "llm_cost_usd": 0.0010696,
   "source": {
    "origin": "index",
    "live": false,
@@ -37,8 +37,8 @@
  {
   "campaign_id": "m7",
   "status": "ok",
-  "started_at": "2026-12-10T09:20:01.181795Z",
-  "finished_at": "2026-12-10T09:20:03.061682Z",
+  "started_at": "2026-12-12T02:51:00.787388Z",
+  "finished_at": "2026-12-12T02:51:03.058095Z",
   "brief": {
    "purpose": "Screen listed UK and European equities for a long-only private portfolio",
    "horizon": "3\u20135 years",
@@ -60,7 +60,7 @@
   "target_total": 4,
   "accepted": 2,
   "evaluated": 5,
-  "llm_cost_usd": 0.0008665999999999999,
+  "llm_cost_usd": 0.0010696,
   "source": {
    "origin": "index",
    "live": false,

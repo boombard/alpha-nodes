@@ -103,6 +103,9 @@ test("a cite shown in a key metric switches to Overview and highlights the metri
 
 test("key metrics no stage of the campaign uses are hidden; those explaining a rejection stay", async () => {
   const accepted = loadAccepted();
+  // The price metrics are now computed by the viewer, so mark one metric as no stage's.
+  const target = accepted.header.key_metrics.find((m) => m.key === "fundamental_trend.revenue_cagr_3y")!;
+  target.status = { state: "not_fetched", stage: null, lenses: [], error: null, derived: [] };
   const unused = accepted.header.key_metrics.filter((m) => m.status.state === "not_fetched" && m.status.stage == null);
   expect(unused.length).toBeGreaterThan(0);
   await openCompany(accepted);
@@ -290,7 +293,7 @@ test("metric-gate reject: Financials filled, strip names stage[1] and metric_gat
 
 test("statusText covers each state", () => {
   const v = loadPriceReject().verdict;
-  const s = { state: "ok" as const, stage: null, lenses: [], error: null };
+  const s = { state: "ok" as const, stage: null, lenses: [], error: null, derived: [] };
   expect(statusText(s, v)).toBeNull();
   expect(statusText({ ...s, state: "failed", error: "boom" }, v)).toBe("Failed: boom");
   expect(statusText({ ...s, state: "unavailable", error: "store in use" }, v)).toBe("Unavailable: store in use");
@@ -306,9 +309,9 @@ test("statusText covers each state", () => {
 
 test("every non-ok section shows its text and no empty table or chart", async () => {
   const view = loadAccepted();
-  view.financials.status = { state: "failed", stage: null, lenses: [], error: "fetch broke" };
-  view.price.status = { state: "unavailable", stage: null, lenses: [], error: "store in use" };
-  view.data.status = { state: "failed", stage: null, lenses: [], error: "no data" };
+  view.financials.status = { state: "failed", stage: null, lenses: [], error: "fetch broke", derived: [] };
+  view.price.status = { state: "unavailable", stage: null, lenses: [], error: "store in use", derived: [] };
+  view.data.status = { state: "failed", stage: null, lenses: [], error: "no data", derived: [] };
   await openCompany(view, "/financials");
   expect(await screen.findByText("Failed: fetch broke")).toBeInTheDocument();
   expect(screen.queryByRole("table", { name: "Financial statements" })).toBeNull();
@@ -321,7 +324,7 @@ test("every non-ok section shows its text and no empty table or chart", async ()
 
 test("profile unavailable shows its reason next to the attrs", async () => {
   const view = loadAccepted();
-  view.header.profile_status = { state: "unavailable", stage: null, lenses: [], error: "source store in use by a running campaign" };
+  view.header.profile_status = { state: "unavailable", stage: null, lenses: [], error: "source store in use by a running campaign", derived: [] };
   await openCompany(view);
   expect(screen.getByTestId("profile-status").textContent).toContain("Unavailable: source store in use by a running campaign");
   expect(screen.getByTestId("attr-sector").textContent).toBe("Energy");
@@ -367,4 +370,19 @@ test("the company route parses its tab and list state", () => {
     .toEqual({ page: "company", campaignId: "c1", candidate: "VOD.L", tab: "financials", list });
   expect(parseHash("#/campaigns/c1/companies/VOD.L"))
     .toEqual({ page: "company", campaignId: "c1", candidate: "VOD.L", tab: "overview", list: EMPTY_LIST });
+});
+
+test("price tab says which nodes the viewer computed; nothing when all were stored", async () => {
+  const view = loadAccepted();
+  view.price.status.derived = ["momentum", "price_chart"];
+  await openCompany(view, "/price");
+  await waitFor(() => expect(screen.getByTestId("derived-note").textContent).toMatch(/momentum, price_chart/));
+});
+
+test("price tab has no computed-by-viewer note when the run stored everything", async () => {
+  const view = loadAccepted();
+  view.price.status.derived = [];
+  await openCompany(view, "/price");
+  await waitFor(() => expect(screen.getByText(view.price.charts[0].title)).toBeInTheDocument());
+  expect(screen.queryByTestId("derived-note")).toBeNull();
 });

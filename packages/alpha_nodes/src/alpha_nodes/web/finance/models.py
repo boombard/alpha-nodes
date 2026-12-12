@@ -24,12 +24,15 @@ class SectionStatus(_ViewModel):
         stage: not_fetched: the stage label that would have fetched it; None if none would.
         lenses: not_fetched: the lenses of that stage that need it.
         error: failed: the node error; unavailable: the reason.
+        derived: ok: the nodes no stage ran, which the viewer computed from this company's stored
+            inputs (design/frontend.md, F3); empty when everything shown was stored by the run.
     """
 
     state: SectionState
     stage: str | None = None
     lenses: list[str] = Field(default_factory=list)
     error: str | None = None
+    derived: list[str] = Field(default_factory=list)
 
 
 class Fact(_ViewModel):

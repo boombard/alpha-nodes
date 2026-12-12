@@ -60,7 +60,10 @@ of building a generic layout/renderer registry. That keeps the code simpler.
 - **Showing data the campaign did not see as if it had.** A company page shows what the campaign
   gathered and marks the rest "not fetched at this stage". It never fetches, never backfills from
   later runs, and never shows a blank where "not fetched" or "failed" is the truth (user; consistent
-  with the no-placeholder rule).
+  with the no-placeholder rule). A node no stage ran may be computed by the viewer only if it is a
+  deterministic calc or transform node, its inputs are frames this company's runs stored `ok`, and it
+  uses the run's node params. It is marked computed by the viewer (`SectionStatus.derived`), is never
+  cited, and a node that ran and failed is never recomputed.
 - Finance concepts leaking back into `lensgraph`.
 - A second formatter or unit table in TypeScript. Values arrive formatted from Python (as RunView's
   `display` does today); the UI sorts on raw values.
@@ -109,7 +112,7 @@ another domain ever needs it.
 |---|---|---|
 | F1 | Finance app, campaign first, company pages as drill-downs | user |
 | F2 | Company page = header + tabs | user |
-| F3 | Show only what the campaign gathered; mark the rest "not fetched at this stage" | user |
+| F3 | Show only what the campaign gathered: stored outputs, or deterministic calc nodes the viewer re-runs on this company's stored inputs (marked as computed by the viewer); mark the rest "not fetched at this stage" | user (amended 2026-12-12) |
 | F4 | View only, with live progress | user |
 | F5 | No standalone report folders; a served app | user |
 | F6 | Approach C: standalone finance app, `lensgraph-ui` removed | user |
@@ -290,7 +293,7 @@ alongside raw values for sorting.
     and the existing caveats (thin history, older-period fallbacks, `field_periods`) attached to the
     affected cells;
   - price: total return, moving averages and drawdowns from the price calc outputs (trend,
-    volatility and drawdown are recomputed from the stored `total_return` when the run did not store
+    momentum, volatility and drawdown are recomputed from the stored prices when the run did not store
     them; see CompanyView, Price); valuation
     history (P/E, earnings yield) when the valuation stage ran; benchmark overlay only if a benchmark
     series exists in the run's outputs (no new fetch);
@@ -357,12 +360,18 @@ alongside raw values for sorting.
     time from the stored `total_return` frame with the run config's node params
     (`record.config["nodes"]`, defaults when absent), by the node classes themselves
     (`DERIVED_NODES`, `derived_results`); a run that stored one (e.g. `trend` from
-    `price_vs_fundamentals`) keeps its stored output, so cites match. The section is `ok` when
-    `PRICE_NODES` (`price_chart`, `total_return`, `momentum`) ran. Two more fact groups appear when the run has the peer
+    `price_vs_fundamentals`) keeps its stored output, so cites match. `momentum` and `price_chart`
+    are derived the same way (no stage runs them either), and `total_return` itself is derived from
+    the stored `prices` frame when the run did not store it (`total_return_frame`). The section is
+    `ok` when the `total_return` frame is stored or `prices` is; its status `derived` lists the nodes
+    the viewer computed (the price tab says so, and so does each such fact's status). It is `failed`
+    when a price node ran and failed (never recomputed) or a derived node raises, and `not_fetched`
+    (attributed to the stage that fetches prices) when there are no stored prices. The header key
+    metrics of derived nodes take the same values, so header and tab agree. Two more fact groups appear when the run has the peer
     nodes (design/finance/lenses.md, Peer ranking): `momentum_rank` (percentile, quartile, peer
     count, peer set, fallback; the ranked field's name and the note are not facts) and `risk_profile`
-    (volatility and drawdown percentile, level, peer count, peer set, fallback). Their glossary entries are generic per result model (`PeerRankResult` serves every rank), so the section puts the group name in each label (`PEER_FACT_PREFIX`: "Momentum peer count", "Risk peer count"; a label already starting with it, such as "Risk level", is kept). They are not in
-    `PRICE_NODES`, so a run without them keeps an `ok` price section. The valuation history is two charts (P/E, earnings
+    (volatility and drawdown percentile, level, peer count, peer set, fallback). Their glossary entries are generic per result model (`PeerRankResult` serves every rank), so the section puts the group name in each label (`PEER_FACT_PREFIX`: "Momentum peer count", "Risk peer count"; a label already starting with it, such as "Risk level", is kept). A run without
+    them keeps an `ok` price section. The valuation history is two charts (P/E, earnings
     yield) of `valuation_on` on the day each annual report became known (`period_known_dates`:
     earliest non-rejected `filed_at`, else period end + `FILING_LAG_DAYS`), so each point uses that
     year's own earnings and stays point-in-time; titles say "when each annual report became known".

@@ -41,7 +41,14 @@ from .models import (
     VerdictsSection,
     VerdictStrip,
 )
-from .price import DERIVED_NODES, PEER_FACT_NODES, PRICE_NODES, VALUATION_FACT_NODES, price_section
+from .price import (
+    DERIVED_NODES,
+    PEER_FACT_NODES,
+    TOTAL_RETURN,
+    VALUATION_FACT_NODES,
+    derived_names,
+    price_section,
+)
 from .profile import read_profile
 from .sections import company_run, merged_results, section_status
 from .statements import financials_section, statement_line_keys
@@ -265,10 +272,20 @@ def build_company_view(
     )
 
     # price
-    wanted = (*PRICE_NODES, *DERIVED_NODES, *PEER_FACT_NODES, *VALUATION_FACT_NODES, *VALUATION_SOURCES)
+    def price_status() -> SectionStatus:
+        """`failed` if a price node ran and failed; `ok` (with the nodes the viewer computes) if the
+        total-return frame is stored or derivable from the stored prices; else the prices' status."""
+        for node in (TOTAL_RETURN, *DERIVED_NODES):
+            if (status := status_of(node)).state == "failed":
+                return status
+        if stored(TOTAL_RETURN) is None and stored("prices") is None:
+            return status_of("prices")
+        return SectionStatus(state="ok", derived=derived_names({n for n in (TOTAL_RETURN, *DERIVED_NODES) if stored(n) is not None}))
+
+    wanted = (TOTAL_RETURN, *DERIVED_NODES, *PEER_FACT_NODES, *VALUATION_FACT_NODES, *VALUATION_SOURCES)
     price = price_section(
         {n: out for n in wanted if (out := stored(n)) is not None},
-        status_of(*PRICE_NODES),
+        price_status(),
         status_of("valuation", *VALUATION_SOURCES),
         terms,
         field_names(glossary) if glossary else {},
@@ -290,6 +307,10 @@ def build_company_view(
         found = column_source(column, registry)
         status = status_of(found.node)
         value, display = None, None
+        derived = next((f for f in price.facts if f.key == column.key), None)
+        if found.node in DERIVED_NODES and status.state == "not_fetched" and derived is not None:
+            metrics.append(derived.model_copy(update={"label": names.get(derived.term or "", column.label)}))
+            continue
         if status.state == "ok":
             model = stored(found.node)
             if not isinstance(model, found.model):

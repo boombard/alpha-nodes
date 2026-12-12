@@ -1,9 +1,9 @@
 [
  {
-  "run_id": "20261210T092000-13972e",
+  "run_id": "20261212T025100-1c972f",
   "status": "ok",
-  "started_at": "2026-12-10T09:20:00.900768Z",
-  "finished_at": "2026-12-10T09:20:01.035265Z",
+  "started_at": "2026-12-12T02:51:00.358695Z",
+  "finished_at": "2026-12-12T02:51:00.521322Z",
   "campaign_id": null,
   "candidates": 3,
   "llm_cost_usd": null,
@@ -16,10 +16,10 @@
   }
  },
  {
-  "run_id": "20261210T092001-dd1999",
+  "run_id": "20261212T025100-2f1503",
   "status": "ok",
-  "started_at": "2026-12-10T09:20:01.208057Z",
-  "finished_at": "2026-12-10T09:20:02.072607Z",
+  "started_at": "2026-12-12T02:51:00.817606Z",
+  "finished_at": "2026-12-12T02:51:01.741423Z",
   "campaign_id": "m7",
   "candidates": 5,
   "llm_cost_usd": 0.0,
@@ -32,10 +32,10 @@
   }
  },
  {
-  "run_id": "20261210T092002-4c0f42",
+  "run_id": "20261212T025101-1b03ce",
   "status": "ok",
-  "started_at": "2026-12-10T09:20:02.109859Z",
-  "finished_at": "2026-12-10T09:20:02.270745Z",
+  "started_at": "2026-12-12T02:51:01.779927Z",
+  "finished_at": "2026-12-12T02:51:01.919974Z",
   "campaign_id": "m7",
   "candidates": 0,
   "llm_cost_usd": 0.0,
@@ -48,13 +48,13 @@
   }
  },
  {
-  "run_id": "20261210T092002-74a614",
+  "run_id": "20261212T025101-ce6cdc",
   "status": "ok",
-  "started_at": "2026-12-10T09:20:02.342061Z",
-  "finished_at": "2026-12-10T09:20:02.719443Z",
+  "started_at": "2026-12-12T02:51:01.990938Z",
+  "finished_at": "2026-12-12T02:51:02.616925Z",
   "campaign_id": "m7",
   "candidates": 3,
-  "llm_cost_usd": 0.0006906,
+  "llm_cost_usd": 0.0008642,
   "source": {
    "origin": "index",
    "live": false,
@@ -64,13 +64,13 @@
   }
  },
  {
-  "run_id": "20261210T092002-8756c3",
+  "run_id": "20261212T025102-09b140",
   "status": "ok",
-  "started_at": "2026-12-10T09:20:02.835813Z",
-  "finished_at": "2026-12-10T09:20:03.023284Z",
+  "started_at": "2026-12-12T02:51:02.742744Z",
+  "finished_at": "2026-12-12T02:51:03.011456Z",
   "campaign_id": "m7",
   "candidates": 2,
-  "llm_cost_usd": 0.000176,
+  "llm_cost_usd": 0.0002054,
   "source": {
    "origin": "index",
    "live": false,

@@ -72,12 +72,26 @@ function FactBlock({ facts, view, highlight }: { facts: CompanyFact[]; view: Com
   );
 }
 
+/**
+ * Says which price nodes the viewer computed because no stage of the campaign ran them (design F3:
+ * derived deterministically from the run's stored prices, with today's code and the run's params).
+ */
+function DerivedNote({ nodes }: { nodes: string[] }) {
+  if (nodes.length === 0) return null;
+  return (
+    <Typography variant="caption" color="text.secondary" data-testid="derived-note">
+      Computed by the viewer from this run&apos;s stored prices ({nodes.join(", ")}); no stage of the campaign ran these.
+    </Typography>
+  );
+}
+
 /** The price tab; `highlight` is the DOM id a claim was sent to. */
 export function Price({ view, highlight }: { view: CompanyView; highlight: string | null }) {
   const p = view.price;
   return (
     <Stack spacing={2}>
       <Gate status={p.status} verdict={view.verdict}>
+        <DerivedNote nodes={p.status.derived} />
         {p.charts.map((c) => <ChartOrNote key={c.title} chart={c} />)}
         <FactBlock facts={p.facts} view={view} highlight={highlight} />
       </Gate>

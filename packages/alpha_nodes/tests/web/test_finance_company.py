@@ -161,11 +161,11 @@ def test_price_gate_reject_financials_not_fetched(build: Build, spec: Any) -> No
 
     assert view.verdict.outcome == "reject" and view.verdict.stopped_at == "stage[0]"
     assert view.financials.status.model_dump() == {
-        "state": "not_fetched", "stage": "stage[1]", "lenses": ["capital_returns"], "error": None,
+        "state": "not_fetched", "stage": "stage[1]", "lenses": ["capital_returns"], "error": None, "derived": [],
     }  # the pre-gate node stage, not the first AI stage
     stage, needing = stage_needing("valuation", spec, build_registry()) or (None, [])
     assert view.price.valuation_status.model_dump() == {
-        "state": "not_fetched", "stage": stage, "lenses": needing, "error": None,
+        "state": "not_fetched", "stage": stage, "lenses": needing, "error": None, "derived": [],
     }
     assert stage == "stage[2]"
     assert view.price.status.state == "ok" and len(view.price.charts) == 2  # trend facts derived from total_return
@@ -435,3 +435,61 @@ def test_profile_read_ignores_other_configured_providers(
     profile, status = read_profile(root, sources, "BP.L", date(2026, 12, 6))
     assert status.state == "ok" and profile is not None and profile["exchange"] == "XLON"
     assert not (root / "provider_cache" / "edgar").exists()
+
+
+PRICE_VIEW_NODES = {"total_return", "momentum", "price_chart", "trend", "volatility", "drawdown"}
+
+
+def _without(*names: str) -> Callable[[list[NodeResult]], list[NodeResult]]:
+    """A `Doctored` results transform dropping the node results called `names`."""
+    return lambda results: [r for r in results if r.key.name not in names]
+
+
+def test_price_section_is_derived_when_no_stage_ran_the_price_nodes(build: Build, index: DuckDBRunIndex) -> None:
+    """The GAMA.L case: prices (and total_return) are stored, the display nodes never ran."""
+    view = build("BP.L", reader=Doctored(index, results=_without("momentum", "price_chart", "trend", "volatility", "drawdown")))
+
+    assert view.price.status.state == "ok"
+    assert view.price.status.derived == ["momentum", "price_chart", "trend", "volatility", "drawdown"]
+    assert len(view.price.charts) == 2
+    assert {f.key: f.status.derived for f in view.price.facts}["momentum.total_return"] == ["momentum"]
+    metrics = {m.key: m for m in view.header.key_metrics}
+    assert metrics["momentum.total_return"].status.state == "ok"
+    assert metrics["momentum.total_return"].display is not None
+    assert metrics["momentum.total_return"].status.derived == ["momentum"]
+
+
+def test_price_section_derives_total_return_from_stored_prices(build: Build, index: DuckDBRunIndex) -> None:
+    view = build("BP.L", reader=Doctored(index, results=_without(*PRICE_VIEW_NODES)))
+
+    assert view.price.status.state == "ok"
+    assert set(view.price.status.derived) == PRICE_VIEW_NODES
+    assert len(view.price.charts) == 2
+
+
+def test_price_section_not_fetched_without_stored_prices(build: Build, index: DuckDBRunIndex) -> None:
+    view = build("BP.L", reader=Doctored(index, results=_without("prices", *PRICE_VIEW_NODES)))
+
+    assert view.price.status.state == "not_fetched"
+    assert view.price.charts == [] and view.price.facts == []
+
+
+def test_failed_price_node_is_not_recomputed(build: Build, index: DuckDBRunIndex) -> None:
+    def fail_total_return(results: list[NodeResult]) -> list[NodeResult]:
+        return [
+            r.model_copy(update={"status": "failed", "error": "boom", "output_hash": None})
+            if r.key.name == "total_return" else r
+            for r in results
+        ]
+
+    view = build("BP.L", reader=Doctored(index, results=fail_total_return))
+
+    assert view.price.status.state == "failed" and view.price.status.error == "boom"
+    assert view.price.charts == []
+
+
+def test_stored_price_outputs_are_not_marked_derived(build: Build) -> None:
+    view = build("BP.L")
+
+    assert view.price.status.derived == [] or set(view.price.status.derived) <= PRICE_VIEW_NODES
+    assert all(not f.status.derived for f in view.price.facts if f.key.startswith("momentum."))

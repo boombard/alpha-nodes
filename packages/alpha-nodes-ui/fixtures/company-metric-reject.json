@@ -2,7 +2,7 @@
  "schema_version": 1,
  "campaign_id": "m7",
  "candidate": "VOD.L",
- "run_id": "20261210T092002-4c0f42",
+ "run_id": "20261212T025101-1b03ce",
  "header": {
   "candidate": "VOD.L",
   "name": "Vodafone Group Public Limited Company",
@@ -28,7 +28,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -41,7 +42,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -54,7 +56,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -67,7 +70,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -80,7 +84,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -93,7 +98,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    }
   ],
@@ -101,7 +107,8 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "business_summary": "Vodafone Group Public Limited Company provides telecommunication services in Germany, the United Kingdom, rest of Europe, Turkey, and South Africa. It offers mobile and fixed services; connectivity business solutions, such as digital services, the Internet of Things (IoT) and financial services; and IoT platforms. The company also provides cloud, multi-cloud, and edge computing solutions; M-PESA, an African mobile money platform to make payments and offer financial services; and international voice and roaming services. In addition, it offers unified communications, mobile connectivity, IoT connectivity, cloud and edge, E2E solutions, and security services; leases fibre and other fixed connectivity services; and engages in infrastructure assets, shared operations, growth platforms, retail, and service operations. The company serves private and public sector customers in health, banking and finance, transport and logistics, retail, utilities, and agriculture industries. Vodafone Group Public Limited Company was incorporated in 1984 and is based in Newbury, the United Kingdom.",
   "key_metrics": [
@@ -115,33 +122,40 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
     "key": "volatility.annualised",
     "label": "Realised volatility",
     "term": "volatility",
-    "raw": null,
-    "display": null,
+    "raw": 0.28745216638254373,
+    "display": "28.7%/yr",
     "status": {
-     "state": "not_fetched",
+     "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "volatility"
+     ]
     }
    },
    {
     "key": "drawdown.max_drawdown",
     "label": "Maximum drawdown",
     "term": "max-drawdown",
-    "raw": null,
-    "display": null,
+    "raw": -0.20560383873241717,
+    "display": "-20.6%",
     "status": {
-     "state": "not_fetched",
+     "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -156,7 +170,8 @@
      "lenses": [
       "quality_value"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -169,7 +184,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -184,7 +200,8 @@
      "lenses": [
       "quality_value"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -199,7 +216,8 @@
      "lenses": [
       "quality_value"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -210,9 +228,12 @@
     "display": null,
     "status": {
      "state": "not_fetched",
-     "stage": null,
-     "lenses": [],
-     "error": null
+     "stage": "stage[2]",
+     "lenses": [
+      "quality_value"
+     ],
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -227,7 +248,8 @@
      "lenses": [
       "quality_value"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -242,7 +264,8 @@
      "lenses": [
       "quality_value"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    }
   ],
@@ -277,7 +300,8 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "currency": "EUR",
   "scale": "millions",
@@ -642,7 +666,12 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": [
+    "trend",
+    "volatility",
+    "drawdown"
+   ]
   },
   "charts": [
    {
@@ -1952,7 +1981,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1965,7 +1995,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -1978,7 +2011,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -1991,7 +2027,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -2004,7 +2043,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -2017,7 +2059,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "volatility"
+     ]
     }
    },
    {
@@ -2030,7 +2075,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -2043,7 +2091,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -2056,7 +2107,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -2069,7 +2123,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2082,7 +2137,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2095,7 +2151,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2108,7 +2165,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2121,7 +2179,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2134,7 +2193,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2147,7 +2207,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2160,7 +2221,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2173,7 +2235,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2186,7 +2249,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2199,7 +2263,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    }
   ],
@@ -2209,7 +2274,8 @@
    "lenses": [
     "quality_value"
    ],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "valuation_charts": [],
   "valuation_facts": []
@@ -2219,7 +2285,8 @@
    "state": "not_fetched",
    "stage": "stage[2]",
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "candidate": null,
   "cited": {},
@@ -2230,7 +2297,8 @@
    "state": "not_fetched",
    "stage": "review",
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "review": null
  },
@@ -2239,7 +2307,8 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "datasets": [
    {
@@ -2249,7 +2318,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     },
     "provider": "yfinance",
     "rows": 484,
@@ -2263,7 +2333,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     },
     "provider": "yfinance",
     "rows": 1,
@@ -2277,11 +2348,12 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     },
     "provider": "yfinance",
     "rows": 5,
-    "known_at_max": "2026-11-25T10:00:09Z",
+    "known_at_max": "2026-11-25T10:00:09.500000Z",
     "suspect_rows": []
    }
   ],

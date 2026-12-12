@@ -2,7 +2,7 @@
  "schema_version": 1,
  "campaign_id": "m7",
  "candidate": "SAP.DE",
- "run_id": "20261210T092001-dd1999",
+ "run_id": "20261212T025100-2f1503",
  "header": {
   "candidate": "SAP.DE",
   "name": "SAP SE",
@@ -28,7 +28,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -41,7 +42,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -54,7 +56,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -67,7 +70,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -80,7 +84,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -93,7 +98,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    }
   ],
@@ -101,7 +107,8 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "business_summary": "SAP SE, together with its subsidiaries, provides enterprise application and business solutions worldwide. It offers SAP Business AI; SAP S/4HANA that provides software capabilities for finance, risk and project management, procurement, manufacturing, supply chain and asset management, and research and development; SAP SuccessFactors solutions for human resources, including HR, time, payroll, talent and employee experience management, and analytics and planning; and spend management solutions that covers direct and indirect spend, travel and expense, and external workforce management. The company also provides SAP customer experience solutions; SAP Business Technology platform that enables customers and partners to build, integrate, and automate applications; and SAP Business Network, a business-to-business collaboration platform that helps digitalize key business processes across the supply chain and enables communication between trading partners. In addition, it offers SAP Signavio to help customers to discover, analyze, and understand business process operations; industry solutions that provide customers and partners with industry-specific solutions; and SAP LeanIX to visualize enterprise architecture, assess interdependencies and the potential impact of IT modernization, and manage the transition toward the target landscape. Further, the company provides WalkMe to execute workflows; SAP Enable Now, which offers e-learning content embedded in SAP workflows; Taulia solutions for working capital management; and sustainability solutions and services. Additionally, it provides services and support solutions. The company has a strategic collaboration with Fresenius SE & Co. KGaA and Avelios Medical GmbH for the development of a cloud-native, hospital information system that enables digitalization of clinical and administrative processes with AI integration. SAP SE was founded in 1972 and is headquartered in Walldorf, Germany.",
   "key_metrics": [
@@ -115,33 +122,40 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
     "key": "volatility.annualised",
     "label": "Realised volatility",
     "term": "volatility",
-    "raw": null,
-    "display": null,
+    "raw": 0.4193180004424012,
+    "display": "41.9%/yr",
     "status": {
-     "state": "not_fetched",
+     "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "volatility"
+     ]
     }
    },
    {
     "key": "drawdown.max_drawdown",
     "label": "Maximum drawdown",
     "term": "max-drawdown",
-    "raw": null,
-    "display": null,
+    "raw": -0.5303004128914289,
+    "display": "-53%",
     "status": {
-     "state": "not_fetched",
+     "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -156,7 +170,8 @@
      "lenses": [
       "quality_value"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -171,7 +186,8 @@
      "lenses": [
       "capital_returns"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -186,7 +202,8 @@
      "lenses": [
       "quality_value"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -201,7 +218,8 @@
      "lenses": [
       "quality_value"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -212,9 +230,12 @@
     "display": null,
     "status": {
      "state": "not_fetched",
-     "stage": null,
-     "lenses": [],
-     "error": null
+     "stage": "stage[2]",
+     "lenses": [
+      "quality_value"
+     ],
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -229,7 +250,8 @@
      "lenses": [
       "quality_value"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -244,7 +266,8 @@
      "lenses": [
       "quality_value"
      ],
-     "error": null
+     "error": null,
+     "derived": []
     }
    }
   ],
@@ -281,7 +304,8 @@
    "lenses": [
     "capital_returns"
    ],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "currency": null,
   "scale": null,
@@ -295,7 +319,12 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": [
+    "trend",
+    "volatility",
+    "drawdown"
+   ]
   },
   "charts": [
    {
@@ -1607,7 +1636,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1620,7 +1650,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -1633,7 +1666,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -1646,7 +1682,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -1659,7 +1698,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -1672,7 +1714,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "volatility"
+     ]
     }
    },
    {
@@ -1685,7 +1730,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -1698,7 +1746,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -1711,7 +1762,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -1724,7 +1778,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1737,7 +1792,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1750,7 +1806,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1763,7 +1820,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1776,7 +1834,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1789,7 +1848,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1802,7 +1862,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1815,7 +1876,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1828,7 +1890,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1841,7 +1904,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1854,7 +1918,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    }
   ],
@@ -1864,7 +1929,8 @@
    "lenses": [
     "quality_value"
    ],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "valuation_charts": [],
   "valuation_facts": []
@@ -1874,13 +1940,14 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "candidate": {
    "id": "SAP.DE",
    "record": {
-    "run_id": "20261210T092001-dd1999",
-    "created_at": "2026-12-10T09:20:02.072607Z",
+    "run_id": "20261212T025100-2f1503",
+    "created_at": "2026-12-12T02:51:01.741423Z",
     "dossier": {
      "candidate": {
       "id": "SAP.DE",
@@ -1933,7 +2000,7 @@
        "data_notes": [],
        "error": null,
        "provenance": {
-        "lens_version": "71936d7bf1c46562",
+        "lens_version": "92796aad41d2e787",
         "input_hashes": {
          "momentum_rank": "d08d02c1af786ec5affff7543a11bd2b703a1deff0772a1a580215d4e95d467a",
          "momentum": "18099975e0e80865a21a3fe6464ecf2ba0ffaa5279ada295a3bd0e05e95758d4",
@@ -2020,10 +2087,10 @@
     "profile": "ok",
     "prices": "ok",
     "total_return": "ok",
-    "momentum": "ok",
     "drawdown_rank": "ok",
-    "momentum_rank": "ok",
     "volatility_rank": "ok",
+    "momentum": "ok",
+    "momentum_rank": "ok",
     "price_chart": "ok",
     "risk_profile": "ok",
     "price_behaviour": "ok",
@@ -2445,7 +2512,8 @@
    "state": "not_fetched",
    "stage": "review",
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "review": null
  },
@@ -2454,7 +2522,8 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "datasets": [
    {
@@ -2464,7 +2533,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     },
     "provider": "yfinance",
     "rows": 485,
@@ -2478,7 +2548,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     },
     "provider": "yfinance",
     "rows": 1,

@@ -2,7 +2,7 @@
  "schema_version": 1,
  "campaign_id": "m7",
  "candidate": "BP.L",
- "run_id": "20261210T092002-8756c3",
+ "run_id": "20261212T025102-09b140",
  "header": {
   "candidate": "BP.L",
   "name": "BP p.l.c.",
@@ -28,7 +28,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -41,7 +42,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -54,7 +56,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -67,7 +70,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -80,7 +84,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -93,7 +98,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    }
   ],
@@ -101,7 +107,8 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "business_summary": "BP p.l.c., an integrated energy company, engages in the oil and gas business worldwide. The company operates through Gas & Low Carbon Energy, Oil Production & Operations, and Customers & Products segments. It engages in the production of natural gas, marketing, and trading activities, as well as solar, wind, and hydrogen businesses. The company also offers aviation fuel products and services, such as jet fuel; aviation gasoline; UL91 aviation fuel; and sustainable aviation fuel. In addition, it engages in the convenience and retail fuel; EV charging; Castrol lubricants and fluids; B2B; midstream; crude oil production; refining and oil trading; and bioenergy businesses. The company was founded in 1908 and is headquartered in London, the United Kingdom.",
   "key_metrics": [
@@ -115,33 +122,40 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
     "key": "volatility.annualised",
     "label": "Realised volatility",
     "term": "volatility",
-    "raw": null,
-    "display": null,
+    "raw": 0.3221465991174274,
+    "display": "32.2%/yr",
     "status": {
-     "state": "not_fetched",
+     "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "volatility"
+     ]
     }
    },
    {
     "key": "drawdown.max_drawdown",
     "label": "Maximum drawdown",
     "term": "max-drawdown",
-    "raw": null,
-    "display": null,
+    "raw": -0.2827043399977818,
+    "display": "-28.3%",
     "status": {
-     "state": "not_fetched",
+     "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -154,7 +168,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -167,7 +182,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -180,7 +196,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -193,20 +210,22 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
     "key": "fundamental_trend.revenue_cagr_3y",
     "label": "Revenue CAGR, 3 years",
     "term": "revenue-cagr-3y",
-    "raw": null,
-    "display": null,
+    "raw": -0.07775983751526816,
+    "display": "-7.78%/yr",
     "status": {
-     "state": "not_fetched",
+     "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -219,7 +238,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -232,7 +252,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    }
   ],
@@ -243,7 +264,7 @@
   "stopped_at": "review",
   "rule": "review",
   "reason": "no rejecting flags",
-  "overall_stance": 0.5961538461538461,
+  "overall_stance": 0.6,
   "lenses": [
    {
     "lens": "price_behaviour",
@@ -256,7 +277,7 @@
     "lens": "quality_value",
     "status": "ok",
     "stance": 1,
-    "confidence": 0.9230769230769231,
+    "confidence": 0.9333333333333333,
     "not_run_stage": null
    }
   ],
@@ -267,7 +288,8 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "currency": "USD",
   "scale": "millions",
@@ -632,7 +654,12 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": [
+    "trend",
+    "volatility",
+    "drawdown"
+   ]
   },
   "charts": [
    {
@@ -1942,7 +1969,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -1955,7 +1983,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -1968,7 +1999,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -1981,7 +2015,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -1994,7 +2031,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "trend"
+     ]
     }
    },
    {
@@ -2007,7 +2047,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "volatility"
+     ]
     }
    },
    {
@@ -2020,7 +2063,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -2033,7 +2079,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -2046,7 +2095,10 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": [
+      "drawdown"
+     ]
     }
    },
    {
@@ -2059,7 +2111,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2072,7 +2125,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2085,7 +2139,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2098,7 +2153,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2111,7 +2167,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2124,7 +2181,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2137,7 +2195,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2150,7 +2209,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2163,7 +2223,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2176,7 +2237,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2189,7 +2251,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    }
   ],
@@ -2197,7 +2260,8 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "valuation_charts": [
    {
@@ -2264,7 +2328,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2277,7 +2342,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2290,7 +2356,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2303,7 +2370,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2316,7 +2384,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2329,7 +2398,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2342,7 +2412,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2355,7 +2426,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2368,7 +2440,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2381,7 +2454,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    },
    {
@@ -2394,7 +2468,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     }
    }
   ]
@@ -2404,13 +2479,14 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "candidate": {
    "id": "BP.L",
    "record": {
-    "run_id": "20261210T092002-8756c3",
-    "created_at": "2026-12-10T09:20:03.023284Z",
+    "run_id": "20261212T025102-09b140",
+    "created_at": "2026-12-12T02:51:03.011456Z",
     "dossier": {
      "candidate": {
       "id": "BP.L",
@@ -2463,7 +2539,7 @@
        "data_notes": [],
        "error": null,
        "provenance": {
-        "lens_version": "71936d7bf1c46562",
+        "lens_version": "92796aad41d2e787",
         "input_hashes": {
          "momentum_rank": "b3d58d2accbe8f5fb816974a696a730c4778ad0c145e45ae3e84a01dd643fb06",
          "momentum": "fcb8b218065a5294d9fccd6ec4bd3d9d7a5a8f66dca57e580a2b84c1feb67b65",
@@ -2521,7 +2597,7 @@
        "conviction": "medium",
        "stance_mean": 1.0,
        "stance_spread": null,
-       "coverage": 0.9230769230769231,
+       "coverage": 0.9333333333333333,
        "input_sufficiency": {
         "annual_fundamentals": 0.5,
         "profitability": 1.0,
@@ -2529,7 +2605,17 @@
         "cash_generation": 1.0,
         "capital_returns": 1.0,
         "valuation": 1.0,
-        "profile": 1.0
+        "profile": 1.0,
+        "op_margin_mean_rank": 1.0,
+        "op_margin_min_rank": 1.0,
+        "roic_pretax_mean_rank": 1.0,
+        "roe_mean_rank": 1.0,
+        "capex_to_revenue_mean_rank": 1.0,
+        "fcf_conversion_rank": 1.0,
+        "revenue_cagr_3y_rank": 1.0,
+        "earnings_yield_rank": 1.0,
+        "owner_earnings_yield_rank": 1.0,
+        "debt_to_equity_rank": 1.0
        },
        "score": null,
        "components": {},
@@ -2546,7 +2632,7 @@
        "data_notes": [],
        "error": null,
        "provenance": {
-        "lens_version": "05f3ed06282ff9f1",
+        "lens_version": "f82da8bec5f1b425",
         "input_hashes": {
          "annual_fundamentals": "8c06f293f3bbd41db5067ff47da17bd92a999969bc375f23e516f451544b7b4d",
          "profitability": "b2115b008d69c03546d09cc84b28fb79ab7c9486700ff5461a9f6e8b8d835c27",
@@ -2554,15 +2640,25 @@
          "cash_generation": "ee75a891d047864e74bf35d59ae4efc541918d20c0dd437ab77cfe082bc701fe",
          "capital_returns": "bc1e02a1756c437283acf69cba666a1bb3d346bbb77d06665b7aa6aead085961",
          "valuation": "f92fb4169a9828f0b6ee614c72fc68718bc4bd0b553117d7bfd690939aeb3142",
-         "profile": "33ba8ca53b216198e8fd5a981111d0e7a2216fba19d290d543e0d57df9b9baf6"
+         "profile": "64f0482c7dbed687ca3a34bf0dc926c5680294aa336a9ddc4bb92379b5fa46df",
+         "op_margin_mean_rank": "2d3ad70e2e9c00e23cda44e961b7820f8eaf88f12cc39db6395463fd32db8c96",
+         "op_margin_min_rank": "f027904d9f39012c8597ae003818805abce3327b3c23ceeb241944af85104853",
+         "roic_pretax_mean_rank": "1af8be7e89d344ca0f85487359256ccd41c62612ba69268a82be03af70d8c85f",
+         "roe_mean_rank": "d871d4c5e30d5ad1ba1d688f09a362a9f3a34f7b1e50146b6b372e8d7be047e7",
+         "capex_to_revenue_mean_rank": "e9e79d1a6558a9e0b99e3ad03d4d93cd4ffb5c46af650566459684602342a1a8",
+         "fcf_conversion_rank": "006e913007fa55d945f91f25b37e12674aa10dab4f32c5f6f768a674b588cc1b",
+         "revenue_cagr_3y_rank": "828cad255a2189026e9ac6bf116360ebae4c0f36f0467d90734e3e5c7aa4d954",
+         "earnings_yield_rank": "98c1033b17ff5ccc3733e9ca03de4cfa37493db184e35e4f45a2633959ccacd4",
+         "owner_earnings_yield_rank": "48b7fafaf14adce9c54fac6019df9cc09960abf9c44ab7e194c49f113009f32f",
+         "debt_to_equity_rank": "09416adf986e01b3fc8e176ed1d8f92b2fa0f13684fa2149af1cce643f98bd1e"
         },
         "model": "anthropic:claude-haiku-5-5",
         "model_settings": {},
-        "prompt_hash": "6e2e1a825fe609c66d24ef6c4cab2427841a10ee281741464778826e4341e72e",
+        "prompt_hash": "210eed28360a465ed5460412b6dfc6ba224f17caeaa5ce7dc405bf287f337504",
         "variant": "default",
         "attempts": 1,
         "rejections": [],
-        "input_tokens": 3296,
+        "input_tokens": 4159,
         "output_tokens": 24,
         "as_of": null,
         "backtest_valid": true,
@@ -2603,6 +2699,13 @@
          "owner-earnings",
          "owner-earnings-yield",
          "pe",
+         "peer-count",
+         "peer-fallback",
+         "peer-percentile",
+         "peer-quartile",
+         "peer-rank-note",
+         "peer-ranked-field",
+         "peer-set",
          "period-window",
          "price-to-value",
          "return-on-equity",
@@ -2622,15 +2725,15 @@
        }
       }
      ],
-     "overall_stance": 0.5961538461538461,
-     "confidence": 0.5961538461538461,
+     "overall_stance": 0.6,
+     "confidence": 0.6,
      "weights": {
       "price_behaviour": 0.5,
-      "quality_value": 0.6923076923076923
+      "quality_value": 0.7
      },
      "agreement": 0.0,
      "direction": 1.0,
-     "evidence_share": 0.5961538461538461,
+     "evidence_share": 0.6,
      "coverage": {
       "price_behaviour": "ok",
       "quality_value": "ok"
@@ -2659,17 +2762,17 @@
      ],
      "flags": [],
      "provenance": {
-      "lens_version": "27e46df95181b51a",
+      "lens_version": "8ec50a678b6ff0e0",
       "input_hashes": {
-       "dossier": "78f020abb6810b3f1314592f67586c6193df3f8dd68896dcdbeab56d02770ef0"
+       "dossier": "6ad88cde296b62503a1218f4bd8d3db7856b9451a091e8b0acccfe325efed7bd"
       },
       "model": "anthropic:claude-haiku-5-5",
       "model_settings": {},
-      "prompt_hash": "83792b3fdebe584e9be9892ccace0504bc6d15bc61173f31ba7a3b8e0b254198",
+      "prompt_hash": "b357e5890442e958633cf426c7345b1f34085ba506b2a3b8f3b62bc1ccca4451",
       "variant": null,
       "attempts": 1,
       "rejections": [],
-      "input_tokens": 535,
+      "input_tokens": 682,
       "output_tokens": 69,
       "as_of": null,
       "backtest_valid": true,
@@ -2703,6 +2806,7 @@
    "flags": [],
    "node_status": {
     "fx": "ok",
+    "fundamental_peer_distribution": "ok",
     "peer_distribution": "ok",
     "fundamentals": "ok",
     "prices": "ok",
@@ -2710,16 +2814,27 @@
     "annual_fundamentals": "ok",
     "total_return": "ok",
     "valuation": "ok",
-    "profitability": "ok",
-    "balance_sheet": "ok",
+    "fundamental_trend": "ok",
     "capital_returns": "ok",
+    "balance_sheet": "ok",
+    "profitability": "ok",
     "cash_generation": "ok",
-    "quality_value": "ok",
-    "drawdown_rank": "ok",
-    "momentum_rank": "ok",
     "momentum": "ok",
+    "momentum_rank": "ok",
+    "earnings_yield_rank": "ok",
+    "owner_earnings_yield_rank": "ok",
+    "drawdown_rank": "ok",
     "volatility_rank": "ok",
     "price_chart": "ok",
+    "revenue_cagr_3y_rank": "ok",
+    "fcf_conversion_rank": "ok",
+    "op_margin_min_rank": "ok",
+    "roic_pretax_mean_rank": "ok",
+    "debt_to_equity_rank": "ok",
+    "op_margin_mean_rank": "ok",
+    "roe_mean_rank": "ok",
+    "capex_to_revenue_mean_rank": "ok",
+    "quality_value": "ok",
     "risk_profile": "ok",
     "price_behaviour": "ok",
     "dossier": "ok",
@@ -3157,7 +3272,8 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "review": {
    "summary": "The panel's stances agree with the brief on price behaviour and quality. Coverage of the fundamentals is thin, so the view rests on a short history.",
@@ -3181,17 +3297,17 @@
    ],
    "flags": [],
    "provenance": {
-    "lens_version": "27e46df95181b51a",
+    "lens_version": "8ec50a678b6ff0e0",
     "input_hashes": {
-     "dossier": "78f020abb6810b3f1314592f67586c6193df3f8dd68896dcdbeab56d02770ef0"
+     "dossier": "6ad88cde296b62503a1218f4bd8d3db7856b9451a091e8b0acccfe325efed7bd"
     },
     "model": "anthropic:claude-haiku-5-5",
     "model_settings": {},
-    "prompt_hash": "83792b3fdebe584e9be9892ccace0504bc6d15bc61173f31ba7a3b8e0b254198",
+    "prompt_hash": "b357e5890442e958633cf426c7345b1f34085ba506b2a3b8f3b62bc1ccca4451",
     "variant": null,
     "attempts": 1,
     "rejections": [],
-    "input_tokens": 535,
+    "input_tokens": 682,
     "output_tokens": 69,
     "as_of": null,
     "backtest_valid": true,
@@ -3206,7 +3322,8 @@
    "state": "ok",
    "stage": null,
    "lenses": [],
-   "error": null
+   "error": null,
+   "derived": []
   },
   "datasets": [
    {
@@ -3216,7 +3333,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     },
     "provider": "yfinance",
     "rows": 484,
@@ -3230,7 +3348,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     },
     "provider": "yfinance",
     "rows": 1,
@@ -3244,11 +3363,12 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     },
     "provider": "yfinance",
     "rows": 5,
-    "known_at_max": "2026-11-25T10:00:09.500000Z",
+    "known_at_max": "2026-11-25T10:00:10Z",
     "suspect_rows": []
    },
    {
@@ -3258,7 +3378,8 @@
      "state": "ok",
      "stage": null,
      "lenses": [],
-     "error": null
+     "error": null,
+     "derived": []
     },
     "provider": "yfinance",
     "rows": 1827,
