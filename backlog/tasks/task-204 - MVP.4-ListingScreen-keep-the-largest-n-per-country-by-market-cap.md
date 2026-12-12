@@ -1,10 +1,10 @@
 ---
 id: TASK-204
 title: 'MVP.4 ListingScreen: keep the largest n per country by market cap'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:20:41Z'
-updated_date: '2026-12-12T05:55:38Z'
+updated_date: '2026-12-12T06:06:08Z'
 labels:
   - finance
   - universe
@@ -64,3 +64,22 @@ Worker: dispatch ctx_132ca89e1ebf, worktree task-204
 
 round 1 sent: 3 findings (head 4f71074); ruling: empty top_n_by_mcap keeps memo salts stable
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-204 review summary
+
+Worker summary: ListingScreen.top_n_by_mcap (country -> n) keeps the largest n listings per listing_country by market cap, cut right after floors and dedupe (ListingScreen._cut_top_n); ties go to the lower symbol; other countries untouched; dropped names get an exclusion reason; unknown country or n < 1 rejected (model_validator, needs selected_countries()). screen_label gains "top_n_by_mcap=GB:50,US:500" (sorted) only when set. universe.md step 6, the exclusion-reason list and the params example updated. All 3 ACs met. Full suite 2681 passed, 1 skipped; ruff and pyright clean.
+
+Rounds: 2. Round 1: 3 findings (revert unrelated ruff reflows; empty top_n_by_mcap was changing every peer memo salt; test for it). Round 2: resolved, NO FINDINGS.
+
+Verdict: ready for human review.
+
+Open points:
+1. Coordinator ruling: an empty top_n_by_mcap must not change existing memo keys. Done with a model_serializer(mode="wrap") on ListingScreen that drops the empty key; both peer salts (peers.py, fundamental_peers.py) keep their keys. Test pins it for peers.py only (fundamental_peers.py was outside Files; same dump).
+2. The campaign id hashes the raw population params dict, so a spec that writes top_n_by_mcap: {} explicitly gets a new campaign id; omitting it keeps ids stable. Reviewer judged acceptable.
+3. Missing market cap is already excluded by the floors ("no market cap") before the cut.
+4. Tests were written with the code in one commit (no observed red step).
+5. The last full suite ran just before a ruff import-order auto-fix in universe.py; test_universe.py and pyright were re-run after (landing reruns checks if needed).
+<!-- SECTION:FINAL_SUMMARY:END -->
