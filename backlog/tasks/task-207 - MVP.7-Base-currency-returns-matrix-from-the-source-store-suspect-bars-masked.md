@@ -1,9 +1,10 @@
 ---
 id: TASK-207
 title: MVP.7 Base-currency returns matrix from the source store, suspect bars masked
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:04Z'
+updated_date: '2026-12-12T06:24:02Z'
 labels:
   - finance
   - portfolio
@@ -64,3 +65,9 @@ Covariance itself (kernel); writing to the store; the lab panel (unchanged).
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_b28bd4d3c949, worktree task-207
+<!-- SECTION:NOTES:END -->

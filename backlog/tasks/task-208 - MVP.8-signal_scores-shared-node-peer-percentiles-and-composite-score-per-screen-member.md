@@ -3,9 +3,10 @@ id: TASK-208
 title: >-
   MVP.8 signal_scores shared node: peer percentiles and composite score per
   screen member
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:05Z'
+updated_date: '2026-12-12T06:24:04Z'
 labels:
   - finance
   - portfolio
@@ -64,3 +65,9 @@ Measuring ICs (lab); the regression blend (M13); expected-return scaling (`mu` i
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_803a4b57c86d, worktree task-208
+<!-- SECTION:NOTES:END -->
