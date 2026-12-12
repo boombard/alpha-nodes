@@ -3,9 +3,10 @@ id: TASK-203
 title: >-
   MVP.3 Portfolio contracts: signal, evidence, expected-return, policy and trade
   models
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:20:40Z'
+updated_date: '2026-12-12T05:33:17Z'
 labels:
   - finance
   - contracts
@@ -80,3 +81,9 @@ Any computation (kernels, node, optimiser, loader, trades come in later tasks); 
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_33dcdc5087c2, worktree task-203
+<!-- SECTION:NOTES:END -->

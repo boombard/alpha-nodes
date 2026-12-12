@@ -1,9 +1,10 @@
 ---
 id: TASK-201
 title: 'MVP.1 lensgraph: ranked campaign draw order from a shared scoring node'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:20:37Z'
+updated_date: '2026-12-12T05:33:16Z'
 labels:
   - core
   - campaign
@@ -63,3 +64,9 @@ Nested or cross-attribute quotas (next task); any finance scoring node; re-scori
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_dd51f35f21dd, worktree task-201
+<!-- SECTION:NOTES:END -->
