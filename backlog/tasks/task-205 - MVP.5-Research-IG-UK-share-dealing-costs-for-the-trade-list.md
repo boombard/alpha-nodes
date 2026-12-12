@@ -1,10 +1,10 @@
 ---
 id: TASK-205
 title: 'MVP.5 Research: IG UK share-dealing costs for the trade list'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:20:42Z'
-updated_date: '2026-12-12T05:56:51Z'
+updated_date: '2026-12-12T06:01:59Z'
 labels:
   - finance
   - research
@@ -64,3 +64,22 @@ Worker: dispatch ctx_898c0e19bc8b, worktree task-205
 
 round 1 sent: 3 findings (head 531708d)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-205 review summary
+
+Worker summary: documentation/research/ig-dealing-costs.md answers the task's questions 1-5 with IG and gov.uk URLs (checked 2026-12-12) and gives a CostModel YAML for GB, DE, NL, AT, US with published vs assumed figures marked; README index row added. Docs only, no code. Findings: commission GBP 0 on UK, US and EU under the default instant-FX setting, but only under a trade-frequency rule (3+ trades the previous month; otherwise GBP 8 UK / GBP 10 US); FX fee 0.7% (one IG page says 0.5%); UK stamp duty 0.5% on buys; PTM levy not reached at <= GBP 5k orders; IG publishes no spreads.
+
+Rounds: 2. Round 1: 3 findings (3-trade tier as a cost risk, frequency rule for UK too, per-side fx reading). Round 2: resolved, NO FINDINGS.
+
+Verdict: ready for human review.
+
+Open points:
+1. flat_fee.US is 0.0 (optimistic); worst case GBP 10 per US order (20 bps on GBP 5,000, 100 bps on GBP 1,000) in the first batch and after a month with fewer than 3 US orders. A commented "US: 10.0" sensitivity sits under it. Same frequency risk for UK (GBP 8).
+2. CostModel.fx_bps is a single float (TASK-203 contract), so 70 bps per side for every non-GB listing; per-country FX would be a contract change. "Per side" is the note's reading; the contract is silent, so the cost-term code (TASK-214 or the build task) must apply it on buys and sells (140 bps round trip).
+3. Spreads kept from runs/m9_lab.yaml (GB 10, US 10, DE 15); NL and AT assumed 15 like DE.
+4. DE/NL/AT zero transaction tax is unverified.
+5. IG's comparison page could not be fetched; its figures come from a search snippet.
+<!-- SECTION:FINAL_SUMMARY:END -->
