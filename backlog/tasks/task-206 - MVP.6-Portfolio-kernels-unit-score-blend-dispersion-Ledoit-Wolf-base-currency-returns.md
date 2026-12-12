@@ -3,10 +3,10 @@ id: TASK-206
 title: >-
   MVP.6 Portfolio kernels: unit score, blend, dispersion, Ledoit-Wolf,
   base-currency returns
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:21:03Z'
-updated_date: '2026-12-12T06:23:23Z'
+updated_date: '2026-12-12T06:27:27Z'
 labels:
   - finance
   - kernels
@@ -55,18 +55,18 @@ Loading data; the regression blend and time-averaged `R` (M13); own-volatility s
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 kernels/portfolio.py provides the six kernels in Interfaces, numpy only
-- [ ] #2 Blend admits only measured or prior signals with positive IC, shrinks to equal and caps prior weight
-- [ ] #3 ledoit_wolf matches scikit-learn LedoitWolf to 1e-12; scikit-learn pinned in the dev group only
-- [ ] #4 portfolio.md Kernels section documents each formula and NaN rule
+- [x] #1 kernels/portfolio.py provides the six kernels in Interfaces, numpy only
+- [x] #2 Blend admits only measured or prior signals with positive IC, shrinks to equal and caps prior weight
+- [x] #3 ledoit_wolf matches scikit-learn LedoitWolf to 1e-12; scikit-learn pinned in the dev group only
+- [x] #4 portfolio.md Kernels section documents each formula and NaN rule
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -96,4 +96,6 @@ Open points:
 3. NaN IC is not admitted to the blend.
 4. composite treats a NaN z as 0; a row with every score NaN gives NaN ("no signal").
 5. The Files list named documentation/design/finance/pyproject.toml and uv.lock; the root files were meant and used.
+
+Landed 0b314a1..0b314a1 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
