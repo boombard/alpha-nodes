@@ -3,9 +3,10 @@ id: TASK-206
 title: >-
   MVP.6 Portfolio kernels: unit score, blend, dispersion, Ledoit-Wolf,
   base-currency returns
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:03Z'
+updated_date: '2026-12-12T06:08:36Z'
 labels:
   - finance
   - kernels
@@ -67,3 +68,9 @@ Loading data; the regression blend and time-averaged `R` (M13); own-volatility s
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_ae4b43762eb7, worktree task-206
+<!-- SECTION:NOTES:END -->
