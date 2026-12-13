@@ -3,10 +3,10 @@ id: TASK-218
 title: >-
   Test suite speed: shared fixtures, module-level e2e marks, duration and LLM
   guards
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13T01:09:36Z'
-updated_date: '2026-12-13T02:57:58Z'
+updated_date: '2026-12-13T03:02:41Z'
 labels:
   - core
   - finance
@@ -55,21 +55,21 @@ Changing `-n 4`; changing what the e2e tests assert; speeding up production code
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Quick run warm wall clock at -n 4 is at most half the baseline (~44s), with before/after timings recorded in documentation/research/
-- [ ] #2 Every test that replays a full campaign, runs a notebook or spawns a subprocess is e2e via module-level pytestmark; no per-test e2e decorators remain
-- [ ] #3 A quick-run test over the duration budget fails (or warns under xdist) unless marked slow_ok with a reason; guard tests cover it
-- [ ] #4 ALLOW_MODEL_REQUESTS is False for every test in both packages via autouse fixtures; per-module copies removed
-- [ ] #5 Read-only campaign assertions share module- or session-scoped fixtures; test_probe_leakage fixtures are module-scoped with a justified smaller n
-- [ ] #6 Full run (-m "") passes with no loss of coverage (test count changes only from merged duplicate notebook runs)
+- [x] #1 Quick run warm wall clock at -n 4 is at most half the baseline (~44s), with before/after timings recorded in documentation/research/
+- [x] #2 Every test that replays a full campaign, runs a notebook or spawns a subprocess is e2e via module-level pytestmark; no per-test e2e decorators remain
+- [x] #3 A quick-run test over the duration budget fails (or warns under xdist) unless marked slow_ok with a reason; guard tests cover it
+- [x] #4 ALLOW_MODEL_REQUESTS is False for every test in both packages via autouse fixtures; per-module copies removed
+- [x] #5 Read-only campaign assertions share module- or session-scoped fixtures; test_probe_leakage fixtures are module-scoped with a justified smaller n
+- [x] #6 Full run (-m "") passes with no loss of coverage (test count changes only from merged duplicate notebook runs)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -96,4 +96,6 @@ Open points for the human:
 - Nit: the doc-1 Tests bullet says "0.03 to 0.65s"; the research note lists 0.08 to 0.65s.
 - test_probe_leakage shows over-budget warnings under xdist (shared-fixture setup is charged to the first test); these are warnings only.
 - The guards live in the root conftest.py (one for both packages).
+
+Landed 386d6c2..386d6c2 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
