@@ -76,7 +76,7 @@ Served with `uv run alpha-nodes serve --store <main>/.lensgraph`; Overview and P
 - Check the campaign cost cap before a batch (or size the last batch) so the cap is not exceeded.
 - Re-check the IG US spread in the US core session and update `cost.buy_bps`/`sell_bps` for US.
 - Lab runs for NL and AT momentum so their evidence is measured, not borrowed from DE.
-- Investigate whether continental supply is thin (three Western Europe names carry about 0.9% at a 30% cap, HAVAS.AS dropped for return gaps) or the optimiser simply prefers the other buckets: widen the Western Europe screen or lower its cap and compare.
+- Investigate whether continental supply is thin (three Western Europe names carry about 0.9% at a 30% cap, HAVAS.AS dropped for return gaps) or the optimiser simply prefers the other buckets: widen the Western Europe screen or lower its cap and compare. Diagnosed in [mvp-continental-weight.md](mvp-continental-weight.md) (TASK-227): supply is not thin, ASML.AS and CRBN.AS miss the weight-setting level by 1.1 and 0.2 bp per month and DB1.DE sits on it, a wider campaign is not recommended.
 - Full-size run at the USD 10 budget once the cross-market `mu` question is settled.
 
 ## 7. Rerun with IC pooling and region cap (user, 2026-12-13)
