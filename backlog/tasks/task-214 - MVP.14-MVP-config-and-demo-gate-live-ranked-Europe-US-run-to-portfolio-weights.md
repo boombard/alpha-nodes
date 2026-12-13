@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T01:15:37Z'
+updated_date: '2026-12-13T01:51:00Z'
 labels:
   - finance
   - demo
@@ -74,4 +74,11 @@ Backtesting (M13); changing lens prompts or gates (findings become proposed task
 
 <!-- SECTION:NOTES:BEGIN -->
 USER RULING 2026-12-13 (from TASK-205 review): the cost: block uses the IG worst-case flat fees, flat_fee GB 8.0 and US 10.0 (the note's GBP 0 only holds with 3+ trades in the previous month); other figures as in documentation/research/ig-dealing-costs.md.
+
+IG ORDER TICKET FINDINGS 2026-12-13 (user tests; for the cost: block and the demo):
+- Fractional: UK listings allow fractional buys (Value GBP); US listings are whole shares only (Value rounds down; a value below one share gives 0). EU untested. Fractional sizing for GB is TASK-217; set cost.fractional GB true here once it lands.
+- FX fee 0.7% confirmed on the ticket (fx_bps 70 per side stands).
+- Spread: a US stock showed bid 1044.82 / ask 1075.92 (~2.9%, ~150 bps per side), probably out of hours (the stock trades Day (All Sessions)). The US 10 bps assumption is unverified; re-check a spread in the US core session (14:30-21:00 UK) before the demo.
+- Fees: a US sell preview showed US$0.02 charges (regulatory fee), no commission. This does not lift the worst-case ruling (flat_fee GB 8.0, US 10.0).
+- Orders: Limit/Market/Stop; expiry Day, Day (All Sessions), IOC, GTC. Trade lists are executed days later; a limit-price or cash buffer is undecided (out of scope of TASK-217).
 <!-- SECTION:NOTES:END -->
