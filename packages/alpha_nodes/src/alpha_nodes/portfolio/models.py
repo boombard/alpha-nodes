@@ -165,12 +165,16 @@ class CostModel(_Frozen):
     """Trading costs by listing country: buy and sell bps, flat fee per trade (base currency), FX bps.
 
     `buy_bps["GB"]` includes stamp duty. `source` says where the numbers come from.
+    `fractional` maps a listing country to whether orders there may be fractional (sized by value);
+    a country absent from the map is whole-share, so the empty default means whole shares
+    everywhere (design/finance/portfolio.md, Trade list).
     """
 
     buy_bps: dict[str, float]
     sell_bps: dict[str, float]
     flat_fee: dict[str, float]
     fx_bps: float = 0.0
+    fractional: dict[str, bool] = Field(default_factory=dict)
     source: str
 
 
@@ -229,11 +233,14 @@ class Quote(_Frozen):
 
 
 class Trade(_Frozen):
-    """One whole-share order; `value_base` and `cost_base` are in the base currency."""
+    """One order; `value_base` and `cost_base` are in the base currency.
+
+    `shares` is integral unless the listing country is fractional in the `CostModel`.
+    """
 
     symbol: str
     side: Literal["buy", "sell"]
-    shares: int
+    shares: float
     price: float
     currency: str
     value_base: float

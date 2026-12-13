@@ -1,4 +1,4 @@
-"""Trade list sizing: target weights, current holdings and quotes to whole-share orders.
+"""Trade list sizing: target weights, current holdings and quotes to share orders.
 
 Fits after the policy step in the portfolio pipeline (design/finance/portfolio.md, Trade list).
 Pure computation, no I/O except `load_holdings`; the user places the orders by hand.
@@ -22,6 +22,9 @@ from alpha_nodes.portfolio.models import (
     TradeList,
 )
 
+FRACTION_DP = 4
+"""Decimal places of a fractional order's share count (rounded down). An assumption: IG publishes no precision."""
+
 
 class MissingCostEntry(PortfolioError):
     """The cost model has no entry for a quote's listing country (fails loudly rather than guessing)."""
@@ -30,6 +33,22 @@ class MissingCostEntry(PortfolioError):
 def load_holdings(path: Path) -> list[Holding]:
     """Read a YAML list of `{symbol, shares}` mappings into holdings."""
     return [Holding.model_validate(row) for row in yaml.safe_load(path.read_text()) or []]
+
+
+def _fractional(quote: Quote, spec: PortfolioSpec) -> bool:
+    """Whether the quote's listing country allows fractional orders (`CostModel.fractional`)."""
+    return spec.cost.fractional.get(quote.listing_country, False)
+
+
+def _floor(x: float, fractional: bool) -> float:
+    """Round `x` shares down: to `FRACTION_DP` places when fractional, else to a whole share.
+
+    Rounds to 9 places first so float noise (e.g. 0.30000000000000004 x 1e4) never costs a step.
+    """
+    if not fractional:
+        return math.floor(x)
+    scale = 10**FRACTION_DP
+    return math.floor(round(x * scale, 9)) / scale
 
 
 def _unit_value(quote: Quote) -> float:
@@ -62,11 +81,16 @@ def _trade_cost(quote: Quote, side: str, value: float, spec: PortfolioSpec) -> f
     return flat + value * rate
 
 
-def _affordable_shares(quote: Quote, wanted: int, cash: float, spec: PortfolioSpec) -> int:
-    """Largest share count up to `wanted` whose value plus cost fits within `cash` (0 if none)."""
+def _affordable_shares(quote: Quote, wanted: float, cash: float, spec: PortfolioSpec) -> float:
+    """Largest share count up to `wanted` whose value plus cost fits within `cash` (0 if none).
+
+    Whole shares, or `FRACTION_DP` places in a fractional country.
+    """
     flat, rate = _cost_rates(quote, "buy", spec)
     unit = _unit_value(quote)
-    fit = math.floor((cash - flat) / (unit * (1 + rate))) if cash > flat else 0
+    fit = (
+        _floor((cash - flat) / (unit * (1 + rate)), _fractional(quote, spec)) if cash > flat else 0
+    )
     return max(0, min(wanted, fit))
 
 
@@ -78,8 +102,11 @@ def trade_list(
 ) -> TradeList:
     """Size the orders that move `holdings` to `target`; sells come first, then buys.
 
-    Buys round down to whole shares, sells to whole shares never above the shares held (a fractional
-    remainder stays), and a held symbol with no target is sold in full. Buys are funded from cash:
+    In a whole-share country buys round down to whole shares, sells to whole shares never above the
+    shares held (a fractional remainder stays), and a held symbol with no target is sold in full
+    (whole shares). In a fractional country (`CostModel.fractional`) buys are sized by value and
+    sells likewise, both rounded down to `FRACTION_DP` places, a full exit sells the whole holding
+    and `one share exceeds target` never applies. Buys are funded from cash:
     uninvested cash plus sell proceeds net of costs; a buy is cut to what fits, walking held symbols first (top-ups) then new
     names in target order, and skipped
     when nothing fits (`insufficient cash`). `spec.min_trade_value` applies to buys and partial sells
@@ -89,7 +116,7 @@ def trade_list(
     """
     held = {h.symbol: h.shares for h in holdings}
     sells: list[Trade] = []
-    wanted_buys: list[tuple[Quote, int]] = []
+    wanted_buys: list[tuple[Quote, float]] = []
     skipped: list[SkippedTrade] = []
 
     for symbol in [*held, *(s for s in target.weights if s not in held)]:
@@ -101,17 +128,21 @@ def trade_list(
         weight = target.weights.get(symbol, 0.0)
         current = held.get(symbol, 0.0)
         delta = weight * spec.account_value - current * unit
+        fractional = _fractional(quote, spec)
         if delta > 0:
-            shares = math.floor(delta / unit)
-            if shares == 0:
+            shares = _floor(delta / unit, fractional)
+            if shares == 0 and not fractional:
                 skipped.append(SkippedTrade(symbol=symbol, reason="one share exceeds target"))
             else:
                 wanted_buys.append((quote, shares))
             continue
         full_exit = weight == 0
-        shares = (
-            math.floor(current) if full_exit else min(round(-delta / unit), math.floor(current))
-        )
+        if fractional:
+            shares = current if full_exit else min(_floor(-delta / unit, True), current)
+        else:
+            shares = (
+                math.floor(current) if full_exit else min(round(-delta / unit), math.floor(current))
+            )
         if shares == 0:
             continue
         value = shares * unit
@@ -147,7 +178,7 @@ def trade_list(
 
 
 def _make_trade(
-    quote: Quote, side: Literal["buy", "sell"], shares: int, spec: PortfolioSpec
+    quote: Quote, side: Literal["buy", "sell"], shares: float, spec: PortfolioSpec
 ) -> Trade:
     """Build the `Trade` for `shares` of `quote`, with its value and cost in the base currency."""
     value = shares * _unit_value(quote)
