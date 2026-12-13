@@ -3,10 +3,10 @@ id: TASK-211
 title: >-
   MVP.11 Portfolio build for one formation date, storage and alpha-nodes
   portfolio CLI
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:09Z'
-updated_date: '2026-12-13T03:14:28Z'
+updated_date: '2026-12-13T03:19:53Z'
 labels:
   - finance
   - portfolio
@@ -90,3 +90,23 @@ Worker: dispatch ctx_bedbaf09fd89, worktree task-211
 
 round 1 sent: 3 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-211 summary (coordinator)
+
+Worker summary: build_portfolio wires one formation date. It reads the campaign's stored signal_scores from the draw run (the formation date is their effective_date) and the accepted names, then computes mu = D x composite (D from return_dispersion over the whole screen's levels), the Ledoit-Wolf covariance scaled to monthly, the policy (MeanVariancePolicy via cvxpy, or TopNEqualPolicy), the trade list, and a stored PortfolioResult JSON at <store>/portfolios/<campaign_id>/<portfolio_id>.json. `alpha-nodes portfolio CONFIG --campaign ID [--holdings PATH]` prints the summary and the path. Auto-build (amendment 2026-12-13): `alpha-nodes campaign` builds and saves the portfolio when the YAML has a `portfolio:` block (`--no-portfolio` skips it). The block and draw check and the holdings load run before any spend, and a PortfolioError after the campaign prints the rebuild command and exits 2. Walk-forward: evidence dated on or after formation raises, and quotes, fx, levels and returns all end at the formation date.
+
+Rounds: 2. Round 1 had 3 findings (holdings validated before spend, a test pinning the same campaign id for the stripped YAML, imports); all fixed. Checks: pytest -m '' 2858 passed, 1 skipped; ruff and pyright clean.
+Verdict: good.
+
+Open points / rulings:
+- lensgraph's CampaignConfig forbids unknown keys, so `alpha-nodes campaign` runs a temp copy of the YAML without the `portfolio:` block. The campaign id is unchanged (tested), but the stored campaign config doesn't include the block; the manual rebuild reads it from the YAML file.
+- policy_for(spec, listings=...) takes a symbol -> Listing(country, currency) map, which mean-variance needs for per-country costs; M13 must pass it.
+- New modules outside the original Files list: portfolio/config.py (PortfolioBlock = PortfolioSpec plus a holdings path, the draw check, read_holdings) and tests/portfolio/conftest.py.
+- portfolio_id = the first 16 hex characters of the content hash. TopNEqual weight = min(1/k, max_weight); names skipped by a cap leave cash.
+- The block and draw check runs even with --no-portfolio.
+- Sectors reach the CLI summary via SavedPortfolio (PortfolioResult has no sectors); TASK-212's view may need the same.
+- TASK-214 step 4 (manual `alpha-nodes portfolio`) is now redundant after the auto-build; harmless.
+<!-- SECTION:FINAL_SUMMARY:END -->
