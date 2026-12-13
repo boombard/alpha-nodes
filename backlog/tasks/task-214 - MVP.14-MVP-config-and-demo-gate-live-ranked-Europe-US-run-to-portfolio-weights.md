@@ -3,10 +3,10 @@ id: TASK-214
 title: >-
   MVP.14 MVP config and demo gate: live ranked Europe + US run to portfolio
   weights
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T06:19:27Z'
+updated_date: '2026-12-13T08:20:45Z'
 labels:
   - finance
   - demo
@@ -57,18 +57,18 @@ Backtesting (M13); changing lens prompts or gates (findings become proposed task
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 runs/mvp.yaml configures the ranked, nested-quota Europe + US campaign and the portfolio block
-- [ ] #2 Score-only warm-up and a USD 0.50 pilot run before the full run, each after the user's go
-- [ ] #3 The full run stays within USD 10 and its portfolio is shown in the app
-- [ ] #4 documentation/research/mvp-demo.md logs the run, cost, funnel, shortfalls and portfolio with screenshots
+- [x] #1 runs/mvp.yaml configures the ranked, nested-quota Europe + US campaign and the portfolio block
+- [x] #2 Score-only warm-up and a USD 0.50 pilot run before the full run, each after the user's go
+- [x] #3 The full run stays within USD 10 and its portfolio is shown in the app
+- [x] #4 documentation/research/mvp-demo.md logs the run, cost, funnel, shortfalls and portfolio with screenshots
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -128,4 +128,6 @@ Open points:
 - Few continental names carry weight (three Western Europe names about 0.9% together); follow-up in mvp-demo.md section 6.
 - Not verified: US spread re-check; EU fractional orders.
 - Must land after TASK-226 (stacked).
+
+Landed 8493f13..8493f13 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
