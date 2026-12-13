@@ -1,10 +1,10 @@
 ---
 id: TASK-220
 title: 'Execution 1: order models, limit-offset kernel and order ticket'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13T03:48:10Z'
-updated_date: '2026-12-13T09:38:20Z'
+updated_date: '2026-12-13T09:40:50Z'
 labels:
   - portfolio
 milestone: m-17
@@ -88,4 +88,6 @@ Consumes: `Trade`, `TradeList`, `Quote`, `PortfolioSpec`, `SkippedTrade` and the
 
 <!-- SECTION:NOTES:BEGIN -->
 GATE: user signed off the m-16 MVP demo (rerun 2, 30/30/40) on 2026-12-13; cleared to start.
+
+Worker: dispatch ctx_75bf17ea1e22, worktree task-220
 <!-- SECTION:NOTES:END -->
