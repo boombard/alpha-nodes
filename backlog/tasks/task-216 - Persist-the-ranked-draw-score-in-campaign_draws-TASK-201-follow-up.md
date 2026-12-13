@@ -1,10 +1,10 @@
 ---
 id: TASK-216
 title: Persist the ranked-draw score in campaign_draws (TASK-201 follow-up)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13T01:16:32Z'
-updated_date: '2026-12-13T01:44:33Z'
+updated_date: '2026-12-13T01:52:54Z'
 labels:
   - lensgraph
   - campaign
@@ -44,16 +44,16 @@ Showing the score in the UI; persisting anything else about the draw run.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 record_draws writes DrawRecord.score and campaign_draws reads it back; old stores migrate with a null score
-- [ ] #2 Index, observer and web campaign view reads carry the score; campaigns.md and the DrawRecord.score docstring updated
+- [x] #1 record_draws writes DrawRecord.score and campaign_draws reads it back; old stores migrate with a null score
+- [x] #2 Index, observer and web campaign view reads carry the score; campaigns.md and the DrawRecord.score docstring updated
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -76,4 +76,6 @@ Verdict: ready for human review.
 Open points:
 1. Generated UI contract files changed (hash and DrawRecord docstring only); showing the score in the UI stays out of scope.
 2. Explicit column list on the INSERT so migrated tables (score last) behave like fresh ones.
+
+Landed b5d442e..b5d442e on main
 <!-- SECTION:FINAL_SUMMARY:END -->
