@@ -54,6 +54,16 @@ The backtest loop, the regression blend (`R b = IC`), the own-volatility scaling
 
 Free data has survivorship bias, so every `PortfolioResult.notes` carries a survivorship note and one line per prior used.
 
+## Returns (TASK-207)
+
+`alpha_nodes.portfolio.returns` loads base-currency returns from the source store, read-only (`ensure` unless `offline`, `rejected` rows never served), for the covariance (accepted names, weekly) and the dispersion scale (whole screen, daily levels via `load_levels`).
+
+- **Currency.** Local total-return index from `series.total_return`, times the base-currency value of one listing-currency unit (`usd_per_unit(ccy) / usd_per_unit(base)`, last rate within 7 days; a bar with no rate keeps a NaN value, so its returns are NaN), combined with `to_base_returns`. The listing currency is the bars' own `currency`, normalised to its major code (GBp = GBP). A listing already in the base currency needs no rate; a missing rate excludes the symbol (`no fx rate for X`).
+- **Frequency.** Weekly (last bar of each W-FRI week per symbol, returns between its consecutive week-ends) for the covariance: markets close at different hours, and daily close-to-close returns understate cross-market correlation (non-synchronous trading); weekly shrinks that to a few hours of overlap. The final partial week is labelled with `end`. Daily uses each symbol's own consecutive sessions on the union calendar.
+- **Masking.** A return whose start or end bar is `suspect` is NaN (so one suspect bar masks two returns) and counted in `suspect_masked`; this replaces the spike's blunt [-80%, +100%] guard. In `load_levels` a suspect bar's level is NaN.
+- **Holiday rule.** `ReturnsMatrix.complete()` returns the columns with no NaN after one fill: a NaN return becomes 0 only where the symbol had no bar inside its own history on a period other symbols traded (a closed market; `gaps`) and the run of such periods is at most 1 long for weekly (5 for daily) and bounded by valid returns on both sides. The move over the closure sits in the first return after it. A longer run (outage, suspension, a stretch with no bars) stays NaN, so `complete()` drops the column rather than understating its variance. Masked and rate-missing NaN are never filled; nothing is interpolated. A short genuine data gap is indistinguishable from a closure and is treated the same.
+- **Exclusions.** A symbol with fewer than `min_obs` valid returns in the window, or with no bars or no fx rate, is left out and named in `excluded` with the reason; the caller decides what to do.
+
 ## Kernels
 
 `alpha_nodes.kernels.portfolio` (TASK-206): numpy only, tested against hand values and, for Ledoit-Wolf, an oracle.

@@ -53,7 +53,7 @@ def _default_formation_end(mic: str, start: date, last_bar: date) -> date | None
     return complete[-2] if len(complete) >= 2 else None
 
 
-async def _ensure_each(
+async def ensure_each(
     store: SourceStore,
     dataset: str,
     symbols: Sequence[str],
@@ -124,7 +124,7 @@ async def load_panel(
     exclusions: list[PanelExclusion] = []
 
     if not offline:
-        await _ensure_each(store, "profile", symbols, None, failures)
+        await ensure_each(store, "profile", symbols, None, failures)
     profiles: dict[str, pd.Series | None] = {s: _profile(store, s) for s in symbols}
 
     starts: dict[str, date] = {}
@@ -148,7 +148,7 @@ async def load_panel(
         price_failures: dict[str, str] = {}
         for start in sorted(set(starts.values())):
             group = [s for s in starts if starts[s] == start]
-            await _ensure_each(store, "prices", group, DateInterval(start=start, end=today), price_failures)
+            await ensure_each(store, "prices", group, DateInterval(start=start, end=today), price_failures)
         failures.update(price_failures)
 
     tr_cols: dict[str, pd.Series] = {}
