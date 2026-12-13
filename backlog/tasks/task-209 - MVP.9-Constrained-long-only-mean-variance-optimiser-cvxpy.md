@@ -1,10 +1,10 @@
 ---
 id: TASK-209
 title: MVP.9 Constrained long-only mean-variance optimiser (cvxpy)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:07Z'
-updated_date: '2026-12-13T01:06:20Z'
+updated_date: '2026-12-13T01:09:21Z'
 labels:
   - finance
   - portfolio
@@ -76,3 +76,22 @@ worker stopped: Claude weekly usage limit (resets 2026-12-12T22:00Z); worktree l
 
 round 1 sent: 2 findings; user ruling: keep pyright exclude of spikes/, record why
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-209 review summary
+
+Worker summary: alpha_nodes/portfolio/optimise.py, a constrained long-only mean-variance optimiser on cvxpy (Clarabel): maximise mu'w - risk_aversion * w'Sigma w - buy/sell cost terms, budget 1, per-name cap, sector cap, and max names via a two-pass solve. Infeasible caps raise InfeasibleConstraints before solving; any status other than optimal (incl. optimal_inaccurate) raises OptimiserFailed; non-PD covariance is ridged; negative costs and bad shapes raise ValueError. Matches a scipy SLSQP oracle (weights 1e-4, objective 1e-7). cvxpy==1.9.4 in a new `portfolio` dependency group (default sync), imported lazily; web and lenses never load it (subprocess test). portfolio.md Optimiser section. All 4 ACs met. Full suite 2768 passed in round 1; round 2 quick suite 2715 passed; ruff and pyright clean.
+
+Rounds: 2. Round 1: 2 findings (record why spikes/ is excluded from pyright; reject negative costs). Round 2: resolved (coordinator read the delta).
+
+Verdict: ready for human review.
+
+Open points:
+1. User ruling: pyproject.toml excludes spikes/ from pyright (cvxpy made pyright check their optional-package imports; 8 errors). spikes/ is no longer type-checked at all; reason recorded in portfolio.md (Tooling).
+2. `binding` reports caps by name index (max_weight:3); callers map indices to symbols.
+3. Pass 2 recomputes the Cholesky on the kept names and leaves the dropped names' forced sells out of its cost term (a constant); the reported objective is recomputed in numpy over the full vector.
+4. Weights below 1e-6 are zeroed and the rest renormalised, so a cap can be exceeded by that order.
+5. uv.lock adds clarabel, cvxpy, highspy, osqp, qdldl, scs, setuptools, sparsediffpy; no existing package moved.
+<!-- SECTION:FINAL_SUMMARY:END -->
