@@ -251,7 +251,7 @@ StopReason = Literal[
 
 
 class DrawRecord(_Model):
-    """One candidate drawn into a batch. `score` is why it came first under a ranked draw; it lives only on `CampaignResult.draws` for now (not in the index or app views)."""
+    """One candidate drawn into a batch. `score` is why it came first under a ranked draw; it is persisted in `campaign_draws`, so index, observer and app reads carry it."""
 
     batch: int
     stratum: str

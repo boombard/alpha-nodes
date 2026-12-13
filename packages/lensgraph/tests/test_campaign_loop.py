@@ -489,6 +489,14 @@ async def test_draw_records_carry_score(campaigns: CampaignRegistry, tmp_path: P
     assert all(d.score is None for d in unranked.draws)
 
 
+async def test_ranked_campaign_index_reads_carry_score(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    result = await _run(_ranked(), campaigns, tmp_path)
+    index = DuckDBRunIndex(tmp_path / "index.duckdb")
+    stored = index.campaign_draws(result.campaign_id)
+    assert stored == result.draws
+    assert {d.candidate: d.score for d in stored}["bacterium-5"] == 5.0
+
+
 async def test_unscored_members_are_drawn_last(campaigns: CampaignRegistry, tmp_path: Path) -> None:
     result = await _run(_with(_config(total_min=5, batch_size=20, reject_at_acceptance=ALL_IDS),
                               draw={"node": "toy_score"}), campaigns, tmp_path)

@@ -53,7 +53,10 @@ _SCHEMA = [
     """CREATE TABLE IF NOT EXISTS campaign_runs (
         campaign_id VARCHAR, seq INTEGER, run_id VARCHAR, batch INTEGER, stage VARCHAR)""",
     """CREATE TABLE IF NOT EXISTS campaign_draws (
-        campaign_id VARCHAR, seq INTEGER, batch INTEGER, stratum VARCHAR, candidate VARCHAR)""",
+        campaign_id VARCHAR, seq INTEGER, batch INTEGER, stratum VARCHAR, candidate VARCHAR,
+        score DOUBLE)""",
+    # `score` is the ranked draw's score (NULL when unranked or unscored); stores from before TASK-216 lack it.
+    "ALTER TABLE campaign_draws ADD COLUMN IF NOT EXISTS score DOUBLE",
     """CREATE TABLE IF NOT EXISTS campaign_decisions (
         campaign_id VARCHAR, seq INTEGER, candidate VARCHAR, stratum VARCHAR, batch INTEGER,
         stage VARCHAR, outcome VARCHAR, rule VARCHAR, reason VARCHAR, run_id VARCHAR)""",
@@ -386,8 +389,9 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
             return
         seq = self._next_seq("campaign_draws", campaign_id)
         self._con.executemany(
-            "INSERT INTO campaign_draws VALUES (?, ?, ?, ?, ?)",
-            [[campaign_id, seq + i, d.batch, d.stratum, d.candidate] for i, d in enumerate(draws)],
+            "INSERT INTO campaign_draws (campaign_id, seq, batch, stratum, candidate, score)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            [[campaign_id, seq + i, d.batch, d.stratum, d.candidate, d.score] for i, d in enumerate(draws)],
         )
 
     def record_decisions(self, campaign_id: str, decisions: Sequence["CandidateDecision"]) -> None:
@@ -441,11 +445,11 @@ class DuckDBRunIndex(RunIndex, CampaignIndex):
         if not self._has_table("campaign_draws"):
             return []
         rows = self._con.execute(
-            "SELECT batch, stratum, candidate FROM campaign_draws"
+            "SELECT batch, stratum, candidate, score FROM campaign_draws"
             " WHERE campaign_id = ? AND seq >= ? ORDER BY seq",
             [campaign_id, offset],
         ).fetchall()
-        return [DrawRecord(batch=b, stratum=s, candidate=c) for b, s, c in rows]
+        return [DrawRecord(batch=b, stratum=s, candidate=c, score=sc) for b, s, c, sc in rows]
 
     def campaign_decisions(self, campaign_id: str, offset: int = 0) -> list["CandidateDecision"]:
         """The campaign's gate, acceptance and review decisions in decision (seq) order, from the `offset`-th on."""

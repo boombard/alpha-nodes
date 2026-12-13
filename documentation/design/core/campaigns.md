@@ -117,9 +117,9 @@ class CampaignSpec(BaseModel):
      `descending: false`), ties by id; members with no score (None, NaN or missing) go last, by id. The order is
      fixed once, never re-scored, so a resumed campaign draws the same sequence (the score run is a cache
      hit) and `quotas_met` means the top-ranked accepted names per stratum. `DrawRecord.score` holds the
-     member's score (None when unranked or unscored; NaN is stored as None), showing why a name came first. For now it lives only on
-     `CampaignResult.draws`: it is not yet written to `campaign_draws`, so index and observer reads show None, and
-     the app views do not show it.
+     member's score (None when unranked or unscored; NaN is stored as None), showing why a name came first. It is stored in `campaign_draws.score` (nullable;
+     stores from before it migrate with NULL), so `CampaignResult.draws`, index reads, observer tail reads and the
+     web campaign view all carry it.
    - a node stage k is one `arun` over the batch's survivors with `targets` = the stage's nodes and
      no panel; its `NodePolicy` gate reads their outputs (see Spec, node stage).
    - a lens stage k is one `arun` over the batch's survivors with the panel of `stage_lenses(k)`; its

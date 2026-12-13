@@ -200,3 +200,29 @@ def test_campaign_records_accept_empty_sequences(db_path: Path) -> None:
     index.record_draws("c", [])
     index.record_decisions("c", [])
     index.close()
+
+
+def test_draw_score_round_trips_through_the_index(db_path: Path) -> None:
+    from lensgraph.campaign.models import DrawRecord
+
+    index = DuckDBRunIndex(db_path)
+    draws = [DrawRecord(batch=0, stratum="a", candidate="a-1", score=2.5),
+             DrawRecord(batch=0, stratum="a", candidate="a-2", score=None),
+             DrawRecord(batch=1, stratum="b", candidate="b-1", score=-1.0)]
+    index.record_draws("c", draws)
+    assert index.campaign_draws("c") == draws
+
+
+def test_old_campaign_draws_table_migrates_with_null_score(db_path: Path) -> None:
+    import duckdb
+    from lensgraph.campaign.models import DrawRecord
+
+    con = duckdb.connect(str(db_path))
+    con.execute("CREATE TABLE campaign_draws (campaign_id VARCHAR, seq INTEGER, batch INTEGER,"
+                " stratum VARCHAR, candidate VARCHAR)")
+    con.execute("INSERT INTO campaign_draws VALUES ('c', 0, 0, 'a', 'a-1')")
+    con.close()
+    index = DuckDBRunIndex(db_path)
+    assert index.campaign_draws("c") == [DrawRecord(batch=0, stratum="a", candidate="a-1", score=None)]
+    index.record_draws("c", [DrawRecord(batch=1, stratum="a", candidate="a-2", score=3.0)])
+    assert [d.score for d in index.campaign_draws("c")] == [None, 3.0]
