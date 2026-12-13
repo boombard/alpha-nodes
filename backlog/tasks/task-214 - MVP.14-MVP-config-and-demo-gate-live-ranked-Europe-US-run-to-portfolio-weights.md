@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T04:08:44Z'
+updated_date: '2026-12-13T04:27:23Z'
 labels:
   - finance
   - demo
@@ -87,4 +87,6 @@ Worker: dispatch ctx_54dee15fd20b, worktree task-214
 USER RULING 2026-12-13: demo run at pilot budget max_llm_cost_usd 0.20 (not 10); no separate 0.50 pilot; shortfall vs ~40 accepted named as budget-limited
 
 User go 2026-12-13: warm-up, then the USD 0.20 live run without a further ask
+
+round 1 sent: 4 findings
 <!-- SECTION:NOTES:END -->
