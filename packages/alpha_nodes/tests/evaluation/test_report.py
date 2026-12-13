@@ -1,7 +1,5 @@
 """Tests of the lab config loader and the text report."""
 
-import subprocess
-import sys
 from datetime import date
 from pathlib import Path
 
@@ -160,11 +158,6 @@ def test_render_text_numbers(report: LabReport) -> None:
     assert "0.031 (1.95)" in text
     assert "0.84 (1.85)" in text
     assert "0.40" in text and "0.21" in text  # top excess gross and net, in percent
-
-
-def test_cli_import_does_not_load_evaluation() -> None:
-    code = "import sys, alpha_nodes.cli; sys.exit('alpha_nodes.evaluation' in sys.modules)"
-    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
 
 
 def _summary(report: LabReport) -> list[str]:

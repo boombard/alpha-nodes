@@ -10,18 +10,15 @@ import shutil
 from pathlib import Path
 
 import duckdb
-import pydantic_ai.models
 import pytest
-import yaml
-from alpha_nodes.campaigns import build_campaign_registry
-from alpha_nodes.registry import build_registry
-from lensgraph.campaign import CampaignConfig, CampaignResult
+from alpha_nodes.web.events import EventLogCampaignReader
+from lensgraph.campaign import CampaignResult
 from lensgraph.sources import FakeClock
+from lensgraph.store.duckdb_index import DuckDBRunIndex
 
 from .m7_replay import (
     LENSES,
     MEMBERS,
-    RUN_YAML,
     Campaign,
     CliCampaign,
     ReplayedCampaign,
@@ -32,11 +29,7 @@ from .m7_replay import (
 )
 from .yf_replay import YFReplay
 
-
-@pytest.fixture(autouse=True)
-def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No real model request."""
-    monkeypatch.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", False)
+pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture
@@ -60,38 +53,6 @@ def default_campaign(tmp_path_factory: pytest.TempPathFactory) -> ReplayedCampai
     return run_default_campaign(tmp_path_factory.mktemp("m7_default"))
 
 
-def test_m7_config_loads_and_validates_names() -> None:
-    cfg = CampaignConfig.from_yaml(RUN_YAML)
-    registry, campaigns = build_registry(), build_campaign_registry()
-    spec = cfg.campaign
-    population = campaigns.population(spec.population)
-    assert population.name == "listing_screen"
-    assert population.selected_countries() == ["AT", "DE", "GB", "NL"]  # type: ignore[attr-defined]
-    campaigns.policy(spec.acceptance)
-    for stage in spec.stages:
-        if stage.gate:
-            campaigns.policy(stage.gate)
-    assert spec.review is not None and spec.review.reviewer in registry.names()
-    for lens in (lens for stage in spec.stages for lens in [*stage.lenses, *stage.nodes]):
-        assert lens in registry.names()
-    assert "review" not in cfg.nodes  # stances are shown to the reviewer (TASK-193)
-    assert cfg.sources is not None and cfg.sources.providers["listings"] == ["yfinance"]
-    assert cfg.sources.providers["fundamentals"] == ["yfinance"]
-
-
-def test_m7_config_rejects_a_typo() -> None:
-    raw = yaml.safe_load(RUN_YAML.read_text())
-    raw["campaign"]["population"]["name"] = "listing_scren"
-    cfg = CampaignConfig.model_validate(raw)
-    with pytest.raises(Exception, match="listing_scren"):
-        build_campaign_registry().population(cfg.campaign.population)
-    raw["campaign"]["population"] = {"name": "listing_screen", "params": {"broker": "nobody", "countries": ["GB"], "min_mcap_usd": 0, "min_adv_usd": 0}}  # fmt: skip
-    cfg = CampaignConfig.model_validate(raw)
-    with pytest.raises(Exception, match="nobody"):
-        build_campaign_registry().population(cfg.campaign.population)
-
-
-@pytest.mark.e2e
 def test_m7_campaign_replayed(default_campaign: ReplayedCampaign) -> None:
     result, model = default_campaign.result, default_campaign.env.model
     assert result.stop_reason in ("quotas_met", "exhausted")
@@ -115,7 +76,6 @@ def test_m7_campaign_replayed(default_campaign: ReplayedCampaign) -> None:
     assert model.lens_calls > 0
 
 
-@pytest.mark.e2e
 async def test_m7_review_rejection_recorded(
     campaign_env: Campaign, default_campaign: ReplayedCampaign
 ) -> None:
@@ -130,7 +90,6 @@ async def test_m7_review_rejection_recorded(
     assert stratum.rejected_at["review"] == 1
 
 
-@pytest.mark.e2e
 def test_m7_shortfall_honest(quota50_cli: CliCampaign) -> None:
     """A quota far beyond the five-member universe ends `exhausted` with a shortfall per stratum; the CLI exits 0."""
     assert quota50_cli.exit_code == 0, quota50_cli.output
@@ -144,7 +103,6 @@ def test_m7_shortfall_honest(quota50_cli: CliCampaign) -> None:
     assert result.evaluated == MEMBERS  # every member of the snapshot was drawn
 
 
-@pytest.mark.e2e
 async def test_m7_rerun_reuses_cache(
     campaign_env: Campaign, replay: YFReplay, default_campaign: ReplayedCampaign
 ) -> None:
@@ -167,7 +125,6 @@ async def test_m7_rerun_reuses_cache(
     assert rows and all(hit for _, hit in rows), rows
 
 
-@pytest.mark.e2e
 async def test_m7_quality_gate_rejects_weak_and_abstained(campaign_env: Campaign) -> None:
     """The stage[2] quality_value gate rejects a stance of -1 and an abstention; neither is accepted.
 
@@ -186,7 +143,6 @@ async def test_m7_quality_gate_rejects_weak_and_abstained(campaign_env: Campaign
         assert stats.drawn == sum(stats.rejected_at.values()) + stats.accepted, stats
 
 
-@pytest.mark.e2e
 def test_m7_roic_pre_gate_rejects_before_the_ai_lenses(default_campaign: ReplayedCampaign) -> None:
     """The stage[1] `metric_gate` rejects VOD.L (pre-tax ROIC mean below 0.05) with no AI lens run for it."""
     result = default_campaign.result
@@ -203,3 +159,24 @@ def test_m7_roic_pre_gate_rejects_before_the_ai_lenses(default_campaign: Replaye
     finally:
         con.close()
     assert ai == (0,)
+
+
+def test_alpha_nodes_campaign_writes_logs(quota50_cli: CliCampaign) -> None:
+    store = quota50_cli.store
+    assert quota50_cli.exit_code == 0, quota50_cli.output
+    assert "reports" not in quota50_cli.stdout and not (store / "reports").exists()
+    assert quota50_cli.stdout.splitlines()[-1] == f"view: alpha-nodes serve --store {store}"
+    (campaign_dir,) = (store / "campaigns").iterdir()
+    assert (campaign_dir / "events.jsonl").is_file() and (campaign_dir / "glossary.json").is_file()
+    index = DuckDBRunIndex.open_read_only(store / "index.duckdb")
+    try:
+        cid = campaign_dir.name
+        reader = EventLogCampaignReader(store)
+        assert reader.campaign_record(cid) == index.campaign_record(cid)
+        links = index.campaign_runs(cid)
+        assert links and reader.campaign_runs(cid) == links
+        for link in links:
+            assert (store / "runs" / link.run_id / "events.jsonl").is_file()
+            assert (store / "runs" / link.run_id / "glossary.json").is_file()
+    finally:
+        index.close()

@@ -1,7 +1,5 @@
 """Tests for the constrained long-only mean-variance optimiser (design/finance/portfolio.md, Optimiser)."""
 
-import subprocess
-import sys
 from collections.abc import Callable
 
 import numpy as np
@@ -203,13 +201,3 @@ def test_fresh_account_current_may_sum_to_less_than_one(make_problem):
     p = make_problem(n=8, seed=8, current=np.full(8, 0.05))  # 60% cash held
     res = optimise_mean_variance(**p)
     assert res.weights.sum() == pytest.approx(1.0, abs=1e-9)
-
-
-def test_cvxpy_not_imported_by_web_or_lenses():
-    code = (
-        "import sys, alpha_nodes.web, alpha_nodes.lenses, alpha_nodes.portfolio, "
-        "alpha_nodes.portfolio.optimise\n"
-        "sys.exit(1 if 'cvxpy' in sys.modules else 0)"
-    )
-    done = subprocess.run([sys.executable, "-c", code], check=False, capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr

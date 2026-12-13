@@ -48,6 +48,17 @@ pandera, DuckDB, pyarrow, pydantic-ai-slim 2.71, Jinja2; pytest + pytest-asyncio
   - Anything that replays a full campaign, runs a notebook or starts a subprocess is `e2e`. Mark
     the whole module with `pytestmark = pytest.mark.e2e`, not test by test.
   - Use the smallest sample size that still tests the property (not n=150 where n=20 shows it).
+  - Guards (root `conftest.py`, tested in `lensgraph/tests/test_suite_guards.py`): an autouse session
+    fixture sets `pydantic_ai.models.ALLOW_MODEL_REQUESTS = False` for every test in both packages.
+    A non-`e2e` test whose setup + call exceeds `quick_test_budget` (pyproject ini option, default 2s)
+    fails when run serially (`-n0`); under xdist the timings are inflated by contention, so it only
+    warns unless `--strict-durations` is given. `@pytest.mark.slow_ok(reason="...")` exempts a
+    justified exception (the reason is required). `e2e` tests are not budgeted.
+    The budget charges a module- or session-scoped fixture's setup to the first test that uses it:
+    expensive shared fixtures belong in e2e modules, or that first test needs `slow_ok`.
+  - Subprocess tests are e2e unless measured under budget. The few that stay quick are the DuckDB
+    lock-holder tests (another process holds the store open), each 0.03 to 0.65s: see
+    `documentation/research/2026-12-13-test-suite-speed.md`.
 - No pickle in persistent stores.
 - Every task passes: `uv run pytest`, `uv run ruff check`, `uv run pyright` (basic).
 - UI tasks (`packages/alpha-nodes-ui`, pnpm) also pass `pnpm -C packages/alpha-nodes-ui test` and `typecheck`. The built bundle is committed into `alpha_nodes/web/app` (rebuild with `pnpm -C packages/alpha-nodes-ui bundle` after any UI source edit, comments included); Python tests check it is up to date, so Python-only work never needs Node.

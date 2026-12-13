@@ -8,6 +8,7 @@ from typing import Any, cast
 import numpy as np
 import pandas as pd
 import pytest
+from alpha_nodes.nodes import peers
 from alpha_nodes.nodes.fundamental_calcs import (
     AnnualFundamentals,
     BalanceSheet,
@@ -333,9 +334,10 @@ async def test_period_age_field_carried(store: FakeStore) -> None:
 
 
 async def test_fundamentals_and_prices_ensured_in_chunks(
-    store: FakeStore, fundamentals_rows: Rows
+    store: FakeStore, fundamentals_rows: Rows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    members = {f"S{i:03d}": ("Industrials", "Europe") for i in range(120)}
+    monkeypatch.setattr(peers, "CHUNK_SIZE", 5)  # the production size is 50; a small one keeps the setup cheap
+    members = {f"S{i:03d}": ("Industrials", "Europe") for i in range(12)}
     for sym in members:
         store.add(sym, "Machinery", filings(fundamentals_rows), prices())
     as_of = date(2026, 6, 30)
@@ -343,7 +345,7 @@ async def test_fundamentals_and_prices_ensured_in_chunks(
     by_dataset = {
         d: [len(c) for ds, c, _ in store.ensured if ds == d] for d in ("fundamentals", "prices")
     }
-    assert by_dataset == {"fundamentals": [50, 50, 20], "prices": [50, 50, 20]}
+    assert by_dataset == {"fundamentals": [5, 5, 2], "prices": [5, 5, 2]}
     intervals = {ds: {repr(i) for d, _, i in store.ensured if d == ds} for ds in by_dataset}
     assert intervals["fundamentals"] == {"None"}
     assert intervals["prices"] == {repr(DateInterval(start=as_of - timedelta(days=30), end=as_of))}

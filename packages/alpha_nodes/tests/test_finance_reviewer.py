@@ -20,8 +20,6 @@ from pydantic_ai.messages import SystemPromptPart, UserPromptPart
 
 from .ai_lens_helpers import Scripted, parts, registry_for
 
-pytestmark = pytest.mark.usefixtures("forbid_real_model_requests")
-
 RUNS = Path(__file__).resolve().parents[3] / "runs"
 BRIEF = AssessmentBrief(
     purpose="Screen listed equities for a long-only private portfolio",

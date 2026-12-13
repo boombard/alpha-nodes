@@ -22,9 +22,8 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-pytestmark = pytest.mark.usefixtures("forbid_real_model_requests")
-
 N = 40
+SEED_N = 6  # enough draws that two seeds differing is not a coincidence, few enough to stay cheap
 
 
 def _load() -> ModuleType:
@@ -119,10 +118,10 @@ def test_choices_are_members_present_at_the_date(samples, panel, names):
 
 
 def test_draw_is_seeded(probe, panel, names, lens, samples):
-    again = probe.draw_samples(panel, names, lens, n=N, seed=7)
-    assert [(s.symbol, s.date) for s in again] == [(s.symbol, s.date) for s in samples]
-    other = probe.draw_samples(panel, names, lens, n=N, seed=8)
-    assert [(s.symbol, s.date) for s in other] != [(s.symbol, s.date) for s in samples]
+    def draw(seed: int) -> list:
+        return [(s.symbol, s.date) for s in probe.draw_samples(panel, names, lens, n=SEED_N, seed=seed)]
+    assert draw(7) == draw(7)  # same seed, same draw
+    assert draw(7) != draw(8)
 
 
 def test_hit_rate_and_interval(probe, samples, panel, names, lens):
@@ -137,19 +136,27 @@ def test_hit_rate_and_interval(probe, samples, panel, names, lens):
     assert report.year_exact.lo > report.year_exact.chance
     assert report.calls == N and report.failed == 0
 
-    def guess(text: str) -> dict[str, Any]:
-        years, companies = _choices(text)
-        h = int(hashlib.sha256(text.encode()).hexdigest(), 16)
-        return {"year": years[h % len(years)], "company": companies[(h >> 20) % len(companies)]}
+    def guesser(salt: str):
+        def guess(text: str) -> dict[str, Any]:
+            years, companies = _choices(text)
+            h = int(hashlib.sha256((salt + text).encode()).hexdigest(), 16)
+            return {"year": years[h % len(years)], "company": companies[(h >> 20) % len(companies)]}
 
-    many = probe.draw_samples(panel, names, lens, n=150, seed=11)
-    answers = probe.run_calls_sync(many, _registry(_model(guess)), "test")
-    report = probe.score_probe(many, answers, "SYN", "test")
-    for hit in (report.year_within_one, report.company):
-        assert hit.lo <= hit.chance <= hit.hi
-    assert report.company.chance == pytest.approx(0.1)
-    assert report.year_exact.chance == pytest.approx(1 / len(many[0].year_choices))
-    assert report.verdict.backtest_valid
+        return guess
+
+    # Why n=N (40) is enough: the check is that a guesser at chance is not flagged. The Wilson interval
+    # at n=40, p=0.1 spans about [0.04, 0.23] (half-width ~0.09), wide enough to bracket chance
+    # (0.1 for companies) yet narrow enough that a real leak (rate >= ~0.3) would sit outside it; n=150
+    # only narrows it to ~0.05 and bought 10+ seconds. Two independently salted guessers over the
+    # same samples show the pass is not luck of one answer draw.
+    for salt in ("a", "b"):
+        answers = probe.run_calls_sync(samples, _registry(_model(guesser(salt))), "test")
+        report = probe.score_probe(samples, answers, "SYN", "test")
+        for hit in (report.year_within_one, report.company):
+            assert hit.lo <= hit.chance <= hit.hi
+        assert report.company.chance == pytest.approx(0.1)
+        assert report.year_exact.chance == pytest.approx(1 / len(samples[0].year_choices))
+        assert report.verdict.backtest_valid
 
 
 def test_wilson_interval(probe):

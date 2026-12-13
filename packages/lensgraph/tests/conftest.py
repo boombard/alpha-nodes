@@ -5,7 +5,6 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-import pydantic_ai.models
 import pytest
 from campaign_helpers import ExplodingPopulation, RejectIds
 from lensgraph.campaign import CampaignRegistry, default_campaign_registry
@@ -18,12 +17,6 @@ from toy.population import ToyPopulation
 from toy.registry import build_registry
 from toy.safety_lens import SafetyLens
 from toy.sources import FakeAssaySource
-
-
-@pytest.fixture(autouse=True)
-def _forbid_real_model_requests(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No test may reach a real model; only FunctionModel/TestModel instances can answer."""
-    monkeypatch.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", False)
 
 
 class ScriptedModel(FunctionModel):

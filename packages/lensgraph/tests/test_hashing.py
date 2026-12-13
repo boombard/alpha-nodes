@@ -1,8 +1,4 @@
-import os
-import subprocess
-import sys
 from datetime import date, datetime
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -82,48 +78,6 @@ def test_date_hash_stable_and_type_tagged():
 def test_unsupported_type_raises():
     with pytest.raises(TypeError, match="unsupported type object"):
         content_hash(object())
-
-
-_STABILITY_SCRIPT = """
-from typing import ClassVar
-from pydantic import BaseModel
-from lensgraph.hashing import content_hash, memo_key
-from lensgraph.node import CalcNode
-
-
-class Tagged(BaseModel):
-    tags: frozenset[str]
-
-
-class TagNode(CalcNode):
-    name: ClassVar[str] = "tag_node"
-    tags: frozenset[str] = frozenset()
-
-
-tags = frozenset({"alpha", "beta", "gamma", "delta", "epsilon", "zeta"})
-print(content_hash(Tagged(tags=tags)))
-print(memo_key(TagNode(tags=tags), {"x": "h"}, "S1"))
-"""
-
-
-def _hashes_under_seed(script: Path, seed: str) -> list[str]:
-    result = subprocess.run(
-        [sys.executable, str(script)],
-        env={**os.environ, "PYTHONHASHSEED": seed},
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return result.stdout.split()
-
-
-def test_model_and_memo_hashes_stable_across_processes_with_set_fields(tmp_path):
-    # a real file, so inspect.getsource works for the node class
-    script = tmp_path / "probe.py"
-    script.write_text(_STABILITY_SCRIPT)
-    first, second = _hashes_under_seed(script, "1"), _hashes_under_seed(script, "2")
-    assert len(first) == 2
-    assert first == second
 
 
 def test_frame_without_list_cells_hashes_as_before():

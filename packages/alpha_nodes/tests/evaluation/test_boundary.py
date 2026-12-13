@@ -1,8 +1,15 @@
-"""The lens path never imports the evaluation lab (documentation/design/overview.md, D20)."""
+"""Import boundaries: the lens path and the CLI never import the evaluation lab, the web app and lenses never import cvxpy (documentation/design/overview.md, D20).
+
+Each check starts a fresh interpreter, so the module is `e2e`.
+"""
 
 import subprocess
 import sys
 import textwrap
+
+import pytest
+
+pytestmark = pytest.mark.e2e
 
 LENS_PATH = ["alpha_nodes.registry", "alpha_nodes.campaigns", "alpha_nodes.lenses",
              "alpha_nodes.nodes", "alpha_nodes.web"]  # fmt: skip
@@ -23,3 +30,18 @@ def test_lens_path_never_imports_evaluation() -> None:
         [sys.executable, "-c", code], check=False, capture_output=True, text=True
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_cli_import_does_not_load_evaluation() -> None:
+    code = "import sys, alpha_nodes.cli; sys.exit('alpha_nodes.evaluation' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+def test_cvxpy_not_imported_by_web_or_lenses():
+    code = (
+        "import sys, alpha_nodes.web, alpha_nodes.lenses, alpha_nodes.portfolio, "
+        "alpha_nodes.portfolio.optimise\n"
+        "sys.exit(1 if 'cvxpy' in sys.modules else 0)"
+    )
+    done = subprocess.run([sys.executable, "-c", code], check=False, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

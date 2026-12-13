@@ -19,8 +19,6 @@ from pydantic_ai.messages import SystemPromptPart, UserPromptPart
 
 from .ai_lens_helpers import Scripted, bound, fundamentals, parts, registry_for, window
 
-pytestmark = pytest.mark.usefixtures("forbid_real_model_requests")
-
 GOOD: dict[str, Any] = {
     "status": "ok",
     "stance": -1,

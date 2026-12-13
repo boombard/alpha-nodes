@@ -50,7 +50,9 @@ testpaths = ["packages"]
 addopts = "--import-mode=importlib -m 'not e2e' -n 4"
 markers = [
     "e2e: runs a real finance campaign or pipeline from the recorded replays (slow). Skipped by default; `pytest -m e2e` runs only these, `pytest -m \"\"` runs everything.",
+    "slow_ok(reason): a quick-run test allowed to exceed `quick_test_budget`; the reason is required.",
 ]
+quick_test_budget = "2.0"
 pythonpath = ["packages/lensgraph/tests", "packages/alpha_nodes/tests"]
 
 [tool.ruff]

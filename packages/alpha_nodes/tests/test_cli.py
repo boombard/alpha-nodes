@@ -6,11 +6,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import pydantic_ai.models
 import pytest
 from alpha_nodes.cli import FinanceObserver, _open_when_listening, main
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
-from alpha_nodes.web.events import EventLogCampaignReader, EventLogRunReader
+from alpha_nodes.web.events import EventLogRunReader
 from alpha_nodes.web.events.reader import read_campaign_events
 from alpha_nodes.web.events.sink import campaign_log_path
 from alpha_nodes.web.server.glossary import read_glossary_snapshot
@@ -21,7 +20,6 @@ from lensgraph.store.files import FileBlobStore
 from toy.sources import FakeAssaySource  # pyright: ignore[reportMissingImports]
 
 from .conftest import TOY_RUN_YAML, ToyStore
-from .m7_replay import CliCampaign
 
 LENSGRAPH_TESTS = TOY_RUN_YAML.parents[1]
 
@@ -30,11 +28,6 @@ LENSGRAPH_TESTS = TOY_RUN_YAML.parents[1]
 def _empty_cwd(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
     """Run from an empty directory: the CLI loads `./.env`, which must never leak a real key into tests."""
     monkeypatch.chdir(tmp_path_factory.mktemp("cwd"))
-
-
-@pytest.fixture(autouse=True)
-def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", False)
 
 
 def _toy_run(store: Path, *extra: str) -> Any:
@@ -72,28 +65,6 @@ def test_alpha_nodes_run_writes_log_and_glossary_sidecar(tmp_path: Path) -> None
         assert reader.run_info(run_id) == index.run_info(run_id)
         assert reader.node_results(run_id) == index.node_results(run_id)
         assert reader.llm_calls(run_id) == index.llm_calls(run_id)
-    finally:
-        index.close()
-
-
-@pytest.mark.e2e
-def test_alpha_nodes_campaign_writes_logs(quota50_cli: CliCampaign) -> None:
-    store = quota50_cli.store
-    assert quota50_cli.exit_code == 0, quota50_cli.output
-    assert "reports" not in quota50_cli.stdout and not (store / "reports").exists()
-    assert quota50_cli.stdout.splitlines()[-1] == f"view: alpha-nodes serve --store {store}"
-    (campaign_dir,) = (store / "campaigns").iterdir()
-    assert (campaign_dir / "events.jsonl").is_file() and (campaign_dir / "glossary.json").is_file()
-    index = DuckDBRunIndex.open_read_only(store / "index.duckdb")
-    try:
-        cid = campaign_dir.name
-        reader = EventLogCampaignReader(store)
-        assert reader.campaign_record(cid) == index.campaign_record(cid)
-        links = index.campaign_runs(cid)
-        assert links and reader.campaign_runs(cid) == links
-        for link in links:
-            assert (store / "runs" / link.run_id / "events.jsonl").is_file()
-            assert (store / "runs" / link.run_id / "glossary.json").is_file()
     finally:
         index.close()
 

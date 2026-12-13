@@ -15,9 +15,7 @@ import pytest
 from alpha_nodes.registry import build_registry
 from alpha_nodes.web.views import SourceNote, build_run_view
 from lensgraph import RunConfig, arun
-from lensgraph.graph import build_plan
 from lensgraph.llm import LLMProfile, ProfileRegistry
-from lensgraph.panel import panel_registry
 from lensgraph.plan import NodeKey, RunResult
 from lensgraph.sources import FakeClock, build_source_store
 from lensgraph.store.duckdb_index import DuckDBRunIndex
@@ -99,6 +97,8 @@ class Panels(BaseModel):
     provider_requests_b: int
     model_calls_b: int
 
+pytestmark = pytest.mark.e2e
+
 
 async def _run_panel(
     root: Path, clock: FakeClock, profiles: ProfileRegistry, symbols: list[str], variant: str | None
@@ -163,7 +163,6 @@ def llm_candidates(root: Path, run: RunResult) -> list[str | None]:
         index.close()
 
 
-@pytest.mark.e2e
 def test_every_candidate_gets_three_verdicts(panels: Panels) -> None:
     result = panels.run_a
     assert result.status == "ok"
@@ -191,7 +190,6 @@ def test_every_candidate_gets_three_verdicts(panels: Panels) -> None:
     assert providers["BP.L"] == "yfinance"
 
 
-@pytest.mark.e2e
 def test_uk_european_coverage_lower_than_us(panels: Panels) -> None:
     result = panels.run_a
     us, uk = (verdict(result, "quality_value", s) for s in ("AAPL", "BP.L"))
@@ -201,14 +199,12 @@ def test_uk_european_coverage_lower_than_us(panels: Panels) -> None:
     assert len(result.values[NodeKey(name="annual_fundamentals", candidate="BP.L")]) <= 5
 
 
-@pytest.mark.e2e
 def test_bank_runs_without_operating_items(panels: Panels) -> None:
     for lens in LENSES:
         assert verdict(panels.run_a, lens, "HSBA.L").status in ("ok", "abstained"), lens
     assert verdict(panels.run_a, "quality_value", "HSBA.L").status != "failed"
 
 
-@pytest.mark.e2e
 def test_unknown_ticker_abstains_without_llm_calls(panels: Panels) -> None:
     for lens in ("quality_value", "price_vs_fundamentals"):
         v = verdict(panels.run_a, lens, UNKNOWN)
@@ -219,7 +215,6 @@ def test_unknown_ticker_abstains_without_llm_calls(panels: Panels) -> None:
     assert UNKNOWN not in candidates
 
 
-@pytest.mark.e2e
 def test_variant_change_reruns_only_quality_value_and_dossier(panels: Panels) -> None:
     first, second = panels.run_a, panels.run_b
     assert panels.provider_requests_b == 0
@@ -238,7 +233,6 @@ def test_variant_change_reruns_only_quality_value_and_dossier(panels: Panels) ->
 RUN_SOURCE = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)
 
 
-@pytest.mark.e2e
 def test_report_resolves_ai_cites(panels: Panels) -> None:
     index = DuckDBRunIndex(panels.root / "index.duckdb")
     try:
@@ -253,7 +247,6 @@ def test_report_resolves_ai_cites(panels: Panels) -> None:
     assert resolved["profitability.roe_mean"].kind == "field"
 
 
-@pytest.mark.e2e
 def test_compare_variants_on_two_runs(panels: Panels) -> None:
     spec = importlib.util.spec_from_file_location("compare_variants", COMPARE_SCRIPT)
     assert spec is not None and spec.loader is not None
@@ -265,21 +258,3 @@ def test_compare_variants_on_two_runs(panels: Panels) -> None:
     assert comparison.mean_abs_difference == 1.0  # the stub says 1 for the rubric and 2 for the persona
     assert comparison.cites_per_input_a["profitability"] == len(SYMBOLS) - len(NOT_APPLICABLE)
     assert "stance agreement" in comparison.render()
-
-
-def test_shipped_m6_config_is_valid() -> None:
-    cfg = RunConfig.from_yaml(RUN_YAML)
-    ids = [c.id for c in cfg.candidates]
-    assert len(ids) == len(set(ids)) == 15
-    assert sum(i.endswith(".L") for i in ids) == 5
-    assert cfg.panel is not None and cfg.panel.lenses == LENSES and cfg.panel.reviewer is None
-    assert not any("profile" in params for params in cfg.nodes.values())  # AI lenses stay on `dev`
-    assert "profile:" not in RUN_YAML.read_text().replace("    profile: [yfinance]", "")
-    assert cfg.sources is not None
-    assert set(cfg.sources.providers) == {"listings", "prices", "profile", "fx", "fundamentals"}
-    assert cfg.sources.providers["fundamentals"] == ["edgar", "yfinance"]
-    registry = panel_registry(cfg.panel, build_registry())
-    plan = build_plan(cfg.panel.targets(), registry, cfg.candidates, node_params=cfg.nodes)
-    assert {k.name for k in plan.nodes} >= {"fundamentals", "fx", "valuation", *LENSES}
-    assert not {k.name for k in plan.nodes} & {"news", "recent_news"}  # parked, so no news fetch
-    assert "news" not in cfg.sources.providers

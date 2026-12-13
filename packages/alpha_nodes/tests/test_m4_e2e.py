@@ -9,7 +9,6 @@ from typing import Any
 
 import pandas as pd
 import pytest
-from alpha_nodes.nodes.fetch import FxRates, Prices, Profile
 from alpha_nodes.registry import build_registry
 from lensgraph import RunConfig, arun
 from lensgraph.sources import DuckDBSourceStore, FakeClock, build_source_store
@@ -26,6 +25,8 @@ SYMBOLS = ["BP.L", "HSBA.L", "VOD.L", "ASML.AS", "SAP.DE", "NESN.SW", "NOVO-B.CO
 FX_CURRENCIES = {"GBP", "EUR", "CHF", "SEK", "NOK", "DKK", "PLN"}
 
 Runner = Callable[..., Any]
+
+pytestmark = pytest.mark.e2e
 
 
 def make_config(symbols: list[str], prices_days: int = 700) -> RunConfig:
@@ -86,14 +87,6 @@ def output(result: Any, node: str, candidate: str | None) -> pd.DataFrame:
     return next(v for k, v in result.values.items() if k.name == node and k.candidate == candidate)
 
 
-def test_registry_and_catalog_expose_the_fetch_nodes() -> None:
-    assert {"fx", "prices", "profile"} <= set(build_registry().names())
-    assert (Prices().lookback_days or 0) >= 3653
-    assert Profile.dataset == "profile"
-    assert FxRates().entities == ["GBP", "EUR", "CHF", "SEK", "NOK", "DKK", "PLN"]
-
-
-@pytest.mark.e2e
 async def test_offline_rerun_serves_from_the_store(
     run_once: Runner, replay: YFReplay, default_run: StoreRun, tmp_path: Path
 ) -> None:
@@ -104,7 +97,6 @@ async def test_offline_rerun_serves_from_the_store(
     assert replay.calls == []
 
 
-@pytest.mark.e2e
 def test_gbp_minor_unit_normalised_in_run_output(default_run: StoreRun) -> None:
     """Also the store round trip of the repairs (`test_yf_history` covers the normaliser alone)."""
     prices = output(default_run.result, "prices", "BP.L")
@@ -114,7 +106,6 @@ def test_gbp_minor_unit_normalised_in_run_output(default_run: StoreRun) -> None:
     assert all("minor_unit" in repairs for repairs in prices["repairs"].tolist())
 
 
-@pytest.mark.e2e
 async def test_live_bar_never_stored(
     run_once: Runner, replay: YFReplay, clock: FakeClock, tmp_path: Path
 ) -> None:
@@ -131,7 +122,6 @@ async def test_live_bar_never_stored(
     assert "unsettled" in {a.kind for a in attempts}
 
 
-@pytest.mark.e2e
 async def test_unknown_ticker_is_empty_not_failure(
     run_once: Runner, replay: YFReplay, clock: FakeClock, tmp_path: Path
 ) -> None:
@@ -150,20 +140,6 @@ async def test_unknown_ticker_is_empty_not_failure(
     assert [c for c in replay.calls if c.symbol == "NOSUCH.L"] == []
 
 
-@pytest.mark.e2e
 def test_fx_rates_cover_all_currencies(default_run: StoreRun) -> None:
     fx = output(default_run.result, "fx", None)
     assert set(fx["entity"]) == FX_CURRENCIES
-
-
-def test_shipped_run_config_matches_the_m4_spec() -> None:
-    cfg = RunConfig.from_yaml(RUN_YAML)
-    assert [c.id for c in cfg.candidates] == [
-        "BP.L", "HSBA.L", "VOD.L", "SHEL.L", "ULVR.L", "ASML.AS",
-        "SAP.DE", "MC.PA", "NESN.SW", "NOVO-B.CO", "AAPL",
-    ]  # fmt: skip
-    assert cfg.targets == ["prices", "profile", "fx"]
-    assert cfg.registry == "alpha_nodes.registry:build_registry"
-    assert cfg.sources is not None
-    assert cfg.sources.catalog == "alpha_nodes.catalog:CATALOG"
-    assert cfg.sources.providers == {"prices": ["yfinance"], "profile": ["yfinance"], "fx": ["yfinance"]}

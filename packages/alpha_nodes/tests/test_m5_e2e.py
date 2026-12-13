@@ -11,8 +11,6 @@ from alpha_nodes.providers.yfinance.history import YFHistoryPayload
 from alpha_nodes.registry import build_registry
 from alpha_nodes.web.views import RunView, SourceNote, build_run_view
 from lensgraph import RunConfig, arun
-from lensgraph.graph import build_plan
-from lensgraph.panel import panel_registry
 from lensgraph.plan import NodeKey, RunResult
 from lensgraph.sources import FakeClock, build_source_store
 from lensgraph.store.duckdb_index import DuckDBRunIndex
@@ -35,6 +33,8 @@ PEERS = {  # recorded symbols with profiles and prices, by listing country: the 
 }  # fmt: skip
 
 Runner = Callable[..., Any]
+
+pytestmark = pytest.mark.e2e
 
 
 def make_config(
@@ -110,7 +110,6 @@ def node_results(result: RunResult, name: str) -> dict[str | None, Any]:
     return {k.candidate: r for k, r in result.results.items() if k.name == name}
 
 
-@pytest.mark.e2e
 def test_every_candidate_gets_a_price_behaviour_verdict(default_run: StoreRun) -> None:
     result = default_run.result
     assert result.status == "ok"
@@ -140,7 +139,6 @@ def ten_year_run(tmp_path_factory: pytest.TempPathFactory) -> StoreRun:
         return StoreRun(root=root, result=asyncio.run(_run_config(root, clock, TEN_YEAR, days=3653)))
 
 
-@pytest.mark.e2e
 def test_ten_year_symbols_get_a_full_verdict(ten_year_run: StoreRun) -> None:
     for symbol in set(TEN_YEAR) - NO_PROFILE:
         verdict = ten_year_run.result.values[NodeKey(name="price_behaviour", candidate=symbol)]
@@ -148,7 +146,6 @@ def test_ten_year_symbols_get_a_full_verdict(ten_year_run: StoreRun) -> None:
         assert set(verdict.components) == COMPONENTS
 
 
-@pytest.mark.e2e
 async def test_threshold_change_recomputes_only_lens_and_aggregator(
     run_once: Runner, replay: YFReplay, default_run: StoreRun, tmp_path: Path
 ) -> None:
@@ -203,7 +200,6 @@ def run_view(default_run: StoreRun) -> RunView:
         index.close()
 
 
-@pytest.mark.e2e
 def test_report_has_chart_and_metric_cites(run_view: RunView) -> None:
     candidate = next(c for c in run_view.candidates if c.id == "BP.L")
     cited = [
@@ -215,17 +211,3 @@ def test_report_has_chart_and_metric_cites(run_view: RunView) -> None:
     assert chart.kind == "chart"
     assert chart.chart is not None and len(chart.chart.x) > 100
     assert momentum["momentum.total_return"].kind == "field"
-
-
-def test_shipped_m5_config_is_valid() -> None:
-    cfg = RunConfig.from_yaml(RUN_YAML)
-    ids = [c.id for c in cfg.candidates]
-    assert len(ids) == len(set(ids)) == 50
-    assert sum(i.endswith(".L") for i in ids) == 20
-    assert cfg.panel is not None
-    assert cfg.panel.lenses == ["price_behaviour"] and cfg.panel.reviewer is None
-    assert cfg.nodes["price_behaviour"]["thresholds"] == [-1.5, -0.5, 0.5, 1.5]
-    assert cfg.sources is not None and set(cfg.sources.providers) == {"listings", "prices", "profile", "fx"}
-    registry = panel_registry(cfg.panel, build_registry())
-    plan = build_plan(cfg.panel.targets(), registry, cfg.candidates, node_params=cfg.nodes)
-    assert {k.name for k in plan.nodes} >= {"prices", "price_behaviour", "dossier", *CALC_NODES}

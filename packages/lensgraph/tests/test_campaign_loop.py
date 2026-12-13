@@ -1,6 +1,7 @@
 """The campaign loop (`acampaign`): staged partial panels, reject-only review, budgets, persistence."""
 
 import asyncio
+import shutil
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -364,25 +365,28 @@ def _with_metric_stage(config: CampaignConfig, stage: dict[str, Any] = METRIC_ST
     return _with(config, stages=[stages[0], stage, stages[1]])
 
 
-class MetricStageRun(BaseModel):
-    """A finished campaign with the metric stage inserted, and the store (`root`) it wrote."""
+class FinishedCampaign(BaseModel):
+    """A finished campaign and the store (`root`) it wrote, for read-only assertions in a shared fixture."""
 
     root: Path
     result: CampaignResult
 
 
-@pytest.fixture(scope="module")
-def metric_stage_run(tmp_path_factory: pytest.TempPathFactory) -> MetricStageRun:
-    """`_with_metric_stage(_config(total_min=9, batch_size=11))` run once for the two tests below."""
+def _run_once(config: CampaignConfig, root: Path) -> FinishedCampaign:
+    """Run `config` to completion into `root` (toy population, `reject_ids` policy) for a module fixture."""
     campaigns = default_campaign_registry()
     campaigns.register_population(ToyPopulation)
     campaigns.register_policy(RejectIds)
-    root = tmp_path_factory.mktemp("metric_stage")
-    result = asyncio.run(_run(_with_metric_stage(_config(total_min=9, batch_size=11)), campaigns, root))
-    return MetricStageRun(root=root, result=result)
+    return FinishedCampaign(root=root, result=asyncio.run(_run(config, campaigns, root)))
 
 
-def test_metric_stage_rejects_without_running_later_lenses(metric_stage_run: MetricStageRun) -> None:
+@pytest.fixture(scope="module")
+def metric_stage_run(tmp_path_factory: pytest.TempPathFactory) -> FinishedCampaign:
+    """`_with_metric_stage(_config(total_min=9, batch_size=11))` run once for the two tests below."""
+    return _run_once(_with_metric_stage(_config(total_min=9, batch_size=11)), tmp_path_factory.mktemp("metric_stage"))
+
+
+def test_metric_stage_rejects_without_running_later_lenses(metric_stage_run: FinishedCampaign) -> None:
     result = metric_stage_run.result
     metric = {d.candidate: d for d in result.decisions if d.stage == "stage[1]"}
     rejected = {c for c, d in metric.items() if d.outcome == "reject"}
@@ -398,7 +402,7 @@ def test_metric_stage_rejects_without_running_later_lenses(metric_stage_run: Met
     assert all("safety_lens" in nodes[c] for c in metric if c not in rejected)
 
 
-def test_node_stage_nodes_are_computed_once_and_reused_by_later_stages(metric_stage_run: MetricStageRun) -> None:
+def test_node_stage_nodes_are_computed_once_and_reused_by_later_stages(metric_stage_run: FinishedCampaign) -> None:
     result = metric_stage_run.result
     passed = {d.candidate for d in result.decisions if d.stage == "stage[1]" and d.outcome == "pass"}
     assert passed
@@ -466,33 +470,41 @@ def _ranked(**kw: Any) -> CampaignConfig:
     return _with(_config(total_min=3, batch_size=1, **kw), draw={"node": "toy_score"})
 
 
-async def test_ranked_draw_takes_best_first(campaigns: CampaignRegistry, tmp_path: Path) -> None:
-    result = await _run(_ranked(), campaigns, tmp_path)
+@pytest.fixture(scope="module")
+def ranked_run(tmp_path_factory: pytest.TempPathFactory) -> FinishedCampaign:
+    """The `_ranked()` campaign run once for the four read-only tests below."""
+    return _run_once(_ranked(), tmp_path_factory.mktemp("ranked"))
+
+
+def test_ranked_draw_takes_best_first(ranked_run: FinishedCampaign) -> None:
+    result = ranked_run.result
     assert result.stop_reason == "quotas_met"
     assert sorted(c.id for c in result.accepted) == ["archaeon-2", "bacterium-5", "yeast-4"]
     assert [d.candidate for d in result.draws if d.stratum == "bacterium"] == ["bacterium-5"]
 
 
-async def test_draw_run_linked_with_batch_number_0_stage_draw(campaigns: CampaignRegistry, tmp_path: Path) -> None:
-    result = await _run(_ranked(), campaigns, tmp_path)
-    runs = _rows(tmp_path, "SELECT run_id, batch, stage FROM campaign_runs WHERE campaign_id = ? ORDER BY seq",
+def test_draw_run_linked_with_batch_number_0_stage_draw(ranked_run: FinishedCampaign) -> None:
+    result = ranked_run.result
+    runs = _rows(ranked_run.root, "SELECT run_id, batch, stage FROM campaign_runs WHERE campaign_id = ? ORDER BY seq",
                  result.campaign_id)
     assert runs[0][1:] == (0, "draw") and runs[0][0] == result.run_ids[0]
     assert sum(r[2] == "draw" for r in runs) == 1  # scored once, not per batch
-    assert {r[1] for r in _node_rows(tmp_path, result) if r[0] == result.run_ids[0]} == {"toy_score"}
+    assert {r[1] for r in _node_rows(ranked_run.root, result) if r[0] == result.run_ids[0]} == {"toy_score"}
 
 
-async def test_draw_records_carry_score(campaigns: CampaignRegistry, tmp_path: Path) -> None:
-    result = await _run(_ranked(), campaigns, tmp_path)
-    assert {d.candidate: d.score for d in result.draws}["bacterium-5"] == 5.0
+async def test_draw_records_carry_score(ranked_run: FinishedCampaign, campaigns: CampaignRegistry, tmp_path: Path) -> None:
+    assert {d.candidate: d.score for d in ranked_run.result.draws}["bacterium-5"] == 5.0
     unranked = await _run(_config(total_min=3, batch_size=1), campaigns, tmp_path / "plain")
     assert all(d.score is None for d in unranked.draws)
 
 
-async def test_ranked_campaign_index_reads_carry_score(campaigns: CampaignRegistry, tmp_path: Path) -> None:
-    result = await _run(_ranked(), campaigns, tmp_path)
-    index = DuckDBRunIndex(tmp_path / "index.duckdb")
-    stored = index.campaign_draws(result.campaign_id)
+def test_ranked_campaign_index_reads_carry_score(ranked_run: FinishedCampaign) -> None:
+    result = ranked_run.result
+    index = DuckDBRunIndex.open_read_only(ranked_run.root / "index.duckdb")
+    try:
+        stored = index.campaign_draws(result.campaign_id)
+    finally:
+        index.close()
     assert stored == result.draws
     assert {d.candidate: d.score for d in stored}["bacterium-5"] == 5.0
 
@@ -529,11 +541,24 @@ async def test_no_draw_spec_keeps_seeded_shuffle(campaigns: CampaignRegistry, tm
         tmp_path, "SELECT run_id, batch, stage FROM campaign_runs WHERE campaign_id = ?", result.campaign_id))
 
 
-async def test_ranked_campaign_resumes_with_same_order(campaigns: CampaignRegistry, tmp_path: Path) -> None:
-    config = _with(_config(total_min=6, batch_size=2), draw={"node": "toy_score"})
-    first = await _run(config, campaigns, tmp_path)
-    second = await _run(config, campaigns, tmp_path)
-    assert first.draws == second.draws
+def _resume_config() -> CampaignConfig:
+    """A multi-batch ranked campaign (two batches of two per stratum round)."""
+    return _with(_config(total_min=6, batch_size=2), draw={"node": "toy_score"})
+
+
+@pytest.fixture(scope="module")
+def resume_run(tmp_path_factory: pytest.TempPathFactory) -> FinishedCampaign:
+    """`_resume_config()` run once; the resume test resumes a copy of its store."""
+    return _run_once(_resume_config(), tmp_path_factory.mktemp("resume"))
+
+
+async def test_ranked_campaign_resumes_with_same_order(
+    resume_run: FinishedCampaign, campaigns: CampaignRegistry, tmp_path: Path
+) -> None:
+    shutil.copytree(resume_run.root, tmp_path, dirs_exist_ok=True)  # resume on a copy: the fixture stays read-only
+    second = await _run(_resume_config(), campaigns, tmp_path)
+    assert resume_run.result.draws == second.draws
+    assert len({d.batch for d in second.draws}) > 1  # it really spans several batches
     assert all(r[3] for r in _node_rows(tmp_path, second) if r[1] == "toy_score")  # score node: cache hit
 
 

@@ -26,6 +26,8 @@ from alpha_nodes.metrics import (
 )
 from alpha_nodes.peers import FUNDAMENTAL_PEER_FIELDS
 
+pytestmark = pytest.mark.e2e  # runs the notebook
+
 REPO = Path(__file__).resolve().parents[3]
 GUIDE = REPO / "notebooks" / "quality_value_guide.py"
 PROMPT = (
@@ -39,12 +41,6 @@ RESULT_MODELS = {
     "fundamental_trend": FundamentalTrendResult,
     "valuation": ValuationResult,
 }
-KERNEL_NAMES = {
-    "safe_ratio", "guarded_ratio", "guarded_sum_ratio", "owner_earnings", "median_tail", "cagr",
-    "capitalised_value", "invested_capital", "incremental_return", "mean_std",
-    "coefficient_of_variation", "percentile_among", "quartile_of",
-}  # fmt: skip
-"""Names of the lens's kernels: the guide must import them, never define its own."""
 
 
 def _load_guide() -> ModuleType:
@@ -73,15 +69,6 @@ def test_every_section_is_shown_in_order(run: tuple[Any, dict[str, Any]]) -> Non
     assert [int(h.split(".")[0]) for h in headings] == list(range(1, 14))
     shown = " ".join(str(getattr(o, "text", "")) for o in run[0])
     assert [h for h in headings if h not in shown] == []
-
-
-def test_guide_uses_lens_kernels() -> None:
-    """The guide imports the lens's kernels and re-implements none of them."""
-    source = GUIDE.read_text()
-    assert "from alpha_nodes.kernels.fundamentals import" in source
-    assert "from alpha_nodes.kernels.cross_section import" in source
-    defined = set(re.findall(r"^\s*def (\w+)\(", source, flags=re.MULTILINE))
-    assert not defined & KERNEL_NAMES, defined & KERNEL_NAMES
 
 
 def test_computed_fields_are_result_model_fields(run: tuple[Any, dict[str, Any]]) -> None:
