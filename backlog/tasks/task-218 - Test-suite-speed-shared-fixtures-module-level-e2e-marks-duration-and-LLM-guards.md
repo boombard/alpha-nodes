@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-13T01:09:36Z'
-updated_date: '2026-12-13T02:05:50Z'
+updated_date: '2026-12-13T02:54:45Z'
 labels:
   - core
   - finance
@@ -76,4 +76,6 @@ Changing `-n 4`; changing what the e2e tests assert; speeding up production code
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_96e9a373bd68, worktree task-218
+
+round 1 sent: 5 findings (AC#1 2x not met, left for human)
 <!-- SECTION:NOTES:END -->
