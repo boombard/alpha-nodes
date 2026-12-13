@@ -1,10 +1,10 @@
 ---
 id: TASK-207
 title: MVP.7 Base-currency returns matrix from the source store, suspect bars masked
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:21:04Z'
-updated_date: '2026-12-13T01:08:33Z'
+updated_date: '2026-12-13T01:18:58Z'
 labels:
   - finance
   - portfolio
@@ -52,18 +52,18 @@ Covariance itself (kernel); writing to the store; the lab panel (unchanged).
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 load_returns gives weekly or daily simple returns in the base currency for any symbol set, read-only
-- [ ] #2 Returns touching a suspect bar are NaN and counted; rejected rows never used; short histories excluded with a reason
-- [ ] #3 load_levels gives daily base-currency levels for the dispersion; offline mode never fetches
-- [ ] #4 portfolio.md Returns section documents frequency, masking and the holiday rule
+- [x] #1 load_returns gives weekly or daily simple returns in the base currency for any symbol set, read-only
+- [x] #2 Returns touching a suspect bar are NaN and counted; rejected rows never used; short histories excluded with a reason
+- [x] #3 load_levels gives daily base-currency levels for the dispersion; offline mode never fetches
+- [x] #4 portfolio.md Returns section documents frequency, masking and the holiday rule
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -96,4 +96,6 @@ Open points:
 4. Listing currency comes from the bars' own currency column (GBp -> GBP), not the profile dataset; a bars/profile disagreement is not detected.
 5. A week whose final bar has no FX rate gives a NaN weekly return (no fallback to the earlier bar in that week).
 6. Final partial week is labelled at `end`.
+
+Landed ad6e221..ad6e221 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
