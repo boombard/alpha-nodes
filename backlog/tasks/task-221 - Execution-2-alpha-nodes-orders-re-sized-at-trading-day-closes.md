@@ -4,7 +4,7 @@ title: 'Execution 2: alpha-nodes orders, re-sized at trading-day closes'
 status: To Do
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-13T04:04:33Z'
+updated_date: '2026-12-13T09:47:15Z'
 labels:
   - portfolio
 milestone: m-17
@@ -70,3 +70,9 @@ Produces:
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From TASK-220: order_ticket takes keyword-only holdings=...; pass real holdings or cash_left ignores existing positions. Check GBp pence display of GBP listings in the demo.
+<!-- SECTION:NOTES:END -->
