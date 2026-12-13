@@ -1,9 +1,10 @@
 ---
 id: TASK-213
 title: 'MVP.13 UI: Portfolio tab on the campaign page'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:11Z'
+updated_date: '2026-12-13T03:41:28Z'
 labels:
   - ui
   - web
@@ -59,3 +60,9 @@ Editing weights or holdings in the app; building a portfolio from the app; chart
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_d3b33356d05f, worktree task-213
+<!-- SECTION:NOTES:END -->
