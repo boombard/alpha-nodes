@@ -1,10 +1,10 @@
 ---
 id: TASK-213
 title: 'MVP.13 UI: Portfolio tab on the campaign page'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:21:11Z'
-updated_date: '2026-12-13T03:53:43Z'
+updated_date: '2026-12-13T03:58:24Z'
 labels:
   - ui
   - web
@@ -48,17 +48,17 @@ Editing weights or holdings in the app; building a portfolio from the app; chart
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The campaign page has a Portfolio tab with summary, weight chart, holdings, trade list, evidence and notes
-- [ ] #2 Prior-based contributions are visibly flagged; the trade list copies as text; empty state shows the command
-- [ ] #3 pnpm test, typecheck and bundle pass; bundle committed; screenshots in the worker report
+- [x] #1 The campaign page has a Portfolio tab with summary, weight chart, holdings, trade list, evidence and notes
+- [x] #2 Prior-based contributions are visibly flagged; the trade list copies as text; empty state shows the command
+- [x] #3 pnpm test, typecheck and bundle pass; bundle committed; screenshots in the worker report
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -89,4 +89,6 @@ Open points / rulings:
 - Region bars are neutral grey, so they don't read as sectors.
 - The signal contribution column headers are plain signal ids (no glossary link), by coordinator ruling.
 - Files outside the list: EChart.tsx (BarChart registration), routes.ts, router.ts, test helpers, the bundle, generated contracts.ts and fixtures, and web/finance terms (the one `prior` key).
+
+Landed 3392af0..3392af0 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
