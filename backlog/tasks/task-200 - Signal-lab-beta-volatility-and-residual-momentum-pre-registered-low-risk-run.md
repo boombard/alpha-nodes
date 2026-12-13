@@ -3,10 +3,10 @@ id: TASK-200
 title: >-
   Signal lab: beta, volatility and residual momentum, pre-registered low-risk
   run
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T02:20:59Z'
-updated_date: '2026-12-12T05:37:02Z'
+updated_date: '2026-12-13T04:55:47Z'
 labels:
   - finance
   - signal-lab
@@ -79,4 +79,6 @@ Out of scope: cap-weighted index fetches; Fama-French 3- or 5-factor residuals; 
 
 <!-- SECTION:NOTES:BEGIN -->
 DEFERRED 2026-12-12 by the user: not to be started until they say so
+
+Worker: dispatch ctx_4207742ceca8, worktree task-200
 <!-- SECTION:NOTES:END -->
