@@ -1,10 +1,10 @@
 ---
 id: TASK-221
 title: 'Execution 2: alpha-nodes orders, re-sized at trading-day closes'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-13T09:47:15Z'
+updated_date: '2026-12-13T09:47:41Z'
 labels:
   - portfolio
 milestone: m-17
@@ -75,4 +75,6 @@ Produces:
 
 <!-- SECTION:NOTES:BEGIN -->
 From TASK-220: order_ticket takes keyword-only holdings=...; pass real holdings or cash_left ignores existing positions. Check GBp pence display of GBP listings in the demo.
+
+Worker: dispatch ctx_325f95363135, worktree task-221
 <!-- SECTION:NOTES:END -->
