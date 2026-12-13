@@ -10,7 +10,7 @@ from datetime import date, datetime
 from typing import ClassVar, Literal, Protocol, Self
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from alpha_nodes.peers import FUNDAMENTAL_PEER_FIELDS, PEER_FIELDS
 
@@ -103,6 +103,9 @@ class BlendSpec(_Frozen):
     weighting: Literal["equal", "ic"] = "ic"
     shrink_to_equal: float = Field(default=0.25, ge=0, le=1)
     max_prior_weight: float = Field(default=0.4, ge=0, le=1)
+    pool_markets: float = Field(default=0.0, ge=0, le=1)
+    """Share `p` of each signal's per-market IC replaced by its cross-market mean (0 = no pooling);
+    see design/finance/portfolio.md, Signal scores."""
 
 
 class SignalScores(_Frozen):
@@ -194,6 +197,13 @@ class PortfolioSpec(_Frozen):
     max_weight: float = 0.10
     max_names: int = 20
     sector_cap: float | None = 0.25
+    region_cap: float | None = Field(default=None, gt=0)
+    """Cap on each region's total weight (a name's region is that of its listing country); None = no cap."""
+    region_level: Literal["un_region", "un_subregion"] = "un_region"
+    """UN M49 level whose labels are the regions: e.g. "Europe" or, at `un_subregion`, "Northern Europe" (GB) vs "Western Europe" (DE)."""
+    region_caps: dict[str, float] | None = None
+    """Per-region cap by `region_level` label, overriding `region_cap` for that region (values in (0, 1]); a region not listed
+    falls back to `region_cap`, or is uncapped when that is None."""
     risk_aversion: float = 1.0
     cov_frequency: Literal["weekly", "daily"] = "weekly"
     cov_window: int = 104
@@ -201,6 +211,17 @@ class PortfolioSpec(_Frozen):
     dispersion_window_sessions: int = 21
     min_trade_value: float = 500.0
     cost: CostModel
+
+    @field_validator("region_caps")
+    @classmethod
+    def _caps_in_unit_interval(cls, caps: dict[str, float] | None) -> dict[str, float] | None:
+        if caps is not None and any(not 0 < c <= 1 for c in caps.values()):
+            raise ValueError("region_caps values must be in (0, 1]")
+        return caps
+
+    def region_cap_for(self, region: str) -> float | None:
+        """The cap on `region`: its `region_caps` entry, else `region_cap` (None = uncapped)."""
+        return (self.region_caps or {}).get(region, self.region_cap)
 
 
 class TargetWeights(_Frozen):
@@ -290,8 +311,8 @@ class PortfolioResult(_Frozen):
 
 
 class PolicyInputs(_Frozen):
-    """What a policy reads. `cov_monthly` is square and aligned with `expected.symbols`;
-    `current` maps symbol to current weight."""
+    """What a policy reads. `cov_monthly`, `sectors` and `regions` are aligned with `expected.symbols`
+    (`regions` holds each name's UN region, None when unknown); `current` maps symbol to current weight."""
 
     model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
 
@@ -299,6 +320,7 @@ class PolicyInputs(_Frozen):
     expected: ExpectedReturns
     cov_monthly: np.ndarray
     sectors: list[str | None]
+    regions: list[str | None]
     current: dict[str, float]
     spec: PortfolioSpec
 
@@ -307,6 +329,8 @@ class PolicyInputs(_Frozen):
         n = len(self.expected.symbols)
         if self.cov_monthly.shape != (n, n):
             raise ValueError("cov_monthly must be square and aligned with expected.symbols")
+        if len(self.regions) != n:
+            raise ValueError("regions must have one entry per expected.symbols")
         return self
 
 

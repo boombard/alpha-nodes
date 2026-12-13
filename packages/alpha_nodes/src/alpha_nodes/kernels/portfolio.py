@@ -66,6 +66,26 @@ def blend_coefficients(
     return b
 
 
+def pool_ic(ic: np.ndarray, admitted: np.ndarray, pool: float) -> np.ndarray:
+    """Partially pool one signal's ICs across markets: `ic' = (1 - pool) ic + pool mean(ic)`.
+
+    `ic` is `(M,)`, the signal's IC in each market, `admitted` flags the markets whose evidence
+    counts (the mean is over the admitted markets with `ic > 0`, equal weight; only those are
+    changed). Pooling never admits a market and never flips a sign: other entries are returned
+    unchanged, and no admitted market returns `ic` unchanged. `pool` outside [0, 1] raises
+    `ValueError`. See design/finance/portfolio.md, Signal scores.
+    """
+    if not 0.0 <= pool <= 1.0:
+        raise ValueError(f"pool must be in [0, 1], got {pool}")
+    ic_arr = np.asarray(ic, dtype=np.float64)
+    with np.errstate(invalid="ignore"):
+        keep = np.asarray(admitted, dtype=bool) & (ic_arr > 0)
+    out = ic_arr.copy()
+    if keep.any():
+        out[keep] = (1.0 - pool) * ic_arr[keep] + pool * ic_arr[keep].mean()
+    return out
+
+
 def composite(z: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Composite score `z @ b` for an `(N, K)` score matrix and `(K,)` coefficients.
 

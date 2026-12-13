@@ -6,6 +6,7 @@ from alpha_nodes.kernels import (
     blend_coefficients,
     composite,
     ledoit_wolf,
+    pool_ic,
     return_dispersion,
     to_base_returns,
     unit_score,
@@ -155,3 +156,37 @@ def test_scale_invariance_hint() -> None:
     mu = return_dispersion(levels, 1, 1) * s
     mu_c = return_dispersion(scaled_levels, 1, 1) * s
     np.testing.assert_allclose(mu_c, c * mu)
+
+
+def test_pool_ic_zero_pool_is_identity():
+    ic = np.array([0.007, 0.025, 0.03])
+    assert pool_ic(ic, np.array([True, True, True]), 0.0) == pytest.approx(ic)
+
+
+def test_pool_ic_full_pool_gives_the_admitted_mean():
+    out = pool_ic(np.array([0.007, 0.025, 0.04]), np.array([True, True, True]), 1.0)
+    assert out == pytest.approx([0.024] * 3)
+
+
+def test_pool_ic_half_pool_shrinks_halfway_to_the_mean():
+    out = pool_ic(np.array([0.01, 0.03]), np.array([True, True]), 0.5)
+    assert out == pytest.approx([0.015, 0.025])
+
+
+def test_pool_ic_leaves_non_admitted_untouched():
+    ic = np.array([0.01, 0.03, -0.02, np.nan])
+    out = pool_ic(ic, np.array([True, True, False, False]), 1.0)
+    assert out[:2] == pytest.approx([0.02, 0.02])
+    assert out[2] == -0.02 and np.isnan(out[3])
+
+
+def test_pool_ic_ignores_non_positive_admitted_ic_and_no_admitted_returns_input():
+    ic = np.array([0.01, -0.01])
+    assert pool_ic(ic, np.array([True, True]), 1.0) == pytest.approx([0.01, -0.01])
+    assert pool_ic(ic, np.array([False, False]), 1.0) == pytest.approx(ic)
+
+
+@pytest.mark.parametrize("pool", [-0.1, 1.1])
+def test_pool_ic_rejects_pool_outside_unit_interval(pool):
+    with pytest.raises(ValueError, match="pool"):
+        pool_ic(np.array([0.01]), np.array([True]), pool)

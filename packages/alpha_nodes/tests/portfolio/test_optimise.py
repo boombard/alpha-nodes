@@ -201,3 +201,80 @@ def test_fresh_account_current_may_sum_to_less_than_one(make_problem):
     p = make_problem(n=8, seed=8, current=np.full(8, 0.05))  # 60% cash held
     res = optimise_mean_variance(**p)
     assert res.weights.sum() == pytest.approx(1.0, abs=1e-9)
+
+
+def _region_problem(make_problem, **overrides):
+    """12 names, regions A/B/C by index, region A (every third name) made very attractive."""
+    p = make_problem(n=12, max_weight=0.3, regions=[f"R{i % 3}" for i in range(12)], **overrides)
+    p["mu"] = np.where(np.arange(12) % 3 == 0, 0.05, 0.0)
+    return p
+
+
+def test_region_cap_limits_each_region(make_problem):
+    p = _region_problem(make_problem, region_cap=0.4)
+    res = optimise_mean_variance(**p)
+    for r in ("R0", "R1", "R2"):
+        assert res.weights[np.array(p["regions"]) == r].sum() <= 0.4 + 1e-6
+    free = optimise_mean_variance(**{**p, "region_cap": None})
+    assert free.weights[np.arange(12) % 3 == 0].sum() > 0.4 + 1e-3
+
+
+def test_region_cap_infeasible_raises_naming_regions(make_problem):
+    p = make_problem(n=8, max_weight=0.3, regions=["EU"] * 8, region_cap=0.5)
+    with pytest.raises(InfeasibleConstraints, match="region_cap") as err:
+        optimise_mean_variance(**p)
+    assert "EU" in str(err.value)
+    with pytest.raises(InfeasibleConstraints, match="unknown"):
+        check_feasible(4, [None] * 4, max_weight=0.5, sector_cap=None, regions=[None] * 4, region_cap=0.5)
+
+
+def test_region_cap_binding_is_reported(make_problem):
+    res = optimise_mean_variance(**_region_problem(make_problem, region_cap=0.4))
+    assert "region_cap:R0" in res.binding
+
+
+def test_no_region_cap_matches_previous_weights(make_problem):
+    p = _region_problem(make_problem)
+    with_regions = optimise_mean_variance(**p)  # regions given, no cap
+    without = optimise_mean_variance(**{k: v for k, v in p.items() if k != "regions"})
+    assert with_regions.weights == pytest.approx(without.weights)
+    assert not any(b.startswith("region_cap") for b in with_regions.binding)
+
+
+def test_regions_length_must_match(make_problem):
+    p = make_problem(n=6, regions=["A"] * 5, region_cap=0.9)
+    with pytest.raises(ValueError, match="regions"):
+        optimise_mean_variance(**p)
+
+
+def _three_regions(make_problem, **overrides):
+    """15 names, five per region R0/R1/R2, max_weight 0.3 so each region can hold 1.0."""
+    return make_problem(n=15, max_weight=0.3, regions=[f"R{i % 3}" for i in range(15)], **overrides)
+
+
+def _by_region(res, p):
+    arr = np.array(p["regions"])
+    return {r: float(res.weights[arr == r].sum()) for r in ("R0", "R1", "R2")}
+
+
+def test_region_caps_override_region_cap_per_region(make_problem):
+    p = _three_regions(make_problem, region_cap=0.5, region_caps={"R0": 0.2})
+    p["mu"] = np.where(np.arange(15) % 3 == 0, 0.05, 0.0)  # R0 attractive, yet capped at 0.2
+    res = optimise_mean_variance(**p)
+    got = _by_region(res, p)
+    assert got["R0"] == pytest.approx(0.2, abs=1e-6)
+    assert max(got["R1"], got["R2"]) <= 0.5 + 1e-6
+    assert "region_cap:R0" in res.binding
+
+
+def test_region_caps_summing_to_one_force_the_split(make_problem):
+    p = _three_regions(make_problem, region_caps={"R0": 0.3, "R1": 0.3, "R2": 0.4})
+    got = _by_region(optimise_mean_variance(**p), p)
+    assert got == pytest.approx({"R0": 0.3, "R1": 0.3, "R2": 0.4}, abs=1e-6)
+
+
+def test_region_caps_infeasible_names_the_region(make_problem):
+    p = _three_regions(make_problem, region_caps={"R0": 0.2, "R1": 0.2, "R2": 0.2})
+    with pytest.raises(InfeasibleConstraints, match="region_cap") as err:
+        optimise_mean_variance(**p)
+    assert "R0 20.0%" in str(err.value) and "R2" in str(err.value)

@@ -25,6 +25,7 @@ from lensgraph.store.files import FileBlobStore
 from pydantic import BaseModel, ConfigDict
 
 from alpha_nodes.evaluation.panel import ensure_each
+from alpha_nodes.geography import countries
 from alpha_nodes.kernels.portfolio import ledoit_wolf, return_dispersion, unit_score
 from alpha_nodes.money import fx_factor
 from alpha_nodes.portfolio.config import DRAW_NODE, PortfolioConfigError, read_document
@@ -42,6 +43,7 @@ from alpha_nodes.portfolio.models import (
     Quote,
     SignalScores,
 )
+from alpha_nodes.portfolio.optimise import UNKNOWN_REGION
 from alpha_nodes.portfolio.policies import Listing, policy_for
 from alpha_nodes.portfolio.returns import load_levels, load_returns
 from alpha_nodes.portfolio.store import save_portfolio
@@ -60,6 +62,30 @@ QUOTE_LOOKBACK_DAYS = 14
 SURVIVORSHIP_NOTE = (
     "Survivorship: free data holds only names that are still listed, so history is biased towards survivors."
 )
+
+REGION_CAP_NOTE = (
+    "Region cap: each region ({level}, by listing country) holds at most {cap}; per region: {caps}."
+)
+
+
+def _check_region_caps(spec: PortfolioSpec) -> None:
+    """Raise `PortfolioError` for a `region_caps` key that is not "unknown" or a label of `spec.region_level`.
+
+    A typo or a level mismatch (e.g. "Europe" at `un_subregion`) would otherwise drop the cap silently.
+    """
+    labels = {getattr(c, spec.region_level) for c in countries().values()} - {None}
+    for key in spec.region_caps or {}:
+        if key != UNKNOWN_REGION and key not in labels:
+            raise PortfolioError(
+                f"region_caps key {key!r} is not a {spec.region_level} label (nor 'unknown'); "
+                f"known labels: {', '.join(sorted(labels))}"
+            )
+
+
+def _region(country: str, level: str = "un_region") -> str | None:
+    """UN M49 region (or sub-region, per `level`) of a listing country; None when unknown to the geography."""
+    known = countries().get(country)
+    return getattr(known, level) if known is not None else None
 
 
 def _active(scores: SignalScores, signal_id: str, market: str) -> bool:
@@ -324,6 +350,7 @@ async def _build(
     offline: bool,
 ) -> tuple[PortfolioResult, dict[str, str | None]]:
     """`build_portfolio`, also returning the sector of each name (the result does not store them)."""
+    _check_region_caps(spec)
     scores, accepted = _load_campaign(store_root, campaign_id)
     _guard_evidence(scores)
     formation = scores.effective_date
@@ -352,10 +379,20 @@ async def _build(
         for s in symbols
         if (i := scores.index_of(s)) is not None
     }
+    present = {_region(scores.markets[scores.symbols.index(s)], spec.region_level) or UNKNOWN_REGION for s in symbols}
+    notes += [
+        f"Region cap for {r!r} ({spec.region_level}) has no names in this portfolio."
+        for r in sorted(set(spec.region_caps or {}) - present)
+    ]
+    if spec.region_cap is not None or spec.region_caps:
+        default = "uncapped" if spec.region_cap is None else f"{spec.region_cap:.1%}"
+        per = ", ".join(f"{r} {c:.1%}" for r, c in sorted((spec.region_caps or {}).items())) or "none"
+        notes.append(REGION_CAP_NOTE.format(level=spec.region_level, cap=default, caps=per))
     target = policy_for(spec, listings).target_weights(
         PolicyInputs(
             formation_date=formation, expected=expected, cov_monthly=cov,
             sectors=[scores.sectors[scores.symbols.index(s)] for s in symbols],
+            regions=[_region(scores.markets[scores.symbols.index(s)], spec.region_level) for s in symbols],
             current=held_weight, spec=spec,
         )
     )  # fmt: skip

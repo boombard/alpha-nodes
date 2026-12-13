@@ -310,3 +310,52 @@ def test_fundamental_member_without_region_group_unranked_despite_big_screen_gro
     groups = dict(zip(out.symbols, out.groups["earnings_yield"], strict=True))
     assert groups["t5"] is None and _col(out, "earnings_yield")["t5"] is None  # in the screen group only
     assert groups["t0"] == region
+
+
+def _pool_node(pool: float, evidence: list[SignalEvidence] | None = None) -> SignalScoresNode:
+    ev = evidence or [_ev("mom_12_1", "GB", 0.025), _ev("mom_12_1", "US", 0.007)]
+    blend = BlendSpec(weighting="ic", shrink_to_equal=0.0, max_prior_weight=1.0, pool_markets=pool)
+    return _node([MOM], ev, blend=blend)
+
+
+def test_pool_markets_zero_matches_current_composites() -> None:
+    peers = _two_market_peers()
+    default = _run(_node([MOM], [_ev("mom_12_1", "GB", 0.025), _ev("mom_12_1", "US", 0.007)]), peers)
+    explicit = _run(_pool_node(0.0), peers)
+    assert explicit.composite == default.composite
+    assert explicit.weights_used == default.weights_used
+    assert explicit.weights_used["GB"]["mom_12_1"] == pytest.approx(0.025)
+    assert explicit.weights_used["US"]["mom_12_1"] == pytest.approx(0.007)
+
+
+def test_pool_markets_raises_low_ic_market_weights() -> None:
+    out = _run(_pool_node(1.0), _two_market_peers())
+    assert out.weights_used["GB"]["mom_12_1"] == pytest.approx(0.016)
+    assert out.weights_used["US"]["mom_12_1"] == pytest.approx(0.016)
+    half = _run(_pool_node(0.5), _two_market_peers())
+    assert half.weights_used["US"]["mom_12_1"] == pytest.approx(0.0115)
+
+
+def test_pooling_never_admits_a_signal_without_evidence() -> None:
+    """A market with no admitted row (absent, unmeasured, outside `markets`) stays at weight 0."""
+    ev = [_ev("mom_12_1", "GB", 0.025), _ev("mom_12_1", "US", 0.05, status="unmeasured")]
+    out = _run(_pool_node(1.0, ev), _two_market_peers())
+    assert out.weights_used["GB"]["mom_12_1"] == pytest.approx(0.025)  # mean of the one admitted market
+    assert out.weights_used["US"]["mom_12_1"] == 0.0
+    only_gb = _run(_pool_node(1.0, [_ev("mom_12_1", "GB", 0.025)]), _two_market_peers())
+    assert only_gb.weights_used["US"]["mom_12_1"] == 0.0
+
+
+def test_pooling_keeps_prior_status_per_market() -> None:
+    """Pooled IC of a prior market is still a prior, so `max_prior_weight` caps it."""
+    peers = _two_market_peers()
+    ev = [_ev("mom_12_1", "GB", 0.04), _ev("mom_12_1", "US", 0.02, status="prior")]
+    blend = BlendSpec(weighting="ic", shrink_to_equal=0.0, max_prior_weight=0.0, pool_markets=1.0)
+    out = _run(_node([MOM], ev, blend=blend), peers)
+    assert out.weights_used["GB"]["mom_12_1"] == pytest.approx(0.03)
+    assert out.weights_used["US"]["mom_12_1"] == 0.0  # prior share capped at 0 in its own market
+
+
+def test_pool_markets_rejects_out_of_range() -> None:
+    with pytest.raises(ValueError):
+        BlendSpec(pool_markets=1.5)

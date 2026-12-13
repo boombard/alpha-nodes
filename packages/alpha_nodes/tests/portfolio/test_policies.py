@@ -30,12 +30,15 @@ def expected(signal_scores: SignalScores) -> ExpectedReturns:
     return expected_returns(signal_scores, names, 0.08)
 
 
-def inputs(expected: ExpectedReturns, spec: PortfolioSpec, sectors: Sequence[str | None]) -> PolicyInputs:
+def inputs(
+    expected: ExpectedReturns, spec: PortfolioSpec, sectors: Sequence[str | None], regions: Sequence[str | None] | None = None
+) -> PolicyInputs:
     n = len(expected.symbols)
     cov = np.diag(np.full(n, 0.002)) + 0.0005
     return PolicyInputs(
-        formation_date=FORMATION, expected=expected, cov_monthly=cov, sectors=list(sectors), current={}, spec=spec
-    )
+        formation_date=FORMATION, expected=expected, cov_monthly=cov, sectors=list(sectors),
+        regions=list(regions) if regions is not None else [None] * n, current={}, spec=spec,
+    )  # fmt: skip
 
 
 def test_expected_returns_mu_is_dispersion_times_composite(
@@ -122,3 +125,61 @@ def test_mean_variance_needs_cost_entry(
         policy_for(portfolio_spec, broken).target_weights(
             inputs(expected, portfolio_spec, [None] * len(expected.symbols))
         )
+
+
+def _regions(expected: ExpectedReturns) -> list[str | None]:
+    return ["Europe" if s.endswith(".L") else "Americas" for s in expected.symbols]
+
+
+def test_top_n_respects_region_cap_without_relaxing(
+    expected: ExpectedReturns, portfolio_spec: PortfolioSpec, listings: dict[str, Listing]
+) -> None:
+    """Composites rise with the index, so the US names (EEE, FFF, GGG) lead; cap 0.5 at 1/4 each lets two in, then GB fills up."""
+    spec = portfolio_spec.model_copy(
+        update={"policy": "top_n_equal", "max_names": 4, "sector_cap": None, "region_cap": 0.5, "max_weight": 0.5}
+    )
+    regions = _regions(expected)
+    target = policy_for(spec, listings).target_weights(inputs(expected, spec, [None] * len(regions), regions))
+    by_region: dict[str, float] = {}
+    for s, w in target.weights.items():
+        r = regions[expected.symbols.index(s)] or "unknown"
+        by_region[r] = by_region.get(r, 0.0) + w
+    assert by_region == pytest.approx({"Americas": 0.5, "Europe": 0.5})
+    assert set(target.weights) == {"GGG", "FFF", "DDD.L", "CCC.L"}
+
+
+def test_top_n_region_cap_leaves_cash_when_too_few_names(
+    expected: ExpectedReturns, portfolio_spec: PortfolioSpec, listings: dict[str, Listing]
+) -> None:
+    spec = portfolio_spec.model_copy(
+        update={"policy": "top_n_equal", "max_names": 4, "sector_cap": None, "region_cap": 0.25, "max_weight": 0.5}
+    )
+    target = policy_for(spec, listings).target_weights(
+        inputs(expected, spec, [None] * len(expected.symbols), ["one"] * len(expected.symbols))
+    )
+    assert len(target.weights) == 1 and target.cash == pytest.approx(0.75)
+
+
+def test_mean_variance_policy_passes_region_cap_through(
+    expected: ExpectedReturns, portfolio_spec: PortfolioSpec, listings: dict[str, Listing]
+) -> None:
+    spec = portfolio_spec.model_copy(update={"max_weight": 0.5, "sector_cap": None, "region_cap": 0.5})
+    regions = _regions(expected)
+    target = policy_for(spec, listings).target_weights(inputs(expected, spec, [None] * len(regions), regions))
+    america = sum(w for s, w in target.weights.items() if regions[expected.symbols.index(s)] == "Americas")
+    assert america <= 0.5 + 1e-6
+    assert "region_cap:Americas" in target.binding
+
+
+def test_top_n_honours_region_caps(
+    expected: ExpectedReturns, portfolio_spec: PortfolioSpec, listings: dict[str, Listing]
+) -> None:
+    """Per-region cap 0.25 on Americas (one name at 1/4) overrides the 0.75 default; Europe fills the rest."""
+    spec = portfolio_spec.model_copy(update={
+        "policy": "top_n_equal", "max_names": 4, "sector_cap": None, "max_weight": 0.5,
+        "region_cap": 0.75, "region_caps": {"Americas": 0.25},
+    })  # fmt: skip
+    regions = _regions(expected)
+    target = policy_for(spec, listings).target_weights(inputs(expected, spec, [None] * len(regions), regions))
+    america = [s for s in target.weights if regions[expected.symbols.index(s)] == "Americas"]
+    assert america == ["GGG"] and len(target.weights) == 4

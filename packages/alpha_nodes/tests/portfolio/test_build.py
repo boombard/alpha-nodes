@@ -8,6 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from alpha_nodes.geography import countries
 from alpha_nodes.portfolio.build import build_portfolio
 from alpha_nodes.portfolio.models import (
     EvidenceAfterFormation,
@@ -150,3 +151,66 @@ async def test_holdings_become_current_weights_and_sells(
     spec = build_spec.model_copy(update={"policy": "top_n_equal", "max_names": 2})
     result = await build(root, spec, toy_sources(seed_feed()), holdings=[Holding(symbol="BBB.L", shares=100)])
     assert any(t.symbol == "BBB.L" and t.side == "sell" for t in result.trades.trades)
+
+
+async def test_build_region_cap_spreads_weights_across_regions(
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    signal_scores: SignalScores, build_spec: PortfolioSpec,
+) -> None:
+    """US composites are far below GB's, so without the cap no weight goes to the US; `region_cap` 0.6 forces >= 40%."""
+    composite = [0.5, 0.6, 0.7, 0.8, -0.2, -0.2, -0.2, None]
+    scores = signal_scores.model_copy(update={"composite": composite})
+    root = make_campaign(scores)
+    sources = toy_sources(seed_feed())
+    plain = await build(root, build_spec, sources)
+    capped = await build(root, build_spec.model_copy(update={"region_cap": 0.6}), sources)
+
+    def us_share(r: PortfolioResult) -> float:
+        return sum(w for s, w in r.target.weights.items() if not s.endswith(".L"))
+
+    assert us_share(plain) == pytest.approx(0.0, abs=1e-6)
+    assert us_share(capped) >= 0.4 - 1e-6
+    assert any("region_cap:Europe" in b for b in capped.target.binding)
+    assert any("Region cap" in n and "60.0%" in n for n in capped.notes)
+    assert not any("Region cap" in n for n in plain.notes)
+
+
+def test_toy_markets_map_to_un_regions() -> None:
+    assert countries()["GB"].un_region == "Europe" and countries()["US"].un_region == "Americas"
+
+
+def test_region_level_subregion_maps_gb_and_de_apart() -> None:
+    from alpha_nodes.portfolio.build import _region
+
+    assert _region("GB") == _region("DE") == "Europe"
+    assert (_region("GB", "un_subregion"), _region("DE", "un_subregion")) == ("Northern Europe", "Western Europe")
+    assert _region("US", "un_subregion") == "Northern America"
+    assert _region("ZZ", "un_subregion") is None
+
+
+async def test_region_caps_typo_raises(
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    signal_scores: SignalScores, build_spec: PortfolioSpec,
+) -> None:
+    spec = build_spec.model_copy(update={"region_caps": {"Amercas": 0.5}})
+    with pytest.raises(PortfolioError, match="'Amercas'.*un_region"):
+        await build(make_campaign(signal_scores), spec, toy_sources(seed_feed()))
+
+
+async def test_region_caps_level_mismatch_raises(
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    signal_scores: SignalScores, build_spec: PortfolioSpec,
+) -> None:
+    spec = build_spec.model_copy(update={"region_level": "un_subregion", "region_caps": {"Europe": 0.5}})
+    with pytest.raises(PortfolioError, match="'Europe'.*un_subregion"):
+        await build(make_campaign(signal_scores), spec, toy_sources(seed_feed()))
+
+
+async def test_region_caps_known_but_absent_region_is_noted(
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    signal_scores: SignalScores, build_spec: PortfolioSpec,
+) -> None:
+    spec = build_spec.model_copy(update={"region_caps": {"Asia": 0.3, "Europe": 0.9}})
+    result = await build(make_campaign(signal_scores), spec, toy_sources(seed_feed()))
+    assert any("'Asia'" in n and "no names" in n for n in result.notes)
+    assert not any("'Europe'" in n and "no names" in n for n in result.notes)

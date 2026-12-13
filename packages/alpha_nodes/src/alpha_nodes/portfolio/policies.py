@@ -1,7 +1,7 @@
 """Portfolio policies: expected returns and covariance to target weights (design/finance/portfolio.md, Build and storage).
 
 `MeanVariancePolicy` wraps the cvxpy optimiser (`optimise.py`) with costs by listing country;
-`TopNEqualPolicy` equal-weights the highest composites under the sector cap. Both satisfy
+`TopNEqualPolicy` equal-weights the highest composites under the sector and region caps. Both satisfy
 `PortfolioPolicy`; `policy_for` picks one from `PortfolioSpec.policy`, so the build step and M13's
 backtest swap policies by configuration only.
 """
@@ -20,7 +20,7 @@ from alpha_nodes.portfolio.models import (
     PortfolioSpec,
     TargetWeights,
 )
-from alpha_nodes.portfolio.optimise import UNKNOWN_SECTOR, optimise_mean_variance
+from alpha_nodes.portfolio.optimise import UNKNOWN_REGION, UNKNOWN_SECTOR, optimise_mean_variance
 from alpha_nodes.portfolio.trades import MissingCostEntry
 
 MONTHS_PER_YEAR = 12
@@ -96,6 +96,9 @@ class MeanVariancePolicy:
             max_weight=spec.max_weight,
             max_names=spec.max_names,
             sector_cap=spec.sector_cap,
+            regions=inputs.regions,
+            region_cap=spec.region_cap,
+            region_caps=spec.region_caps,
         )
         weights = {s: float(w) for s, w in zip(symbols, result.weights, strict=True) if w > 0}
         return TargetWeights(
@@ -110,11 +113,11 @@ class MeanVariancePolicy:
 
 
 class TopNEqualPolicy:
-    """Equal weight on the highest composites, skipping names that would breach the sector cap.
+    """Equal weight on the highest composites, skipping names that would breach the sector or region cap.
 
     With `k = min(max_names, names)` the weight is `min(1/k, max_weight)`. Names are taken in
-    descending composite order (ties: input order); one whose sector would pass `sector_cap` is
-    skipped, never relaxed, so fewer than `k` names may be held and the rest stays in cash.
+    descending composite order (ties: input order); one whose sector would pass `sector_cap`, or whose region would pass
+    its cap (`region_caps`, else `region_cap`), is skipped, never relaxed, so fewer than `k` names may be held and the rest stays in cash.
     """
 
     name: ClassVar[str] = "top_n_equal"
@@ -126,6 +129,7 @@ class TopNEqualPolicy:
         weight = min(1.0 / k, spec.max_weight)
         order = sorted(range(len(expected.symbols)), key=lambda i: -expected.composite[i])
         used: dict[str, float] = {}
+        used_region: dict[str, float] = {}
         chosen: list[int] = []
         for i in order:
             if len(chosen) == k:
@@ -133,7 +137,12 @@ class TopNEqualPolicy:
             sector = inputs.sectors[i] or UNKNOWN_SECTOR
             if spec.sector_cap is not None and used.get(sector, 0.0) + weight > spec.sector_cap + 1e-9:
                 continue
+            region = inputs.regions[i] or UNKNOWN_REGION
+            cap = spec.region_cap_for(region)
+            if cap is not None and used_region.get(region, 0.0) + weight > cap + 1e-9:
+                continue
             used[sector] = used.get(sector, 0.0) + weight
+            used_region[region] = used_region.get(region, 0.0) + weight
             chosen.append(i)
         w = np.zeros(len(expected.symbols))
         w[chosen] = weight

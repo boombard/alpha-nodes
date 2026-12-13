@@ -16,7 +16,7 @@ from lensgraph.node import CalcNode, NodeContext
 from pydantic import model_validator
 
 from alpha_nodes.kernels.cross_section import peer_percentile
-from alpha_nodes.kernels.portfolio import blend_coefficients, composite, unit_score
+from alpha_nodes.kernels.portfolio import blend_coefficients, composite, pool_ic, unit_score
 from alpha_nodes.peers import POOL_KEY, SCREEN_WIDE, PeerDistribution, PeerGroup
 from alpha_nodes.portfolio.models import BlendSpec, SignalEvidence, SignalScores, SignalSpec
 
@@ -129,7 +129,7 @@ class SignalScoresNode(CalcNode):
         "fundamental_peers": "fundamental_peer_distribution",
     }
     output: ClassVar = SignalScores
-    code_deps: ClassVar = (peer_percentile, unit_score, blend_coefficients, composite)
+    code_deps: ClassVar = (peer_percentile, unit_score, blend_coefficients, pool_ic, composite)
 
     signals: list[SignalSpec]
     evidence: list[SignalEvidence]
@@ -207,18 +207,35 @@ class SignalScoresNode(CalcNode):
         )
 
     def _coefficients(self, market: str) -> np.ndarray:
-        """Blend coefficients of the signals in one market (zero where not admitted)."""
-        found = {e.signal_id: e for e in self.evidence if e.market == market}
+        """Blend coefficients of the signals in one market (zero where not admitted).
+
+        Each signal's IC in this market is first pooled with its admitted ICs in every evidence
+        market (`pool_ic`, `blend.pool_markets`); a market with no admitted row is never admitted
+        by pooling. Status (`prior`) stays that of the market's own row.
+        """
+        evidence_markets = sorted({e.market for e in self.evidence})
+        at = evidence_markets.index(market) if market in evidence_markets else None
+        found = {(e.signal_id, e.market): e for e in self.evidence}
         ic, admitted, is_prior = [], [], []
         for spec in self.signals:
-            e = found.get(spec.signal_id)
-            applies = not spec.markets or market in spec.markets
-            usable = e is not None and e.status != "unmeasured" and applies
-            ic.append(e.ic_mean if usable and e is not None else np.nan)
-            admitted.append(usable)
-            is_prior.append(usable and e is not None and e.status == "prior")
+            rows = [self._admitted(found.get((spec.signal_id, m)), spec, m) for m in evidence_markets]
+            pooled = pool_ic(
+                np.array([e.ic_mean if e is not None else np.nan for e in rows]),
+                np.array([e is not None for e in rows]),
+                self.blend.pool_markets,
+            )
+            e = rows[at] if at is not None else None
+            ic.append(pooled[at] if at is not None and e is not None else np.nan)
+            admitted.append(e is not None)
+            is_prior.append(e is not None and e.status == "prior")
         return blend_coefficients(
             np.array(ic), np.array(admitted), np.array(is_prior),
             weighting=self.blend.weighting, shrink_to_equal=self.blend.shrink_to_equal,
             max_prior_weight=self.blend.max_prior_weight,
         )  # fmt: skip
+
+    @staticmethod
+    def _admitted(e: SignalEvidence | None, spec: SignalSpec, market: str) -> SignalEvidence | None:
+        """The evidence row if it counts for this signal in this market (not unmeasured, market in `spec.markets`)."""
+        applies = not spec.markets or market in spec.markets
+        return e if e is not None and e.status != "unmeasured" and applies else None

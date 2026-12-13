@@ -92,6 +92,7 @@ def test_portfolio_spec_defaults(portfolio_spec: PortfolioSpec) -> None:
     s = portfolio_spec
     assert (s.base_currency, s.account_value, s.policy) == ("GBP", 50_000, "mean_variance")
     assert (s.max_weight, s.max_names, s.sector_cap, s.risk_aversion) == (0.10, 20, 0.25, 1.0)
+    assert s.region_cap is None
     assert (s.cov_frequency, s.cov_window) == ("weekly", 104)
     assert (s.dispersion_windows, s.dispersion_window_sessions, s.min_trade_value) == (
         12,
@@ -159,7 +160,7 @@ def test_policy_protocol_toy_policy_type_checks(portfolio_spec: PortfolioSpec) -
     expected = ExpectedReturns(formation_date=FORMATION, symbols=["A", "B"], mu=[0.0, 0.0], composite=[0.0, 0.0],
                                contributions={}, scale=0.0, coverage=[0, 0], flags={})  # fmt: skip
     inputs = PolicyInputs(formation_date=FORMATION, expected=expected, cov_monthly=np.eye(2), sectors=[None, None],
-                          current={}, spec=portfolio_spec)  # fmt: skip
+                          regions=[None, None], current={}, spec=portfolio_spec)  # fmt: skip
     assert policy.target_weights(inputs).weights == {"A": 0.5, "B": 0.5}
 
 
@@ -183,4 +184,30 @@ def test_policy_inputs_rejects_bad_cov_shape(
                                contributions={}, scale=0.0, coverage=[0, 0], flags={})  # fmt: skip
     with pytest.raises(ValidationError):
         PolicyInputs(formation_date=FORMATION, expected=expected, cov_monthly=np.zeros(shape), sectors=[None, None],
-                     current={}, spec=portfolio_spec)  # fmt: skip
+                     regions=[None, None], current={}, spec=portfolio_spec)  # fmt: skip
+
+
+def test_region_cap_must_be_positive(portfolio_spec: PortfolioSpec) -> None:
+    assert portfolio_spec.model_copy(update={"region_cap": 0.6}).region_cap == 0.6
+    for bad in (0.0, -0.1):
+        with pytest.raises(ValidationError):
+            PortfolioSpec(cost=portfolio_spec.cost, region_cap=bad)
+
+
+def test_policy_inputs_rejects_misaligned_regions(portfolio_spec: PortfolioSpec) -> None:
+    expected = ExpectedReturns(formation_date=FORMATION, symbols=["A", "B"], mu=[0.0, 0.0], composite=[0.0, 0.0],
+                               contributions={}, scale=0.0, coverage=[0, 0], flags={})  # fmt: skip
+    with pytest.raises(ValidationError, match="regions"):
+        PolicyInputs(formation_date=FORMATION, expected=expected, cov_monthly=np.eye(2), sectors=[None, None],
+                     regions=["EU"], current={}, spec=portfolio_spec)  # fmt: skip
+
+
+def test_region_caps_must_be_in_unit_interval(portfolio_spec: PortfolioSpec) -> None:
+    ok = PortfolioSpec(cost=portfolio_spec.cost, region_caps={"Northern Europe": 0.3, "Americas": 1.0})
+    assert ok.region_cap_for("Northern Europe") == 0.3 and ok.region_cap_for("Asia") is None
+    assert (ok.region_level, portfolio_spec.region_caps) == ("un_region", None)
+    for bad in (0.0, -0.1, 1.1):
+        with pytest.raises(ValidationError):
+            PortfolioSpec(cost=portfolio_spec.cost, region_caps={"X": bad})
+    with pytest.raises(ValidationError):
+        PortfolioSpec(cost=portfolio_spec.cost, region_level="continent")  # type: ignore[arg-type]
