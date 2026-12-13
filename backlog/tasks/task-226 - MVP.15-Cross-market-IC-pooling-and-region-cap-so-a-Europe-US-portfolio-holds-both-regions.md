@@ -3,9 +3,10 @@ id: TASK-226
 title: >-
   MVP.15 Cross-market IC pooling and region cap so a Europe + US portfolio holds
   both regions
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13T04:37:57Z'
+updated_date: '2026-12-13T04:38:45Z'
 labels:
   - finance
   - portfolio
@@ -73,3 +74,9 @@ Consumes: `geography.countries()` (country -> `un_region`), `SignalScores.market
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_bb0990d2101d, worktree task-226
+<!-- SECTION:NOTES:END -->
