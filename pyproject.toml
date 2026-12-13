@@ -33,9 +33,15 @@ notebooks = [
     "altair",
 ]
 
+# The constrained mean-variance optimiser (alpha_nodes.portfolio.optimise). Imported lazily, so the
+# web app and the lenses never load it; in the default sync so the plain test run covers it.
+portfolio = [
+    "cvxpy==1.9.4",
+]
+
 [tool.uv]
-# A plain `uv sync` / `uv run pytest` includes the notebooks group, so the guide's smoke test runs.
-default-groups = ["dev", "notebooks"]
+# A plain `uv sync` / `uv run pytest` includes the notebooks and portfolio groups.
+default-groups = ["dev", "notebooks", "portfolio"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -55,4 +61,6 @@ line-length = 100
 "notebooks/*.py" = ["B018", "PLR1711"]
 
 [tool.pyright]
+# The spikes are archived one-off scripts; with cvxpy installed pyright now checks their solver code.
+exclude = ["spikes", "**/node_modules", "**/__pycache__", "**/.*"]
 typeCheckingMode = "basic"
