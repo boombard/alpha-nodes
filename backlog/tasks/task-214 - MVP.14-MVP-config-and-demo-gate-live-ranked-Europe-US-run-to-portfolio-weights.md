@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T04:01:08Z'
+updated_date: '2026-12-13T04:01:35Z'
 labels:
   - finance
   - demo
@@ -83,4 +83,6 @@ IG ORDER TICKET FINDINGS 2026-12-13 (user tests; for the cost: block and the dem
 - Orders: Limit/Market/Stop; expiry Day, Day (All Sessions), IOC, GTC. Trade lists are executed days later; a limit-price or cash buffer is undecided (out of scope of TASK-217).
 
 Worker: dispatch ctx_54dee15fd20b, worktree task-214
+
+USER RULING 2026-12-13: demo run at pilot budget max_llm_cost_usd 0.20 (not 10); no separate 0.50 pilot; shortfall vs ~40 accepted named as budget-limited
 <!-- SECTION:NOTES:END -->
