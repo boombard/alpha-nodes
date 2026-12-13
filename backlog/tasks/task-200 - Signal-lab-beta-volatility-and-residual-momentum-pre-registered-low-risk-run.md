@@ -112,5 +112,5 @@ Open points (deferred rulings):
 - Round 2 touched evaluation/run.py and report.py outside the original Files list (cleared for the fix).
 - The task file's DEFERRED note (2026-12-12) was overridden by this dispatch; the m-9 GATE was spurious because the milestone's other tasks are archived.
 
-Landed 2ee04fd..2ee04fd on boom/task-200-implementation
+Landed ac728f5..ac728f5 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
