@@ -1,10 +1,10 @@
 ---
 id: TASK-217
 title: Fractional orders for GB listings in the trade list (TASK-210 follow-up)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13T01:50:48Z'
-updated_date: '2026-12-13T02:58:16Z'
+updated_date: '2026-12-13T03:03:50Z'
 labels:
   - portfolio
 milestone: m-16
@@ -64,3 +64,20 @@ Follow-up to TASK-210 (user tests on the IG share dealing order ticket, 2026-12-
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_43e51cfba51b, worktree task-217
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-217 summary (coordinator)
+
+Worker summary: CostModel gains `fractional` (listing countries that trade fractional shares; empty by default, so every country trades whole shares). In a fractional country, trade_list buys by value with shares floored to FRACTION_DP, and partial sells are fractional. A full exit sells the whole holding. Cut-to-fit uses fractions, and the one-share skip never applies. Trade.shares widens from int to float. portfolio.md's Trade list section states the per-country rule and the IG evidence. The existing TASK-210 tests pass unchanged. 7 tests added.
+
+Rounds: 1 (no findings). Checks: pytest -m '' 2830 passed, 1 skipped; ruff and pyright clean.
+Verdict: good.
+
+Open points:
+- Trade.shares is now a float: whole-share countries still give integral values, but anything that formats shares (TASK-211's CLI summary, TASK-212/213 views) must show fractions. TASK-211's worker has been told.
+- Partial sells in a fractional country floor to FRACTION_DP (the whole-share path uses round()), so a sell can be up to 0.0001 share smaller than the exact value.
+- A fractional buy that floors to 0 is labelled 'below minimum trade'; with min_trade_value == 0 it shows as 'insufficient cash' (edge case, no config hits it).
+- ruff format touched existing lines in trades.py and test_trades.py.
+<!-- SECTION:FINAL_SUMMARY:END -->
