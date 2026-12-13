@@ -15,4 +15,4 @@ bypass_git_hooks: false
 check_active_branches: true
 active_branch_days: 30
 task_prefix: "task"
-definition_of_done: ["`uv run pytest` passes (whole workspace)", "`uv run ruff check` and `uv run pyright` are clean", "New tests are pytest functions/fixtures; no network or real LLM calls", "documentation/design updated in the same change if behaviour differs from it"]
+definition_of_done: ["`uv run pytest` passes (whole workspace)", "`uv run ruff check` and `uv run pyright` are clean", "New tests are pytest functions/fixtures; no network or real LLM calls", "New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e", "documentation/design updated in the same change if behaviour differs from it"]

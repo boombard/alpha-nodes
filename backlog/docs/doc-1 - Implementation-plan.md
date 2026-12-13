@@ -41,6 +41,13 @@ pandera, DuckDB, pyarrow, pydantic-ai-slim 2.71, Jinja2; pytest + pytest-asyncio
 - The default LLM profile is `dev` = `anthropic:claude-haiku-5-5` with `{"thinking": "low"}`.
 - Tests: pytest functions + fixtures (no test classes), `conftest.py` for shared fixtures, `asyncio_mode = "auto"`.
   - No network and no real LLM calls: fake providers, pydantic-ai `FunctionModel`/`TestModel`, `ALLOW_MODEL_REQUESTS = False`.
+  - Keep the quick run fast. A test whose setup and call take over ~1s needs a reason.
+  - Build expensive state (campaigns, stores, notebook runs, sample draws) once in a module- or
+    session-scoped fixture and run read-only assertions against it. Only tests that mutate get a
+    fresh function-scoped copy.
+  - Anything that replays a full campaign, runs a notebook or starts a subprocess is `e2e`. Mark
+    the whole module with `pytestmark = pytest.mark.e2e`, not test by test.
+  - Use the smallest sample size that still tests the property (not n=150 where n=20 shows it).
 - No pickle in persistent stores.
 - Every task passes: `uv run pytest`, `uv run ruff check`, `uv run pyright` (basic).
 - UI tasks (`packages/alpha-nodes-ui`, pnpm) also pass `pnpm -C packages/alpha-nodes-ui test` and `typecheck`. The built bundle is committed into `alpha_nodes/web/app` (rebuild with `pnpm -C packages/alpha-nodes-ui bundle` after any UI source edit, comments included); Python tests check it is up to date, so Python-only work never needs Node.

@@ -36,6 +36,8 @@ Hard rules (see `documentation/design/overview.md` for why):
   citation validation, or fail. No placeholder fallbacks.
 - Lenses never depend on other lenses' verdicts.
 - Tests never hit the network or a real LLM (fake providers; pydantic-ai `TestModel`/`FunctionModel`).
+- Tests stay cheap: share expensive state in module/session fixtures; campaign replays, notebooks
+  and subprocesses are `e2e` (module-level `pytestmark`). Rules in doc-1 "Global Constraints".
 - Pydantic-first: project data structures are pydantic models (frames: pandas + pandera).
   No `@dataclass`, `TypedDict` or `NamedTuple`.
 - The default LLM profile is the cheapest (`dev`: Claude Haiku 5.5, low effort). Don't
