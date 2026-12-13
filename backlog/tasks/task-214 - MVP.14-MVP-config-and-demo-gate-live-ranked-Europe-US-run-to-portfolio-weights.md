@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T04:58:03Z'
+updated_date: '2026-12-13T04:59:09Z'
 labels:
   - finance
   - demo
@@ -103,18 +103,20 @@ round 4 sent: 5 findings (head 9ebd405)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-TASK-214 summary (2 review rounds; verdict: approve for review, demo gate PARTLY MET)
+TASK-214 summary (5 review rounds; verdict: approve for review, demo gate MET on the rerun; stacked on TASK-226)
 
-Worker: runs/mvp.yaml (GB/DE/NL/AT/US ranked nested-quota campaign, signal_scores draw, cited evidence + priors, portfolio + IG cost blocks), runs/mvp_warmup.yaml (score-only warm-up, wiring kept equal to mvp.yaml by test), shipped-config tests, documentation/research/mvp-demo.md + screenshots, operations.md MVP workflow, README indexes.
-Run: warm-up 20261213T040337-481013 (17 min, 1054 members, no failures); campaign-764152a4eee0 evaluated 60, accepted 36/40 (Americas 18, Europe 18), USD 0.22 vs the 0.20 cap (user ruling; checked between batches); portfolio a031fe0762f8f738 shown in the app.
-Checks: full suite 2888 passed (round 1), shipped-config tests 10 passed (round 2), ruff + pyright clean.
-Round 1 findings (4, all fixed): budget test pinned 0.20; cost block untested; warm-up config uncommitted; no gate verdict in the demo note.
+Worker: runs/mvp.yaml (GB/DE/NL/AT/US ranked nested-quota campaign, signal_scores draw with cited evidence + priors, blend.pool_markets 0.5, portfolio block with region_cap 0.6 and IG cost block), runs/mvp_warmup.yaml (score-only warm-up, wiring kept equal by test), shipped-config tests, documentation/research/mvp-demo.md + screenshots (run 1 kept as *-run1.png), operations.md MVP workflow, README indexes.
+
+Run 1 (no pooling, no region cap): campaign-764152a4eee0, 60 evaluated, 36/40 accepted, USD 0.22; portfolio a031fe0762f8f738, 13 names all GB (US composites ~5x smaller via per-market IC). Led to TASK-226.
+Rerun (after rebasing onto TASK-226): campaign-e9380091b553, 41 accepted (40 + 3 over-quota - 2 exhausted: Americas Utilities, Europe Real Estate); portfolio 32e3d0d4557648bc, 19 names, Europe 60 / Americas 40 (region_cap:Europe binds; max_weight binds on PAY.L, COST.L, MPE.L), max sector 21.5%, ex-ante vol 14.1%, trade cost GBP 482.06. Rerun LLM cost USD 0.00 (memo hits).
+Checks: full suite 2888 passed (round 1); shipped-config tests 10 passed, ruff + pyright clean (rounds 2-4).
+Review findings: round 1 (4: budget test pin, cost block untested, warm-up config uncommitted, no verdict), round 4 (5 doc fixes on run accounting); all fixed.
 
 Open points:
-- Portfolio: 13 names, all GB. mu = D x composite and composites scale with per-market IC (US ~0.015 vs GB ~0.08), so US and continental names get no weight; the region split of the gate is not met. Follow-ups proposed in mvp-demo.md section 6.
-- Cost 0.22 vs 0.20 cap: the cap is checked between batches.
-- Budget-limited shortfalls: Americas Financials, IT, Utilities; Europe Consumer Discretionary, Materials, Real Estate.
-- Rulings: NL/AT mom_12_1 borrow DE IC 0.027 as prior; evidence window_end 2026-11-30 inferred from lab run dates; GB season_1y IC 0.021 (post-2009); US mom IC 0.007 (US_broad post-2009).
-- Not verified: US spread re-check (task notes); EU fractional orders untested.
-- Approved outside Files: test_shipped_run_configs.py, runs/mvp_warmup.yaml.
+- Worker mistake: a rerun with the unchanged config spent another USD 0.22 and overwrote campaign-764152a4eee0's stored result (now 130 evaluated / 41 accepted, portfolio 7b32af0a9ba83360). Task total LLM spend about USD 0.44 against the 0.20 ruling. Documented in mvp-demo.md section 7.
+- Worker mistake: it killed the user's own `alpha-nodes serve` on port 8765; restart on the current code.
+- Cost cap is checked between batches (0.22 vs 0.20 accepted by the user).
+- Rulings: NL/AT mom_12_1 borrow DE IC 0.027 as prior; evidence window_end 2026-11-30 inferred from lab run dates; GB season_1y IC 0.021; US mom IC 0.007; pool_markets 0.5 and region_cap 0.6 chosen by the coordinator.
+- Not verified: US spread re-check; EU fractional orders.
+- Must land after TASK-226 (stacked).
 <!-- SECTION:FINAL_SUMMARY:END -->
