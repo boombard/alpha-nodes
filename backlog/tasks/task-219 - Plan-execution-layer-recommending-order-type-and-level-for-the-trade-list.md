@@ -4,7 +4,7 @@ title: 'Plan: execution layer recommending order type and level for the trade li
 status: Done
 assignee: []
 created_date: '2026-12-13T03:18:37Z'
-updated_date: '2026-12-13T03:48:30Z'
+updated_date: '2026-12-13T03:57:23Z'
 labels:
   - plan
 dependencies:
@@ -58,4 +58,6 @@ Rulings:
 - Q5: v1 uses one rule, a marketable limit with expiry Day and a clipped range-scaled offset. No stops and no resting limits (agreed).
 - Q6: the CLI first, the UI after TASK-213; M13's backtest assumes fills at the execution-day close plus cost.
 - Q7: deferred to TASK-223; v1 uses a basic rule from general knowledge.
+
+2026-12-13 follow-up (user): IG has no positions CSV export. Added TASK-224 (holdings from screenshots: one guard-railed Haiku call, matching and cross-check done without AI, user confirms) and TASK-225 (the app's first write actions: import and confirm, then build the ticket). TASK-222 widened into the drop-in flow in the Portfolio tab.
 <!-- SECTION:NOTES:END -->
