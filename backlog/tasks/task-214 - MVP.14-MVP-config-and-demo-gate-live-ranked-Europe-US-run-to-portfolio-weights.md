@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T04:57:16Z'
+updated_date: '2026-12-13T04:58:03Z'
 labels:
   - finance
   - demo
@@ -96,6 +96,8 @@ User 2026-12-13: keep open; once TASK-226 (IC pooling + region cap) is in review
 round 3 sent: rebased onto TASK-226 (4f93ff4); set pool_markets 0.5, region_cap 0.6; rerun at USD 0.20; squashed head ce07467
 
 round 3: rerun campaign-e9380091b553, portfolio 32e3d0d4557648bc (19 names, Europe 60/Americas 40, region cap binds). Worker mistakes: an unchanged-config rerun spent another USD 0.22 and overwrote campaign-764152a4eee0's stored result; it killed the user's app server on port 8765
+
+round 4 sent: 5 findings (head 9ebd405)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
