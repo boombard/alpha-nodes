@@ -4,7 +4,7 @@ title: MVP.16 Diagnose the thin continental weight in the 30/30/40 MVP portfolio
 status: In Progress
 assignee: []
 created_date: '2026-12-13T09:36:06Z'
-updated_date: '2026-12-13T09:40:50Z'
+updated_date: '2026-12-13T09:53:58Z'
 labels:
   - finance
   - portfolio
@@ -87,4 +87,6 @@ Follow-up to the MVP demo rerun 2 (TASK-214, documentation/research/mvp-demo.md 
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_420fab19161c, worktree task-227
+
+round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
