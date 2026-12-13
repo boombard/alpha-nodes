@@ -1,10 +1,10 @@
 ---
 id: TASK-209
 title: MVP.9 Constrained long-only mean-variance optimiser (cvxpy)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:21:07Z'
-updated_date: '2026-12-13T01:09:21Z'
+updated_date: '2026-12-13T01:39:06Z'
 labels:
   - finance
   - portfolio
@@ -53,18 +53,18 @@ True cardinality (MIP); turnover limit as a hard constraint (penalty only); Blac
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 optimise_mean_variance solves the stated problem with cap, sector cap, cost penalty and two-pass max names
-- [ ] #2 Infeasible caps raise InfeasibleConstraints naming the limit; non-optimal status raises OptimiserFailed
-- [ ] #3 Weights match a scipy SLSQP oracle within 1e-4 on three seeded problems
-- [ ] #4 cvxpy is in a portfolio dependency group and never imported by the web app or lenses
+- [x] #1 optimise_mean_variance solves the stated problem with cap, sector cap, cost penalty and two-pass max names
+- [x] #2 Infeasible caps raise InfeasibleConstraints naming the limit; non-optimal status raises OptimiserFailed
+- [x] #3 Weights match a scipy SLSQP oracle within 1e-4 on three seeded problems
+- [x] #4 cvxpy is in a portfolio dependency group and never imported by the web app or lenses
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -94,4 +94,6 @@ Open points:
 3. Pass 2 recomputes the Cholesky on the kept names and leaves the dropped names' forced sells out of its cost term (a constant); the reported objective is recomputed in numpy over the full vector.
 4. Weights below 1e-6 are zeroed and the rest renormalised, so a cap can be exceeded by that order.
 5. uv.lock adds clarabel, cvxpy, highspy, osqp, qdldl, scs, setuptools, sparsediffpy; no existing package moved.
+
+Landed a190177..a190177 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
