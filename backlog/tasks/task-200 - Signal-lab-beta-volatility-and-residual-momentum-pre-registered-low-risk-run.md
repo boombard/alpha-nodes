@@ -3,10 +3,10 @@ id: TASK-200
 title: >-
   Signal lab: beta, volatility and residual momentum, pre-registered low-risk
   run
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T02:20:59Z'
-updated_date: '2026-12-13T05:16:00Z'
+updated_date: '2026-12-13T05:16:27Z'
 labels:
   - finance
   - signal-lab
@@ -84,3 +84,27 @@ Worker: dispatch ctx_4207742ceca8, worktree task-200
 
 round 1 sent: 1 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+## TASK-200 review summary
+
+Worker summary: added the kernels rolling_beta / rolling_beta_at (kernels/risk.py) and residual_momentum / rolling_residual_momentum (kernels/returns.py), with tests. Added the lab signals beta_252 and resid_mom_12_1 (SignalDef gained `market: bool`, and the market series is the equal-weight mean). Added glossary entries, the evaluation.md signal list, runs/lab_lowrisk.yaml, and the research note signal-lab-lowrisk.md, with its pre-registration committed before the run, plus its README index row.
+
+Result: 2 findings in the 6-test tiered family (Holm), both for resid_mom_12_1: GB IC 0.024, DE IC 0.038; US_broad null. beta_252 gave no finding. Verdicts: resid_mom_12_1 enter (rank corr 0.74 with mom_12_1, IC below raw momentum everywhere); beta_252 and vol_252 lab-only.
+
+Checks: worker ran pytest -m "" (2913 passed, 1 skipped), ruff and pyright, all clean.
+
+Rounds: 2. Round 1 had one finding (README index row, outside Files; worker cleared to add it). It was fixed in ff74151.
+
+Verdict: approve.
+
+Open points (deferred rulings):
+- Extra exported kernels rolling_beta_at and rolling_residual_momentum sit beside the fixed scalar signatures, and the scalars delegate to them.
+- residual_momentum takes month-end levels and returns nan when the residual std is below 1e-12 (pure-market asset).
+- The vol_252 verdict is lab-only by rule 4.4's letter; a drop would also be defensible.
+- Low-risk long-only table (note 6.3) is derived from lab JSON and labelled derived.
+- The overlap/rank-corr script was scratch and not committed, so those correlations aren't reproducible from the repo.
+- The task file's DEFERRED note (2026-12-12) was overridden by this dispatch; the m-9 GATE was spurious because the milestone's other tasks are archived.
+<!-- SECTION:FINAL_SUMMARY:END -->
