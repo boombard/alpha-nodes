@@ -3,10 +3,10 @@ id: TASK-208
 title: >-
   MVP.8 signal_scores shared node: peer percentiles and composite score per
   screen member
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:05Z'
-updated_date: '2026-12-13T01:06:20Z'
+updated_date: '2026-12-13T01:11:20Z'
 labels:
   - finance
   - portfolio
@@ -75,3 +75,24 @@ worker stopped: Claude weekly usage limit (resets 2026-12-12T22:00Z); worktree l
 
 round 1 sent: 2 findings (tests)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-208 review summary
+
+Worker summary: finance shared node `signal_scores` (alpha_nodes/nodes/signal_scores.py, registered in registry.py) turns the price and fundamentals PeerDistribution values into each screen member's signal percentiles (price signals within the country pool with fallback; fundamentals sector@region, then screen, then none) and one composite score per member, using the unit_score / blend_coefficients / composite kernels with per-market SignalEvidence and the prior cap. It reads only PeerDistribution values, never a lens output or PeerRankResult. Output satisfies lensgraph DrawScores (feeds TASK-201's ranked draw). portfolio.md Signal scores section; lenses.md line. All 4 ACs met. Full suite 2741 passed in round 1; round 2 tests only, quick suite 2714 passed; ruff and pyright clean.
+
+Rounds: 2. Round 1: 2 test findings (rename a misnamed test + memo-key-follows-inputs test; tests for unmeasured evidence, sign -1, no-region-group). Round 2: resolved, NO FINDINGS.
+
+Verdict: ready for human review.
+
+Open points:
+1. A member present only in the fundamentals distribution has market unknown: no evidence, weight 0, so only neutral scores.
+2. Parity with the rank nodes: a group qualifies with min_peers OTHER members holding a value (as rank_in_chain); the percentile equals percentile_among exactly, so the task's expected "basis difference" does not exist; the test asserts equality and the doc says so.
+3. A fundamentals member with no sector@region group gets no rank even when its sector@screen group is big enough (copies the rank node's "region unknown" rule).
+4. effective_date is the later of the two distributions.
+5. memo_salt holds only params; distribution content and dates reach the memo key through input hashes (tested).
+6. weights_used lists every signal per market with 0.0 for non-admitted; the unmeasured flag is derived downstream.
+7. No new glossary entries.
+<!-- SECTION:FINAL_SUMMARY:END -->
