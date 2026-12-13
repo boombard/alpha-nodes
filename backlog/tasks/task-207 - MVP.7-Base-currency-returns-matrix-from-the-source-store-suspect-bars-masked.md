@@ -1,10 +1,10 @@
 ---
 id: TASK-207
 title: MVP.7 Base-currency returns matrix from the source store, suspect bars masked
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:04Z'
-updated_date: '2026-12-13T01:07:05Z'
+updated_date: '2026-12-13T01:08:33Z'
 labels:
   - finance
   - portfolio
@@ -77,3 +77,23 @@ round 1 sent: 4 findings; ruling: holiday fill capped (1 weekly, 5 daily); ensur
 
 round 2 sent: 1 finding (docstring)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-207 review summary
+
+Worker summary: alpha_nodes/portfolio/returns.py loads a weekly or daily base-currency returns matrix (ReturnsMatrix) from the source store, read-only and offline-capable (never fetches when offline). Suspect bars mask both adjacent returns and are counted; rejected rows are never used; short histories are excluded with a reason. FX converts each listing to the base currency (vectorised, 7-day staleness like money.usd_per_unit); a bar with no rate in the window is kept with NaN fxv (NaN returns, never filled); a currency with no rates excludes the symbol, with any FX fetch failure in the reason. Holiday closures are filled with 0 only for short runs bounded by valid returns (at most 1 period weekly, 5 sessions daily); longer gaps stay NaN and complete() drops the column. load_levels gives the union-calendar level frame. portfolio.md Returns section. All 4 ACs met. Full suite 2765 passed, 1 skipped; ruff and pyright clean.
+
+Rounds: 3. Round 1: 4 findings (cap the holiday fill; stale-rate bars must not be filled; surface FX fetch failures; private _ensure_each import). Round 2: 1 docstring finding. Round 3: resolved (coordinator read the delta).
+
+Verdict: ready for human review.
+
+Open points:
+1. Coordinator ruling: holiday fill capped at 1 period (weekly) / 5 sessions (daily); a genuine data gap within the cap is still treated like a closure and zero-filled.
+2. Coordinator-approved change outside Files: evaluation/panel.py _ensure_each renamed ensure_each (3 call sites, no behaviour change).
+3. ReturnsMatrix (defined in returns.py) has an extra defaulted `gaps` field so complete() can tell closures from suspect NaN.
+4. Listing currency comes from the bars' own currency column (GBp -> GBP), not the profile dataset; a bars/profile disagreement is not detected.
+5. A week whose final bar has no FX rate gives a NaN weekly return (no fallback to the earlier bar in that week).
+6. Final partial week is labelled at `end`.
+<!-- SECTION:FINAL_SUMMARY:END -->
