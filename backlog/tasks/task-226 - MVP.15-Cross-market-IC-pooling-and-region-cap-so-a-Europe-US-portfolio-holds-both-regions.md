@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-13T04:37:57Z'
-updated_date: '2026-12-13T04:47:52Z'
+updated_date: '2026-12-13T06:07:59Z'
 labels:
   - finance
   - portfolio
@@ -81,6 +81,8 @@ Consumes: `geography.countries()` (country -> `un_region`), `SignalScores.market
 Worker: dispatch ctx_bb0990d2101d, worktree task-226
 
 round 1 sent: 4 findings
+
+round 3 sent (user, after review): region_level + region_caps for a 30/30/40 UK/continental/Americas split; squashed head 4f93ff4
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
