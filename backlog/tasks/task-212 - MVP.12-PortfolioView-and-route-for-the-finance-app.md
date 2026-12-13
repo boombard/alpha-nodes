@@ -1,9 +1,10 @@
 ---
 id: TASK-212
 title: MVP.12 PortfolioView and route for the finance app
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:10Z'
+updated_date: '2026-12-13T03:29:46Z'
 labels:
   - finance
   - web
@@ -58,3 +59,9 @@ The UI page (next task); building a portfolio from the app (CLI only in the MVP)
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_08ecc2450ba0, worktree task-212
+<!-- SECTION:NOTES:END -->
