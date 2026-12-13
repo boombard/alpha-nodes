@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T06:07:59Z'
+updated_date: '2026-12-13T06:12:29Z'
 labels:
   - finance
   - demo
@@ -100,6 +100,8 @@ round 3: rerun campaign-e9380091b553, portfolio 32e3d0d4557648bc (19 names, Euro
 round 4 sent: 5 findings (head 9ebd405)
 
 User 2026-12-13: rerun with un_subregion quotas 12/12/16 and region_caps 0.3/0.3/0.4 once TASK-226 round 3 is reviewed
+
+round 5 sent: rebased onto TASK-226 1833b9a (squashed head f7189ae); un_subregion quotas 12/12/16, region_caps 0.3/0.3/0.4, rerun at USD 0.20
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
