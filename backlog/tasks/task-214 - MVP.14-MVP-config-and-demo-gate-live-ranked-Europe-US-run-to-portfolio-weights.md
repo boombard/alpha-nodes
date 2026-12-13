@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T04:28:35Z'
+updated_date: '2026-12-13T04:38:10Z'
 labels:
   - finance
   - demo
@@ -18,6 +18,7 @@ dependencies:
   - TASK-205
   - TASK-211
   - TASK-213
+  - TASK-226
 ordinal: 208000
 ---
 
