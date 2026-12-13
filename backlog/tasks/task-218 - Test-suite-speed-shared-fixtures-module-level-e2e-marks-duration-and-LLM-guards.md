@@ -3,9 +3,10 @@ id: TASK-218
 title: >-
   Test suite speed: shared fixtures, module-level e2e marks, duration and LLM
   guards
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13T01:09:36Z'
+updated_date: '2026-12-13T02:05:50Z'
 labels:
   - core
   - finance
@@ -70,3 +71,9 @@ Changing `-n 4`; changing what the e2e tests assert; speeding up production code
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_96e9a373bd68, worktree task-218
+<!-- SECTION:NOTES:END -->
