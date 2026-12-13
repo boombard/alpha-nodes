@@ -1,10 +1,10 @@
 ---
 id: TASK-220
 title: 'Execution 1: order models, limit-offset kernel and order ticket'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13T03:48:10Z'
-updated_date: '2026-12-13T09:40:50Z'
+updated_date: '2026-12-13T09:47:08Z'
 labels:
   - portfolio
 milestone: m-17
@@ -91,3 +91,20 @@ GATE: user signed off the m-16 MVP demo (rerun 2, 30/30/40) on 2026-12-13; clear
 
 Worker: dispatch ctx_75bf17ea1e22, worktree task-220
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: ExecutionSpec/Order/OrderTicket models, kernels/execution.py (mean_daily_range, limit offset, limit level rounding), portfolio/orders.py order_ticket (Day limits, sells first, buys rounded above close / sells below, GBp pence display, worst-case cash and shortfall note, no-range flag uses max offset), portfolio.md Orders section with the M13 fill assumption. 16 new tests. Full suite 2970 passed, ruff and pyright clean.
+
+Rounds: 1 (review: NO FINDINGS).
+Verdict: ready for human review.
+
+Open points (deferred rulings):
+1. order_ticket takes keyword-only `holdings: Sequence[Holding] = ()` (cash_left needs holdings). TASK-221 must pass real holdings, or cash figures ignore existing positions.
+2. trades._trade_cost made public as trade_cost (one call site updated).
+3. Display unit from units.MINOR_UNITS by major currency: GBP -> GBp, ZAR -> ZAc, ILS -> ILA. Quotes carry major currency only, so GBP listings always display in pence; to check in TASK-221's demo.
+4. mean_daily_range accepts NaN rows and does its own checks instead of as_series.
+5. contracts.ts / BUILD_INFO.json untouched: no TS mirror needed yet; TASK-222 (UI) mirrors the models.
+6. TASK-125 append of the M13 fill assumption: done by the coordinator as a note (workers can't edit backlog/).
+<!-- SECTION:FINAL_SUMMARY:END -->
