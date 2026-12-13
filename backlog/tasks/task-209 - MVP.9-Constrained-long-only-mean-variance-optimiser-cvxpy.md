@@ -4,7 +4,7 @@ title: MVP.9 Constrained long-only mean-variance optimiser (cvxpy)
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:07Z'
-updated_date: '2026-12-12T22:00:45Z'
+updated_date: '2026-12-13T01:06:20Z'
 labels:
   - finance
   - portfolio
@@ -73,4 +73,6 @@ True cardinality (MIP); turnover limit as a hard constraint (penalty only); Blac
 Worker: dispatch ctx_f80e7608fc7b, worktree task-209
 
 worker stopped: Claude weekly usage limit (resets 2026-12-12T22:00Z); worktree left as is
+
+round 1 sent: 2 findings; user ruling: keep pyright exclude of spikes/, record why
 <!-- SECTION:NOTES:END -->
