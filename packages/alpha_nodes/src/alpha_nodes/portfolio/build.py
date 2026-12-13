@@ -1,0 +1,431 @@
+"""Build one portfolio for one formation date from a finished campaign (design/finance/portfolio.md, Build and storage).
+
+`build_portfolio` is the step M13's backtest calls per month: stored scores and accepted names ->
+expected returns -> covariance -> policy -> trade list -> `PortfolioResult`. It reads nothing dated
+after the formation date, which is the stored scores' `effective_date`. `build_and_save` and
+`render_summary` are the shared path of `alpha-nodes portfolio` and the auto-build after
+`alpha-nodes campaign`.
+"""
+
+import math
+from collections.abc import Sequence
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any, cast
+
+import numpy as np
+import pandas as pd
+from lensgraph.campaign.models import CampaignResult
+from lensgraph.hashing import content_hash
+from lensgraph.sources import SourceStore
+from lensgraph.sources.catalog import SourcesConfig, build_source_store
+from lensgraph.sources.models import DateInterval
+from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.store.files import FileBlobStore
+from pydantic import BaseModel, ConfigDict
+
+from alpha_nodes.evaluation.panel import ensure_each
+from alpha_nodes.kernels.portfolio import ledoit_wolf, return_dispersion, unit_score
+from alpha_nodes.money import fx_factor
+from alpha_nodes.portfolio.config import DRAW_NODE, PortfolioConfigError, read_document
+from alpha_nodes.portfolio.models import (
+    EvidenceAfterFormation,
+    ExpectedReturns,
+    Holding,
+    PolicyInputs,
+    PortfolioError,
+    PortfolioResult,
+    PortfolioSpec,
+    Quote,
+    SignalScores,
+)
+from alpha_nodes.portfolio.policies import Listing, policy_for
+from alpha_nodes.portfolio.returns import load_levels, load_returns
+from alpha_nodes.portfolio.store import save_portfolio
+from alpha_nodes.portfolio.trades import trade_list
+from alpha_nodes.units import to_major
+
+MIN_OBS_FRACTION = 0.8
+"""A name needs this share of the covariance window as valid returns, else it is dropped with a note."""
+
+COV_TO_MONTHLY = {"weekly": 52 / 12, "daily": 21.0}
+"""Factor taking a covariance of one return period to a month."""
+
+QUOTE_LOOKBACK_DAYS = 14
+"""How far back of the formation date the latest close may be (a stale quote is no quote)."""
+
+SURVIVORSHIP_NOTE = (
+    "Survivorship: free data holds only names that are still listed, so history is biased towards survivors."
+)
+
+
+def _active(scores: SignalScores, signal_id: str, market: str) -> bool:
+    """Whether a signal applies to `market` (a signal with no `markets` applies everywhere)."""
+    spec = next(s for s in scores.signals if s.signal_id == signal_id)
+    return not spec.markets or market in spec.markets
+
+
+def expected_returns(scores: SignalScores, symbols: Sequence[str], dispersion: float) -> ExpectedReturns:
+    """Monthly expected returns `mu = dispersion * composite` of `symbols`, with each signal's share.
+
+    `contributions[signal_id][i]` is `dispersion * b * z` for the name's market coefficient `b` and
+    unit score `z` (a missing rank scores 0), so they sum to `mu[i]`. Flags per name: `prior_used`
+    (a signal with prior evidence carries weight), `no_rank:<signal_id>` (weighted signal, no
+    percentile) and `ic_unmeasured:<signal_id>` (applicable signal with no weight in its market).
+    Every symbol must be scored and have a composite (`ValueError` otherwise).
+    """
+    rows: list[int] = []
+    for symbol in symbols:
+        i = scores.index_of(symbol)
+        if i is None or scores.composite[i] is None:
+            raise ValueError(f"{symbol} has no composite score")
+        rows.append(i)
+    prior = {(e.signal_id, e.market) for e in scores.evidence if e.status == "prior"}
+    contributions: dict[str, list[float]] = {s.signal_id: [] for s in scores.signals}
+    flags: list[list[str]] = []
+    coverage: list[int] = []
+    for i in rows:
+        market = scores.markets[i]
+        weights = scores.weights_used.get(market, {})
+        flag: list[str] = []
+        covered = 0
+        for spec in scores.signals:
+            pct = scores.percentiles[spec.signal_id][i]
+            b = weights.get(spec.signal_id, 0.0)
+            z = unit_score(np.array([np.nan if pct is None else pct]), spec.sign)[0]
+            contributions[spec.signal_id].append(float(dispersion * b * z))
+            if b > 0:
+                covered += pct is not None
+                if pct is None:
+                    flag.append(f"no_rank:{spec.signal_id}")
+                if (spec.signal_id, market) in prior:
+                    flag.append("prior_used")
+            elif _active(scores, spec.signal_id, market):
+                flag.append(f"ic_unmeasured:{spec.signal_id}")
+        flags.append(list(dict.fromkeys(flag)))
+        coverage.append(covered)
+    composite = [float(scores.composite[i]) for i in rows]  # pyright: ignore[reportArgumentType]
+    return ExpectedReturns(
+        formation_date=scores.effective_date,
+        symbols=list(symbols),
+        mu=[dispersion * c for c in composite],
+        composite=composite,
+        contributions=contributions,
+        scale=dispersion,
+        coverage=coverage,
+        flags=dict(zip(symbols, flags, strict=True)),
+    )
+
+
+def _load_campaign(store_root: Path, campaign_id: str) -> tuple[SignalScores, list[str]]:
+    """The draw run's stored `SignalScores` and the campaign's accepted candidate ids.
+
+    `PortfolioError` for an unknown or unfinished campaign, one without a draw run, or a lost blob.
+    """
+    index_path = store_root / "index.duckdb"
+    if not index_path.exists():
+        raise PortfolioError(f"no run index at {index_path}")
+    blobs = FileBlobStore(store_root / "blobs")
+    index = DuckDBRunIndex.open_read_only(index_path)
+    try:
+        try:
+            record = index.campaign_record(campaign_id)
+        except KeyError:
+            raise PortfolioError(f"unknown campaign {campaign_id!r} in {store_root}") from None
+        if record.status != "ok" or record.result_hash is None:
+            raise PortfolioError(f"campaign {campaign_id} has not finished (status {record.status})")
+        draw_runs = [link.run_id for link in index.campaign_runs(campaign_id) if link.stage == "draw"]
+        if not draw_runs:
+            raise PortfolioError(
+                f"campaign {campaign_id} has no draw run: add `draw: {{node: {DRAW_NODE}}}` to its config"
+            )
+        scored = [
+            r
+            for r in index.node_results(draw_runs[0])
+            if r.key.name == DRAW_NODE and r.key.candidate is None
+        ]
+        if not scored or scored[-1].output_hash is None:
+            raise PortfolioError(f"the draw run of campaign {campaign_id} stored no {DRAW_NODE} output")
+        try:
+            scores = blobs.get(scored[-1].output_hash)
+            result = blobs.get(record.result_hash)
+        except KeyError as exc:
+            raise PortfolioError(f"a stored blob of campaign {campaign_id} is missing: {exc}") from exc
+    finally:
+        index.close()
+    if not isinstance(scores, SignalScores):
+        raise PortfolioError(f"the {DRAW_NODE} output of campaign {campaign_id} is not SignalScores")
+    if not isinstance(result, CampaignResult):
+        raise PortfolioError(f"the stored result of campaign {campaign_id} is not a CampaignResult")
+    return scores, [c.id for c in result.accepted]
+
+
+def _guard_evidence(scores: SignalScores) -> None:
+    """Walk-forward guard: evidence ending on or after the formation date raises `EvidenceAfterFormation`."""
+    late = [e for e in scores.evidence if e.window_end >= scores.effective_date]
+    if late:
+        names = ", ".join(f"{e.signal_id}/{e.market} ({e.window_end})" for e in late)
+        raise EvidenceAfterFormation(
+            f"evidence window ends on or after the formation date {scores.effective_date}: {names}"
+        )
+
+
+async def _dispersion(
+    sources: SourceStore, scores: SignalScores, spec: PortfolioSpec, offline: bool
+) -> float:
+    """`D`: return dispersion over the whole screen's daily base-currency levels at the formation date."""
+    sessions = spec.dispersion_windows * spec.dispersion_window_sessions + 1
+    levels, _ = await load_levels(
+        sources, scores.symbols, end=scores.effective_date, sessions=sessions,
+        base_currency=spec.base_currency, offline=offline,
+    )  # fmt: skip
+    d = return_dispersion(levels.to_numpy(float), spec.dispersion_window_sessions, spec.dispersion_windows)
+    if not math.isfinite(d):
+        raise PortfolioError("the return dispersion is undefined: no usable window of screen prices")
+    return d
+
+
+async def _covariance(
+    sources: SourceStore, symbols: list[str], formation: date, spec: PortfolioSpec, offline: bool
+) -> tuple[list[str], np.ndarray, list[str]]:
+    """Kept symbols, their monthly Ledoit-Wolf covariance and a note per dropped symbol."""
+    matrix = await load_returns(
+        sources, symbols, end=formation, periods=spec.cov_window, frequency=spec.cov_frequency,
+        base_currency=spec.base_currency, min_obs=math.ceil(MIN_OBS_FRACTION * spec.cov_window),
+        offline=offline,
+    )  # fmt: skip
+    complete = matrix.complete()
+    kept = [s for s in symbols if s in complete.columns]
+    notes = [f"dropped {s}: {matrix.excluded[s]}" for s in symbols if s in matrix.excluded]
+    notes += [f"dropped {s}: gaps in its returns" for s in symbols if s not in kept and s not in matrix.excluded]
+    if not kept:
+        raise PortfolioError("no accepted name has enough price history for the covariance")
+    cov, _ = ledoit_wolf(complete[kept].to_numpy(float))
+    return kept, cov * COV_TO_MONTHLY[spec.cov_frequency], notes
+
+
+async def _quotes(
+    sources: SourceStore, symbols: Sequence[str], scores: SignalScores, spec: PortfolioSpec, offline: bool
+) -> tuple[dict[str, Quote], list[str]]:
+    """Latest close on or before the formation date per symbol, in major units, with its base-currency factor."""
+    formation = scores.effective_date
+    interval = DateInterval(start=formation - timedelta(days=QUOTE_LOOKBACK_DAYS), end=formation)
+    unique = list(dict.fromkeys(symbols))
+    failures: dict[str, str] = {}
+    if not offline:
+        await ensure_each(sources, "prices", unique, interval, failures)
+    last: dict[str, tuple[date, float, str]] = {}
+    notes: list[str] = []
+    for symbol in unique:
+        frame = sources.query("prices", symbol, interval).frame
+        frame = frame[pd.to_datetime(frame["date"]) <= pd.Timestamp(formation)] if not frame.empty else frame
+        if frame.empty:
+            notes.append(f"no quote for {symbol}: {failures.get(symbol, 'no bars near the formation date')}")
+            continue
+        row = cast(pd.DataFrame, frame).sort_values(by="date").iloc[-1]
+        major, divisor = to_major(str(row["currency"]))
+        as_of = cast(date, pd.Timestamp(cast(Any, row["date"])).date())
+        last[symbol] = (as_of, float(row["close"]) / divisor, major)
+    currencies = sorted({c for *_, c in last.values()} - {"USD"} | ({spec.base_currency} - {"USD"} if last else set()))
+    if not offline and currencies:
+        await ensure_each(sources, "fx", currencies, DateInterval(start=formation - timedelta(days=21), end=formation), {})
+    fx = pd.concat(
+        [
+            sources.query("fx", c, DateInterval(start=formation - timedelta(days=21), end=formation)).frame.assign(entity=c)
+            for c in currencies
+        ],
+        ignore_index=True,
+    ) if currencies else pd.DataFrame(columns=["entity", "date", "usd_per_unit"])  # fmt: skip
+    quotes: dict[str, Quote] = {}
+    for symbol, (as_of, price, currency) in last.items():
+        factor = fx_factor(fx, currency, spec.base_currency, formation)
+        index = scores.index_of(symbol)
+        if factor is None or index is None:
+            reason = "no fx rate" if factor is None else "not in the screen"
+            notes.append(f"no quote for {symbol}: {reason}")
+            continue
+        quotes[symbol] = Quote(
+            symbol=symbol, price=price, currency=currency, fx_to_base=factor,
+            listing_country=scores.markets[index], as_of=as_of,
+        )  # fmt: skip
+    return quotes, notes
+
+
+def _portfolio_id(
+    campaign_id: str, spec: PortfolioSpec, scores: SignalScores, holdings: Sequence[Holding]
+) -> str:
+    """Content hash of campaign id, spec, evidence, holdings and formation date (not of the run time)."""
+    payload: Any = [
+        campaign_id,
+        spec.model_dump(mode="json"),
+        [e.model_dump(mode="json") for e in scores.evidence],
+        sorted([h.symbol, h.shares] for h in holdings),
+        scores.effective_date.isoformat(),
+    ]
+    return content_hash(payload)[:16]
+
+
+def _prior_notes(scores: SignalScores, expected: ExpectedReturns) -> list[str]:
+    """One note per prior evidence row actually used by a held-for-optimisation name."""
+    used = {
+        (scores.markets[i], sid)
+        for s in expected.symbols
+        if "prior_used" in expected.flags[s] and (i := scores.index_of(s)) is not None
+        for sid, b in scores.weights_used.get(scores.markets[i], {}).items()
+        if b > 0
+    }
+    return [
+        f"prior used: {e.signal_id} in {e.market}, ic {e.ic_mean:g} ({e.source})"
+        for e in scores.evidence
+        if e.status == "prior" and (e.market, e.signal_id) in used
+    ]
+
+
+class SavedPortfolio(BaseModel):
+    """A built and stored portfolio: the result, its JSON path and the sector of each of its names."""
+
+    model_config = ConfigDict(frozen=True)
+
+    result: PortfolioResult
+    path: Path
+    sectors: dict[str, str | None]
+
+
+async def build_portfolio(
+    campaign_id: str,
+    spec: PortfolioSpec,
+    *,
+    store_root: Path,
+    sources: SourceStore,
+    holdings: Sequence[Holding] = (),
+    offline: bool = False,
+) -> PortfolioResult:
+    """Build the portfolio of a finished campaign for its formation date, without saving it.
+
+    The scores are the campaign's stored `signal_scores` output (its draw run), so the weights match
+    what drove the draw; the formation date is their `effective_date`. Accepted names without a
+    composite, or dropped by the returns loader, leave the optimisation with a note each. Raises
+    `EvidenceAfterFormation` for evidence ending on or after the formation date and `PortfolioError`
+    for a campaign that cannot feed a portfolio; optimiser and cost errors propagate. Prices are
+    read only up to the formation date.
+    """
+    return (await _build(campaign_id, spec, store_root, sources, holdings, offline))[0]
+
+
+async def _build(
+    campaign_id: str,
+    spec: PortfolioSpec,
+    store_root: Path,
+    sources: SourceStore,
+    holdings: Sequence[Holding],
+    offline: bool,
+) -> tuple[PortfolioResult, dict[str, str | None]]:
+    """`build_portfolio`, also returning the sector of each name (the result does not store them)."""
+    scores, accepted = _load_campaign(store_root, campaign_id)
+    _guard_evidence(scores)
+    formation = scores.effective_date
+    notes = [SURVIVORSHIP_NOTE]
+    scored = [s for s in accepted if scores.score(s) is not None]
+    notes += [f"dropped {s}: no composite score" for s in accepted if s not in scored]
+    if not scored:
+        raise PortfolioError(f"campaign {campaign_id} accepted no name with a composite score")
+    dispersion = await _dispersion(sources, scores, spec, offline)
+    symbols, cov, cov_notes = await _covariance(sources, scored, formation, spec, offline)
+    notes += cov_notes
+    expected = expected_returns(scores, symbols, dispersion)
+    notes += _prior_notes(scores, expected)
+
+    quotes, quote_notes = await _quotes(
+        sources, [*symbols, *(h.symbol for h in holdings)], scores, spec, offline
+    )
+    notes += quote_notes
+    held_weight = {
+        h.symbol: h.shares * q.price * q.fx_to_base / spec.account_value
+        for h in holdings
+        if (q := quotes.get(h.symbol)) is not None
+    }
+    listings = {
+        s: Listing(country=scores.markets[i], currency=quotes[s].currency if s in quotes else spec.base_currency)
+        for s in symbols
+        if (i := scores.index_of(s)) is not None
+    }
+    target = policy_for(spec, listings).target_weights(
+        PolicyInputs(
+            formation_date=formation, expected=expected, cov_monthly=cov,
+            sectors=[scores.sectors[scores.symbols.index(s)] for s in symbols],
+            current=held_weight, spec=spec,
+        )
+    )  # fmt: skip
+    trades = trade_list(target, holdings, quotes, spec)
+    sectors = {s: scores.sectors[scores.symbols.index(s)] for s in symbols}
+    result = PortfolioResult(
+        portfolio_id=_portfolio_id(campaign_id, spec, scores, holdings),
+        campaign_id=campaign_id,
+        created_at=datetime.now(UTC),
+        formation_date=formation,
+        spec=spec,
+        scores_effective_date=scores.effective_date,
+        expected=expected,
+        target=target,
+        trades=trades,
+        evidence=scores.evidence,
+        notes=notes,
+    )
+    return result, sectors
+
+
+def open_sources(config: Path, store_root: Path, *, offline: bool) -> SourceStore:
+    """The source store the campaign file's `sources:` section describes, over `store_root`.
+
+    The one place the CLI opens it, so tests substitute a seeded store here. The caller closes it.
+    """
+    doc = read_document(config)
+    if doc.get("sources") is None:
+        raise PortfolioConfigError(f"{config} has no `sources:` section")
+    cfg = SourcesConfig.model_validate(doc["sources"])
+    return build_source_store(cfg, store_root, FileBlobStore(store_root / "blobs"), offline=offline or None)
+
+
+async def build_and_save(
+    config: Path,
+    campaign_id: str,
+    spec: PortfolioSpec,
+    holdings: Sequence[Holding],
+    *,
+    store_root: Path,
+    offline: bool,
+) -> SavedPortfolio:
+    """Build and store a portfolio from a campaign file: the one path of `alpha-nodes portfolio` and the auto-build."""
+    sources = open_sources(config, store_root, offline=offline)
+    try:
+        result, sectors = await _build(campaign_id, spec, store_root, sources, holdings, offline)
+    finally:
+        sources.close()  # pyright: ignore[reportAttributeAccessIssue]
+    return SavedPortfolio(result=result, path=save_portfolio(store_root, result), sectors=sectors)
+
+
+def render_summary(saved: SavedPortfolio) -> str:
+    """Text summary: formation, names with weight and sector, volatility, priors, trades, cost, notes."""
+    result, sectors = saved.result, saved.sectors
+    lines = [
+        f"portfolio {result.portfolio_id} (campaign {result.campaign_id}, formation {result.formation_date})",
+        f"policy: {result.target.policy}, account {result.spec.account_value:,.0f} {result.spec.base_currency}",
+        "names:",
+    ]
+    for symbol, weight in sorted(result.target.weights.items(), key=lambda kv: -kv[1]):
+        lines.append(f"  {symbol:<12} {weight:6.1%}  {sectors.get(symbol) or 'unknown'}")
+    lines.append(f"  cash         {result.target.cash:6.1%}")
+    vol = result.target.ex_ante_vol
+    lines.append(f"ex-ante volatility: {'n/a' if vol is None else f'{vol:.1%}'} (annualised)")
+    lines.append(f"priors used: {sum(n.startswith('prior used') for n in result.notes)}")
+    lines.append("trades:")
+    for t in result.trades.trades:
+        lines.append(
+            f"  {t.side.upper():<4} {f"{t.shares:.4f}".rstrip("0").rstrip("."):>6} {t.symbol:<12} @ {t.price:,.2f} {t.currency}"
+            f"  = {t.value_base:,.0f} {result.spec.base_currency} (cost {t.cost_base:,.2f})"
+        )
+    lines += [f"  skipped {s.symbol}: {s.reason}" for s in result.trades.skipped]
+    lines.append(f"total cost: {result.trades.total_cost_base:,.2f} {result.spec.base_currency}; turnover {result.trades.turnover:.1%}")
+    lines += ["notes:", *(f"  {n}" for n in result.notes)]
+    return "\n".join(lines)
+

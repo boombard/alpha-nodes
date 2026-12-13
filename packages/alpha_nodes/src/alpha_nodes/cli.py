@@ -1,14 +1,18 @@
-"""The `alpha-nodes` command line (click): run, campaign, lab and serve.
+"""The `alpha-nodes` command line (click): run, campaign, portfolio, lab and serve.
 
 `run` and `campaign` are the lensgraph commands (one implementation, `lensgraph.cli.execute_run` /
 `execute_campaign`) with the events observer attached and a glossary snapshot written per run and
-campaign, so the local app can show them live. They write no static report. `lab` runs a signal-lab
+campaign, so the local app can show them live. They write no static report. `campaign` also builds
+the portfolio when its YAML has a `portfolio:` block (the same helper as `portfolio`; lensgraph's own
+`campaign` knows nothing of portfolios), and `portfolio` builds one from a finished campaign. `lab` runs a signal-lab
 config and prints its text report (the evaluation package is imported only inside the command, so
 `serve` does not load it). `serve` starts the app over a store. See
 documentation/design/frontend.md, How campaigns get run with events.
 """
 
+import asyncio
 import socket
+import tempfile
 import threading
 import time
 import webbrowser
@@ -17,8 +21,9 @@ from typing import Any
 
 import click
 import uvicorn
+import yaml
 from lensgraph.campaign.models import CampaignRecord
-from lensgraph.cli import execute_campaign, execute_run, load_env, store_root
+from lensgraph.cli import CliError, execute_campaign, execute_run, load_env, store_root
 from lensgraph.cli import main as lensgraph_main
 from lensgraph.glossary import Glossary, GlossaryExport
 from lensgraph.plangraph import PlanGraph
@@ -26,6 +31,16 @@ from lensgraph.records import RunInfo
 from lensgraph.store.files import FileBlobStore
 
 from .glossary import FINANCE_GLOSSARY_DIR
+from .portfolio.config import (
+    PortfolioBlock,
+    PortfolioConfigError,
+    check_draw,
+    load_block,
+    parse_block,
+    read_document,
+    read_holdings,
+)
+from .portfolio.models import PortfolioError, PortfolioSpec
 from .web.events.sink import EventSink
 from .web.server.app import create_app
 from .web.server.glossary import Kind, write_glossary_snapshot
@@ -44,6 +59,7 @@ class FinanceObserver(EventSink):
 
     def __init__(self, store_root: Path, glossary: GlossaryExport) -> None:
         super().__init__(store_root)
+        self.campaign_id: str | None = None  # the last campaign seen: the one an auto-build builds from
         self._glossary = glossary
         self._blobs = FileBlobStore(store_root / "blobs")
 
@@ -56,6 +72,7 @@ class FinanceObserver(EventSink):
 
     def campaign_started(self, record: CampaignRecord) -> None:
         super().campaign_started(record)
+        self.campaign_id = record.campaign_id
         self._snapshot("campaigns", record.campaign_id)
 
 
@@ -97,16 +114,98 @@ def run_command(
 
 
 @main.command("campaign", params=_copy_options(lensgraph_main.commands["campaign"], {"no_report"}))
+@click.option("--no-portfolio", is_flag=True, help="Do not build the portfolio even if the config has a `portfolio:` block.")
 def campaign_command(
     config: Path, store: Path | None, profile: str | None, offline: bool, paths: tuple[Path, ...],
+    no_portfolio: bool,
 ) -> None:
-    """Run the YAML campaign CONFIG with live progress (no static report)."""
+    """Run the YAML campaign CONFIG with live progress (no static report).
+
+    A `portfolio:` block in CONFIG builds and stores the portfolio once the campaign finishes.
+    """
+    try:
+        doc = read_document(config)
+        block = parse_block(doc)
+        if block is not None:
+            check_draw(doc)  # before any fetch or LLM call
+            read_holdings(block.holdings_path(config))  # a bad holdings file must not surface after the spend
+    except PortfolioConfigError as exc:
+        raise CliError(str(exc)) from exc
     root, observer = _observer(store)
-    code = execute_campaign(
-        config, store=store, profile=profile, offline=offline, paths=paths,
-        observer=observer,
-    )
+    with tempfile.TemporaryDirectory() as tmp:
+        run_config = config
+        if block is not None:  # lensgraph's config forbids the key, so it gets the file without it
+            run_config = Path(tmp) / config.name
+            run_config.write_text(yaml.safe_dump({k: v for k, v in doc.items() if k != "portfolio"}))
+        code = execute_campaign(
+            run_config, store=store, profile=profile, offline=offline, paths=paths, observer=observer,
+        )
+    if code == 0 and block is not None and not no_portfolio and observer.campaign_id is not None:
+        click.echo("")
+        _portfolio_or_exit(config, observer.campaign_id, block.spec, block.holdings_path(config), root, offline, rebuild=True)
     _finish(code, root)
+
+
+def _portfolio_or_exit(
+    config: Path, campaign_id: str, spec: PortfolioSpec, holdings: Path | None, root: Path,
+    offline: bool, *, rebuild: bool,
+) -> None:
+    """Build, store and print a portfolio (summary, then the JSON path last); the one path of both commands.
+
+    A `PortfolioError` prints the message (plus, after a campaign, the exact rebuild command) and exits 2.
+    """
+    from .portfolio.build import (  # imported here: `serve` and `run` need no evaluation code
+        build_and_save,
+        render_summary,
+    )
+
+    try:
+        saved = asyncio.run(
+            build_and_save(config, campaign_id, spec, read_holdings(holdings), store_root=root, offline=offline)
+        )
+    except (PortfolioError, PortfolioConfigError) as exc:
+        if not rebuild:
+            raise CliError(str(exc)) from exc
+        click.echo(f"Error: {exc}", err=True)
+        click.echo(f"The campaign is stored. Rebuild the portfolio with: {_rebuild_command(config, campaign_id, root, holdings, offline)}")
+        raise SystemExit(2) from exc
+    click.echo(render_summary(saved))
+    click.echo("")
+    click.echo(str(saved.path))
+
+
+def _rebuild_command(config: Path, campaign_id: str, root: Path, holdings: Path | None, offline: bool) -> str:
+    """The `alpha-nodes portfolio ...` command line that repeats an auto-build."""
+    parts = ["alpha-nodes", "portfolio", str(config), "--campaign", campaign_id, "--store", str(root)]
+    if holdings is not None:
+        parts += ["--holdings", str(holdings)]
+    if offline:
+        parts.append("--offline")
+    return " ".join(parts)
+
+
+@main.command("portfolio")
+@click.argument("config", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--campaign", "campaign_id", required=True, help="Id of the finished campaign to build from.")
+@click.option("--holdings", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Holdings YAML (overrides the config's `holdings`).")
+@click.option(
+    "--store", type=click.Path(path_type=Path),
+    help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph).",
+)
+@click.option("--offline", is_flag=True, help="Never call a provider; use only what the store holds.")
+def portfolio_command(config: Path, campaign_id: str, holdings: Path | None, store: Path | None, offline: bool) -> None:
+    """Build and store the portfolio of a finished campaign from CONFIG's `portfolio:` block.
+
+    Prints the summary and, last, the JSON path. Exit 2 with the message on a portfolio error.
+    """
+    try:
+        block: PortfolioBlock = load_block(config)
+    except PortfolioConfigError as exc:
+        raise CliError(str(exc)) from exc
+    _portfolio_or_exit(
+        config, campaign_id, block.spec, holdings or block.holdings_path(config), store_root(store), offline,
+        rebuild=False,
+    )
 
 
 @main.command("lab")

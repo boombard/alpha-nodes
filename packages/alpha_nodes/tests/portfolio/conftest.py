@@ -1,10 +1,15 @@
 """Toy fixtures for the portfolio contracts: 8 symbols over 2 regions and 3 sectors."""
 
-from datetime import date
+from collections.abc import Callable, Iterator
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
+from alpha_nodes.datasets import FX, PRICES
 from alpha_nodes.portfolio.models import (
     CostModel,
     PortfolioSpec,
@@ -13,6 +18,15 @@ from alpha_nodes.portfolio.models import (
     SignalScores,
     SignalSpec,
 )
+from lensgraph.campaign.models import CampaignResult
+from lensgraph.plan import NodeKey, NodeResult
+from lensgraph.sources import DuckDBSourceStore, FakeClock
+from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.store.files import FileBlobStore
+from lensgraph.store.memory import InMemoryBlobStore
+from lensgraph.types import CandidateRef
+
+from .test_returns import SeededFeed, bars
 
 FORMATION = date(2026, 11, 30)
 SYMBOLS = ["AAA.L", "BBB.L", "CCC.L", "DDD.L", "EEE", "FFF", "GGG", "HHH"]
@@ -103,3 +117,130 @@ def quotes() -> list[Quote]:
               fx_to_base=1.0 if m == "GB" else 0.8, listing_country=m, as_of=FORMATION)
         for i, (s, m) in enumerate(zip(SYMBOLS, MARKETS, strict=True))
     ]  # fmt: skip
+
+
+DAYS = pd.bdate_range("2026-05-04", FORMATION.isoformat())
+LATER = pd.bdate_range(FORMATION + timedelta(days=1), "2026-12-11")
+CAMPAIGN = "campaign-toy"
+ACCEPTED = SYMBOLS  # every name, including the one without a composite
+
+
+def _closes(symbol: str, n: int, start: float) -> np.ndarray:
+    rng = np.random.default_rng(SYMBOLS.index(symbol) + 1)
+    return start * np.cumprod(1 + rng.normal(0.001, 0.01, n))
+
+
+def seed_feed(*, with_later: bool = False, skip: tuple[str, ...] = ()) -> SeededFeed:
+    """A feed with bars for every toy symbol through the formation date (and after, if asked) and GBP fx."""
+    feed = SeededFeed()
+    days = pd.DatetimeIndex(DAYS.append(LATER) if with_later else DAYS)
+    for i, symbol in enumerate(SYMBOLS):
+        if symbol in skip:
+            continue
+        closes = _closes(symbol, len(DAYS) + len(LATER), 100.0 + i)
+        gbp = symbol.endswith(".L")
+        frame = bars(days, closes[: len(days)] * (100 if symbol == "AAA.L" else 1), "GBp" if symbol == "AAA.L" else "GBP" if gbp else "USD")
+        feed.prices[symbol] = frame
+    all_days = pd.date_range("2026-04-01", "2026-12-31", freq="D")
+    feed.fx["GBP"] = pd.DataFrame({"date": all_days, "usd_per_unit": 1.25})
+    return feed
+
+
+@pytest.fixture
+def toy_sources(tmp_path: Path) -> Iterator[Callable[[SeededFeed], DuckDBSourceStore]]:
+    """Factory of source stores over a feed; every store it made is closed afterwards."""
+    made: list[DuckDBSourceStore] = []
+
+    def make(feed: SeededFeed) -> DuckDBSourceStore:
+        store = DuckDBSourceStore(
+            tmp_path / f"sources{len(made)}.duckdb", InMemoryBlobStore(), {"fx": FX, "prices": PRICES},
+            {d: [feed] for d in ("fx", "prices")}, clock=FakeClock(datetime(2027, 1, 5, 12, tzinfo=UTC)),
+        )  # fmt: skip
+        made.append(store)
+        return store
+
+    yield make
+    for store in made:
+        store.close()
+
+
+@pytest.fixture
+def build_spec(portfolio_spec: PortfolioSpec) -> PortfolioSpec:
+    """Small windows so the toy history (30 weeks) covers them; wide caps for 7 names."""
+    return portfolio_spec.model_copy(update={
+        "cov_window": 20, "dispersion_windows": 2, "dispersion_window_sessions": 5,
+        "max_weight": 0.5, "max_names": 5, "sector_cap": None, "min_trade_value": 100.0,
+    })  # fmt: skip
+
+
+@pytest.fixture
+def make_campaign(tmp_path: Path) -> Callable[..., Path]:
+    """Write a finished campaign into `tmp_path` (the store root) and return the root.
+
+    `scores` is stored as the draw run's `signal_scores` output unless `draw` is False.
+    """
+
+    def make(scores: SignalScores, accepted: list[str] = ACCEPTED, *, draw: bool = True) -> Path:
+        blobs = FileBlobStore(tmp_path / "blobs")
+        index = DuckDBRunIndex(tmp_path / "index.duckdb")
+        try:
+            index.start_campaign(CAMPAIGN, {}, "snap")
+            if draw:
+                index.start_run("run-draw", {})
+                index.record_node(
+                    "run-draw",
+                    NodeResult(key=NodeKey(name="signal_scores", candidate=None), status="ok", output_hash=blobs.put(scores)),
+                )  # fmt: skip
+                index.finish_run("run-draw", "ok")
+                index.record_campaign_run(CAMPAIGN, "run-draw", 0, "draw")
+            result = CampaignResult(
+                campaign_id=CAMPAIGN, snapshot_hash="snap", stop_reason="quotas_met",
+                accepted=[CandidateRef(id=s) for s in accepted], strata=[], shortfall=[], draws=[],
+                decisions=[], run_ids=[], evaluated=len(accepted), llm_cost_usd=0.0,
+            )  # fmt: skip
+            index.finish_campaign(CAMPAIGN, "ok", blobs.put(result))
+        finally:
+            index.close()
+        return tmp_path
+
+    return make
+
+
+
+
+@pytest.fixture
+def config_file(tmp_path: Path, build_spec: PortfolioSpec) -> Callable[..., Path]:
+    """Write a campaign YAML (drawing by signal_scores unless `draw` is None) with a `portfolio:` block."""
+
+    def write(*, draw: str | None = "signal_scores", portfolio: bool = True, **block: Any) -> Path:
+        spec: dict[str, Any] = {  # a valid CampaignSpec, so lensgraph's own loader accepts the file
+            "population": {"name": "toy_population"}, "strata": "kind", "quotas": {"total_min": 3},
+            "stages": [{"lenses": ["growth_lens"]}], "acceptance": {"name": "reject_ids"},
+            "budget": {"max_evaluated": 100}, "seed": 1,
+        }  # fmt: skip
+        if draw:
+            spec["draw"] = {"node": draw}
+        doc: dict[str, Any] = {"registry": "toy.registry:build_registry", "sources": {"catalog": "x:y", "providers": {"prices": ["seeded"], "fx": ["seeded"]}}, "campaign": spec}
+        if portfolio:
+            doc["portfolio"] = {**build_spec.model_dump(mode="json"), **block}
+        path = tmp_path / "cfg" / "campaign.yaml"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(yaml.safe_dump(doc))
+        return path
+
+    return write
+
+
+@pytest.fixture(autouse=True)
+def _toy_sources(monkeypatch: pytest.MonkeyPatch, toy_sources: Callable[..., DuckDBSourceStore]) -> list[bool]:
+    """Replace the CLI's source-store opener with the seeded toy store; the list records each `offline` flag."""
+    seen: list[bool] = []
+
+    def opener(config: Path, store_root: Path, *, offline: bool) -> DuckDBSourceStore:
+        seen.append(offline)
+        return toy_sources(seed_feed())
+
+    monkeypatch.setattr("alpha_nodes.portfolio.build.open_sources", opener)
+    return seen
+
+
