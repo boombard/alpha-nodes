@@ -3,10 +3,10 @@ id: TASK-211
 title: >-
   MVP.11 Portfolio build for one formation date, storage and alpha-nodes
   portfolio CLI
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:09Z'
-updated_date: '2026-12-13T02:59:17Z'
+updated_date: '2026-12-13T02:59:34Z'
 labels:
   - finance
   - portfolio
@@ -82,3 +82,9 @@ The backtest loop (M13); web view; scheduling; executing trades.
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_bedbaf09fd89, worktree task-211
+<!-- SECTION:NOTES:END -->
