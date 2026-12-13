@@ -3,10 +3,10 @@ id: TASK-226
 title: >-
   MVP.15 Cross-market IC pooling and region cap so a Europe + US portfolio holds
   both regions
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13T04:37:57Z'
-updated_date: '2026-12-13T06:12:08Z'
+updated_date: '2026-12-13T08:19:27Z'
 labels:
   - finance
   - portfolio
@@ -59,20 +59,20 @@ Consumes: `geography.countries()` (country -> `un_region`), `SignalScores.market
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 pool_ic kernel pools a signal's admitted ICs across markets with hand-value tests; pool 0 is the identity
-- [ ] #2 BlendSpec.pool_markets (default 0) applies pooling in signal_scores; default composites are unchanged
-- [ ] #3 PortfolioSpec.region_cap (default None) caps each UN region's weight in mean-variance and top_n_equal, with feasibility checks and binding labels
-- [ ] #4 build fills regions from listing country; a fixture build with region_cap 0.6 holds at least 40% US where it held none without
-- [ ] #5 design/finance/portfolio.md documents pooling and the region cap
+- [x] #1 pool_ic kernel pools a signal's admitted ICs across markets with hand-value tests; pool 0 is the identity
+- [x] #2 BlendSpec.pool_markets (default 0) applies pooling in signal_scores; default composites are unchanged
+- [x] #3 PortfolioSpec.region_cap (default None) caps each UN region's weight in mean-variance and top_n_equal, with feasibility checks and binding labels
+- [x] #4 build fills regions from listing country; a fixture build with region_cap 0.6 holds at least 40% US where it held none without
+- [x] #5 design/finance/portfolio.md documents pooling and the region cap
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -103,4 +103,6 @@ Open points:
 - pool_ic was written before its tests (TDD slip); coverage is complete.
 - Round 4 findings (2, fixed): region_caps typo silently ignored; joint-feasibility doc sentence.
 - kernels/__init__.py export, outside Files (accepted).
+
+Landed 738b999..738b999 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
