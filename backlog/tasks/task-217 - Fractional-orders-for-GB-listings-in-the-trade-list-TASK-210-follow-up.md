@@ -1,10 +1,10 @@
 ---
 id: TASK-217
 title: Fractional orders for GB listings in the trade list (TASK-210 follow-up)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13T01:50:48Z'
-updated_date: '2026-12-13T03:03:50Z'
+updated_date: '2026-12-13T03:17:52Z'
 labels:
   - portfolio
 milestone: m-16
@@ -47,16 +47,16 @@ Follow-up to TASK-210 (user tests on the IG share dealing order ticket, 2026-12-
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Countries marked fractional in CostModel get value-sized fractional buys, fractional partial sells and full exits of the whole holding; one-share-exceeds-target never applies there
-- [ ] #2 Whole-share countries and an empty fractional map behave exactly as before (TASK-210 tests unchanged); portfolio.md states the per-country rule and the IG evidence
+- [x] #1 Countries marked fractional in CostModel get value-sized fractional buys, fractional partial sells and full exits of the whole holding; one-share-exceeds-target never applies there
+- [x] #2 Whole-share countries and an empty fractional map behave exactly as before (TASK-210 tests unchanged); portfolio.md states the per-country rule and the IG evidence
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -80,4 +80,6 @@ Open points:
 - Partial sells in a fractional country floor to FRACTION_DP (the whole-share path uses round()), so a sell can be up to 0.0001 share smaller than the exact value.
 - A fractional buy that floors to 0 is labelled 'below minimum trade'; with min_trade_value == 0 it shows as 'insufficient cash' (edge case, no config hits it).
 - ruff format touched existing lines in trades.py and test_trades.py.
+
+Landed b0ebe89..b0ebe89 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
