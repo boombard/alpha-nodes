@@ -3,10 +3,10 @@ id: TASK-211
 title: >-
   MVP.11 Portfolio build for one formation date, storage and alpha-nodes
   portfolio CLI
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:21:09Z'
-updated_date: '2026-12-13T03:19:53Z'
+updated_date: '2026-12-13T03:29:16Z'
 labels:
   - finance
   - portfolio
@@ -68,19 +68,19 @@ The backtest loop (M13); web view; scheduling; executing trades.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 build_portfolio reads the campaign's stored signal_scores, accepted names, returns and fx, and returns a PortfolioResult
-- [ ] #2 Evidence dated on or after the formation date raises; nothing after the formation date is read
-- [ ] #3 Mean-variance and top-N equal policies swap by config; results saved as JSON per campaign with a content-hash id
-- [ ] #4 alpha-nodes portfolio prints a summary and the JSON path; operations.md and portfolio.md updated
-- [ ] #5 alpha-nodes campaign builds and saves the portfolio when the YAML has a portfolio: block (--no-portfolio skips it); a portfolio block without a signal_scores draw is rejected before any spend
+- [x] #1 build_portfolio reads the campaign's stored signal_scores, accepted names, returns and fx, and returns a PortfolioResult
+- [x] #2 Evidence dated on or after the formation date raises; nothing after the formation date is read
+- [x] #3 Mean-variance and top-N equal policies swap by config; results saved as JSON per campaign with a content-hash id
+- [x] #4 alpha-nodes portfolio prints a summary and the JSON path; operations.md and portfolio.md updated
+- [x] #5 alpha-nodes campaign builds and saves the portfolio when the YAML has a portfolio: block (--no-portfolio skips it); a portfolio block without a signal_scores draw is rejected before any spend
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -109,4 +109,6 @@ Open points / rulings:
 - The block and draw check runs even with --no-portfolio.
 - Sectors reach the CLI summary via SavedPortfolio (PortfolioResult has no sectors); TASK-212's view may need the same.
 - TASK-214 step 4 (manual `alpha-nodes portfolio`) is now redundant after the auto-build; harmless.
+
+Landed ce47117..ce47117 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
