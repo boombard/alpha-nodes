@@ -3,10 +3,10 @@ id: TASK-208
 title: >-
   MVP.8 signal_scores shared node: peer percentiles and composite score per
   screen member
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:21:05Z'
-updated_date: '2026-12-13T01:11:20Z'
+updated_date: '2026-12-13T01:28:43Z'
 labels:
   - finance
   - portfolio
@@ -52,18 +52,18 @@ Measuring ICs (lab); the regression blend (M13); expected-return scaling (`mu` i
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 signal_scores reads both peer distributions and outputs SignalScores for every screen member
-- [ ] #2 Peer groups follow the rank nodes' rules (country then pool; sector@region then sector@screen then none)
-- [ ] #3 Composite uses each member's market evidence, the prior cap and market restrictions; no rank at all gives None
-- [ ] #4 The output satisfies lensgraph DrawScores; portfolio.md and lenses.md updated
+- [x] #1 signal_scores reads both peer distributions and outputs SignalScores for every screen member
+- [x] #2 Peer groups follow the rank nodes' rules (country then pool; sector@region then sector@screen then none)
+- [x] #3 Composite uses each member's market evidence, the prior cap and market restrictions; no rank at all gives None
+- [x] #4 The output satisfies lensgraph DrawScores; portfolio.md and lenses.md updated
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -95,4 +95,6 @@ Open points:
 5. memo_salt holds only params; distribution content and dates reach the memo key through input hashes (tested).
 6. weights_used lists every signal per market with 0.0 for non-admitted; the unmeasured flag is derived downstream.
 7. No new glossary entries.
+
+Landed cdec09d..cdec09d on main
 <!-- SECTION:FINAL_SUMMARY:END -->
