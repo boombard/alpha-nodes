@@ -4,7 +4,7 @@ title: MVP.7 Base-currency returns matrix from the source store, suspect bars ma
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:04Z'
-updated_date: '2026-12-12T22:00:45Z'
+updated_date: '2026-12-13T00:05:26Z'
 labels:
   - finance
   - portfolio
@@ -72,4 +72,6 @@ Covariance itself (kernel); writing to the store; the lab panel (unchanged).
 Worker: dispatch ctx_b28bd4d3c949, worktree task-207
 
 worker stopped: Claude weekly usage limit (resets 2026-12-12T22:00Z); worktree left as is
+
+round 1 sent: 4 findings; ruling: holiday fill capped (1 weekly, 5 daily); ensure_each rename in panel.py approved
 <!-- SECTION:NOTES:END -->
