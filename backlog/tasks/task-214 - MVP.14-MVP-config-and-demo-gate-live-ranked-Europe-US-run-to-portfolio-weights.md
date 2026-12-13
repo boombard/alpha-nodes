@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T06:17:48Z'
+updated_date: '2026-12-13T06:19:27Z'
 labels:
   - finance
   - demo
@@ -109,20 +109,23 @@ round 6 sent: 7 findings (head 362473c)
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-TASK-214 summary (5 review rounds; verdict: approve for review, demo gate MET on the rerun; stacked on TASK-226)
+TASK-214 summary (7 review rounds; verdict: approve for review, demo gate MET on rerun 2; stacked on TASK-226)
 
-Worker: runs/mvp.yaml (GB/DE/NL/AT/US ranked nested-quota campaign, signal_scores draw with cited evidence + priors, blend.pool_markets 0.5, portfolio block with region_cap 0.6 and IG cost block), runs/mvp_warmup.yaml (score-only warm-up, wiring kept equal by test), shipped-config tests, documentation/research/mvp-demo.md + screenshots (run 1 kept as *-run1.png), operations.md MVP workflow, README indexes.
+Worker: runs/mvp.yaml (GB/DE/NL/AT/US ranked nested-quota campaign, signal_scores draw with cited evidence + priors, strata [un_subregion, sector] with quotas Northern Europe 12 / Western Europe 12 / Northern America 16, blend.pool_markets 0.5, portfolio block with region_level un_subregion and region_caps 0.3/0.3/0.4, IG cost block), runs/mvp_warmup.yaml (score-only warm-up, wiring kept equal by test), shipped-config tests, documentation/research/mvp-demo.md + screenshots (run 1 kept as *-run1.png), operations.md MVP workflow, README indexes.
 
 Run 1 (no pooling, no region cap): campaign-764152a4eee0, 60 evaluated, 36/40 accepted, USD 0.22; portfolio a031fe0762f8f738, 13 names all GB (US composites ~5x smaller via per-market IC). Led to TASK-226.
-Rerun (after rebasing onto TASK-226): campaign-e9380091b553, 41 accepted (40 + 3 over-quota - 2 exhausted: Americas Utilities, Europe Real Estate); portfolio 32e3d0d4557648bc, 19 names, Europe 60 / Americas 40 (region_cap:Europe binds; max_weight binds on PAY.L, COST.L, MPE.L), max sector 21.5%, ex-ante vol 14.1%, trade cost GBP 482.06. Rerun LLM cost USD 0.00 (memo hits).
+Rerun 1 (pooling + region_cap 0.6, un_region quotas 20/20): campaign-e9380091b553, 41 accepted (40 + 3 over-quota - 2 exhausted: Americas Utilities, Europe Real Estate); portfolio 32e3d0d4557648bc, 19 names, Europe 60 / Americas 40 (region_cap:Europe binds; max_weight binds on PAY.L, COST.L, MPE.L), max sector 21.5%, ex-ante vol 14.1%, trade cost GBP 482.06. Rerun LLM cost USD 0.00 (memo hits).
+Rerun 2 (user: 30% UK / 30% continental / 40% Americas): campaign-97efddc675fa, USD 0.04, 124 evaluated, 38/40 accepted (exhausted: NA Utilities, NE Real Estate, WE Real Estate); portfolio a652c8d2a3d03978: 19 names in the target (17 non-zero, 15 ordered), target 30/30/40, held after whole-share rounding about 30.0/28.9/37.8 with cash about 3.3% (GWW and DB1.DE no order, ASML.AS and CRBN.AS weight 0), region caps bind on all three, sector_cap Industrials, max_weight on five names, vol 13.5%, trade cost GBP 455.91. HAVAS.AS dropped for return gaps.
 Checks: full suite 2888 passed (round 1); shipped-config tests 10 passed, ruff + pyright clean (rounds 2-4).
-Review findings: round 1 (4: budget test pin, cost block untested, warm-up config uncommitted, no verdict), round 4 (5 doc fixes on run accounting); all fixed.
+Review findings: round 1 (4), round 4 (5 doc fixes on run accounting), round 6 (7 doc fixes + caps/quota invariant test); all fixed.
 
 Open points:
-- Worker mistake: a rerun with the unchanged config spent another USD 0.22 and overwrote campaign-764152a4eee0's stored result (now 130 evaluated / 41 accepted, portfolio 7b32af0a9ba83360). Task total LLM spend about USD 0.44 against the 0.20 ruling. Documented in mvp-demo.md section 7.
+- Worker mistake: a rerun with the unchanged config spent another USD 0.22 and overwrote campaign-764152a4eee0's stored result (now 130 evaluated / 41 accepted, portfolio 7b32af0a9ba83360). Task total LLM spend about USD 0.48 (0.22 + 0.22 mistaken + 0.00 + 0.04); each sanctioned run within the 0.20 per-run ruling except run 1's 0.22. Documented in mvp-demo.md section 7.
 - Worker mistake: it killed the user's own `alpha-nodes serve` on port 8765; restart on the current code.
 - Cost cap is checked between batches (0.22 vs 0.20 accepted by the user).
-- Rulings: NL/AT mom_12_1 borrow DE IC 0.027 as prior; evidence window_end 2026-11-30 inferred from lab run dates; GB season_1y IC 0.021; US mom IC 0.007; pool_markets 0.5 and region_cap 0.6 chosen by the coordinator.
+- Rulings: NL/AT mom_12_1 borrow DE IC 0.027 as prior; evidence window_end 2026-11-30 inferred from lab run dates; GB season_1y IC 0.021; US mom IC 0.007; pool_markets 0.5 chosen by the coordinator (user kept it); 30/30/40 split is the user's.
+- Region split judged on target weights; the held split after rounding is reported next to it.
+- Few continental names carry weight (three Western Europe names about 0.9% together); follow-up in mvp-demo.md section 6.
 - Not verified: US spread re-check; EU fractional orders.
 - Must land after TASK-226 (stacked).
 <!-- SECTION:FINAL_SUMMARY:END -->
