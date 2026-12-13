@@ -3,10 +3,10 @@ id: TASK-214
 title: >-
   MVP.14 MVP config and demo gate: live ranked Europe + US run to portfolio
   weights
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T04:27:23Z'
+updated_date: '2026-12-13T04:28:35Z'
 labels:
   - finance
   - demo
@@ -90,3 +90,22 @@ User go 2026-12-13: warm-up, then the USD 0.20 live run without a further ask
 
 round 1 sent: 4 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-214 summary (2 review rounds; verdict: approve for review, demo gate PARTLY MET)
+
+Worker: runs/mvp.yaml (GB/DE/NL/AT/US ranked nested-quota campaign, signal_scores draw, cited evidence + priors, portfolio + IG cost blocks), runs/mvp_warmup.yaml (score-only warm-up, wiring kept equal to mvp.yaml by test), shipped-config tests, documentation/research/mvp-demo.md + screenshots, operations.md MVP workflow, README indexes.
+Run: warm-up 20261213T040337-481013 (17 min, 1054 members, no failures); campaign-764152a4eee0 evaluated 60, accepted 36/40 (Americas 18, Europe 18), USD 0.22 vs the 0.20 cap (user ruling; checked between batches); portfolio a031fe0762f8f738 shown in the app.
+Checks: full suite 2888 passed (round 1), shipped-config tests 10 passed (round 2), ruff + pyright clean.
+Round 1 findings (4, all fixed): budget test pinned 0.20; cost block untested; warm-up config uncommitted; no gate verdict in the demo note.
+
+Open points:
+- Portfolio: 13 names, all GB. mu = D x composite and composites scale with per-market IC (US ~0.015 vs GB ~0.08), so US and continental names get no weight; the region split of the gate is not met. Follow-ups proposed in mvp-demo.md section 6.
+- Cost 0.22 vs 0.20 cap: the cap is checked between batches.
+- Budget-limited shortfalls: Americas Financials, IT, Utilities; Europe Consumer Discretionary, Materials, Real Estate.
+- Rulings: NL/AT mom_12_1 borrow DE IC 0.027 as prior; evidence window_end 2026-11-30 inferred from lab run dates; GB season_1y IC 0.021 (post-2009); US mom IC 0.007 (US_broad post-2009).
+- Not verified: US spread re-check (task notes); EU fractional orders untested.
+- Approved outside Files: test_shipped_run_configs.py, runs/mvp_warmup.yaml.
+<!-- SECTION:FINAL_SUMMARY:END -->
