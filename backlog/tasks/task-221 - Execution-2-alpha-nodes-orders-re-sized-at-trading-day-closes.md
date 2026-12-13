@@ -4,8 +4,10 @@ title: 'Execution 2: alpha-nodes orders, re-sized at trading-day closes'
 status: To Do
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
+updated_date: '2026-12-13T04:04:33Z'
 labels:
   - portfolio
+milestone: m-17
 dependencies:
   - TASK-220
 ordinal: 214000

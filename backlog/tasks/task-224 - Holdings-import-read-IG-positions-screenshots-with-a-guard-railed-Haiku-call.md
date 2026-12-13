@@ -4,9 +4,11 @@ title: 'Holdings import: read IG positions screenshots with a guard-railed Haiku
 status: To Do
 assignee: []
 created_date: '2026-12-13T03:57:17Z'
+updated_date: '2026-12-13T04:04:33Z'
 labels:
   - portfolio
   - ai
+milestone: m-17
 dependencies:
   - TASK-221
 ordinal: 217000

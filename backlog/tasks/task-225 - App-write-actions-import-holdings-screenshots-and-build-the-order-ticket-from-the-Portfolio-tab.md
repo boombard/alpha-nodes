@@ -6,12 +6,13 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-13T03:57:18Z'
+updated_date: '2026-12-13T04:04:33Z'
 labels:
   - portfolio
   - ui
+milestone: m-17
 dependencies:
   - TASK-224
-  - TASK-212
 ordinal: 218000
 ---
 

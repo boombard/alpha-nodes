@@ -4,8 +4,10 @@ title: 'Research: limit vs market execution for retail-size monthly orders'
 status: To Do
 assignee: []
 created_date: '2026-12-13T03:48:20Z'
+updated_date: '2026-12-13T04:04:34Z'
 labels:
   - research
+milestone: m-17
 dependencies:
   - TASK-220
 priority: low

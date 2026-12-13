@@ -4,12 +4,12 @@ title: 'Execution 3: drop-in holdings and order ticket in the Portfolio tab'
 status: To Do
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-13T03:57:18Z'
+updated_date: '2026-12-13T04:04:34Z'
 labels:
   - portfolio
   - ui
+milestone: m-17
 dependencies:
-  - TASK-213
   - TASK-225
 ordinal: 215000
 ---
