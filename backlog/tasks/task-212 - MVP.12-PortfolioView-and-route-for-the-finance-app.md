@@ -1,10 +1,10 @@
 ---
 id: TASK-212
 title: MVP.12 PortfolioView and route for the finance app
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:21:10Z'
-updated_date: '2026-12-13T03:41:09Z'
+updated_date: '2026-12-13T03:48:12Z'
 labels:
   - finance
   - web
@@ -47,17 +47,17 @@ The UI page (next task); building a portfolio from the app (CLI only in the MVP)
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 PortfolioView gives held rows, not-held accepted names with reasons, summary, evidence and notes from the latest stored portfolio
-- [ ] #2 No portfolio gives a typed empty state with the build command
-- [ ] #3 Route, schema and generated TS types updated; the server never fetches; frontend.md Views updated
+- [x] #1 PortfolioView gives held rows, not-held accepted names with reasons, summary, evidence and notes from the latest stored portfolio
+- [x] #2 No portfolio gives a typed empty state with the build command
+- [x] #3 Route, schema and generated TS types updated; the server never fetches; frontend.md Views updated
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -82,4 +82,6 @@ Open points / rulings:
 - The note constants (DROPPED_NOTE, NO_COMPOSITE_WHY, NO_RETURNS_GAPS_WHY) live in portfolio/models.py, since importing build.py from the web layer would pull in alpha_nodes.evaluation and break test_boundary. build.py's note text is unchanged.
 - The portfolio route is not cached and emits no change notice (a portfolio can be built after the campaign finished). The UI fetches on navigation and explicit reload; a campaign held by a running store gives 503 with no cached fallback. TASK-213 builds on this.
 - Files outside the list: generated contracts.ts, fixtures, BUILD_INFO.json, web/finance/__init__.py, test_web_contracts.py, test_ui_fixtures.py, and the constants in portfolio/models.py and build.py.
+
+Landed cca4821..cca4821 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
