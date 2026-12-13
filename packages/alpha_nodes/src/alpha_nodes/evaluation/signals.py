@@ -16,10 +16,13 @@ from pydantic import BaseModel, ConfigDict
 from alpha_nodes.conventions import BARS_PER_MONTH, BARS_PER_YEAR
 from alpha_nodes.evaluation.models import PricePanel, SignalName
 from alpha_nodes.kernels import (
+    equal_weight_index,
     long_term_reversal,
     ma_log_slope,
     max_drawdown_at,
     pct_above_ma,
+    rolling_beta_at,
+    rolling_residual_momentum,
     rolling_skip_return,
     rolling_volatility,
     seasonal_return,
@@ -36,6 +39,8 @@ class SignalDef(BaseModel):
         grid: `bars` signals are computed on the symbol's own daily bars and sampled at the formation
             dates; `month_end` signals are computed on the symbol's month-end levels over the whole
             panel history, before `formation_start` too (see `_month_end_levels`).
+        market: the signal is read against the panel's equal-weight market (`market_levels`), which
+            is passed to its kernel next to the symbol's own levels (`beta_252`, `resid_mom_12_1`).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -45,6 +50,7 @@ class SignalDef(BaseModel):
     bars_needed: int
     description: str
     grid: Literal["bars", "month_end"] = "bars"
+    market: bool = False
 
 
 # One source per window: the kernel calls in `_KERNELS` and `bars_needed` in `SIGNALS` both use these.
@@ -56,6 +62,9 @@ _LTREV_LOOKBACK = 60 * BARS_PER_MONTH  # 1260 bars: 60 months
 _LTREV_SKIP = 13 * BARS_PER_MONTH  # 273 bars: 13 months
 _SEASON_1Y = (1,)  # years back of the lag-12 return
 _SEASON_2_5 = (2, 3, 4, 5)  # years back averaged by season_2_5
+_RESID_REG_MONTHS = 36  # monthly regression window of resid_mom_12_1 (Blitz, Huij and Martens 2011)
+_RESID_LOOKBACK_MONTHS = 12
+_RESID_SKIP_MONTHS = 1
 
 SIGNALS: dict[SignalName, SignalDef] = {
     d.name: d
@@ -86,6 +95,11 @@ SIGNALS: dict[SignalName, SignalDef] = {
                   description="Seasonality, lag 12: the return of the calendar month one year before the month being forecast; registered primary, TASK-162"),
         SignalDef(name="season_2_5", input="tr_index", bars_needed=61, grid="month_end",
                   description="Seasonality, years 2-5: mean return of the forecast month's calendar month 2 to 5 years back; registered secondary, TASK-162"),
+        SignalDef(name="beta_252", input="tr_index", bars_needed=BARS_PER_YEAR + 1, market=True,
+                  description="Market beta: OLS slope of 252 daily log TR returns on the panel's equal-weight market's; registered expected sign negative, TASK-200"),
+        SignalDef(name="resid_mom_12_1", input="tr_index", grid="month_end", market=True,
+                  bars_needed=_RESID_REG_MONTHS + _RESID_SKIP_MONTHS + 1,
+                  description="Residual momentum: 11 monthly residuals (months m-11 to m-1) of a 36-month market-model regression with intercept, over their standard deviation; registered primary, TASK-200"),
     )
 }  # fmt: skip
 """Every lab signal; keys equal the `SignalName` literal (a test pins it)."""
@@ -111,12 +125,15 @@ def _per_symbol(
     frame: pd.DataFrame,
     formation: pd.DatetimeIndex,
     tolerance_days: int,
-    values_at: Callable[[np.ndarray, np.ndarray], np.ndarray],
+    values_at: Callable[..., np.ndarray],
+    market: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Build a `(formation x symbols)` frame, looping over symbols only.
 
     Each symbol's own bars (NaN rows dropped) go to `values_at(bars, positions)` (found positions only), which returns
-    one value per formation date with a bar within tolerance; the others are NaN.
+    one value per formation date with a bar within tolerance; the others are NaN. With a `market` series
+    (levels on the frame's dates, see `market_levels`) the call is `values_at(bars, market_on_bars, positions)`:
+    the market on the symbol's own bar dates, so the two arrays are aligned.
     """
     out = np.full((len(formation), frame.shape[1]), np.nan)
     for j, symbol in enumerate(frame.columns):
@@ -125,7 +142,10 @@ def _per_symbol(
         found = pos >= 0
         if own.empty or not found.any():
             continue
-        out[found, j] = values_at(own.to_numpy(), pos[found])
+        if market is None:
+            out[found, j] = values_at(own.to_numpy(), pos[found])
+        else:
+            out[found, j] = values_at(own.to_numpy(), market.reindex(own.index).to_numpy(), pos[found])
     return pd.DataFrame(out, index=formation, columns=frame.columns)
 
 
@@ -150,11 +170,35 @@ _KERNELS: dict[SignalName, Callable[[np.ndarray, np.ndarray], np.ndarray]] = {
     "ltrev_60_13": _from_series(lambda x: long_term_reversal(x, _LTREV_LOOKBACK, _LTREV_SKIP)),
 }
 
+_MARKET_KERNELS: dict[SignalName, Callable[[np.ndarray, np.ndarray, np.ndarray], np.ndarray]] = {
+    "beta_252": lambda x, m, pos: rolling_beta_at(x, m, BARS_PER_YEAR, pos),
+}
+"""Kernels of the `market` signals on bars: the symbol's levels, the market's on the same bars, sampled positions."""
+
 _MONTH_END_KERNELS: dict[SignalName, Callable[[np.ndarray], np.ndarray]] = {
     "season_1y": lambda levels: seasonal_return(levels, _SEASON_1Y),
     "season_2_5": lambda levels: seasonal_return(levels, _SEASON_2_5),
 }
 """Kernels of the `month_end` signals: month-end levels (NaN = absent) to one value per month row."""
+
+_MONTH_END_MARKET_KERNELS: dict[SignalName, Callable[[np.ndarray, np.ndarray], np.ndarray]] = {
+    "resid_mom_12_1": lambda x, m: rolling_residual_momentum(
+        x, m, _RESID_REG_MONTHS, _RESID_LOOKBACK_MONTHS, _RESID_SKIP_MONTHS
+    ),
+}
+"""Kernels of the `month_end` `market` signals: the symbol's and the market's month-end levels to one value per row."""
+
+
+def market_levels(tr: pd.DataFrame) -> pd.Series:
+    """The panel's equal-weight market: a total-return level per date, chained from 1.0.
+
+    Each day's market return is the mean simple return over the names with a bar on that day and
+    the day before (`equal_weight_index`); a name with no bar that day does not count. A day with no
+    such name carries the previous level, so the series has no gaps. It is deterministic and needs no
+    index fetch; see documentation/design/finance/evaluation.md, Signal lab (Signals).
+    """
+    levels = pd.Series(equal_weight_index(tr.to_numpy()), index=tr.index)
+    return levels.ffill()
 
 
 def _month_end_levels(frame: pd.DataFrame, tolerance_days: int) -> pd.DataFrame:
@@ -175,17 +219,20 @@ def _month_end_signal(
     frame: pd.DataFrame,
     formation: pd.DatetimeIndex,
     tolerance_days: int,
-    kernel: Callable[[np.ndarray], np.ndarray],
+    kernel: Callable[..., np.ndarray],
+    market: pd.Series | None = None,
 ) -> pd.DataFrame:
     """A month-end-grid signal at the formation dates: `kernel` on each symbol's month-end levels.
 
     The value at a formation date is the kernel's value on the grid row of the same calendar month;
-    NaN when the panel has no bar in that month.
+    NaN when the panel has no bar in that month. With a `market` series the kernel also gets the market's
+    levels on the grid dates: `kernel(levels, market_levels)`.
     """
     levels = _month_end_levels(frame, tolerance_days)
     values = np.full(levels.shape, np.nan)
+    extra = () if market is None else (market.reindex(levels.index).to_numpy(),)
     for j in range(levels.shape[1]):
-        values[:, j] = kernel(levels.iloc[:, j].to_numpy())
+        values[:, j] = kernel(levels.iloc[:, j].to_numpy(), *extra)
     by_month = pd.DataFrame(values, index=pd.DatetimeIndex(levels.index).to_period("M"), columns=levels.columns)
     out = by_month.reindex(formation.to_period("M"))
     out.index = formation
@@ -196,14 +243,19 @@ def compute_signal(name: SignalName, panel: PricePanel, tolerance_days: int) -> 
     """The signal at each formation date for each symbol; NaN = absent.
 
     Computed on each symbol's own bars with the calc nodes' kernels and windows, then sampled
-    at the formation dates (`sample_positions`). Absent until the symbol has its full window,
+    at the formation dates (`sample_positions`). The `market` signals also read the panel's equal-weight
+    market (`market_levels`). Absent until the symbol has its full window,
     in gaps longer than `tolerance_days`, and before listing. Index `panel.formation`, columns
     `panel.tr.columns`.
     """
-    source = panel.tr if SIGNALS[name].input == "tr_index" else panel.close
-    if SIGNALS[name].grid == "month_end":
-        return _month_end_signal(source, panel.formation, tolerance_days, _MONTH_END_KERNELS[name])
-    return _per_symbol(source, panel.formation, tolerance_days, _KERNELS[name])
+    signal = SIGNALS[name]
+    source = panel.tr if signal.input == "tr_index" else panel.close
+    market = market_levels(panel.tr) if signal.market else None
+    if signal.grid == "month_end":
+        kernels = _MONTH_END_MARKET_KERNELS if signal.market else _MONTH_END_KERNELS
+        return _month_end_signal(source, panel.formation, tolerance_days, kernels[name], market)
+    kernel = _MARKET_KERNELS[name] if signal.market else _KERNELS[name]
+    return _per_symbol(source, panel.formation, tolerance_days, kernel, market)
 
 
 def sample_levels(panel: PricePanel, tolerance_days: int) -> pd.DataFrame:

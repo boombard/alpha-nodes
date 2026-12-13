@@ -476,7 +476,8 @@ def render_text(report: LabReport) -> str:
     market's signal tables comes its summary (`_summary_table`). After a signal's table, when the report
     has profiles, comes its one-month profile for the market ranking (`_profile_table`). With `spec.delist_grid`,
     a section after the markets prints the grid's scope statement, the share anchors and, per market, one line per
-    signal, horizon and row set (`_grid_section`); the full cells are in the JSON.
+    signal, horizon and row set (`_grid_section`); the full cells are in the JSON. With `spec.overlaps`, a
+    `signal overlap` section lists each pair's median rank correlation per market.
     """
     spec = report.spec
     family = build_family(report)
@@ -506,6 +507,12 @@ def render_text(report: LabReport) -> str:
                 out += _profile_table(profiles, spec, family)
     if report.delist_grids:
         out += _grid_section(report)
+    if report.overlaps:
+        out += ["", "== signal overlap (median per-date rank correlation; quartiles; dates) =="]
+        out += [
+            f"{o.market}: {o.a} vs {o.b}: {_num(o.median, 3)} ({_num(o.q25, 3)} to {_num(o.q75, 3)}; {o.n_dates})"
+            for o in report.overlaps
+        ]
     out += ["", "== timings =="]
     out += [f"{t.stage}: {t.seconds:.1f} s" for t in report.timings]
     out += ["", "== notes =="]

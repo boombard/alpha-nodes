@@ -1,4 +1,4 @@
-"""Risk kernels: realised volatility and drawdown measures.
+"""Risk kernels: realised volatility, market beta and drawdown measures.
 
 Pure numpy; see documentation/design/finance/lenses.md (price_behaviour, Pinned conventions).
 """
@@ -6,7 +6,7 @@ Pure numpy; see documentation/design/finance/lenses.md (price_behaviour, Pinned 
 import numpy as np
 
 from alpha_nodes.conventions import BARS_PER_YEAR
-from alpha_nodes.kernels._validate import as_series, check_window
+from alpha_nodes.kernels._validate import as_series, check_same_length, check_window
 from alpha_nodes.kernels.returns import log_returns
 from alpha_nodes.kernels.rolling import _windows
 
@@ -95,3 +95,51 @@ def max_drawdown_at(x: np.ndarray, window: int, at: np.ndarray) -> np.ndarray:
         if i >= window - 1:
             out[k] = max_drawdown(x[i - window + 1 : i + 1])
     return out
+
+
+def rolling_beta_at(x: np.ndarray, m: np.ndarray, window: int, at: np.ndarray) -> np.ndarray:
+    """Market beta of the trailing `window` daily log returns, evaluated only at indices `at`.
+
+    `out[k]` is the OLS slope (with intercept) of `diff(log x)` on `diff(log m)` over the `window`
+    returns ending at level `i = at[k]`: `cov(r_x, r_m) / var(r_m)`. NaN when `i < window` (fewer
+    than `window + 1` levels) or when the market return is constant over the window. `x` and `m` are
+    aligned level arrays of equal length (the market on the asset's own dates), both positive.
+    Evaluating at sampled bars only avoids the cost of a full rolling series, as `max_drawdown_at`.
+    """
+    x = as_series(x, "x", positive=True)
+    m = as_series(m, "m", positive=True)
+    check_same_length(x, m, "m")
+    window = check_window(window, minimum=2)
+    idx = np.asarray(at)
+    if idx.ndim != 1 or (idx.size and not np.issubdtype(idx.dtype, np.integer)):
+        raise ValueError("at must be a 1-D array of integer indices")
+    if idx.size and (idx.min() < 0 or idx.max() >= x.size):
+        raise ValueError(f"at must index into x (0..{x.size - 1})")
+    out = np.full(idx.size, np.nan)
+    ok = idx >= window
+    if not ok.any():
+        return out
+    rows = idx[ok] - window  # window k holds the returns ending at level k + window
+    wx = _windows(log_returns(x), window)[rows]  # type: ignore[index]  # not None: idx.max() >= window
+    wm = _windows(log_returns(m), window)[rows]  # type: ignore[index]
+    dx = wx - wx.mean(axis=1, keepdims=True)
+    dm = wm - wm.mean(axis=1, keepdims=True)
+    var = (dm * dm).sum(axis=1)
+    cov = (dx * dm).sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        out[ok] = np.where(var > 0.0, cov / var, np.nan)
+    return out
+
+
+def rolling_beta(x: np.ndarray, m: np.ndarray, window: int = BARS_PER_YEAR) -> float:
+    """Market beta over the last `window` returns: OLS slope of `diff(log x)` on `diff(log m)`.
+
+    `x` is the asset's total-return level, `m` the market's level on the same dates (aligned
+    arrays of equal length, both positive). `nan` if fewer than `window + 1` levels, or if the market
+    return is constant over the window. The lab's `beta_252` signal; see
+    documentation/design/finance/evaluation.md, Signal lab.
+    """
+    x = as_series(x, "x", positive=True)
+    if x.size == 0:
+        return float("nan")
+    return float(rolling_beta_at(x, m, window, np.array([x.size - 1]))[0])

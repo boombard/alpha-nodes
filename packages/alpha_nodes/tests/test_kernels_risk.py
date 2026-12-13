@@ -10,6 +10,8 @@ from alpha_nodes.kernels import (
     max_drawdown,
     max_drawdown_at,
     realised_volatility,
+    rolling_beta,
+    rolling_beta_at,
     rolling_volatility,
 )
 
@@ -117,3 +119,57 @@ def test_max_drawdown_at_short_empty_and_invalid() -> None:
         max_drawdown_at(np.array([1.0, 2.0]), 1, np.array([2]))
     with pytest.raises(ValueError, match="finite"):
         max_drawdown_at(np.array([1.0, np.nan]), 1, np.array([0]))
+
+
+def _market_and_asset(beta: float, n: int = 400, noise: float = 0.002, seed: int = 0):
+    """Market levels and an asset whose daily log return is `beta` x the market's plus noise."""
+    rng = np.random.default_rng(seed)
+    m_ret = rng.normal(0.0004, 0.01, n - 1)
+    a_ret = beta * m_ret + rng.normal(0.0, noise, n - 1)
+    levels = lambda r: 100.0 * np.exp(np.concatenate(([0.0], np.cumsum(r))))
+    return levels(a_ret), levels(m_ret)
+
+
+def test_rolling_beta_recovers_known_slope() -> None:
+    asset, market = _market_and_asset(1.3)
+    assert rolling_beta(asset, market) == pytest.approx(1.3, abs=0.02)
+
+
+def test_rolling_beta_uses_only_the_last_window_returns() -> None:
+    asset, market = _market_and_asset(1.3, n=300)
+    # Prepend a regime with another beta: the last 252 returns still give 1.3.
+    old_asset, old_market = _market_and_asset(-0.5, n=100, seed=1)
+    a = np.concatenate((old_asset, old_asset[-1] * asset[1:] / asset[0]))
+    m = np.concatenate((old_market, old_market[-1] * market[1:] / market[0]))
+    assert rolling_beta(a, m) == pytest.approx(1.3, abs=0.03)
+
+
+def test_rolling_beta_nan_when_short() -> None:
+    asset, market = _market_and_asset(1.0, n=252)  # 251 returns: one short of a full window
+    assert np.isnan(rolling_beta(asset, market))
+    asset, market = _market_and_asset(1.0, n=253)
+    assert np.isfinite(rolling_beta(asset, market))
+
+
+def test_rolling_beta_nan_for_a_flat_market() -> None:
+    asset, _ = _market_and_asset(1.0, n=300)
+    assert np.isnan(rolling_beta(asset, np.full(300, 100.0)))
+
+
+def test_rolling_beta_validates_inputs() -> None:
+    asset, market = _market_and_asset(1.0, n=300)
+    with pytest.raises(ValueError, match="same length"):
+        rolling_beta(asset, market[:-1])
+    with pytest.raises(ValueError, match="window"):
+        rolling_beta(asset, market, window=1)
+    with pytest.raises(ValueError, match="positive"):
+        rolling_beta(asset, -market)
+
+
+def test_rolling_beta_at_matches_scalar_at_each_index() -> None:
+    asset, market = _market_and_asset(0.8, n=400, seed=3)
+    at = np.array([10, 251, 252, 300, 399])
+    out = rolling_beta_at(asset, market, 252, at)
+    expected = [rolling_beta(asset[: i + 1], market[: i + 1]) for i in at]
+    np.testing.assert_allclose(out, expected, equal_nan=True)
+    assert np.isnan(out[:2]).all()  # 252 returns need index 252

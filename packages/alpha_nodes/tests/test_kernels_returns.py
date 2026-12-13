@@ -13,6 +13,8 @@ from alpha_nodes.kernels import (
     long_term_reversal,
     max_drawdown,
     realised_volatility,
+    residual_momentum,
+    rolling_residual_momentum,
     rolling_skip_return,
     rolling_std,
     seasonal_return,
@@ -211,3 +213,101 @@ def test_equal_weight_index_edge_cases() -> None:
     np.testing.assert_array_equal(equal_weight_index(np.array([[5.0, np.nan]])), [1.0])
     with pytest.raises(ValueError):
         equal_weight_index(np.array([1.0, 2.0]))
+
+
+def _monthly_levels(n: int, seed: int, drift: np.ndarray | None = None, beta: float = 1.0):
+    """Month-end `(asset, market)` levels: asset log return = beta x market + noise (+ drift per month)."""
+    rng = np.random.default_rng(seed)
+    m_ret = rng.normal(0.006, 0.04, n - 1)
+    a_ret = beta * m_ret + rng.normal(0.0, 0.02, n - 1)
+    if drift is not None:
+        a_ret = a_ret + drift
+    levels = lambda r: 100.0 * np.exp(np.concatenate(([0.0], np.cumsum(r))))
+    return levels(a_ret), levels(m_ret)
+
+
+def _reference_residual_momentum(x, m, reg=36, lookback=12, skip=1) -> float:
+    """Independent implementation with `lstsq`: the spec of the kernel written out in plain numpy."""
+    end = len(x) - skip  # levels x[:end]; the skipped months' returns are left out
+    ry = np.diff(np.log(x[end - reg - 1 : end]))
+    rm = np.diff(np.log(m[end - reg - 1 : end]))
+    design = np.column_stack([np.ones(reg), rm])
+    coef = np.linalg.lstsq(design, ry, rcond=None)[0]
+    resid = ry - design @ coef
+    return float(resid[-(lookback - skip) :].sum() / resid.std(ddof=1))
+
+
+@pytest.mark.parametrize("n", [38, 50, 90])
+def test_residual_momentum_matches_independent_regression(n: int) -> None:
+    x, m = _monthly_levels(n, seed=n, beta=1.2)
+    assert residual_momentum(x, m) == pytest.approx(_reference_residual_momentum(x, m), rel=1e-9)
+
+
+def test_residual_momentum_zero_for_pure_market_asset() -> None:
+    """An asset equal to the market has no residual: the kernel returns nan, not a ratio of rounding noise."""
+    _, m = _monthly_levels(60, seed=1)
+    assert np.isnan(residual_momentum(m.copy(), m))
+    assert np.isnan(residual_momentum(m * 2.5, m))  # a scaled copy has the same returns
+
+
+def test_residual_momentum_sign_follows_idiosyncratic_drift() -> None:
+    n = 60
+    window = np.zeros(n - 1)
+    window[-11 - 1 : -1] = 0.02  # the 11 signal months: returns of months m-11..m-1 (the last return is skipped)
+    up, m = _monthly_levels(n, seed=2, drift=window)
+    down, _ = _monthly_levels(n, seed=2, drift=-window)
+    flat, _ = _monthly_levels(n, seed=2)
+    assert residual_momentum(up, m) > 1.0
+    assert residual_momentum(down, m) < -1.0
+    assert residual_momentum(up, m) > residual_momentum(flat, m) > residual_momentum(down, m)
+
+
+def test_residual_momentum_removes_the_market_move() -> None:
+    """Two assets with the same idiosyncratic path but betas 0.5 and 1.8 score alike; raw momentum would not."""
+    n = 60
+    rng = np.random.default_rng(5)
+    m_ret = rng.normal(0.006, 0.04, n - 1)
+    idio = rng.normal(0.0, 0.02, n - 1)
+    path = lambda beta: 100.0 * np.exp(np.concatenate(([0.0], np.cumsum(beta * m_ret + idio))))
+    market = 100.0 * np.exp(np.concatenate(([0.0], np.cumsum(m_ret))))
+    assert residual_momentum(path(0.5), market) == pytest.approx(residual_momentum(path(1.8), market), rel=1e-6)
+
+
+def test_residual_momentum_ignores_the_skipped_month() -> None:
+    x, m = _monthly_levels(60, seed=3)
+    bumped = x.copy()
+    bumped[-1] *= 1.5  # the formation month's own return is skipped
+    assert residual_momentum(bumped, m) == pytest.approx(residual_momentum(x, m))
+
+
+def test_residual_momentum_nan_when_short() -> None:
+    x, m = _monthly_levels(38, seed=4)  # 36 regression returns + 1 skipped month need 38 levels
+    assert np.isfinite(residual_momentum(x, m))
+    assert np.isnan(residual_momentum(x[1:], m[1:]))
+
+
+def test_residual_momentum_validates_inputs() -> None:
+    x, m = _monthly_levels(60, seed=6)
+    with pytest.raises(ValueError, match="same length"):
+        residual_momentum(x, m[:-1])
+    with pytest.raises(ValueError, match="skip_months"):
+        residual_momentum(x, m, lookback_months=12, skip_months=12)
+    with pytest.raises(ValueError, match="reg_months"):
+        residual_momentum(x, m, reg_months=5, lookback_months=12)
+    with pytest.raises(ValueError, match="positive"):
+        residual_momentum(-x, m)
+
+
+def test_rolling_residual_momentum_matches_scalar_and_propagates_absence() -> None:
+    x, m = _monthly_levels(70, seed=7, beta=0.9)
+    x_gap = x.copy()
+    x_gap[40] = np.nan  # an absent month-end level
+    out = rolling_residual_momentum(x_gap, m)
+    assert out.shape == x.shape
+    assert np.isnan(out[:37]).all()  # rows 0..36 lack 38 levels
+    for row in (37, 39):
+        assert out[row] == pytest.approx(residual_momentum(x_gap[: row + 1], m[: row + 1]))
+    assert np.isfinite(out[40])  # level 40 is the skipped month of row 40: no window holds its return yet
+    assert np.isnan(out[41:]).all()  # the gap's two returns sit in every window of rows 41 to 77
+    clean = rolling_residual_momentum(x, m)
+    assert clean[69] == pytest.approx(residual_momentum(x, m))

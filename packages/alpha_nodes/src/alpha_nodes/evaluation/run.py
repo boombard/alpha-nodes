@@ -2,14 +2,15 @@
 
 `run_lab` is async because the panel loader is; `evaluate_panel` is sync with no I/O, so the
 speed benchmark (scripts/lab_bench.py) and tests can run it on a synthetic `PricePanel`.
-Stages are timed separately (`panel:<market>`, `signals:<market>`, `metrics:<market>`) so a
-regression is attributable. See documentation/design/finance/evaluation.md, Evaluation, "Signal lab".
+Stages are timed separately (`panel:<market>`, `signals:<market>`, `metrics:<market>`, and
+`overlap:<market>` when the spec asks for signal overlaps) so a regression is attributable. See documentation/design/finance/evaluation.md, Evaluation, "Signal lab".
 """
 
 import time
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 
+import numpy as np
 from lensgraph.sources import SourceStore
 
 from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE, delist_grids
@@ -19,13 +20,16 @@ from alpha_nodes.evaluation.models import (
     LabSpec,
     MarketSpec,
     MetricRow,
+    OverlapRow,
     PanelCoverage,
     PricePanel,
     ProfileRow,
+    SignalName,
     StageTiming,
 )
 from alpha_nodes.evaluation.panel import load_panel
 from alpha_nodes.evaluation.signals import compute_signal, sample_levels
+from alpha_nodes.kernels import rank_ic
 
 SURVIVORSHIP_NOTE = (
     "Survivorship bias: universes are today's listings, or names that are in the universe because they "
@@ -97,6 +101,30 @@ def evaluate_panel(
     return rows, profiles
 
 
+def evaluate_overlaps(spec: LabSpec, market: MarketSpec, panel: PricePanel) -> list[OverlapRow]:
+    """The rank correlation of each `spec.overlaps` pair on one panel, with no I/O and no forward return.
+
+    At each formation date from `spec.overlap_start` (else `formation_start`) the Spearman correlation
+    across the names holding both signals (`rank_ic` applied to two signals), kept when at least
+    `spec.overlap_min_names` names do; the row is the median and quartiles over those dates. A pair's
+    signals need not be in `spec.signals`. Used to read how distinct a new signal is from the old ones
+    (documentation/research/signal-lab-lowrisk.md, section 3).
+    """
+    start = np.datetime64(spec.overlap_start or spec.formation_start)
+    keep = panel.formation.to_numpy() >= start
+    names: list[SignalName] = list(dict.fromkeys(n for pair in spec.overlaps for n in (pair.a, pair.b)))
+    frames = {n: compute_signal(n, panel, spec.bar_tolerance_days).to_numpy()[keep] for n in names}
+    rows: list[OverlapRow] = []
+    for pair in spec.overlaps:
+        corr = rank_ic(frames[pair.a], frames[pair.b], min_n=spec.overlap_min_names)
+        corr = corr[~np.isnan(corr)]
+        q25, median, q75 = (float(q) for q in np.percentile(corr, [25, 50, 75])) if corr.size else (None,) * 3
+        rows.append(
+            OverlapRow(market=market.name, a=pair.a, b=pair.b, n_dates=int(corr.size), median=median, q25=q25, q75=q75)
+        )
+    return rows
+
+
 def _notes(spec: LabSpec, coverage: list[PanelCoverage]) -> list[str]:
     """Report notes that every run carries: survivorship, late starts, costs, the NW lag rule."""
     notes = [SURVIVORSHIP_NOTE]
@@ -128,6 +156,7 @@ async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -
     rows: list[MetricRow] = []
     profiles: list[ProfileRow] = []
     coverage: list[PanelCoverage] = []
+    overlaps: list[OverlapRow] = []
     for market in spec.markets:
         with timer.stage(f"panel:{market.name}"):
             panel = await load_panel(spec, market, store, offline=offline)
@@ -135,6 +164,9 @@ async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -
         market_rows, market_profiles = evaluate_panel(spec, market, panel, timer)
         rows += market_rows
         profiles += market_profiles
+        if spec.overlaps:
+            with timer.stage(f"overlap:{market.name}"):
+                overlaps += evaluate_overlaps(spec, market, panel)
     grids = []
     if spec.delist_grid is not None:
         with timer.stage("delist_grid"):
@@ -146,6 +178,7 @@ async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -
         rows=rows,
         profiles=profiles,
         delist_grids=grids,
+        overlaps=overlaps,
         timings=timer.timings,
         notes=_notes(spec, coverage),
     )

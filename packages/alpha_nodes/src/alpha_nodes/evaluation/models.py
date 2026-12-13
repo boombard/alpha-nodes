@@ -29,6 +29,8 @@ SignalName = Literal[
     "ltrev_60_13",
     "season_1y",
     "season_2_5",
+    "beta_252",
+    "resid_mom_12_1",
 ]
 """Signals the lab can evaluate (the numbers are trading-day windows or months)."""
 
@@ -157,6 +159,15 @@ class DelistGridSpec(BaseModel):
         return self
 
 
+class SignalPair(BaseModel):
+    """Two signals whose per-date rank correlation the lab reports (`LabSpec.overlaps`)."""
+
+    model_config = _FROZEN
+
+    a: SignalName
+    b: SignalName
+
+
 class LabSpec(BaseModel):
     """A whole lab run: markets, signals, horizons and the formation window."""
 
@@ -177,6 +188,11 @@ class LabSpec(BaseModel):
     band: BandSpec | None = None  # None: no banded metrics (MetricRow's banded fields stay None)
     profile_months: int = Field(default=12, ge=0)  # K of the one-month-return horizon profile; 0: none
     delist_grid: DelistGridSpec | None = None  # None: no delisting sensitivity grid
+    # Signal-overlap check (return-free): the median per-date rank correlation of each pair, over the formation
+    # dates from `overlap_start` (None: from `formation_start`) with at least `overlap_min_names` names holding both.
+    overlaps: list[SignalPair] = []
+    overlap_start: date | None = None
+    overlap_min_names: int = Field(default=40, ge=2)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -402,6 +418,24 @@ class StageTiming(BaseModel):
     seconds: float
 
 
+class OverlapRow(BaseModel):
+    """Per-date rank correlation of two signals in one market: its median and quartiles over dates.
+
+    No forward return is involved (see `LabSpec.overlaps`). The statistics are `None` when no date had
+    enough names holding both signals; `n_dates` counts the dates that did.
+    """
+
+    model_config = _FROZEN
+
+    market: str
+    a: SignalName
+    b: SignalName
+    n_dates: int
+    median: float | None
+    q25: float | None
+    q75: float | None
+
+
 class LabReport(BaseModel):
     """Result of a lab run; serialised to JSON for the report and the demo."""
 
@@ -413,5 +447,6 @@ class LabReport(BaseModel):
     rows: list[MetricRow]
     profiles: list[ProfileRow] = []  # empty when `spec.profile_months` is 0
     delist_grids: list[DelistGrid] = []  # empty without `spec.delist_grid`
+    overlaps: list[OverlapRow] = []  # empty without `spec.overlaps`
     timings: list[StageTiming]
     notes: list[str]  # always includes the survivorship note

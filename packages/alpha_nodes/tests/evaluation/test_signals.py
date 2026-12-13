@@ -9,10 +9,17 @@ from alpha_nodes.evaluation.models import PricePanel, SignalName
 from alpha_nodes.evaluation.signals import (
     SIGNALS,
     compute_signal,
+    market_levels,
     sample_levels,
     sample_positions,
 )
-from alpha_nodes.kernels import long_term_reversal, seasonal_return, skip_return
+from alpha_nodes.kernels import (
+    long_term_reversal,
+    rolling_beta,
+    rolling_residual_momentum,
+    seasonal_return,
+    skip_return,
+)
 
 from .conftest import TOY_GAP_SYMBOL, TOY_LATE_SYMBOL
 
@@ -80,7 +87,7 @@ def test_compute_signal_mom_12_1_equals_momentum_node(toy_panel: PricePanel) -> 
             assert out.loc[date, symbol] == pytest.approx(skip_return(window, 252, 21))
 
 
-LONG_WINDOW = {"ltrev_60_13", "season_2_5"}  # need more history than the 3-year toy panel holds
+LONG_WINDOW = {"ltrev_60_13", "season_2_5", "resid_mom_12_1"}  # need more history than the 3-year toy panel holds
 BAR_SIGNALS = [n for n in get_args(SignalName) if SIGNALS[n].grid == "bars"]
 
 
@@ -257,3 +264,123 @@ def test_season_requires_both_levels_of_each_pair_within_tolerance(toy_panel: Pr
     ok = compute_signal("season_2_5", panel, TOL)["B"]
     assert two.iloc[67:69].isna().all()
     assert two.iloc[66] == pytest.approx(ok.iloc[66]) and two.iloc[69] == pytest.approx(ok.iloc[69])
+
+
+def test_low_risk_signals_are_registered_and_read_the_market() -> None:
+    assert {"beta_252", "resid_mom_12_1"} <= set(get_args(SignalName))
+    assert SIGNALS["beta_252"].market and SIGNALS["resid_mom_12_1"].market
+    assert SIGNALS["beta_252"].bars_needed == 253  # 252 returns
+    assert SIGNALS["resid_mom_12_1"].grid == "month_end"
+    assert SIGNALS["resid_mom_12_1"].bars_needed == 38  # 36 regression returns + the skipped month + 1
+    assert not any(d.market for n, d in SIGNALS.items() if n not in {"beta_252", "resid_mom_12_1"})
+
+
+def test_market_levels_ignore_names_with_no_bar_on_a_day() -> None:
+    """The market return of a day is the mean over names with a bar on that day and the day before."""
+    index = pd.bdate_range("2021-01-04", periods=5)
+    tr = pd.DataFrame(
+        {
+            "A": [100.0, 110.0, 121.0, 133.1, 146.41],  # +10% a day
+            "B": [100.0, 100.0, 100.0, 100.0, 100.0],  # flat
+            "C": [np.nan, 50.0, np.nan, 60.0, 66.0],  # bar on day 1, none on day 2, then back
+        },
+        index=index,
+    )
+    market = market_levels(tr)
+    assert market.index.equals(tr.index)
+    # day 1: A and B (C has no bar the day before); day 2: A and B (C has no bar); day 3: A and B
+    # (C's previous day is missing); day 4: all three, C +10%: (10 + 0 + 10) / 3 %.
+    growth = [1.0, 1.05, 1.05, 1.05, 1.0 + 0.2 / 3]
+    np.testing.assert_allclose(market.to_numpy(), np.cumprod(growth), rtol=1e-12)
+
+
+def test_market_levels_carry_forward_a_day_without_returns() -> None:
+    index = pd.bdate_range("2021-01-04", periods=4)
+    tr = pd.DataFrame({"A": [100.0, np.nan, 110.0, 121.0], "B": [100.0, np.nan, 100.0, 100.0]}, index=index)
+    market = market_levels(tr)  # day 1 and day 2 have no pair of consecutive bars: level carried, never NaN
+    assert not market.isna().any()
+    np.testing.assert_allclose(market.to_numpy(), [1.0, 1.0, 1.0, 1.05])
+
+
+def _factor_panel(toy_panel: PricePanel, betas: dict[str, float], drift: dict[str, float] | None = None,
+                  years: int = 6, seed: int = 0) -> PricePanel:  # fmt: skip
+    """Panel whose names have daily log return `beta x factor + noise (+ a drift in the last 300 bars)`."""
+    index = pd.bdate_range("2015-01-01", periods=years * 261)
+    rng = np.random.default_rng(seed)
+    factor = rng.normal(0.0003, 0.01, len(index))
+    cols = {}
+    for name, beta in betas.items():
+        r = beta * factor + rng.normal(0.0, 0.004, len(index))
+        if drift and name in drift:
+            r[-300:] += drift[name]
+        cols[name] = 100.0 * np.exp(np.cumsum(r))
+    frame = pd.DataFrame(cols, index=index)
+    formation = pd.DatetimeIndex(frame.groupby([index.year, index.month]).tail(1).index)
+    return toy_panel.model_copy(
+        update={"tr": frame, "close": frame, "formation": formation, "sectors": dict.fromkeys(frame.columns, "x")}
+    )
+
+
+def test_beta_252_orders_names_by_their_known_beta(toy_panel: PricePanel) -> None:
+    betas = {"L": 0.4, "M": 0.8, "N": 1.2, "O": 1.6, "P": 2.0}
+    panel = _factor_panel(toy_panel, betas)
+    out = compute_signal("beta_252", panel, TOL).iloc[-1]
+    assert out.sort_values().index.tolist() == list(betas)  # same order as the true betas
+    # Against the equal-weight market the slopes are the true betas over their mean (1.2).
+    np.testing.assert_allclose(out.to_numpy(), np.array(list(betas.values())) / 1.2, atol=0.08)
+
+
+def test_beta_252_equals_kernel_on_own_bars_and_equal_weight_market(toy_panel: PricePanel) -> None:
+    panel = _factor_panel(toy_panel, {"A": 0.5, "B": 1.5, "C": 1.0})
+    date = pd.Timestamp(str(panel.formation[-5]))
+    t = int(np.searchsorted(panel.tr.index.to_numpy(), date.to_datetime64(), side="right"))
+    market = market_levels(panel.tr).to_numpy()
+    expected = rolling_beta(panel.tr["A"].to_numpy()[:t], market[:t])
+    assert compute_signal("beta_252", panel, TOL).loc[date, "A"] == pytest.approx(expected)
+
+
+def test_beta_252_aligns_the_market_to_a_names_own_bars(toy_panel: PricePanel) -> None:
+    """A name with missing days is regressed on the market over its own bars: still finite, close to its beta."""
+    panel = _factor_panel(toy_panel, {"A": 1.0, "B": 1.0, "C": 1.0, "D": 1.0})
+    tr = panel.tr.copy()
+    tr.iloc[::7, tr.columns.get_loc("A")] = np.nan  # no bar one day in seven
+    gapped = panel.model_copy(update={"tr": tr, "close": tr})
+    out = compute_signal("beta_252", gapped, TOL).iloc[-1]
+    assert out.notna().all()
+    assert out["A"] == pytest.approx(1.0, abs=0.15)  # all betas equal: any name's beta is 1 on an EW market
+
+
+def test_resid_mom_12_1_equals_kernel_on_month_end_levels(toy_panel: PricePanel) -> None:
+    panel = _factor_panel(toy_panel, {"A": 1.0, "B": 0.6, "C": 1.4, "D": 1.0})
+    ends, levels = _grid(panel, "A")
+    market = market_levels(panel.tr).loc[ends].to_numpy()
+    expected = rolling_residual_momentum(levels, market)
+    out = compute_signal("resid_mom_12_1", panel, TOL)
+    assert panel.formation.equals(ends)
+    assert out["A"].first_valid_index() == panel.formation[37]
+    for m in (37, 50, len(ends) - 1):
+        assert out.loc[panel.formation[m], "A"] == pytest.approx(expected[m])
+
+
+def test_resid_mom_12_1_sign_follows_idiosyncratic_drift(toy_panel: PricePanel) -> None:
+    betas = dict.fromkeys("ABCDEF", 1.0)
+    drift = {"A": 0.002, "F": -0.002}
+    panel = _factor_panel(toy_panel, betas, drift=drift, seed=3)
+    last = compute_signal("resid_mom_12_1", panel, TOL).iloc[-1]
+    assert last["A"] == last.max() and last["F"] == last.min()
+    assert last["A"] > 0 > last["F"]
+
+
+def test_resid_mom_12_1_needs_exactly_38_month_ends(toy_panel: PricePanel) -> None:
+    ends = pd.date_range("2018-01-31", periods=38, freq="ME")
+    rng = np.random.default_rng(0)
+    walk = lambda n: 100.0 * np.exp(np.cumsum(rng.normal(0.005, 0.04, n)))
+    frame = pd.DataFrame(
+        {"full": walk(38), "other": walk(38), "short": np.append(np.nan, walk(37))}, index=ends
+    )
+    panel = toy_panel.model_copy(
+        update={"tr": frame, "close": frame, "formation": ends[-1:], "sectors": dict.fromkeys(frame.columns, "x")}
+    )
+    out = compute_signal("resid_mom_12_1", panel, TOL).iloc[-1]
+    assert np.isfinite(out["full"]) and np.isfinite(out["other"])
+    assert np.isnan(out["short"])  # 37 month-ends: one short

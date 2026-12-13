@@ -2,9 +2,17 @@
 
 from datetime import date
 
+import pytest
 from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE
-from alpha_nodes.evaluation.models import PANEL_SCHEMA, LabReport, LabSpec
-from alpha_nodes.evaluation.run import SURVIVORSHIP_NOTE, StageTimer, evaluate_panel, run_lab
+from alpha_nodes.evaluation.models import PANEL_SCHEMA, LabReport, LabSpec, PricePanel
+from alpha_nodes.evaluation.report import render_text
+from alpha_nodes.evaluation.run import (
+    SURVIVORSHIP_NOTE,
+    StageTimer,
+    evaluate_overlaps,
+    evaluate_panel,
+    run_lab,
+)
 from alpha_nodes.evaluation.synthetic import synthetic_panel
 from lensgraph.sources import DuckDBSourceStore
 
@@ -159,3 +167,45 @@ async def test_run_lab_with_grid_has_one_per_row(price_feed: Feed) -> None:
     rows = {(r.market, r.signal, r.ranking, r.horizon, r.period) for r in report.rows if r.bottom_mean is not None}
     assert keys == rows and keys
     assert LabReport.model_validate_json(report.model_dump_json()) == report
+
+
+def _overlap_spec(lab_spec: LabSpec, **extra: object) -> LabSpec:
+    pairs = [
+        {"a": "mom_6_1", "b": "mom_6_1"},
+        {"a": "rev_1m", "b": "rev_1m_neg"},
+        {"a": "mom_12_1", "b": "mom_6_1"},
+    ]
+    return LabSpec.model_validate(
+        {**lab_spec.model_dump(mode="json"), "overlaps": pairs, "overlap_min_names": 4, **extra}
+    )
+
+
+def test_overlap_of_a_signal_with_itself_and_its_negation(toy_panel: PricePanel, lab_spec: LabSpec) -> None:
+    spec = _overlap_spec(lab_spec)
+    rows = {(o.a, o.b): o for o in evaluate_overlaps(spec, spec.markets[0], toy_panel)}
+    same, negated = rows[("mom_6_1", "mom_6_1")], rows[("rev_1m", "rev_1m_neg")]
+    assert (same.median, same.q25, same.q75) == pytest.approx((1.0, 1.0, 1.0))
+    assert negated.median == pytest.approx(-1.0)
+    assert same.market == "TOY" and same.n_dates > 12
+
+
+def test_overlap_start_drops_earlier_dates_and_min_names_drops_thin_ones(toy_panel: PricePanel, lab_spec: LabSpec) -> None:
+    full = {(o.a, o.b): o for o in evaluate_overlaps(_overlap_spec(lab_spec), lab_spec.markets[0], toy_panel)}
+    late_spec = _overlap_spec(lab_spec, overlap_start="2022-01-01")
+    late = {(o.a, o.b): o for o in evaluate_overlaps(late_spec, lab_spec.markets[0], toy_panel)}
+    assert late[("mom_6_1", "mom_6_1")].n_dates < full[("mom_6_1", "mom_6_1")].n_dates
+    assert late[("mom_6_1", "mom_6_1")].n_dates == 12
+    # mom_12_1 needs 253 bars and the toy panel has only 6 symbols: with 7 names required no date qualifies.
+    thin = evaluate_overlaps(_overlap_spec(lab_spec, overlap_min_names=7), lab_spec.markets[0], toy_panel)
+    assert all(o.n_dates == 0 and o.median is None for o in thin)
+
+
+async def test_run_lab_reports_overlaps_and_renders_them(price_feed: Feed) -> None:
+    store, _ = price_feed
+    pair = {"a": "rev_1m", "b": "rev_1m_neg"}
+    report = await run_lab(_feed_spec(overlaps=[pair], overlap_min_names=2), store)
+    assert [(o.market, o.a, o.b) for o in report.overlaps] == [("GB", "rev_1m", "rev_1m_neg")]
+    assert report.overlaps[0].median == pytest.approx(-1.0)
+    assert "overlap:GB" in {t.stage for t in report.timings}
+    assert "GB: rev_1m vs rev_1m_neg: -1.000" in render_text(report)
+    assert (await run_lab(_feed_spec(), store)).overlaps == []

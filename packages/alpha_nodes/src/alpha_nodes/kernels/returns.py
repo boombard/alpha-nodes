@@ -1,4 +1,4 @@
-"""Return kernels: simple, log, total-return index and the skip-month return.
+"""Return kernels: simple, log, total-return index, the skip-month return and residual momentum.
 
 Pure numpy; conventions pinned in documentation/design/finance/lenses.md (price_behaviour,
 Pinned conventions).
@@ -8,6 +8,7 @@ import numpy as np
 
 from alpha_nodes.conventions import BARS_PER_MONTH, BARS_PER_YEAR
 from alpha_nodes.kernels._validate import as_panel, as_series, check_same_length, check_window
+from alpha_nodes.kernels.rolling import _windows
 
 
 def simple_returns(x: np.ndarray) -> np.ndarray:
@@ -138,3 +139,78 @@ def equal_weight_index(levels: np.ndarray) -> np.ndarray:
             last *= g
             out[t] = last
     return out
+
+
+_RESIDUAL_STD_FLOOR = 1e-12
+"""Residual standard deviation (monthly log-return units) below which a fit counts as exact."""
+
+
+def rolling_residual_momentum(
+    x: np.ndarray,
+    m: np.ndarray,
+    reg_months: int = 36,
+    lookback_months: int = 12,
+    skip_months: int = 1,
+) -> np.ndarray:
+    """`residual_momentum` at every month-end row of a monthly level series.
+
+    `x` is the asset's month-end total-return level (NaN = absent, as the lab's tolerance rule
+    produces), `m` the market's month-end level on the same rows. At row `t` the regression uses
+    the `reg_months` monthly log returns that end `skip_months` rows back (levels `t-skip-reg`
+    to `t-skip`). Length n; rows before `reg_months + skip_months` are NaN, and so is any row whose
+    regression window holds an absent level (no partial fit). See `residual_momentum`.
+    """
+    arr = np.asarray(x, dtype=np.float64)
+    if arr.ndim != 1:
+        raise ValueError(f"x must be 1-D, got {arr.ndim}-D")
+    if np.isinf(arr).any() or (arr[~np.isnan(arr)] <= 0).any():
+        raise ValueError("x must be positive (NaN marks an absent level)")
+    mkt = as_series(m, "m", positive=True)
+    check_same_length(arr, mkt, "m")
+    reg = check_window(reg_months, "reg_months", minimum=3)
+    lookback = check_window(lookback_months, "lookback_months")
+    if skip_months < 0 or skip_months >= lookback:
+        raise ValueError(f"skip_months must satisfy 0 <= skip_months < lookback_months, got {skip_months}")
+    if reg < lookback:
+        raise ValueError(f"reg_months must be >= lookback_months, got {reg} < {lookback}")
+    out = np.full(arr.size, np.nan)
+    first = reg + skip_months  # first row with reg + 1 levels ending skip rows back
+    if arr.size <= first:
+        return out
+    with np.errstate(invalid="ignore", divide="ignore"):
+        wy = _windows(np.diff(np.log(arr)), reg)[: arr.size - first]  # type: ignore[index]
+        wm = _windows(np.diff(np.log(mkt)), reg)[: arr.size - first]  # type: ignore[index]
+        dm = wm - wm.mean(axis=1, keepdims=True)
+        dy = wy - wy.mean(axis=1, keepdims=True)
+        var = (dm * dm).sum(axis=1)
+        slope = np.where(var > 0.0, (dm * dy).sum(axis=1) / var, np.nan)
+        resid = dy - slope[:, None] * dm  # the fitted intercept (alpha) is not part of the residual
+        spread = resid.std(axis=1, ddof=1)
+        signal = resid[:, reg - (lookback - skip_months) :].sum(axis=1) / spread
+    out[first:] = np.where(spread > _RESIDUAL_STD_FLOOR, signal, np.nan)
+    return out
+
+
+def residual_momentum(
+    x: np.ndarray,
+    m: np.ndarray,
+    reg_months: int = 36,
+    lookback_months: int = 12,
+    skip_months: int = 1,
+) -> float:
+    """Residual momentum of Blitz, Huij and Martens (2011) on a market model, at monthly frequency.
+
+    `x` and `m` are aligned month-end levels of the asset and the market (the last element is the
+    formation month-end). Regress the asset's `reg_months` monthly log returns on the market's
+    **with an intercept**, over the months ending `skip_months` before the last; the residuals exclude
+    the alpha. The signal is the sum of the last `lookback_months - skip_months` residuals (months
+    m-11 to m-1 for 12 and 1) divided by the standard deviation of all `reg_months` residuals. `nan`
+    with fewer than `reg_months + skip_months + 1` levels, and `nan` when the fit is exact (an asset
+    that equals the market has no residual to scale, so the ratio would be rounding noise).
+
+    A departure from the paper: the regressor is the market only (CAPM), not market, size and value
+    (documentation/research/signal-lab-lowrisk.md). Verified against the spike in
+    documentation/research/factor-regression.md, section 6 (variant C).
+    """
+    out = rolling_residual_momentum(x, m, reg_months, lookback_months, skip_months)
+    return float(out[-1]) if out.size else float("nan")
