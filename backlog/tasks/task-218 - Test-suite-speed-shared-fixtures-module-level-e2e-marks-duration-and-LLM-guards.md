@@ -3,10 +3,10 @@ id: TASK-218
 title: >-
   Test suite speed: shared fixtures, module-level e2e marks, duration and LLM
   guards
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13T01:09:36Z'
-updated_date: '2026-12-13T02:54:45Z'
+updated_date: '2026-12-13T02:57:58Z'
 labels:
   - core
   - finance
@@ -79,3 +79,21 @@ Worker: dispatch ctx_96e9a373bd68, worktree task-218
 
 round 1 sent: 5 findings (AC#1 2x not met, left for human)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-218 summary (coordinator)
+
+Worker summary: the e2e modules (m4 to m7, notebook runs, test_boundary, the hashing subprocess test) now carry a module-level pytestmark, and cheap tests moved into new files (test_shipped_run_configs.py, evaluation/test_guide_notebooks_static.py, test_hashing_e2e.py). Web finance tests are marked by fixture name in web/conftest.py. The guards are in the root conftest.py: a duration budget (2s; only warns under xdist unless --strict-durations is given; opt out with slow_ok(reason=...)) and an autouse session fixture that blocks model requests. There is a shared ranked_run fixture, and probe leakage now reuses 40 samples instead of 150. Collected tests went from 2824 to 2831 (+7 guard tests); no test was dropped (the reviewer compared names before and after).
+
+Rounds: 2. Round 1 had 5 findings (restore the multi-batch resume test, remove an alias, justify n=40 and check it with a second guesser, record the lock-holder ruling, document the fixture-setup charging); all fixed.
+Verdict: good, with one acceptance criterion not met.
+
+Open points for the human:
+- AC#1 NOT MET: the warm quick run went from 47s to about 30s (-36%), not the 2x target; it is 13-17% faster under load. The remaining cost is about 5.6s of startup plus test_campaign_loop (about 25 campaigns at about 0.9s each). The numbers are in documentation/research/2026-12-13-test-suite-speed.md. Accept it, or ask for test_campaign_loop to go e2e (about 3.5s more saved).
+- The lock-holder subprocess tests (0.08 to 0.65s each, about 2s total) stay in the quick run by ruling.
+- Nit: the doc-1 Tests bullet says "0.03 to 0.65s"; the research note lists 0.08 to 0.65s.
+- test_probe_leakage shows over-budget warnings under xdist (shared-fixture setup is charged to the first test); these are warnings only.
+- The guards live in the root conftest.py (one for both packages).
+<!-- SECTION:FINAL_SUMMARY:END -->
