@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-12T02:20:59Z'
-updated_date: '2026-12-13T05:16:27Z'
+updated_date: '2026-12-13T06:01:27Z'
 labels:
   - finance
   - signal-lab
@@ -83,6 +83,8 @@ DEFERRED 2026-12-12 by the user: not to be started until they say so
 Worker: dispatch ctx_4207742ceca8, worktree task-200
 
 round 1 sent: 1 findings
+
+round 2 sent (user feedback): 1 finding, reproducible overlap check; vol_252 lab-only kept
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
