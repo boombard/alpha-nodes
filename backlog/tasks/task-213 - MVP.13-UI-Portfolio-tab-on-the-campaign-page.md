@@ -1,10 +1,10 @@
 ---
 id: TASK-213
 title: 'MVP.13 UI: Portfolio tab on the campaign page'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:11Z'
-updated_date: '2026-12-13T03:51:48Z'
+updated_date: '2026-12-13T03:53:43Z'
 labels:
   - ui
   - web
@@ -70,3 +70,23 @@ round 1 sent: 3 findings
 
 round 2 sent: 1 finding (sector palette wraps after 6)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-213 summary (coordinator)
+
+Worker summary: a Portfolio tab on the campaign page, after Companies. It shows summary facts, a names weight chart (one stacked series per sector, with a legend), sector and region weight bars, holdings (rows link to the company page; flags as chips, with the prior chip distinct and linking to glossary information-coefficient-prior), the trade list with a copy button (side, shares_display, symbol lines), not-held names with reasons, evidence and notes. The empty state shows the copyable build command. Data is fetched when the tab mounts (navigation or browser reload), with no live update; a busy store shows "Store busy, retrying".
+
+Rounds: 3. Round 1 had 3 findings (prior glossary id via the view's terms map, readable sector colours with shared map and legend, docstring); round 2 had 1 (palette wrapped after 6 colours: now a fixed 12-colour sector palette with golden-angle hues beyond). All fixed. Restacked onto main after TASK-212 landed.
+Checks: pnpm test 180 passed; typecheck and eslint clean; bundle rebuilt; pytest -m '' 2885 passed, 1 skipped; ruff and pyright clean.
+Verdict: good.
+
+Screenshots (from hand-built fixture stores, not a real campaign build): /private/tmp/claude-501/-Users-guy-orca-workspaces-alpha-nodes-task-213/ea9fa868-1946-476e-8535-fabc5ec55797/scratchpad/portfolio-multi.png (three sectors; taken before the 12-colour palette), portfolio-data.png, portfolio-empty.png.
+
+Open points / rulings:
+- The sector palette is fixed hex mid-tones rather than the theme palette; check it reads well in dark mode in the browser.
+- Region bars are neutral grey, so they don't read as sectors.
+- The signal contribution column headers are plain signal ids (no glossary link), by coordinator ruling.
+- Files outside the list: EChart.tsx (BarChart registration), routes.ts, router.ts, test helpers, the bundle, generated contracts.ts and fixtures, and web/finance terms (the one `prior` key).
+<!-- SECTION:FINAL_SUMMARY:END -->
