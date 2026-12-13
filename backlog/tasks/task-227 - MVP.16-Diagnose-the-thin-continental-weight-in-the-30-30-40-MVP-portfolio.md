@@ -1,10 +1,10 @@
 ---
 id: TASK-227
 title: MVP.16 Diagnose the thin continental weight in the 30/30/40 MVP portfolio
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13T09:36:06Z'
-updated_date: '2026-12-13T09:53:58Z'
+updated_date: '2026-12-13T09:54:34Z'
 labels:
   - finance
   - portfolio
@@ -90,3 +90,19 @@ Worker: dispatch ctx_420fab19161c, worktree task-227
 
 round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: diagnosis note documentation/research/mvp-continental-weight.md (per-name table of 19 names + HAVAS.AS; variants a, b0/b1, c, d 0.08/0.07/0.05, e, f plus extras x, y, z, g, h; no LLM spend), linked from research/README.md and mvp-demo.md section 6. Attribution: supply is not thin. ASML.AS and CRBN.AS sit 1.1 and 0.2 bp/month below the weight-setting level (low mu at the margin; whole-share rounding follows from it); DB1.DE is a residual under the 500 min trade; HAVAS.AS has one leading NaN return (listed 2024-12-16) that complete() does not fill, so it fails min obs. Recommendation: max_weight 0.07 (d2) is the cheapest lever for a more even continental book (7 WE names, vol 13.1%, +GBP 33 trade cost); top_n_equal (f) is the alternative. 6 follow-up titles in the note. No code, config or design doc changed; main store untouched.
+
+Rounds: 2 (round 1: 2 wording findings, the d3 infeasibility reason and the DB1.DE "enters" wording; both fixed).
+Verdict: ready for human review. Checks green (2954 passed, 2 skipped; ruff, pyright clean).
+
+Open points (deferred rulings):
+1. pool_markets variants (b) recomputed composites from stored percentiles with SignalScoresNode._coefficients (reproduces stored composites at 0.5); the CLI can't vary pooling. If wrong, only the b rows change.
+2. max_weight 0.05 infeasible (Industrials 6 names x 5% clipped to 25%), so d runs 0.08 and 0.07 plus an infeasible row.
+3. Scratch harness and variant configs not committed (section 7 lists the one-line changes).
+4. The cost estimate of USD 0.10-0.15 for a wider campaign rests on 0.0037 per evaluated candidate (mvp-demo section 2).
+5. The note's 6 follow-up titles are not yet backlog tasks: the user decides which to create (and whether to switch to max_weight 0.07).
+<!-- SECTION:FINAL_SUMMARY:END -->
