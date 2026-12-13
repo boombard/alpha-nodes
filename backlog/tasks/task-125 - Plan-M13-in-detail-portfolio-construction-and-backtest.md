@@ -4,7 +4,7 @@ title: 'Plan M13 in detail: portfolio construction and backtest'
 status: To Do
 assignee: []
 created_date: '2026-12-08T03:02:39Z'
-updated_date: '2026-12-13T03:48:30Z'
+updated_date: '2026-12-13T09:47:14Z'
 labels:
   - plan
   - sketch
@@ -50,4 +50,6 @@ Design refs: design/finance/evaluation.md (Evaluation), overview.md (goals).
 2026-12-12: m-16 (MVP) builds M13.2, M13.4, part of M13.3, M13.5 and M13.7 as one live formation date (TASK-203, 206, 207, 209, 210). Plan only the rest here (backtest loop and metrics, report, demo, walk-forward arms) on top of those contracts, after the m-16 demo gate (TASK-214).
 
 TASK-219 (2026-12-13): execution uses Day marketable limits (TASK-220/221), so the backtest should assume the fill is at the execution-day close plus cost (execution delay as a parameter), with no non-fill model. Revisit if TASK-223 changes the order rule.
+
+M13 fill assumption (from TASK-220): see design/finance/portfolio.md, Orders
 <!-- SECTION:NOTES:END -->
