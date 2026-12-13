@@ -1,5 +1,6 @@
 """The shipped milestone run configs (`runs/m4..m7`) load, validate and name real nodes (no replay, no store)."""
 
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -103,3 +104,67 @@ def test_m7_config_rejects_a_typo() -> None:
     cfg = CampaignConfig.model_validate(raw)
     with pytest.raises(Exception, match="nobody"):
         build_campaign_registry().population(cfg.campaign.population)
+
+
+@pytest.fixture(scope="module")
+def mvp_doc() -> dict:
+    """`runs/mvp.yaml` parsed (TASK-214, the MVP demo config)."""
+    return yaml.safe_load((RUNS / "mvp.yaml").read_text())
+
+
+def test_mvp_config_is_a_ranked_nested_quota_campaign(mvp_doc: dict, tmp_path: Path) -> None:
+    from alpha_nodes.nodes.signal_scores import SignalScoresNode
+    from alpha_nodes.portfolio.config import check_draw, parse_block
+
+    check_draw(mvp_doc)  # the portfolio needs draw: {node: signal_scores}
+    assert parse_block(mvp_doc) is not None
+    body = {k: v for k, v in mvp_doc.items() if k != "portfolio"}  # lensgraph forbids the finance block
+    path = tmp_path / "mvp.yaml"
+    path.write_text(yaml.safe_dump(body))
+    spec = CampaignConfig.from_yaml(path).campaign
+    registry, campaigns = build_registry(), build_campaign_registry()
+    population = campaigns.population(spec.population)
+    assert population.selected_countries() == ["AT", "DE", "GB", "NL", "US"]  # type: ignore[attr-defined]
+    assert spec.strata == ["un_subregion", "sector"]
+    assert spec.quotas.mode == "nested" and spec.quotas.total_min == 40
+    assert spec.quotas.levels[0].per_value == {"Northern Europe": 12, "Western Europe": 12, "Northern America": 16}
+    assert spec.draw is not None and spec.draw.node in registry.names()
+    assert spec.budget.max_llm_cost_usd is not None and 0 < spec.budget.max_llm_cost_usd <= 10  # pilot 0.20, full run 10
+    campaigns.policy(spec.acceptance)
+    scores = SignalScoresNode(**body["nodes"]["signal_scores"])
+    assert {e.market for e in scores.evidence} == {"GB", "DE", "NL", "AT", "US"}
+    assert all(e.source for e in scores.evidence)
+    assert scores.blend.pool_markets == 0.5  # cross-market IC pooling (TASK-226, user 2026-12-13)
+    assert all(e.window_end < date.today() for e in scores.evidence)  # walk-forward guard at formation
+
+
+def test_mvp_cost_block_follows_the_ig_rulings(mvp_doc: dict) -> None:
+    from alpha_nodes.portfolio.config import parse_block
+
+    block = parse_block(mvp_doc)
+    assert block is not None
+    assert block.region_level == "un_subregion"
+    assert block.region_caps == {"Northern Europe": 0.3, "Western Europe": 0.3, "Northern America": 0.4}  # 30/30/40 (user 2026-12-13)
+    quota_regions = set(mvp_doc["campaign"]["quotas"]["levels"][0]["per_value"])
+    assert set(block.region_caps or {}) == quota_regions  # one cap per quota region, no more, no fewer
+    assert sum((block.region_caps or {}).values()) == pytest.approx(1.0)  # caps summing to 1 force the split
+    cost = block.cost
+    assert cost.flat_fee["GB"] == 8.0 and cost.flat_fee["US"] == 10.0  # worst-case ruling 2026-12-13
+    assert all(cost.flat_fee[c] == 0.0 for c in ("DE", "NL", "AT"))
+    assert cost.fractional["GB"] is True and not any(cost.fractional[c] for c in ("DE", "NL", "AT", "US"))
+    assert cost.fx_bps == 70
+
+
+def test_mvp_warmup_config_shares_the_mvp_wiring(mvp_doc: dict) -> None:
+    cfg = RunConfig.from_yaml(RUNS / "mvp_warmup.yaml")
+    assert cfg.targets == ["signal_scores"] and len(cfg.candidates) == 1
+    warm = yaml.safe_load((RUNS / "mvp_warmup.yaml").read_text())
+    for key in ("registry", "sources", "nodes"):
+        assert warm[key] == mvp_doc[key]
+    assert "signal_scores" in build_registry().names()
+
+
+def test_mvp_peer_screens_share_the_population_screen(mvp_doc: dict) -> None:
+    screen = mvp_doc["campaign"]["population"]["params"]
+    assert mvp_doc["nodes"]["peer_distribution"]["screen"] == screen
+    assert mvp_doc["nodes"]["fundamental_peer_distribution"]["screen"] == screen

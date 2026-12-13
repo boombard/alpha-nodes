@@ -1,0 +1,50 @@
+# MVP warm-up (TASK-214): fetches and scores the whole screen of runs/mvp.yaml with no LLM spend. A one-candidate
+# `lensgraph run` targeting signal_scores, which runs both peer distributions over the full screen.
+# registry, sources and nodes are a copy of runs/mvp.yaml (the loader has no include); a test keeps them equal.
+#   uv run lensgraph run runs/mvp_warmup.yaml --store <main checkout>/.lensgraph
+candidates:
+  - id: AAPL
+targets: [signal_scores]
+registry: alpha_nodes.registry:build_registry
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    listings: [yfinance]
+    prices: [yfinance]
+    profile: [yfinance]
+    fx: [yfinance]
+    fundamentals: [yfinance]
+nodes:
+  peer_distribution:
+    screen: &population_screen  # shared with campaign.population.params and the fundamental distribution
+      countries: [GB, DE, NL, AT, US]
+      broker: ig_uk_share_dealing
+      min_mcap_usd: 3.0e8
+      min_adv_usd: 1.0e6
+      top_n_by_mcap: {US: 500}
+  fundamental_peer_distribution:
+    screen: *population_screen
+  signal_scores:
+    signals:
+      - {signal_id: mom_12_1, source: peer_distribution, field: mom_12_1}
+      - {signal_id: season_1y, source: peer_distribution, field: season_1y, markets: [GB]}
+      - {signal_id: roic_pretax_mean, source: fundamental_peer_distribution, field: roic_pretax_mean}
+      - {signal_id: earnings_yield, source: fundamental_peer_distribution, field: earnings_yield}
+    blend: {weighting: ic, shrink_to_equal: 0.25, max_prior_weight: 0.4, pool_markets: 0.5}
+    evidence:
+      - {signal_id: mom_12_1, market: GB, status: measured, ic_mean: 0.025, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "lab:signal-lab-momentum.md (GB mom_12_1, market ranking, 1m, post_2009)"}
+      - {signal_id: mom_12_1, market: DE, status: measured, ic_mean: 0.027, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "lab:signal-lab-momentum.md (DE mom_12_1, market ranking, 1m, post_2009)"}
+      - {signal_id: mom_12_1, market: US, status: measured, ic_mean: 0.007, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "lab:signal-lab-us-broad.md (US_broad mom_12_1, market ranking, 1m, post_2009)"}
+      - {signal_id: mom_12_1, market: NL, status: prior, ic_mean: 0.027, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12 (no lab run for this market; the DE figure)"}
+      - {signal_id: mom_12_1, market: AT, status: prior, ic_mean: 0.027, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12 (no lab run for this market; the DE figure)"}
+      - {signal_id: season_1y, market: GB, status: measured, ic_mean: 0.021, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "lab:signal-lab-candidates-run.md (GB season_1y, market ranking, 1m, post_2009)"}
+      - {signal_id: roic_pretax_mean, market: GB, status: prior, ic_mean: 0.0125, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: roic_pretax_mean, market: DE, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: roic_pretax_mean, market: US, status: prior, ic_mean: 0.0035, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: roic_pretax_mean, market: NL, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: roic_pretax_mean, market: AT, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: earnings_yield, market: GB, status: prior, ic_mean: 0.0125, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: earnings_yield, market: DE, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: earnings_yield, market: US, status: prior, ic_mean: 0.0035, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: earnings_yield, market: NL, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: earnings_yield, market: AT, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}

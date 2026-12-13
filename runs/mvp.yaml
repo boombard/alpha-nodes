@@ -1,0 +1,99 @@
+# MVP demo gate (TASK-214, m-16): ranked Europe + US campaign on the dev profile, then the portfolio.
+#   uv run alpha-nodes campaign runs/mvp.yaml --store <main checkout>/.lensgraph      (builds the portfolio when it finishes)
+#   uv run alpha-nodes portfolio runs/mvp.yaml --campaign <id> --store <main checkout>/.lensgraph   (rebuild)
+# Rulings (user, 2026-12-12 unless noted): screen GB, DE, NL, AT, US on ig_uk_share_dealing; strata un_subregion x sector with
+# 12 Northern Europe (GB), 12 Western Europe (DE, NL, AT) and 16 Northern America (US) accepted (user, 2026-12-13: 30/30/40) and sectors in proportion; the draw ranks by signal_scores; stages, acceptance and
+# review as runs/live_full.yaml (brief has no priorities, user ruling 2026-12-12); profile dev (Haiku 5.5, low effort).
+# BUDGET (user ruling 2026-12-13, overrides the task's USD 10): max_llm_cost_usd 0.20, a pilot-level run; the cost cap binds
+# long before max_evaluated, so expect a shortfall against total_min 40. Full size: max_llm_cost_usd 10.
+# Evidence: post-2009 market-ranked 1-month rank IC from the lab notes, window_end 2026-11-30 (the last month of the lab
+# runs of 2026-12-08..10; the figure is the lab's whole post-2009 sample, so it ends before the formation date). Priors are
+# half of momentum's IC in the same market (source prior:mvp-2026-12-12). NL and AT have no lab run: their momentum figure is
+# DE's, marked prior (assumption; cost if wrong: NL/AT names are ranked on a borrowed IC).
+registry: alpha_nodes.registry:build_registry
+campaign_registry: alpha_nodes.campaigns:build_campaign_registry
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    listings: [yfinance]
+    prices: [yfinance]
+    profile: [yfinance]
+    fx: [yfinance]
+    fundamentals: [yfinance]
+brief:
+  purpose: Screen listed UK, European and US equities for a long-only private portfolio
+  horizon: 3–5 years
+  priorities: []  # none by default (user ruling 2026-12-12)
+nodes:
+  peer_distribution:
+    screen: &population_screen  # shared with campaign.population.params and the fundamental distribution
+      countries: [GB, DE, NL, AT, US]
+      broker: ig_uk_share_dealing
+      min_mcap_usd: 3.0e8
+      min_adv_usd: 1.0e6
+      top_n_by_mcap: {US: 500}
+  fundamental_peer_distribution:
+    screen: *population_screen
+  signal_scores:
+    signals:
+      - {signal_id: mom_12_1, source: peer_distribution, field: mom_12_1}
+      - {signal_id: season_1y, source: peer_distribution, field: season_1y, markets: [GB]}
+      - {signal_id: roic_pretax_mean, source: fundamental_peer_distribution, field: roic_pretax_mean}
+      - {signal_id: earnings_yield, source: fundamental_peer_distribution, field: earnings_yield}
+    blend: {weighting: ic, shrink_to_equal: 0.25, max_prior_weight: 0.4, pool_markets: 0.5}
+    evidence:
+      - {signal_id: mom_12_1, market: GB, status: measured, ic_mean: 0.025, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "lab:signal-lab-momentum.md (GB mom_12_1, market ranking, 1m, post_2009)"}
+      - {signal_id: mom_12_1, market: DE, status: measured, ic_mean: 0.027, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "lab:signal-lab-momentum.md (DE mom_12_1, market ranking, 1m, post_2009)"}
+      - {signal_id: mom_12_1, market: US, status: measured, ic_mean: 0.007, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "lab:signal-lab-us-broad.md (US_broad mom_12_1, market ranking, 1m, post_2009)"}
+      - {signal_id: mom_12_1, market: NL, status: prior, ic_mean: 0.027, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12 (no lab run for this market; the DE figure)"}
+      - {signal_id: mom_12_1, market: AT, status: prior, ic_mean: 0.027, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12 (no lab run for this market; the DE figure)"}
+      - {signal_id: season_1y, market: GB, status: measured, ic_mean: 0.021, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "lab:signal-lab-candidates-run.md (GB season_1y, market ranking, 1m, post_2009)"}
+      - {signal_id: roic_pretax_mean, market: GB, status: prior, ic_mean: 0.0125, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: roic_pretax_mean, market: DE, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: roic_pretax_mean, market: US, status: prior, ic_mean: 0.0035, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: roic_pretax_mean, market: NL, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: roic_pretax_mean, market: AT, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: earnings_yield, market: GB, status: prior, ic_mean: 0.0125, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: earnings_yield, market: DE, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: earnings_yield, market: US, status: prior, ic_mean: 0.0035, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: earnings_yield, market: NL, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+      - {signal_id: earnings_yield, market: AT, status: prior, ic_mean: 0.0135, horizon_months: 1, window_start: 2009-01-01, window_end: 2026-11-30, source: "prior:mvp-2026-12-12"}
+campaign:
+  population:
+    name: listing_screen
+    params: *population_screen
+  strata: [un_subregion, sector]
+  quotas:
+    total_min: 40
+    mode: nested
+    levels:
+      - {attr: un_subregion, mode: explicit, per_value: {Northern Europe: 12, Western Europe: 12, Northern America: 16}}
+      - {attr: sector, mode: proportional}
+  draw: {node: signal_scores}
+  stages:
+    - lenses: [momentum_context]
+    - lenses: [quality_value]
+      gate: {name: lens_gate, params: {lens: quality_value, reject_at_or_below: -1, reject_abstained: true}}
+  acceptance: {name: evidence_floor, params: {min_direction: 0.3, min_evidence_share: 0.45}}
+  review: {reviewer: finance_reviewer, reject_on_flags: [brief_conflict]}
+  budget: {max_evaluated: 600, max_llm_cost_usd: 0.20}
+  batch_size: 20
+  seed: 214
+portfolio:  # defaults of design/finance/portfolio.md; costs from research/ig-dealing-costs.md with the user's worst-case ruling (2026-12-13)
+  base_currency: GBP
+  account_value: 50000
+  policy: mean_variance
+  max_weight: 0.10
+  max_names: 20
+  sector_cap: 0.25
+  region_level: un_subregion  # GB = Northern Europe, DE/NL/AT = Western Europe, US = Northern America
+  region_caps: {Northern Europe: 0.3, Western Europe: 0.3, Northern America: 0.4}  # 30/30/40, sums to 1 (user, 2026-12-13)
+  cov_frequency: weekly
+  cov_window: 104
+  cost:
+    source: documentation/research/ig-dealing-costs.md (IG worst-case flat fees, user ruling 2026-12-13)
+    buy_bps: {GB: 60, DE: 15, NL: 15, AT: 15, US: 10}
+    sell_bps: {GB: 10, DE: 15, NL: 15, AT: 15, US: 10}
+    flat_fee: {GB: 8.0, DE: 0.0, NL: 0.0, AT: 0.0, US: 10.0}
+    fx_bps: 70
+    fractional: {GB: true, DE: false, NL: false, AT: false, US: false}

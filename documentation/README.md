@@ -19,6 +19,7 @@ index below says what every file covers.
   datasets and taxonomies, providers, fundamentals, the lenses and calculation layers, evaluation
   (signal lab), universe campaigns. One file per topic. The finance glossary
   ([entries](../packages/alpha_nodes/src/alpha_nodes/glossary/)) holds per-term definitions.
+- **MVP workflow** (ranked Europe + US campaign to portfolio weights): steps in [operations.md](operations.md) (Running, MVP workflow), config `runs/mvp.yaml`, run log [research/mvp-demo.md](research/mvp-demo.md).
 - [notebooks/signal_lab_guide.py](../notebooks/signal_lab_guide.py): a marimo notebook explaining the
   signal lab's terms and method with figures and simulations (design/finance/evaluation.md, Signal lab,
   Guide). Open it with `uv run --group notebooks marimo edit notebooks/signal_lab_guide.py`.
