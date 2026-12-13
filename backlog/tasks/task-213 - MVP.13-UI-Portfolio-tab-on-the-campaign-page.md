@@ -4,7 +4,7 @@ title: 'MVP.13 UI: Portfolio tab on the campaign page'
 status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:11Z'
-updated_date: '2026-12-13T03:47:54Z'
+updated_date: '2026-12-13T03:51:48Z'
 labels:
   - ui
   - web
@@ -67,4 +67,6 @@ Editing weights or holdings in the app; building a portfolio from the app; chart
 Worker: dispatch ctx_d3b33356d05f, worktree task-213
 
 round 1 sent: 3 findings
+
+round 2 sent: 1 finding (sector palette wraps after 6)
 <!-- SECTION:NOTES:END -->
