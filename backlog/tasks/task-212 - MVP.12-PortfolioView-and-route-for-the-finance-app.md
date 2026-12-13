@@ -1,10 +1,10 @@
 ---
 id: TASK-212
 title: MVP.12 PortfolioView and route for the finance app
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-12T05:21:10Z'
-updated_date: '2026-12-13T03:37:18Z'
+updated_date: '2026-12-13T03:41:09Z'
 labels:
   - finance
   - web
@@ -67,3 +67,19 @@ Worker: dispatch ctx_08ecc2450ba0, worktree task-212
 
 round 1 sent: 5 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-212 summary (coordinator)
+
+Worker summary: PortfolioView and the route GET /api/campaigns/{campaign_id}/portfolio. The view reads the campaign's latest stored portfolio and shows held rows (symbol, name, country, region from the snapshot `un_region` attr, sector, weight, monthly mu, composite, per-signal contributions, flags, the trade with fractional-aware shares_display) and accepted-but-not-held names with a reason. The summary covers formation date, policy, ex-ante volatility, cash, sector and region weights, costs, turnover and binding constraints, plus evidence rows showing prior status. With no portfolio, the empty state (kind=empty) shows the build command; an unknown campaign gives 404. There is a glossary terms map. The server never fetches. Contract schema, contracts.ts, UI fixtures and BUILD_INFO are regenerated.
+
+Rounds: 2. Round 1 had 5 findings (region from un_region, shared note constants pinning the build/view coupling, the refresh story in frontend.md, a docstring wrap, mu_monthly as Shown); all fixed. Checks: pytest -m '' 2885 passed, 1 skipped; ruff, pyright and the UI typecheck clean.
+Verdict: good.
+
+Open points / rulings:
+- The note constants (DROPPED_NOTE, NO_COMPOSITE_WHY, NO_RETURNS_GAPS_WHY) live in portfolio/models.py, since importing build.py from the web layer would pull in alpha_nodes.evaluation and break test_boundary. build.py's note text is unchanged.
+- The portfolio route is not cached and emits no change notice (a portfolio can be built after the campaign finished). The UI fetches on navigation and explicit reload; a campaign held by a running store gives 503 with no cached fallback. TASK-213 builds on this.
+- Files outside the list: generated contracts.ts, fixtures, BUILD_INFO.json, web/finance/__init__.py, test_web_contracts.py, test_ui_fixtures.py, and the constants in portfolio/models.py and build.py.
+<!-- SECTION:FINAL_SUMMARY:END -->
