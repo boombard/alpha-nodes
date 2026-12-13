@@ -3,10 +3,10 @@ id: TASK-226
 title: >-
   MVP.15 Cross-market IC pooling and region cap so a Europe + US portfolio holds
   both regions
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13T04:37:57Z'
-updated_date: '2026-12-13T04:46:16Z'
+updated_date: '2026-12-13T04:47:52Z'
 labels:
   - finance
   - portfolio
@@ -82,3 +82,19 @@ Worker: dispatch ctx_bb0990d2101d, worktree task-226
 
 round 1 sent: 4 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-226 summary (2 review rounds; verdict: approve)
+
+Worker: `kernels.portfolio.pool_ic` (partial pooling of a signal's admitted ICs across markets, equal weight per market); `BlendSpec.pool_markets` (default 0) applied in `signal_scores._coefficients` before `blend_coefficients`; `PortfolioSpec.region_cap` (default None) as a group cap like `sector_cap` in the mean-variance optimiser (shared group-cap helper: constraint, feasibility, binding `region_cap:<region>`) and in `TopNEqualPolicy`; `PolicyInputs.regions` (required) filled by build from listing country -> UN M49 region ("unknown" when absent); design/finance/portfolio.md updated. 23 tests added; full suite 2909 passed, ruff + pyright clean.
+Round 1 findings (4, all fixed): region None labelled with the sector constant; dead conditional in the two-pass branch; duplicate market lookup in _coefficients; portfolio_id change undocumented.
+
+Open points:
+- signal_scores memo keys change for existing configs even at pool_markets 0 (cached outputs recompute once); portfolio_id changes for existing specs (a rebuild writes a new file). Documented.
+- check_feasible checks the sector and region caps each alone; a jointly infeasible pair surfaces as OptimiserFailed, not InfeasibleConstraints (documented; possible follow-up: joint LP feasibility check).
+- UN regions are coarse (Europe one region; Americas lumps US/CA/BR); fits the MVP's Europe vs Americas split.
+- pool_ic was written before its tests (TDD slip); coverage is complete.
+- kernels/__init__.py export, outside Files (accepted).
+<!-- SECTION:FINAL_SUMMARY:END -->
