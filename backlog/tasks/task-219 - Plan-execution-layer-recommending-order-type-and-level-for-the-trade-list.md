@@ -1,9 +1,10 @@
 ---
 id: TASK-219
 title: 'Plan: execution layer recommending order type and level for the trade list'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-13T03:18:37Z'
+updated_date: '2026-12-13T03:48:30Z'
 labels:
   - plan
 dependencies:
@@ -43,3 +44,18 @@ TASK-211 (portfolio build and stored `PortfolioResult`), TASK-217 (fractional or
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Planned with the user 2026-12-13 into TASK-220 (models, kernel, ticket), TASK-221 (`alpha-nodes orders`, re-sized at trading-day closes), TASK-222 (Portfolio tab, after TASK-213) and TASK-223 (deferred research: limit vs market).
+
+Rulings:
+- Q1: IG accepts a fractional limit order on a GB name (ticket test). Expiries: Day, Immediate or Cancel, Good 'til Cancelled. GB and US orders can be placed outside market hours (seen on a Sunday).
+- Q2: no order-capabilities model; `CostModel.fractional` is enough.
+- Q3: `Order` sits on top of `Trade`; `Trade.price` is unchanged.
+- Q4: re-size on the trading day against the stored, fixed target weights (agreed).
+- Q5: v1 uses one rule, a marketable limit with expiry Day and a clipped range-scaled offset. No stops and no resting limits (agreed).
+- Q6: the CLI first, the UI after TASK-213; M13's backtest assumes fills at the execution-day close plus cost.
+- Q7: deferred to TASK-223; v1 uses a basic rule from general knowledge.
+<!-- SECTION:NOTES:END -->

@@ -1,0 +1,70 @@
+---
+id: TASK-221
+title: 'Execution 2: alpha-nodes orders, re-sized at trading-day closes'
+status: To Do
+assignee: []
+created_date: '2026-12-13T03:48:19Z'
+labels:
+  - portfolio
+dependencies:
+  - TASK-220
+ordinal: 214000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Planned in TASK-219 (user rulings, 2026-12-13). Second task of the execution layer. On the day the user trades, the trades are re-sized from fresh closes against the stored portfolio's fixed target weights and the user's current holdings. `order_ticket` (TASK-220) then adds the limit orders, and the ticket is printed and stored. CLI: `alpha-nodes orders`.
+
+## Decisions (user, 2026-12-13)
+- **Re-size on the trading day.** Target weights come from the stored `PortfolioResult` and are never recomputed. The trades are sized by the existing `trade_list` (one sizing code path) with quotes as of the trading day. Walk-forward rule: execution-day prices may size orders, never build the portfolio. `as_of` (default: today) must be on or after the portfolio's formation date, or the step raises `PortfolioError`.
+- **Quotes.** Generalise `build._quotes` to take an explicit `as_of` and the symbol -> listing country map, so the build (as_of = formation date) and the orders step share it. The build's behaviour and tests stay unchanged. Lookback, unit conversion and fx are as today. The listing country comes from the campaign's stored `signal_scores` (the build's existing loader).
+- **Bars for the offset.** The last `range_window` sessions of `high`, `low` and `close` on or before `as_of`, in major units (`units.to_major`), suspect bars set to NaN. These are read from the same price query as the quote (no second fetch).
+- **Inputs.** `--portfolio ID` (default: `latest_portfolio` for the campaign), `--holdings PATH` (the current holdings; overrides the config's), `--account-value X` (overrides `spec.account_value` for this ticket only, since the account has moved since formation; recorded on the ticket), `--as-of DATE`, `--offline`, `--store`. `ExecutionSpec` comes from an optional `execution:` sub-block of the `portfolio:` block, held by `PortfolioBlock` like `holdings` and kept **out of** `PortfolioBlock.spec`, so existing `portfolio_id`s do not change.
+- **Storage.** `<store>/portfolios/<campaign_id>/orders/<ticket_id>.json`. `ticket_id` is the first 16 hex characters of the content hash of (portfolio id, holdings, account value, as_of, execution spec). `OrderTicket` gains `ticket_id`, `portfolio_id` and `account_value`. The store gets `save_ticket` and `latest_ticket`.
+- **Printout.** The placement note, then one row per order in placement order: side, symbol, shares (up to 4 decimals, trailing zeros trimmed, as the portfolio summary does), order type, limit level in the display unit with the unit, expiry and flags. Then skipped trades with reasons, cash left, worst-case cash with any shortfall note, other notes, and the JSON path last. Exit 2 on a `PortfolioError` or `PortfolioConfigError`.
+
+## Interfaces
+Consumes (TASK-220): `ExecutionSpec`, `Order`, `OrderTicket`, `order_ticket(...)`. Also `trade_list`, `latest_portfolio`, `load_block`/`read_holdings` and the build's score loader.
+
+Produces:
+- `alpha_nodes.portfolio.orders.build_orders(campaign_id: str, *, store_root: Path, sources: SourceStore, holdings: Sequence[Holding], execution: ExecutionSpec, as_of: date, portfolio_id: str | None = None, account_value: float | None = None, offline: bool = False) -> OrderTicket` (async if the quote path is async).
+- `alpha_nodes.portfolio.store.save_ticket(store_root, ticket) -> Path`, `latest_ticket(store_root, campaign_id) -> OrderTicket | None`.
+- `PortfolioBlock.execution: ExecutionSpec = ExecutionSpec()`.
+- CLI `alpha-nodes orders CONFIG --campaign ID [--portfolio ID] [--holdings PATH] [--account-value X] [--as-of YYYY-MM-DD] [--store PATH] [--offline]`.
+
+## Files
+- Modify: `packages/alpha_nodes/src/alpha_nodes/portfolio/build.py` (`_quotes` with `as_of`, bars returned alongside; nothing else)
+- Modify: `packages/alpha_nodes/src/alpha_nodes/portfolio/orders.py` (`build_orders`, render helper)
+- Modify: `packages/alpha_nodes/src/alpha_nodes/portfolio/models.py` (`OrderTicket` id fields)
+- Modify: `packages/alpha_nodes/src/alpha_nodes/portfolio/store.py`, `packages/alpha_nodes/src/alpha_nodes/portfolio/config.py`, `packages/alpha_nodes/src/alpha_nodes/cli.py`
+- Create: `packages/alpha_nodes/tests/portfolio/test_orders_build.py`, `packages/alpha_nodes/tests/portfolio/test_orders_cli.py`. Modify: `packages/alpha_nodes/tests/portfolio/test_build.py` and `packages/alpha_nodes/tests/portfolio/conftest.py` only as the `_quotes` change needs.
+- Modify: `documentation/design/finance/portfolio.md` (Orders section: the orders step, storage, config) and `documentation/operations.md` (the `alpha-nodes orders` line next to Portfolio, with the monthly routine: update holdings, run orders, place sells, then buys)
+- Generated, only if a schema-hash or build-info test requires it: `packages/alpha-nodes-ui/src/generic/types/contracts.ts`, `packages/alpha_nodes/src/alpha_nodes/web/app/BUILD_INFO.json`
+
+## Steps
+1. Tests first, on the existing offline store fixtures (no network): `test_orders_resized_at_as_of_close` (a price move between formation and as_of changes the shares, and the weights are unchanged), `test_orders_as_of_before_formation_raises`, `test_orders_account_value_override`, `test_orders_latest_portfolio_default`, `test_ticket_id_stable_for_same_inputs`, `test_execution_block_not_in_portfolio_id` (adding `execution:` leaves `portfolio_id` unchanged), `test_build_quotes_unchanged` (the build still quotes at the formation date), and CLI tests for the printout order, the pence display and exit 2 on a missing portfolio.
+2. Implement.
+3. Update portfolio.md and operations.md.
+4. Demo, with the user, before review: run `alpha-nodes orders` on the MVP campaign (TASK-214) with a toy holdings file. The user checks one GB and one US level against the IG ticket (pence vs pounds, accepted decimals) and that a Day order placed out of hours is accepted for the next session. Record the result in the task notes and fix the display rule if the ticket disagrees.
+5. `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
+
+## Out of scope
+- UI (TASK-222), recording fills or reconciling holdings after trading, automated order placement.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 alpha-nodes orders re-sizes the stored portfolio's fixed target weights with closes as of the trading day (as_of before the formation date raises) and prints the order ticket in placement order, JSON path last
+- [ ] #2 Tickets are stored under portfolios/<campaign>/orders/ with a stable content-hash id; the execution: sub-block and --account-value never change portfolio_id
+- [ ] #3 The build's quotes and tests are unchanged; portfolio.md and operations.md describe the step and the monthly routine; the user has checked one GB and one US level against the IG ticket
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
