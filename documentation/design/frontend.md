@@ -313,6 +313,25 @@ alongside raw values for sorting.
     node a node stage computes is therefore attributed to that earlier stage, not to the first lens stage.
     Gate decisions read a partial dossier, so an early reject still has a stance from the lenses
     that ran; lenses that did not run are listed as "not run (stage k)".
+- **`PortfolioView`** (finance, TASK-212), per campaign at `GET /api/campaigns/{campaign_id}/portfolio`:
+  the latest stored `PortfolioResult` (design/finance/portfolio.md) formatted for the app, read from
+  `<store>/portfolios/<campaign>/` and the campaign's snapshot attrs only, so the server never
+  fetches. Parts: `rows` (one per held name, weight > 0: name, listing country, region, sector,
+  weight, `mu` monthly and annualised, composite, contribution per signal, flags, the trade); `not_held`
+  (accepted names without weight, with the reason: `no composite score`, `no returns: <why>` or
+  `not chosen by the optimiser`, from the build's notes); `summary` (formation date, policy, names held,
+  ex-ante volatility, cash, sector and region weights, total trade cost, turnover, binding
+  constraints); `evidence` (signal, market, status measured / prior / unmeasured, IC, source, window
+  end); `notes` verbatim; `terms` (column key -> glossary id for the headers). Values are `Shown`
+  (`raw` + `display`). `Trade.shares` is a float (fractional listings); `shares_display` shows up to 4
+  decimals, trailing zeros trimmed. Region is the snapshot's `un_region` attr (the same one the
+  sector@un_region peer groups use). With no stored portfolio the route answers 200 with `PortfolioEmpty`
+  (`kind: "empty"`, `command`: the CLI line that builds one), not a 404; an unknown campaign is a 404.
+  Not cached: the CLI builds a portfolio after the campaign finished, so the campaign's finish time
+  cannot key it. Refresh story (for the page, TASK-213): the page fetches on navigation and on an
+  explicit reload; there is no change notice or live update for portfolios. A campaign whose store
+  is held by a running process answers 503 (nothing is cached to fall back to). The page itself is a
+  later task.
 - **`RunView`** (generic, moved from lensgraph): a copy of `lensgraph.view.models` in
   `alpha_nodes.web.views.models` (lensgraph's stays until removal) with two additions:
   `CitedView.terms` (cited field or table column -> glossary term id) and `RunView.source`.

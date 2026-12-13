@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from alpha_nodes.web import routes
-from alpha_nodes.web.finance.models import CampaignTable, CompanyView
+from alpha_nodes.web.finance.models import CampaignTable, CompanyView, PortfolioEmpty, PortfolioView
 from alpha_nodes.web.views import CampaignListItem, CampaignView, RunListItem, RunView
 from lensgraph.glossary import GlossaryExport
 from pydantic import BaseModel, TypeAdapter
@@ -18,6 +18,8 @@ MODELS: dict[str, type[BaseModel] | TypeAdapter] = {
     "campaign-view": CampaignView,
     "campaign-table": CampaignTable,
     "glossary": GlossaryExport,
+    "portfolio": PortfolioView,
+    "portfolio-empty": PortfolioEmpty,
     "company-accepted": CompanyView,
     "company-price-reject": CompanyView,
     "company-metric-reject": CompanyView,

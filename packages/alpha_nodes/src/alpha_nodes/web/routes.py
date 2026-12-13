@@ -9,6 +9,7 @@ API = "/api"
 CAMPAIGNS = "/api/campaigns"  # list[CampaignListItem]
 CAMPAIGN = "/api/campaigns/{campaign_id}"  # CampaignView
 CAMPAIGN_TABLE = "/api/campaigns/{campaign_id}/table"  # CampaignTable
+PORTFOLIO = "/api/campaigns/{campaign_id}/portfolio"  # PortfolioView | PortfolioEmpty
 COMPANY = "/api/campaigns/{campaign_id}/companies/{candidate}"  # CompanyView
 CAMPAIGN_EVENTS = "/api/campaigns/{campaign_id}/events"  # SSE of ChangeNotice
 RUNS = "/api/runs"  # list[RunListItem]

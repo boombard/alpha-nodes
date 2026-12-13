@@ -3,8 +3,8 @@
 `CONTRACT_MODELS` is every model the app reads: `alpha_nodes.web.schema.GENERIC_MODELS` plus the
 finance views. The schema functions here are `alpha_nodes.web.schema`'s bound to that list; the UI's
 gen-types script runs `python -m alpha_nodes.web.finance`. It also exports the builders
-shared by the finance views: `build_campaign_table`, `build_company_view` and the which-run and section-status rules
-(`company_run`, `merged_results`, `scoped_results`, `section_status`, `stage_needing`).
+shared by the finance views: `build_campaign_table`, `build_company_view`, `build_portfolio_view` and the
+which-run and section-status rules (`company_run`, `merged_results`, `scoped_results`, `section_status`, `stage_needing`).
 """
 
 from typing import Any
@@ -13,7 +13,8 @@ from pydantic import BaseModel
 
 from .. import schema
 from .company import build_company_view
-from .models import CampaignTable, CompanyView
+from .models import CampaignTable, CompanyView, PortfolioEmpty, PortfolioView
+from .portfolio import build_portfolio_view
 from .profile import read_profile
 from .sections import company_run, merged_results, scoped_results, section_status, stage_needing
 from .table import COLUMNS, build_campaign_table
@@ -23,6 +24,7 @@ __all__ = [
     "CONTRACT_MODELS",
     "build_campaign_table",
     "build_company_view",
+    "build_portfolio_view",
     "company_run",
     "contract_schema",
     "main",
@@ -34,7 +36,9 @@ __all__ = [
     "stage_needing",
 ]
 
-CONTRACT_MODELS: tuple[type[BaseModel], ...] = (*schema.GENERIC_MODELS, CampaignTable, CompanyView)
+CONTRACT_MODELS: tuple[type[BaseModel], ...] = (
+    *schema.GENERIC_MODELS, CampaignTable, CompanyView, PortfolioView, PortfolioEmpty,
+)
 
 
 def contract_schema() -> dict[str, Any]:

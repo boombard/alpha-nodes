@@ -3,6 +3,7 @@
  "CAMPAIGNS": "/api/campaigns",
  "CAMPAIGN": "/api/campaigns/{campaign_id}",
  "CAMPAIGN_TABLE": "/api/campaigns/{campaign_id}/table",
+ "PORTFOLIO": "/api/campaigns/{campaign_id}/portfolio",
  "COMPANY": "/api/campaigns/{campaign_id}/companies/{candidate}",
  "CAMPAIGN_EVENTS": "/api/campaigns/{campaign_id}/events",
  "RUNS": "/api/runs",

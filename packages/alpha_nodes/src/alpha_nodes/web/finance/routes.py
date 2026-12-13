@@ -16,14 +16,15 @@ from ..server.generic import served
 from ..server.glossary import glossary_for
 from ..views import field_terms
 from .company import build_company_view
-from .models import CampaignTable, CompanyView
+from .models import CampaignTable, CompanyView, PortfolioEmpty, PortfolioView
+from .portfolio import build_portfolio_view
 from .table import build_campaign_table
 
 
 def finance_router(
     access: StoreAccess, registry: NodeRegistry, glossary: Callable[[], GlossaryExport]
 ) -> APIRouter:
-    """Routes for `CampaignTable` and `CompanyView`, built over the campaign's glossary snapshot (else the current one)."""
+    """Routes for `CampaignTable`, `CompanyView` and `PortfolioView`, built over the campaign's glossary snapshot (else the current one)."""
     router = APIRouter()
     root = access.store_root
 
@@ -58,5 +59,15 @@ def finance_router(
                 )  # fmt: skip
 
         return served(access, "company", f"{campaign_id}/{candidate}", produce)
+
+    @router.get(routes.PORTFOLIO)
+    def portfolio(campaign_id: str) -> PortfolioView | PortfolioEmpty:
+        # Not cached: the CLI builds a portfolio after the campaign finished, so the campaign's
+        # finish time cannot key it. The read is a small JSON file.
+        def produce() -> PortfolioView | PortfolioEmpty:
+            with access.campaign(campaign_id) as (reader, _, _, _):
+                return build_portfolio_view(campaign_id, root, reader)
+
+        return served(access, "portfolio", campaign_id, produce)
 
     return router

@@ -29,6 +29,9 @@ from alpha_nodes.kernels.portfolio import ledoit_wolf, return_dispersion, unit_s
 from alpha_nodes.money import fx_factor
 from alpha_nodes.portfolio.config import DRAW_NODE, PortfolioConfigError, read_document
 from alpha_nodes.portfolio.models import (
+    DROPPED_NOTE,
+    NO_COMPOSITE_WHY,
+    NO_RETURNS_GAPS_WHY,
     EvidenceAfterFormation,
     ExpectedReturns,
     Holding,
@@ -196,8 +199,8 @@ async def _covariance(
     )  # fmt: skip
     complete = matrix.complete()
     kept = [s for s in symbols if s in complete.columns]
-    notes = [f"dropped {s}: {matrix.excluded[s]}" for s in symbols if s in matrix.excluded]
-    notes += [f"dropped {s}: gaps in its returns" for s in symbols if s not in kept and s not in matrix.excluded]
+    notes = [DROPPED_NOTE.format(symbol=s, why=matrix.excluded[s]) for s in symbols if s in matrix.excluded]
+    notes += [DROPPED_NOTE.format(symbol=s, why=NO_RETURNS_GAPS_WHY) for s in symbols if s not in kept and s not in matrix.excluded]
     if not kept:
         raise PortfolioError("no accepted name has enough price history for the covariance")
     cov, _ = ledoit_wolf(complete[kept].to_numpy(float))
@@ -326,7 +329,7 @@ async def _build(
     formation = scores.effective_date
     notes = [SURVIVORSHIP_NOTE]
     scored = [s for s in accepted if scores.score(s) is not None]
-    notes += [f"dropped {s}: no composite score" for s in accepted if s not in scored]
+    notes += [DROPPED_NOTE.format(symbol=s, why=NO_COMPOSITE_WHY) for s in accepted if s not in scored]
     if not scored:
         raise PortfolioError(f"campaign {campaign_id} accepted no name with a composite score")
     dispersion = await _dispersion(sources, scores, spec, offline)

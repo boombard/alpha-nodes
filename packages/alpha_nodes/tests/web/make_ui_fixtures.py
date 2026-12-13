@@ -6,7 +6,7 @@
 the replayed finance campaign's runs, `campaign-view.json` / `campaign-table.json` that campaign's
 `CampaignView` and `CampaignTable`, `campaigns.json` its `CampaignListItem` (the list page's
 fixture, with a stalled copy added), `company-accepted.json` / `company-price-reject.json` / `company-metric-reject.json` the
-`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
+`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `portfolio.json` / `portfolio-empty.json` the `PortfolioView` of a hand-built one-name portfolio of that campaign (BP.L held, the rest not) and the `PortfolioEmpty` of a store without one, `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
 validates against its model (`test_ui_fixtures.py`), not byte equality: timestamps differ per build.
 """
 
@@ -113,6 +113,60 @@ def _company_fixtures(root: Path, campaign_id: str):
         index.close()
 
 
+def _portfolio_fixtures(root: Path, campaign_id: str):
+    """`PortfolioEmpty` first, then (after saving a hand-built portfolio of BP.L into the store) the `PortfolioView`."""
+    from datetime import date
+
+    from alpha_nodes.portfolio.models import (
+        CostModel,
+        ExpectedReturns,
+        PortfolioResult,
+        PortfolioSpec,
+        SignalEvidence,
+        TargetWeights,
+        Trade,
+        TradeList,
+    )
+    from alpha_nodes.portfolio.store import save_portfolio
+    from alpha_nodes.web.finance.portfolio import build_portfolio_view
+    from lensgraph.store.duckdb_index import DuckDBRunIndex
+
+    def build():
+        index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
+        try:
+            return build_portfolio_view(campaign_id, root, index)
+        finally:
+            index.close()
+
+    empty = build()
+    formation = date(2026, 11, 30)
+    cost = CostModel(buy_bps={"GB": 50.0}, sell_bps={"GB": 10.0}, flat_fee={"GB": 5.0}, source="prior:fixture")
+    save_portfolio(root, PortfolioResult(
+        portfolio_id="fixture", campaign_id=campaign_id, created_at=datetime(2026, 12, 1, 9, tzinfo=UTC),
+        formation_date=formation, spec=PortfolioSpec(cost=cost), scores_effective_date=formation,
+        expected=ExpectedReturns(
+            formation_date=formation, symbols=["BP.L"], mu=[0.01], composite=[0.6], scale=0.02, coverage=[1],
+            contributions={"mom_12_1": [0.01]}, flags={"BP.L": ["prior_used", "no_rank:earnings_yield"]},
+        ),
+        target=TargetWeights(
+            formation_date=formation, policy="mean_variance", weights={"BP.L": 0.1}, cash=0.9,
+            solver_status="optimal", ex_ante_vol=0.2, binding=["max_weight:BP.L"],
+        ),
+        trades=TradeList(
+            trades=[Trade(symbol="BP.L", side="buy", shares=1000.5, price=4.5, currency="GBP", value_base=5000.0, cost_base=30.0)],
+            skipped=[], total_cost_base=30.0, turnover=0.1,
+        ),
+        evidence=[
+            SignalEvidence(signal_id="mom_12_1", market="GB", status="measured", ic_mean=0.04, ic_se=0.01,
+                           window_end=date(2025, 12, 31), source="lab:fixture"),
+            SignalEvidence(signal_id="earnings_yield", market="GB", status="prior", ic_mean=0.02,
+                           window_end=date(2025, 12, 31), source="prior:fixture"),
+        ],
+        notes=["Survivorship: fixture note.", "prior used: earnings_yield in GB (prior:fixture)"],
+    ))  # fmt: skip
+    return empty, build()
+
+
 def main(out: Path = OUT) -> None:
     """Build the toy and finance stores in temp dirs and write the three fixture files."""
     from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
@@ -137,6 +191,7 @@ def main(out: Path = OUT) -> None:
             index.close()
         campaign_view, campaign_table, campaigns = _campaign_fixtures(finance.root, finance.campaign_id)
         companies = _company_fixtures(finance.root, finance.campaign_id)
+        portfolio_empty, portfolio = _portfolio_fixtures(finance.root, finance.campaign_id)
         runs = [*_run_items(toy.root, None), *_run_items(finance.root, finance.campaign_id)]
 
     def write(name: str, text: str) -> None:
@@ -148,6 +203,8 @@ def main(out: Path = OUT) -> None:
     write("campaign-table", campaign_table.model_dump_json(indent=1))
     for name, company in companies.items():
         write(name, company.model_dump_json(indent=1))
+    write("portfolio-empty", portfolio_empty.model_dump_json(indent=1))
+    write("portfolio", portfolio.model_dump_json(indent=1))
     write("glossary", glossary.model_dump_json(indent=1))
     write("campaigns", json.dumps([c.model_dump(mode="json") for c in campaigns], indent=1))
     write(

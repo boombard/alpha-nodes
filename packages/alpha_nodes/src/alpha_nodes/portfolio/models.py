@@ -20,6 +20,13 @@ SignalSource = Literal["peer_distribution", "fundamental_peer_distribution"]
 EvidenceStatus = Literal["measured", "prior", "unmeasured"]
 """How a signal's IC is known: measured in the signal lab, a ruled prior, or not at all."""
 
+DROPPED_NOTE = "dropped {symbol}: {why}"
+"""Format of the note a dropped name leaves in `PortfolioResult.notes`; the web view parses it back (`web/finance/portfolio.py`; built by `build.py`)."""
+NO_COMPOSITE_WHY = "no composite score"
+"""The `why` of a name dropped for lacking a composite score."""
+NO_RETURNS_GAPS_WHY = "gaps in its returns"
+"""The `why` of a name dropped for gaps in its returns (other reasons come from the covariance step)."""
+
 WEIGHT_SUM_TOLERANCE = 1e-9
 
 

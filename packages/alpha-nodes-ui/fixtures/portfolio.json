@@ -1,0 +1,148 @@
+{
+ "kind": "portfolio",
+ "campaign_id": "m7",
+ "summary": {
+  "portfolio_id": "fixture",
+  "created_at": "2026-12-01T09:00:00Z",
+  "formation_date": "2026-11-30",
+  "policy": "mean_variance",
+  "base_currency": "GBP",
+  "account_value": 50000.0,
+  "names_held": 1,
+  "ex_ante_vol": {
+   "raw": 0.2,
+   "display": "20.0%"
+  },
+  "cash": {
+   "raw": 0.9,
+   "display": "90.0%"
+  },
+  "sector_weights": [
+   {
+    "label": "Energy",
+    "weight": {
+     "raw": 0.1,
+     "display": "10.0%"
+    }
+   }
+  ],
+  "region_weights": [
+   {
+    "label": "Europe",
+    "weight": {
+     "raw": 0.1,
+     "display": "10.0%"
+    }
+   }
+  ],
+  "total_trade_cost": {
+   "raw": 30.0,
+   "display": "30.00 GBP"
+  },
+  "turnover": {
+   "raw": 0.1,
+   "display": "10.0%"
+  },
+  "binding": [
+   "max_weight:BP.L"
+  ]
+ },
+ "rows": [
+  {
+   "symbol": "BP.L",
+   "name": "BP p.l.c.",
+   "listing_country": "GB",
+   "region": "Europe",
+   "sector": "Energy",
+   "weight": {
+    "raw": 0.1,
+    "display": "10.0%"
+   },
+   "mu_monthly": {
+    "raw": 0.01,
+    "display": "1.0%"
+   },
+   "mu_annual": {
+    "raw": 0.12682503013196977,
+    "display": "12.7%"
+   },
+   "composite": {
+    "raw": 0.6,
+    "display": "0.600"
+   },
+   "contributions": [
+    {
+     "signal_id": "mom_12_1",
+     "value": {
+      "raw": 0.01,
+      "display": "1.0%"
+     }
+    }
+   ],
+   "flags": [
+    "prior_used",
+    "no_rank:earnings_yield"
+   ],
+   "trade": {
+    "side": "buy",
+    "shares": 1000.5,
+    "shares_display": "1000.5",
+    "price": {
+     "raw": 4.5,
+     "display": "4.50"
+    },
+    "currency": "GBP",
+    "value": {
+     "raw": 5000.0,
+     "display": "5,000 GBP"
+    },
+    "cost": {
+     "raw": 30.0,
+     "display": "30.00 GBP"
+    }
+   }
+  }
+ ],
+ "not_held": [
+  {
+   "symbol": "ASML.AS",
+   "name": "ASML Holding N.V.",
+   "reason": "not chosen by the optimiser"
+  }
+ ],
+ "evidence": [
+  {
+   "signal_id": "mom_12_1",
+   "market": "GB",
+   "status": "measured",
+   "ic": {
+    "raw": 0.04,
+    "display": "0.040"
+   },
+   "source": "lab:fixture",
+   "window_end": "2025-12-31"
+  },
+  {
+   "signal_id": "earnings_yield",
+   "market": "GB",
+   "status": "prior",
+   "ic": {
+    "raw": 0.02,
+    "display": "0.020"
+   },
+   "source": "prior:fixture",
+   "window_end": "2025-12-31"
+  }
+ ],
+ "notes": [
+  "Survivorship: fixture note.",
+  "prior used: earnings_yield in GB (prior:fixture)"
+ ],
+ "terms": {
+  "weight": "target-weight",
+  "mu": "expected-return-mu",
+  "composite": "composite-score",
+  "ic": "rank-ic",
+  "volatility": "ex-ante-volatility"
+ }
+}

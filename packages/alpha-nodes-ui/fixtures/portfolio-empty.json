@@ -1,0 +1,5 @@
+{
+ "kind": "empty",
+ "campaign_id": "m7",
+ "command": "alpha-nodes portfolio <config> --campaign m7"
+}

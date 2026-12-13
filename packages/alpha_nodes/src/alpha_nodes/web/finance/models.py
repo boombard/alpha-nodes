@@ -225,3 +225,125 @@ class CompanyView(_ViewModel):
     review: ReviewSection
     data: DataSection
     source: SourceNote
+
+
+class Shown(_ViewModel):
+    """A number as `raw` (sorting, maths) plus its formatted `display`; None when unknown."""
+
+    raw: float | None
+    display: str | None
+
+
+class ContributionView(_ViewModel):
+    """One signal's part of a name's monthly expected return (`raw` is a monthly decimal)."""
+
+    signal_id: str
+    value: Shown
+
+
+class PortfolioTrade(_ViewModel):
+    """The order for one held name. `shares` is float (fractional where the listing allows);
+    `shares_display` shows up to 4 decimals, trailing zeros trimmed. `value` and `cost` are in the base currency."""
+
+    side: Literal["buy", "sell"]
+    shares: float
+    shares_display: str
+    price: Shown
+    currency: str
+    value: Shown
+    cost: Shown
+
+
+class PortfolioRow(_ViewModel):
+    """One held name (weight > 0) of the portfolio.
+
+    Args:
+        region: the snapshot's `un_region` attr (UN M49 region of the company's place).
+        mu_monthly: the monthly expected return (`raw` a decimal); `mu_annual` is it compounded over 12 months.
+        flags: from the expected returns: `prior_used`, `no_rank:<signal>`, `ic_unmeasured:<signal>`.
+        trade: the order to reach the weight, if one was made.
+    """
+
+    symbol: str
+    name: str | None
+    listing_country: str | None
+    region: str | None
+    sector: str | None
+    weight: Shown
+    mu_monthly: Shown
+    mu_annual: Shown
+    composite: Shown
+    contributions: list[ContributionView]
+    flags: list[str]
+    trade: PortfolioTrade | None
+
+
+class NotHeldRow(_ViewModel):
+    """An accepted name the portfolio does not hold, with why (no composite / no returns / not chosen)."""
+
+    symbol: str
+    name: str | None
+    reason: str
+
+
+class WeightGroup(_ViewModel):
+    """Total portfolio weight in one sector or region."""
+
+    label: str
+    weight: Shown
+
+
+class PortfolioSummary(_ViewModel):
+    """The portfolio at a glance: formation, policy, risk, cash, group weights, trade cost and turnover."""
+
+    portfolio_id: str
+    created_at: datetime
+    formation_date: date
+    policy: str
+    base_currency: str
+    account_value: float
+    names_held: int
+    ex_ante_vol: Shown
+    cash: Shown
+    sector_weights: list[WeightGroup]
+    region_weights: list[WeightGroup]
+    total_trade_cost: Shown
+    turnover: Shown
+    binding: list[str]
+
+
+class EvidenceRow(_ViewModel):
+    """Evidence on one signal in one market: `status` says measured, prior or unmeasured."""
+
+    signal_id: str
+    market: str
+    status: Literal["measured", "prior", "unmeasured"]
+    ic: Shown
+    source: str
+    window_end: date
+
+
+class PortfolioView(_ViewModel):
+    """The latest stored portfolio of a campaign, served at `routes.PORTFOLIO`.
+
+    Args:
+        terms: column key -> glossary term id for the headers (`weight`, `mu`, `composite`, `ic`, `volatility`).
+        notes: the portfolio's notes verbatim (survivorship, priors, drops).
+    """
+
+    kind: Literal["portfolio"] = "portfolio"
+    campaign_id: str
+    summary: PortfolioSummary
+    rows: list[PortfolioRow]
+    not_held: list[NotHeldRow]
+    evidence: list[EvidenceRow]
+    notes: list[str]
+    terms: dict[str, str]
+
+
+class PortfolioEmpty(_ViewModel):
+    """No portfolio stored yet for the campaign; `command` is the CLI line that builds one."""
+
+    kind: Literal["empty"] = "empty"
+    campaign_id: str
+    command: str

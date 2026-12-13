@@ -27,9 +27,13 @@ from alpha_nodes.web.finance.models import (
     CompanyView,
     DataSection,
     FinancialsSection,
+    PortfolioEmpty,
+    PortfolioSummary,
+    PortfolioView,
     PriceSection,
     ReviewSection,
     SectionStatus,
+    Shown,
     VerdictsSection,
     VerdictStrip,
 )
@@ -108,6 +112,16 @@ MINIMAL: dict[type[BaseModel], Callable[[], BaseModel]] = {
         evaluated=0, accepted=[], llm_cost_usd=None, source=SOURCE),
     CampaignTable: lambda: CampaignTable(campaign_id="c1", columns=[], rows=[], source=SOURCE),
     CompanyView: _company_view,
+    PortfolioEmpty: lambda: PortfolioEmpty(campaign_id="c1", command="alpha-nodes portfolio <config> --campaign c1"),
+    PortfolioView: lambda: PortfolioView(
+        campaign_id="c1", rows=[], not_held=[], evidence=[], notes=[], terms={},
+        summary=PortfolioSummary(
+            portfolio_id="p", created_at=NOW, formation_date=date(2026, 1, 1), policy="mean_variance",
+            base_currency="GBP", account_value=1.0, names_held=0, ex_ante_vol=Shown(raw=None, display=None),
+            cash=Shown(raw=1.0, display="100.0%"), sector_weights=[], region_weights=[],
+            total_trade_cost=Shown(raw=0.0, display="0.00 GBP"), turnover=Shown(raw=0.0, display="0.0%"), binding=[],
+        ),
+    ),
     ChangeNotice: lambda: ChangeNotice(log="run", id="r1", seq=3),
     GlossaryExport: lambda: GlossaryExport(schema_version=1, content_hash="h", entries=[]),
 }
