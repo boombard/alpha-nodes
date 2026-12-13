@@ -6,7 +6,7 @@ title: >-
 status: In Review
 assignee: []
 created_date: '2026-12-12T02:20:59Z'
-updated_date: '2026-12-13T06:01:27Z'
+updated_date: '2026-12-13T06:07:27Z'
 labels:
   - finance
   - signal-lab
@@ -98,15 +98,17 @@ Result: 2 findings in the 6-test tiered family (Holm), both for resid_mom_12_1: 
 
 Checks: worker ran pytest -m "" (2913 passed, 1 skipped), ruff and pyright, all clean.
 
-Rounds: 2. Round 1 had one finding (README index row, outside Files; worker cleared to add it). It was fixed in ff74151.
+Rounds: 3. Round 1 had one finding (README index row, outside Files; worker cleared to add it), fixed. Round 2 came from user feedback: make the overlap check reproducible. The lab now computes signal overlaps itself (LabSpec overlaps / overlap_start / overlap_min_names, evaluate_overlaps in evaluation/run.py reusing compute_signal and the rank_ic kernel, LabReport.overlaps and a report section, 3 tests). The figures reproduce to three decimals, unchanged. Reproduce: uv run alpha-nodes lab runs/lab_lowrisk.yaml --offline --store <shared .lensgraph>. Reviewer: no findings.
+
+Checks after round 2: pytest -m "" 2916 passed, 1 skipped; ruff and pyright clean. The worker saw one flake in lensgraph test_suite_guards::test_model_requests_forbidden_everywhere, which passed on rerun; it is unrelated.
 
 Verdict: approve.
 
 Open points (deferred rulings):
 - Extra exported kernels rolling_beta_at and rolling_residual_momentum sit beside the fixed scalar signatures, and the scalars delegate to them.
 - residual_momentum takes month-end levels and returns nan when the residual std is below 1e-12 (pure-market asset).
-- The vol_252 verdict is lab-only by rule 4.4's letter; a drop would also be defensible.
+- vol_252 verdict lab-only: user confirmed (keep).
 - Low-risk long-only table (note 6.3) is derived from lab JSON and labelled derived.
-- The overlap/rank-corr script was scratch and not committed, so those correlations aren't reproducible from the repo.
+- Round 2 touched evaluation/run.py and report.py outside the original Files list (cleared for the fix).
 - The task file's DEFERRED note (2026-12-12) was overridden by this dispatch; the m-9 GATE was spurious because the milestone's other tasks are archived.
 <!-- SECTION:FINAL_SUMMARY:END -->
