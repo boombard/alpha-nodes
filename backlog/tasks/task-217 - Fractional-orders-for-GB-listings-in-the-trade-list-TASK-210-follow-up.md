@@ -1,9 +1,10 @@
 ---
 id: TASK-217
 title: Fractional orders for GB listings in the trade list (TASK-210 follow-up)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13T01:50:48Z'
+updated_date: '2026-12-13T02:58:16Z'
 labels:
   - portfolio
 milestone: m-16
@@ -57,3 +58,9 @@ Follow-up to TASK-210 (user tests on the IG share dealing order ticket, 2026-12-
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_43e51cfba51b, worktree task-217
+<!-- SECTION:NOTES:END -->
