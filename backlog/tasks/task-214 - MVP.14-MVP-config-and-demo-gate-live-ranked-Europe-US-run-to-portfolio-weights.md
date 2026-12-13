@@ -3,10 +3,10 @@ id: TASK-214
 title: >-
   MVP.14 MVP config and demo gate: live ranked Europe + US run to portfolio
   weights
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
-updated_date: '2026-12-13T01:51:00Z'
+updated_date: '2026-12-13T04:01:08Z'
 labels:
   - finance
   - demo
@@ -81,4 +81,6 @@ IG ORDER TICKET FINDINGS 2026-12-13 (user tests; for the cost: block and the dem
 - Spread: a US stock showed bid 1044.82 / ask 1075.92 (~2.9%, ~150 bps per side), probably out of hours (the stock trades Day (All Sessions)). The US 10 bps assumption is unverified; re-check a spread in the US core session (14:30-21:00 UK) before the demo.
 - Fees: a US sell preview showed US$0.02 charges (regulatory fee), no commission. This does not lift the worst-case ruling (flat_fee GB 8.0, US 10.0).
 - Orders: Limit/Market/Stop; expiry Day, Day (All Sessions), IOC, GTC. Trade lists are executed days later; a limit-price or cash buffer is undecided (out of scope of TASK-217).
+
+Worker: dispatch ctx_54dee15fd20b, worktree task-214
 <!-- SECTION:NOTES:END -->
