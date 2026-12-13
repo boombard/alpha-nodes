@@ -4,7 +4,7 @@ title: 'Execution 1: order models, limit-offset kernel and order ticket'
 status: To Do
 assignee: []
 created_date: '2026-12-13T03:48:10Z'
-updated_date: '2026-12-13T04:04:32Z'
+updated_date: '2026-12-13T09:38:20Z'
 labels:
   - portfolio
 milestone: m-17
@@ -83,3 +83,9 @@ Consumes: `Trade`, `TradeList`, `Quote`, `PortfolioSpec`, `SkippedTrade` and the
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+GATE: user signed off the m-16 MVP demo (rerun 2, 30/30/40) on 2026-12-13; cleared to start.
+<!-- SECTION:NOTES:END -->
