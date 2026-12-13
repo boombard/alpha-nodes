@@ -327,7 +327,8 @@ class PortfolioView(_ViewModel):
     """The latest stored portfolio of a campaign, served at `routes.PORTFOLIO`.
 
     Args:
-        terms: column key -> glossary term id for the headers (`weight`, `mu`, `composite`, `ic`, `volatility`).
+        terms: key -> glossary term id: the column headers (`weight`, `mu`, `composite`, `ic`, `volatility`) and
+            the `prior_used` flag chip (`prior`).
         notes: the portfolio's notes verbatim (survivorship, priors, drops).
     """
 

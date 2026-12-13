@@ -1,6 +1,6 @@
 /**
  * Hash routing (works without server fallbacks): `#/` (home: campaigns, and runs outside
- * campaigns), `#/campaigns/<id>[/overview|companies|runs|cost]` (a campaign), `#/runs/<run_id>`
+ * campaigns), `#/campaigns/<id>[/overview|companies|portfolio|runs|cost]` (a campaign), `#/runs/<run_id>`
  * (summary and candidate list), `#/runs/<run_id>/graph` and `#/runs/<run_id>/candidate/<id>`, and the glossary: `#/glossary[/<term>]` `#/campaigns/<id>/glossary[/<term>]` and
  * `#/runs/<run_id>/glossary[/<term>]` (hrefs are built by `generic/glossary`'s `glossaryHref`). The
  * summary, candidate and campaign routes carry a list's state in the hash query
@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { EMPTY_LIST, listFromQuery, listToQuery, type ListState } from "./generic/listState";
 
 /** The campaign page's tabs, in display order; the first is the default. */
-export const CAMPAIGN_TABS = ["overview", "companies", "runs", "cost"] as const;
+export const CAMPAIGN_TABS = ["overview", "companies", "portfolio", "runs", "cost"] as const;
 
 /** One of the campaign page's tabs. */
 export type CampaignTab = (typeof CAMPAIGN_TABS)[number];

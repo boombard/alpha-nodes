@@ -27,6 +27,7 @@ test("campaign routes parse the tab and the list state, and round trip", () => {
   const list = { ...EMPTY_LIST, q: "uk", presets: ["accepted"], sort: { field: "valuation.pe", dir: "asc" as const } };
   expect(parseHash("#/campaigns/c1")).toEqual({ page: "campaign", campaignId: "c1", tab: "overview", list: EMPTY_LIST });
   expect(parseHash("#/campaigns/c1/cost")).toEqual({ page: "campaign", campaignId: "c1", tab: "cost", list: EMPTY_LIST });
+  expect(parseHash("#/campaigns/c1/portfolio")).toEqual({ page: "campaign", campaignId: "c1", tab: "portfolio", list: EMPTY_LIST });
   expect(parseHash("#/campaigns/c1/bogus")).toEqual({ page: "campaign", campaignId: "c1", tab: "overview", list: EMPTY_LIST });
   expect(campaignHref("c 1")).toBe("#/campaigns/c%201");
   expect(campaignHref("c1", "runs")).toBe("#/campaigns/c1/runs");

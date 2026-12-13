@@ -330,8 +330,7 @@ alongside raw values for sorting.
   Not cached: the CLI builds a portfolio after the campaign finished, so the campaign's finish time
   cannot key it. Refresh story (for the page, TASK-213): the page fetches on navigation and on an
   explicit reload; there is no change notice or live update for portfolios. A campaign whose store
-  is held by a running process answers 503 (nothing is cached to fall back to). The page itself is a
-  later task.
+  is held by a running process answers 503 (nothing is cached to fall back to). The page is the campaign's Portfolio tab (App).
 - **`RunView`** (generic, moved from lensgraph): a copy of `lensgraph.view.models` in
   `alpha_nodes.web.views.models` (lensgraph's stays until removal) with two additions:
   `CitedView.terms` (cited field or table column -> glossary term id) and `RunView.source`.
@@ -468,7 +467,7 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   `data/{client,routes}.ts`, `live/useLiveView.ts`, generated `types/contracts.ts`) and the finance
   pages in `src/pages/` (`Home`, `campaign/`, `RunSummary`, `RunPlanGraph`, `RunCandidate`). `orderedIds(rows, columns,
   state, id)` is generic over the row type; the run's presets are applied by the page before it
-  (`pages/runColumns.ts`), and `ListState.presets` is a plain string list. Hash routes: `#/` (home), `#/campaigns/<id>[/overview|companies|runs|cost]`, `#/campaigns/<id>/companies/<candidate>[/financials|price|verdicts|review|data]` (company, TASK-104), `#/runs/<run_id>`, `#/runs/<run_id>/graph`, `#/runs/<run_id>/candidate/<id>`. `useLiveView`
+  (`pages/runColumns.ts`), and `ListState.presets` is a plain string list. Hash routes: `#/` (home), `#/campaigns/<id>[/overview|companies|portfolio|runs|cost]`, `#/campaigns/<id>/companies/<candidate>[/financials|price|verdicts|review|data]` (company, TASK-104), `#/runs/<run_id>`, `#/runs/<run_id>/graph`, `#/runs/<run_id>/candidate/<id>`. `useLiveView`
   refetches once per notice burst (one second throttle), closes the stream when the refetched view is not
   live and reconnects with doubling backoff; `useJson` is its no-stream sibling for list pages; a 503 is
   `StoreBusy` ("store busy, retrying"). The generic boundary is an ESLint `no-restricted-imports` rule
@@ -514,6 +513,16 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   parsed by TASK-104. Quick search matches the shown text (the carried `display`, or the status text such as "not fetched"; plain
   columns their text) through `ColumnSpec.text`; sort and filters stay on raw values, and the grid and
   Previous/Next share `orderedRows`. The cost tab shows per-run cost only: `CampaignRunView` carries no token counts.
+- **As built** (TASK-213): the campaign page's **Portfolio tab** (after Companies; `#/campaigns/<id>/portfolio`,
+  `pages/campaign/Portfolio.tsx`) fetches `PortfolioView` once on opening the tab with `useJson`
+  (no live updates; leave and re-enter the tab to refresh). It shows summary facts (formation date,
+  policy, names, ex-ante volatility, cash, account value, trade cost, turnover, binding constraints),
+  a horizontal bar chart of weights coloured by sector, sector and region weight bars, the Holdings
+  grid (one signed contribution column per signal; flags as chips, `prior_used` filled and linking to
+  the glossary entry `information-coefficient-prior` (`terms.prior`); the symbol opens the company page), the Trade list with a "Copy trades"
+  button (text lines `side, shares, symbol`, `shares_display`, for manual entry at the broker),
+  accepted names not held with reasons, the evidence grid and the notes. `PortfolioEmpty` shows the
+  build command with a copy button. `EChart` registers the bar chart type.
 - **As built** (TASK-104): `pages/company/` holds `CompanyPage` (live `CompanyView`, the campaign table kept
   live for the order, the campaign view fetched once for `finalStageOf`), `Header` (attrs, profile facts or the
   profile's status text, key metrics, data date, business summary as plain text), `VerdictStrip` (also the shared

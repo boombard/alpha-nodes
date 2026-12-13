@@ -143,6 +143,7 @@
   "mu": "expected-return-mu",
   "composite": "composite-score",
   "ic": "rank-ic",
-  "volatility": "ex-ante-volatility"
+  "volatility": "ex-ante-volatility",
+  "prior": "information-coefficient-prior"
  }
 }

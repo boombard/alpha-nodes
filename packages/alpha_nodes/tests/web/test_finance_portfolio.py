@@ -190,6 +190,7 @@ def test_column_terms_exist_in_glossary(store: Path, build: Callable[[], Portfol
     ids = {e.id for e in Glossary.load(FINANCE_GLOSSARY_DIR).export().entries}
     terms = _view(build).terms
     assert terms and set(terms.values()) <= ids
+    assert terms["prior"] == "information-coefficient-prior"
 
 
 def test_route_returns_view_and_empty(store: Path) -> None:

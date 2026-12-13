@@ -4,7 +4,9 @@ import campaigns from "../../../fixtures/campaigns.json";
 import campaignView from "../../../fixtures/campaign-view.json";
 import campaignTable from "../../../fixtures/campaign-table.json";
 import glossary from "../../../fixtures/glossary.json";
-import type { GlossaryExport, CampaignListItem, CampaignTable, CampaignView, RunListItem, RunView } from "@/generic/types/contracts";
+import portfolio from "../../../fixtures/portfolio.json";
+import portfolioEmpty from "../../../fixtures/portfolio-empty.json";
+import type { PortfolioEmpty, PortfolioView, GlossaryExport, CampaignListItem, CampaignTable, CampaignView, RunListItem, RunView } from "@/generic/types/contracts";
 
 /** A fresh deep copy of the generated toy run (`fixtures/run-view.json`), safe for tests to mutate. */
 export function loadToyRun(): RunView {
@@ -46,4 +48,14 @@ export const campaignHash = (path = "") => `#/campaigns/${CAMPAIGN_ID}${path}`;
 /** A fresh copy of the finance glossary export fixture (`fixtures/glossary.json`; every entry is a draft). */
 export function loadGlossary(): GlossaryExport {
   return structuredClone(glossary) as unknown as GlossaryExport;
+}
+
+/** A fresh copy of the portfolio fixture (`fixtures/portfolio.json`: one held name with a prior flag, a trade, one not-held name). */
+export function loadPortfolio(): PortfolioView {
+  return structuredClone(portfolio) as unknown as PortfolioView;
+}
+
+/** A fresh copy of the empty-portfolio fixture (`fixtures/portfolio-empty.json`). */
+export function loadPortfolioEmpty(): PortfolioEmpty {
+  return structuredClone(portfolioEmpty) as unknown as PortfolioEmpty;
 }

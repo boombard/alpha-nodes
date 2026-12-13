@@ -34,8 +34,9 @@ TERMS = {
     "composite": "composite-score",
     "ic": "rank-ic",
     "volatility": "ex-ante-volatility",
+    "prior": "information-coefficient-prior",
 }
-"""Column key -> glossary entry id linked from the header (the portfolio contracts' entries)."""
+"""Column or flag key -> glossary entry id linked from the header or chip (the portfolio contracts' entries)."""
 
 BUILD_COMMAND = "alpha-nodes portfolio <config> --campaign {campaign_id}"
 """The CLI line shown when no portfolio exists (design/finance/portfolio.md, Build and storage)."""

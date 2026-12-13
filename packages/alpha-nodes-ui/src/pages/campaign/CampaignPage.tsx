@@ -24,10 +24,11 @@ import { finalStageOf } from "./columns";
 import { Companies } from "./Companies";
 import { Cost } from "./Cost";
 import { Overview } from "./Overview";
+import { Portfolio } from "./Portfolio";
 import { CampaignRuns } from "./Runs";
 
 const TAB_LABELS: Record<CampaignTab, string> = {
-  overview: "Overview", companies: "Companies", runs: "Batches & runs", cost: "Cost & LLM calls",
+  overview: "Overview", companies: "Companies", portfolio: "Portfolio", runs: "Batches & runs", cost: "Cost & LLM calls",
 };
 
 /** The campaign page: header with tabs, then the tab's content. */
@@ -61,6 +62,7 @@ export function CampaignPage({ campaignId, tab, list }: { campaignId: string; ta
           {tab === "companies" && (table
             ? <Companies campaignId={campaignId} table={table} finalStage={finalStageOf(view)} list={list} />
             : <Typography>Loading…</Typography>)}
+          {tab === "portfolio" && <Portfolio campaignId={campaignId} />}
           {tab === "runs" && <CampaignRuns runs={view.runs} />}
           {tab === "cost" && <Cost view={view} />}
         </Box>
