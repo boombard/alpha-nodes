@@ -1,10 +1,10 @@
 ---
 id: TASK-210
 title: MVP.10 Trade list from target weights, holdings and quotes
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T05:21:08Z'
-updated_date: '2026-12-12T06:27:50Z'
+updated_date: '2026-12-13T01:47:18Z'
 labels:
   - finance
   - portfolio
@@ -47,17 +47,17 @@ Placing orders; limit prices; tax lots; the cost numbers themselves (the IG cost
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 trade_list sells first, buys whole shares, skips trades below the minimum with a reason
-- [ ] #2 Costs combine flat fee, side and market bps (stamp duty on GB buys) and FX bps; turnover and cash left reported
-- [ ] #3 load_holdings reads a YAML holdings file; portfolio.md Trade list section written
+- [x] #1 trade_list sells first, buys whole shares, skips trades below the minimum with a reason
+- [x] #2 Costs combine flat fee, side and market bps (stamp duty on GB buys) and FX bps; turnover and cash left reported
+- [x] #3 load_holdings reads a YAML holdings file; portfolio.md Trade list section written
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -88,4 +88,6 @@ Open points:
 4. Whole shares only: a fractional holding's remainder stays after a sell.
 5. Buy cut order: held top-ups first, then new names in target order; the last affordable buy is cut.
 6. One docstring line in trade_list runs past 100 characters (cosmetic).
+
+Landed 974fd98..974fd98 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
