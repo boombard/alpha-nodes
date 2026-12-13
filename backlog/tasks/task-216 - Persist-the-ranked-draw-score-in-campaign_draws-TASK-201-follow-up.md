@@ -1,10 +1,10 @@
 ---
 id: TASK-216
 title: Persist the ranked-draw score in campaign_draws (TASK-201 follow-up)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13T01:16:32Z'
-updated_date: '2026-12-13T01:30:02Z'
+updated_date: '2026-12-13T01:44:33Z'
 labels:
   - lensgraph
   - campaign
@@ -61,3 +61,19 @@ Showing the score in the UI; persisting anything else about the draw run.
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_5414383a546c, worktree task-216
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-216 review summary
+
+Worker summary: campaign_draws gains a nullable score DOUBLE column (ALTER TABLE ... ADD COLUMN IF NOT EXISTS for existing stores; old rows read back None). record_draws inserts with an explicit column list and writes d.score; campaign_draws reads it back into DrawRecord.score, so index reads, resume tail reads and the web campaign view carry the score. campaigns.md and the DrawRecord.score docstring drop the not-persisted caveat. contracts.ts and BUILD_INFO.json regenerated (schema-hash and build-info tests required it; only the hash, docstring and build fields changed). Both ACs met. Reviewer full suite after regeneration: 2787 passed, 1 skipped; ruff and pyright clean.
+
+Rounds: 1. Round 1: NO FINDINGS.
+
+Verdict: ready for human review.
+
+Open points:
+1. Generated UI contract files changed (hash and DrawRecord docstring only); showing the score in the UI stays out of scope.
+2. Explicit column list on the INSERT so migrated tables (score last) behave like fresh ones.
+<!-- SECTION:FINAL_SUMMARY:END -->
