@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-12T05:21:13Z'
+updated_date: '2026-12-13T01:15:37Z'
 labels:
   - finance
   - demo
@@ -68,3 +69,9 @@ Backtesting (M13); changing lens prompts or gates (findings become proposed task
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+USER RULING 2026-12-13 (from TASK-205 review): the cost: block uses the IG worst-case flat fees, flat_fee GB 8.0 and US 10.0 (the note's GBP 0 only holds with 3+ trades in the previous month); other figures as in documentation/research/ig-dealing-costs.md.
+<!-- SECTION:NOTES:END -->
