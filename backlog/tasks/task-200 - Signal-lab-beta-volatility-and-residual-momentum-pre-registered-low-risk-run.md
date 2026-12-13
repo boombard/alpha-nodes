@@ -3,10 +3,10 @@ id: TASK-200
 title: >-
   Signal lab: beta, volatility and residual momentum, pre-registered low-risk
   run
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-12T02:20:59Z'
-updated_date: '2026-12-13T06:07:27Z'
+updated_date: '2026-12-13T08:20:56Z'
 labels:
   - finance
   - signal-lab
@@ -60,19 +60,19 @@ Out of scope: cap-weighted index fetches; Fama-French 3- or 5-factor residuals; 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Kernels rolling_beta and residual_momentum exist with their own tests; signals beta_252 and resid_mom_12_1 are in SignalName and SIGNALS, computed against the panel's equal-weight market
-- [ ] #2 The note records the overlap check (resid_mom_12_1 vs mom_12_1, beta_252 vs vol_252) and the pre-registration before any forward-return result
-- [ ] #3 runs/lab_lowrisk.yaml runs offline on the shared store over GB, DE and US_broad; the note reports the tiered family (Holm over 6) first, then exploratory tables with post_2009 and long-only top excess and net
-- [ ] #4 The note ends with a verdict per signal for M13 expected returns (enter / lab-only / drop) and states the survivorship bias and the CAPM-residual departure from Blitz-Huij-Martens
-- [ ] #5 No lens changes; price_behaviour stays momentum-only
+- [x] #1 Kernels rolling_beta and residual_momentum exist with their own tests; signals beta_252 and resid_mom_12_1 are in SignalName and SIGNALS, computed against the panel's equal-weight market
+- [x] #2 The note records the overlap check (resid_mom_12_1 vs mom_12_1, beta_252 vs vol_252) and the pre-registration before any forward-return result
+- [x] #3 runs/lab_lowrisk.yaml runs offline on the shared store over GB, DE and US_broad; the note reports the tiered family (Holm over 6) first, then exploratory tables with post_2009 and long-only top excess and net
+- [x] #4 The note ends with a verdict per signal for M13 expected returns (enter / lab-only / drop) and states the survivorship bias and the CAPM-residual departure from Blitz-Huij-Martens
+- [x] #5 No lens changes; price_behaviour stays momentum-only
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -111,4 +111,6 @@ Open points (deferred rulings):
 - Low-risk long-only table (note 6.3) is derived from lab JSON and labelled derived.
 - Round 2 touched evaluation/run.py and report.py outside the original Files list (cleared for the fix).
 - The task file's DEFERRED note (2026-12-12) was overridden by this dispatch; the m-9 GATE was spurious because the milestone's other tasks are archived.
+
+Landed 2ee04fd..2ee04fd on boom/task-200-implementation
 <!-- SECTION:FINAL_SUMMARY:END -->
