@@ -3,10 +3,10 @@ id: TASK-225
 title: >-
   App write actions: import holdings screenshots and build the order ticket from
   the Portfolio tab
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13T03:57:18Z'
-updated_date: '2026-12-14T01:22:41Z'
+updated_date: '2026-12-14T01:22:51Z'
 labels:
   - portfolio
   - ui
@@ -53,17 +53,17 @@ Follow-up to TASK-219 (user, 2026-12-13). Server side of the in-app monthly flow
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 POST import returns a reviewable draft and POST confirm writes the holdings and returns the new ticket view, both calling the CLI's functions only
-- [ ] #2 A locked store gives 409 and a missing key 400; every other route stays read-only; frontend.md records the scoped write-action exception
+- [x] #1 POST import returns a reviewable draft and POST confirm writes the holdings and returns the new ticket view, both calling the CLI's functions only
+- [x] #2 A locked store gives 409 and a missing key 400; every other route stays read-only; frontend.md records the scoped write-action exception
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -96,4 +96,6 @@ Open points:
 5. Trading day = the app clock's UTC date. Status codes: 400 count/type/mismatch/no account value, 413 size, 422 failed read, 404 unknown/expired draft, 409 store busy.
 6. Files outside the list (needed for green checks): cli.py serve_command, operations.md, events/sink.py, server/generic.py, web/finance/__init__.py, generated contracts.ts, UI route mirrors, BUILD_INFO.json, and test support. The account-value fix also changed TASK-224's holdings_import.account_value_of and CLI message.
 7. The UI (TASK-222) must always show the account-value input and render the draft's note.
+
+Landed 7cb0233..7cb0233 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
