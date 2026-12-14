@@ -163,6 +163,8 @@ single-writer file lock and has a read-only open; both go with M14.
   records each facts table's layout. The hash is SHA-256 of the canonical JSON of the column names
   and SQL types, the key columns and the meta-column layout version (`FactsSchema.meta_version`);
   column order does not change it.
+  `dataset_schemas.columns` holds the full `FactsSchema` JSON (dataset, column types, keys, meta version),
+  so a later open can check that a difference is additive without reading the table.
 - **Opening never alters the shared database.** On open, per dataset:
   - no row in the shared database: create the facts table and record the hash there (a new dataset is
     shared at once);

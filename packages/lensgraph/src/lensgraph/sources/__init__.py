@@ -22,6 +22,8 @@ from .models import (
     WorkItem,
 )
 from .node import DatasetFetch, DatasetFetchMany
+from .pg_schema import FactsSchema, SchemaNotAdditive, SourceSchemaMismatch
+from .pg_store import PostgresSourceStore
 
 __all__ = [
     "FACT_META_COLUMNS",
@@ -32,19 +34,23 @@ __all__ = [
     "DatasetFetchMany",
     "DateInterval",
     "DuckDBSourceStore",
+    "FactsSchema",
     "FakeClock",
     "FetchAttempt",
     "FetchOutcome",
     "IntervalSet",
     "NormalisedMeta",
     "OutcomeKind",
+    "PostgresSourceStore",
     "Provider",
     "ProviderCapabilities",
     "ProviderContext",
     "Quality",
     "RateLimitPolicy",
     "RawResponse",
+    "SchemaNotAdditive",
     "SourceCatalog",
+    "SourceSchemaMismatch",
     "SourceSlice",
     "SourceStore",
     "SourceUnavailable",
