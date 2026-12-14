@@ -3,10 +3,10 @@ id: TASK-225
 title: >-
   App write actions: import holdings screenshots and build the order ticket from
   the Portfolio tab
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13T03:57:18Z'
-updated_date: '2026-12-14T01:17:49Z'
+updated_date: '2026-12-14T01:22:41Z'
 labels:
   - portfolio
   - ui
@@ -79,3 +79,21 @@ user ruling: IG never shows cash with positions; account value is always entered
 
 round 2 sent: 2 findings (StoreLocked doc, 409 around save calls)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: the app's first write actions, scoped to two POST routes on the Portfolio tab. Holdings import takes 1 to 5 PNG/JPEG screenshots (count, size and magic-byte checks before any model call), returns a HoldingsDraftView with a draft_id, and writes nothing. Confirm builds the ticket in memory from the confirmed holdings, then writes holdings YAML, aliases, provenance and the ticket, and returns the ticket view. Both reuse the TASK-224/221 functions (read_positions, match_positions, cross_check, confirm, save_import, build_orders, save_ticket). Enabled by `alpha-nodes serve --config <campaign.yaml>`; without it both POSTs answer 400. StoreLocked gives 409 STORE_BUSY inside the two routes. A ticket appends a notice that the campaign events route streams. Account value: IG never shows cash beside positions, so there is no suggestion unless a screen printed cash or an account value in the base currency; confirm answers 400 without one and never falls back to the configured value (the CLI says to pass --account-value). Generated contracts, route mirrors and bundle updated. Full suite 3048 passed, 2 skipped; ruff, pyright and pnpm typecheck clean.
+
+Rounds: 3 (round 1: 6 findings plus the user's account-value ruling; round 2: 2 findings (StoreLocked doc, 409 around the save calls); round 3 delta checked clean by the coordinator).
+Verdict: ready for human review.
+
+Open points:
+1. serve --config (coordinator ruling, approved outside Files): the store records no config path. TASK-154 item 9 (accounts and portfolio lineage) plans to remove the need for it.
+2. Ticket notices go in <store>/campaigns/<id>/notices.jsonl, guarded by an in-process threading lock (single-process server assumed). An already-ended stream on a finished campaign won't see a notice; the confirming tab uses the response. TASK-222 may want another mechanism.
+3. A StoreLocked after save_import leaves holdings written with no ticket (409, draft kept, rerun the confirm). Atomic confirm is planned in TASK-154 item 9.
+4. build_ticket_view(ticket, base_currency='GBP') defaulted keyword; the confirm route passes the config's.
+5. Trading day = the app clock's UTC date. Status codes: 400 count/type/mismatch/no account value, 413 size, 422 failed read, 404 unknown/expired draft, 409 store busy.
+6. Files outside the list (needed for green checks): cli.py serve_command, operations.md, events/sink.py, server/generic.py, web/finance/__init__.py, generated contracts.ts, UI route mirrors, BUILD_INFO.json, and test support. The account-value fix also changed TASK-224's holdings_import.account_value_of and CLI message.
+7. The UI (TASK-222) must always show the account-value input and render the draft's note.
+<!-- SECTION:FINAL_SUMMARY:END -->
