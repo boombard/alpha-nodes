@@ -11,7 +11,7 @@ from alpha_nodes.portfolio.models import OrderTicket, PortfolioSpec, SignalScore
 from alpha_nodes.portfolio.store import latest_portfolio, latest_ticket, save_portfolio
 from click.testing import CliRunner
 
-from .conftest import CAMPAIGN, seed_feed
+from .conftest import CAMPAIGN, location_of, seed_feed
 
 AS_OF = "2026-11-30"
 
@@ -30,7 +30,7 @@ async def root(
     from alpha_nodes.portfolio.build import build_portfolio
 
     path = make_campaign(signal_scores)
-    save_portfolio(path, await build_portfolio(CAMPAIGN, build_spec, store_root=path, sources=toy_sources(seed_feed())))
+    save_portfolio(path, await build_portfolio(CAMPAIGN, build_spec, store=location_of(path), sources=toy_sources(seed_feed())))
     return path
 
 

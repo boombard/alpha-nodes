@@ -7,14 +7,22 @@ import pytest
 import yaml
 from click.testing import CliRunner
 from lensgraph.cli import main
-from lensgraph.config import RunConfig
+from lensgraph.config import RunConfig, Settings
+from lensgraph.db.engine import make_engine
 from lensgraph.llm import ProfileRegistry
-from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
 from toy.sources import FakeAssaySource
 
 TESTS_DIR = Path(__file__).parent
 TOY_YAML = TESTS_DIR / "toy" / "toy_run.yaml"
 AI_NODES = {"safety_lens", "review"}
+
+
+@pytest.fixture(autouse=True)
+def _store_databases(store_env: StoreLocation) -> StoreLocation:
+    """Point the settings at this test's databases; `--store` then only picks the blob directory."""
+    return store_env
 
 
 @pytest.fixture(autouse=True)
@@ -35,8 +43,13 @@ def _run(capsys, store: Path, *extra: str, config: Path = TOY_YAML):
     return _cli(capsys, "run", str(config), "--path", str(TESTS_DIR), "--store", str(store), *extra)
 
 
+def _index(store: Path) -> PostgresRunIndex:
+    """The run index of the store at `store` (databases from the test's settings)."""
+    return PostgresRunIndex.open(StoreLocation.from_settings(Settings(), store).index_dsn)
+
+
 def _results(store: Path, run_id: str):
-    index = DuckDBRunIndex(store / "index.duckdb")
+    index = _index(store)
     try:
         return {r.key: r for r in index.node_results(run_id)}
     finally:
@@ -83,7 +96,7 @@ def test_cli_profile_override_applies_to_ai_nodes(tmp_path, capsys):
     results = _results(tmp_path, out["run id"])
     assert _hits(results, AI_NODES) == {False}
     assert _hits(results, {"assay_clean", "growth_rate"}) == {True}
-    index = DuckDBRunIndex(tmp_path / "index.duckdb")
+    index = _index(tmp_path)
     try:
         nodes = index.run_config(out["run id"])["nodes"]
     finally:
@@ -188,7 +201,7 @@ def test_local_model_via_settings(monkeypatch):
 def test_run_config_roundtrip_is_stored(tmp_path, capsys):
     """The stored run config is the resolved RunConfig dump (registry refs and brief included)."""
     _, out, _ = _run(capsys, tmp_path)
-    index = DuckDBRunIndex(tmp_path / "index.duckdb")
+    index = _index(tmp_path)
     try:
         stored = index.run_config(out["run id"])
     finally:
@@ -299,6 +312,15 @@ def test_cli_aborted_run_reports_nodes(tmp_path, monkeypatch):
     assert any(ln.startswith("nodes: ") for ln in result.stdout.splitlines())
 
 
+def _source_store(root: Path, datasets: dict, providers: dict, clock):
+    """A `PostgresSourceStore` on the test's databases (as the CLI resolves them for `root`)."""
+    from lensgraph.sources.pg_store import PostgresSourceStore
+    from lensgraph.store.files import FileBlobStore
+
+    location = StoreLocation.from_settings(Settings(), root)
+    return PostgresSourceStore(make_engine(location.sources_dsn), FileBlobStore(location.raw_blobs), datasets, providers, clock=clock)
+
+
 def _seeded_sources(root: Path, version: str = "1") -> None:
     """A source store with one ok, one suspect-row and one failed entity, written straight to `root`.
 
@@ -307,18 +329,14 @@ def _seeded_sources(root: Path, version: str = "1") -> None:
     import asyncio
     from datetime import UTC, date, datetime
 
-    from lensgraph.sources import DateInterval, DuckDBSourceStore, FakeClock, SourceUnavailable
-    from lensgraph.store.files import FileBlobStore
+    from lensgraph.sources import DateInterval, FakeClock, SourceUnavailable
     from toy.sources_catalog import ASSAYS, FakeAssayProvider
 
     provider = FakeAssayProvider()
     provider.spike_days = {date(2026, 3, 3)}
     provider.script = {"BAD": ["error", "error", "error"]}
     provider.normaliser_version_value = version
-    store = DuckDBSourceStore(
-        root / "sources.duckdb", FileBlobStore(root / "blobs"), {"assays": ASSAYS}, {"assays": [provider]},
-        clock=FakeClock(datetime(2026, 3, 10, 12, tzinfo=UTC)),
-    )
+    store = _source_store(root, {"assays": ASSAYS}, {"assays": [provider]}, FakeClock(datetime(2026, 3, 10, 12, tzinfo=UTC)))
     window = DateInterval(start=date(2026, 3, 1), end=date(2026, 3, 5))
     try:
         asyncio.run(store.get("assays", "S1", window))
@@ -330,9 +348,13 @@ def _seeded_sources(root: Path, version: str = "1") -> None:
         store.close()
 
 
+def _status(root: Path, *extra: str):
+    return CliRunner().invoke(main, ["sources", "status", "--store", str(root), "--config", str(SOURCES_YAML), *extra])
+
+
 def test_cli_sources_status_lists_attempts_and_suspect(tmp_path, capsys):
     _seeded_sources(tmp_path)
-    result = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path)])
+    result = _status(tmp_path)
     assert result.exit_code == 0
     out = result.stdout
     assert "assays" in out and "fake" in out
@@ -340,20 +362,20 @@ def test_cli_sources_status_lists_attempts_and_suspect(tmp_path, capsys):
     assert "ok=1" in out and "error=" in out  # attempts by kind
     assert "suspect=1" in out and "rejected=0" in out
 
-    result = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path), "--suspect"])
+    result = _status(tmp_path, "--suspect")
     assert result.exit_code == 0
     assert "S1" in result.stdout and "jump_x100" in result.stdout and "2026-03-03" in result.stdout
 
-    other = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path), "--dataset", "nope"])
+    other = _status(tmp_path, "--dataset", "nope")
     assert other.exit_code == 2
-    assert "nope" in other.stderr and "available: assays" in other.stderr
-    one = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path), "--dataset", "assays"])
+    assert "nope" in other.stderr and "available: assays, strain_info" in other.stderr
+    one = _status(tmp_path, "--dataset", "assays")
     assert one.exit_code == 0 and "provider fake" in one.stdout
 
 
-def test_cli_sources_status_without_store_is_config_error(tmp_path):
+def test_cli_sources_status_without_config_is_config_error(tmp_path):
     result = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path)])
-    assert result.exit_code == 2
+    assert result.exit_code == 2 and "--config" in result.stderr
 
 
 def test_glossary_command_lists_drafts_first():
@@ -418,21 +440,19 @@ def test_cli_sources_renormalise_unknown_names_exit_2(tmp_path):
         assert word in result.stderr and len(result.stderr.strip().splitlines()) == 1
 
 
-def test_cli_sources_renormalise_without_store_is_config_error(tmp_path):
-    assert _renormalise(tmp_path, "assays", "fake").exit_code == 2
+def test_cli_sources_renormalise_without_config_is_config_error(tmp_path):
+    result = CliRunner().invoke(main, ["sources", "renormalise", "assays", "fake", "--store", str(tmp_path)])
+    assert result.exit_code == 2 and "--config" in result.stderr
 
 
 def test_cli_sources_status_shows_versions_and_flags_stale(tmp_path):
     _seeded_sources(tmp_path, version="0")
-    plain = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path)])
-    assert "versions: 0=" in plain.stdout and "STALE" not in plain.stdout  # no config: no current version
-    cfg = ["--config", str(SOURCES_YAML)]
-    stale = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path), *cfg])
+    stale = _status(tmp_path)
     assert stale.exit_code == 0
     assert "current 1" in stale.stdout and "0=" in stale.stdout and "STALE" in stale.stdout
     for dataset in ("assays", "strain_info"):
         assert _renormalise(tmp_path, dataset, "fake").exit_code == 0
-    fresh = CliRunner().invoke(main, ["sources", "status", "--store", str(tmp_path), *cfg])
+    fresh = _status(tmp_path)
     assert "STALE" not in fresh.stdout and "stale 0" in fresh.stdout
 
 
@@ -441,13 +461,11 @@ def _seeded_snapshots(root: Path, *entities: str) -> None:
     import asyncio
     from datetime import UTC, datetime
 
-    from lensgraph.sources import DuckDBSourceStore, FakeClock
-    from lensgraph.store.files import FileBlobStore
+    from lensgraph.sources import FakeClock
     from toy.sources_catalog import STRAIN_INFO, FakeAssayProvider
 
-    store = DuckDBSourceStore(
-        root / "sources.duckdb", FileBlobStore(root / "blobs"), {"strain_info": STRAIN_INFO},
-        {"strain_info": [FakeAssayProvider()]}, clock=FakeClock(datetime(2026, 3, 10, 12, tzinfo=UTC)),
+    store = _source_store(
+        root, {"strain_info": STRAIN_INFO}, {"strain_info": [FakeAssayProvider()]}, FakeClock(datetime(2026, 3, 10, 12, tzinfo=UTC))
     )
     try:
         for entity in entities:
@@ -488,25 +506,6 @@ def test_cli_sources_expire_date_axis_dataset_exit_2(tmp_path):
     assert result.exit_code == 2 and "snapshot" in result.stderr
 
 
-def test_cli_sources_expire_reports_a_held_lock(tmp_path):
-    import subprocess
-    import sys
-
-    _seeded_snapshots(tmp_path, "S1")
-    holder = subprocess.Popen(
-        [sys.executable, "-c", "import duckdb,sys,time; c=duckdb.connect(sys.argv[1]); print('ready',flush=True); time.sleep(30)",
-         str(tmp_path / "sources.duckdb")],
-        stdout=subprocess.PIPE, text=True,
-    )
-    try:
-        assert holder.stdout is not None and holder.stdout.readline().strip() == "ready"
-        result = _expire(tmp_path, "strain_info", "fake", "S1")
-    finally:
-        holder.kill()
-        holder.wait()
-    assert result.exit_code == 2 and "lock" in result.stderr.lower()
-
-
 @pytest.mark.parametrize("command", [["sources", "status"], ["run"]])
 def test_cli_provider_build_failure_is_a_clean_error(tmp_path, command):
     """A provider factory's ValueError (e.g. missing credentials) is `Error: ...`, exit 2, no traceback."""
@@ -517,8 +516,6 @@ def test_cli_provider_build_failure_is_a_clean_error(tmp_path, command):
     args = [*command, "--store", str(tmp_path / "store")]
     args += ["--config", str(path)] if command[0] == "sources" else [str(path), "--path", str(TESTS_DIR)]
     (tmp_path / "store").mkdir()
-    if command[0] == "sources":
-        _seeded_sources(tmp_path / "store")
     result = CliRunner().invoke(main, args)
     assert result.exit_code == 2
     assert "Error: " in result.stderr and "needs FAKE_CREDENTIAL" in result.stderr
@@ -543,7 +540,7 @@ def test_cli_run_fails_fast_without_provider_key(tmp_path, capsys, monkeypatch):
     code, _, err = _run(capsys, tmp_path / "store", config=config)
     assert code == 2
     assert "ANTHROPIC_API_KEY" in err and "'cloud'" in err
-    assert not (tmp_path / "store" / "index.duckdb").exists()  # nothing ran
+    assert _index(tmp_path / "store").list_runs() == []  # nothing ran
 
 
 def test_cli_profile_flag_is_checked_too(tmp_path, capsys, monkeypatch):

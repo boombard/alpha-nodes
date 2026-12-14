@@ -15,8 +15,9 @@ from pathlib import Path
 
 import click
 from lensgraph.config import Settings
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
 from lensgraph.verdict import Dossier, LensVerdict
 from pydantic import BaseModel, ConfigDict
 
@@ -103,7 +104,7 @@ def _summarise(verdict: LensVerdict | None) -> RunVerdict:
     )
 
 
-def _dossiers(index: DuckDBRunIndex, blobs: FileBlobStore, run_id: str) -> dict[str, Dossier]:
+def _dossiers(index: PostgresRunIndex, blobs: FileBlobStore, run_id: str) -> dict[str, Dossier]:
     """The stored dossier of every candidate of `run_id`, by candidate id."""
     config = index.run_config(run_id)
     panel = config.get("panel") or {}
@@ -128,16 +129,15 @@ def _cite_counts(dossiers: dict[str, Dossier], lens: str) -> dict[str, int]:
     return dict(counts)
 
 
-def compare(store_root: Path, run_a: str, run_b: str, lens: str = "quality_value") -> VariantComparison:
-    """Compare `lens` between two runs of the store at `store_root`, from its run index and blobs.
+def compare(store: StoreLocation, run_a: str, run_b: str, lens: str = "quality_value") -> VariantComparison:
+    """Compare `lens` between two runs of `store`, from its run index and blobs.
 
     Rows cover candidates with a dossier in both runs, sorted by id. The agreement figures use the
     candidates where both runs have an `ok` verdict (0.0 when there are none).
     """
-    store_root = Path(store_root)
-    index = DuckDBRunIndex(store_root / "index.duckdb")
+    index = PostgresRunIndex.open(store.index_dsn)
     try:
-        blobs = FileBlobStore(store_root / "blobs")
+        blobs = FileBlobStore(store.blobs_dir)
         dossiers_a, dossiers_b = _dossiers(index, blobs, run_a), _dossiers(index, blobs, run_b)
     finally:
         index.close()
@@ -181,7 +181,7 @@ def compare(store_root: Path, run_a: str, run_b: str, lens: str = "quality_value
 )
 def main(run_a: str, run_b: str, lens: str, store: Path | None) -> None:
     """Print RUN_A's and RUN_B's verdicts of one lens side by side, with an agreement summary."""
-    click.echo(compare(store if store is not None else Settings().store_root, run_a, run_b, lens).render())
+    click.echo(compare(StoreLocation.from_settings(Settings(), store), run_a, run_b, lens).render())
 
 
 if __name__ == "__main__":

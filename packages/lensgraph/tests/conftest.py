@@ -110,7 +110,7 @@ def toy_panel_runner(
     toy_candidates: list[CandidateRef],
     toy_services: dict[str, Any],
     scripted_profiles: Callable[..., ProfileRegistry],
-    tmp_path: Any,
+    tmp_path: Any, store_location,
 ) -> Callable[..., Any]:
     """Factory: run the toy growth+safety panel into `tmp_path`; repeat calls share the store.
 
@@ -132,7 +132,7 @@ def toy_panel_runner(
             nodes={"safety_lens": {"profile": "test"}},
         )
         services = {**toy_services, "profiles": scripted_profiles(SAFETY_OK)}
-        return run(spec, registry, store_root=tmp_path, services=services, **kwargs)
+        return run(spec, registry, store=store_location, services=services, **kwargs)
 
     return go
 

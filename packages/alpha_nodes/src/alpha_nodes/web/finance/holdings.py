@@ -272,7 +272,8 @@ async def _read_images(files: Sequence[UploadFile]) -> list[tuple[bytes, str]]:
 def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[], datetime]) -> APIRouter:
     """The two write routes, over the campaign YAML `config` (None: both answer 400 naming `serve --config`), and the read-only orders GET."""
     router = APIRouter()
-    root = access.store_root
+    location = access.location
+    root = location.root
     drafts = DraftStore(clock)
 
     def need_config(campaign_id: str) -> tuple[Path, PortfolioBlock]:
@@ -323,7 +324,7 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         try:
             previous = read_holdings(target if target.exists() else None)
             aliases = hi.read_aliases(target.parent / hi.ALIASES_FILE)
-            members = hi.campaign_members(root, campaign_id)
+            members = hi.campaign_members(location, campaign_id)
         except StoreLocked as exc:
             raise locked() from exc
         except (PortfolioError, PortfolioConfigError, hi.HoldingsImportError) as exc:
@@ -335,7 +336,7 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         draft = hi.match_positions(screen, {s: n for s, (n, _) in members.items()}, previous, aliases)
         countries = {s: c for s, (_, c) in members.items() if c is not None}
         try:
-            sources = build.open_sources(path, root, offline=False)
+            sources = build.open_sources(path, location, offline=False)
             try:
                 quotes = await hi.fetch_quotes(draft, countries, sources, block, offline=False, as_of=clock().date())
             finally:
@@ -369,11 +370,11 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
             raise _bad(400, f"send an account value: {note}")
         # The ticket is built first, from the confirmed holdings in memory: if it fails, nothing is written.
         try:
-            sources = build.open_sources(path, root, offline=False)
+            sources = build.open_sources(path, location, offline=False)
             try:
                 ticket = asyncio.run(
                     build_orders(
-                        campaign_id, store_root=root, sources=sources, holdings=held, execution=block.execution,
+                        campaign_id, store=location, sources=sources, holdings=held, execution=block.execution,
                         as_of=now.date(), account_value=account_value,
                     )
                 )  # fmt: skip

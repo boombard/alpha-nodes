@@ -19,12 +19,15 @@ from alpha_nodes.portfolio.models import (
     SignalSpec,
 )
 from lensgraph.campaign.models import CampaignResult, PopulationSnapshot
+from lensgraph.config import Settings
 from lensgraph.plan import NodeKey, NodeResult
-from lensgraph.sources import DuckDBSourceStore, FakeClock
-from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.sources import FakeClock, PostgresSourceStore
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
 from lensgraph.store.memory import InMemoryBlobStore
+from lensgraph.store.pg_index import PostgresRunIndex
 from lensgraph.types import CandidateRef
+from pg_fixtures import open_source_store
 
 from .test_returns import SeededFeed, bars
 
@@ -164,21 +167,26 @@ def seed_feed(*, with_later: bool = False, skip: tuple[str, ...] = ()) -> Seeded
     return feed
 
 
-def make_toy_sources(path: Path, feed: SeededFeed) -> DuckDBSourceStore:
-    """A source store at `path` over `feed` (plain function: the orders demo builds it outside pytest)."""
-    return DuckDBSourceStore(
-        path, InMemoryBlobStore(), {"fx": FX, "prices": PRICES},
+def location_of(root: Path) -> StoreLocation:
+    """The store at `root` with the databases the settings name (the autouse `_store_databases` fixture sets them)."""
+    return StoreLocation.from_settings(Settings(), root)
+
+
+def make_toy_sources(dsn: str, feed: SeededFeed) -> PostgresSourceStore:
+    """A source store in the database `dsn` over `feed` (plain function: the orders demo builds it outside pytest)."""
+    return open_source_store(
+        dsn, InMemoryBlobStore(), {"fx": FX, "prices": PRICES},
         {d: [feed] for d in ("fx", "prices")}, clock=FakeClock(datetime(2027, 1, 5, 12, tzinfo=UTC)),
     )  # fmt: skip
 
 
 @pytest.fixture
-def toy_sources(tmp_path: Path) -> Iterator[Callable[[SeededFeed], DuckDBSourceStore]]:
-    """Factory of source stores over a feed; every store it made is closed afterwards."""
-    made: list[DuckDBSourceStore] = []
+def toy_sources(pg_dsn_factory: Callable[[], str]) -> Iterator[Callable[[SeededFeed], PostgresSourceStore]]:
+    """Factory of source stores over a feed, each in its own database; every store it made is closed afterwards."""
+    made: list[PostgresSourceStore] = []
 
-    def make(feed: SeededFeed) -> DuckDBSourceStore:
-        store = make_toy_sources(tmp_path / f"sources{len(made)}.duckdb", feed)
+    def make(feed: SeededFeed) -> PostgresSourceStore:
+        store = make_toy_sources(pg_dsn_factory(), feed)
         made.append(store)
         return store
 
@@ -202,9 +210,11 @@ def build_spec(portfolio_spec: PortfolioSpec) -> PortfolioSpec:
 
 def write_campaign(
     root: Path, scores: SignalScores, accepted: list[str] = ACCEPTED, *, draw: bool = True, names: list[str] | None = None,
-    config: dict[str, Any] | None = None,
+    config: dict[str, Any] | None = None, location: StoreLocation | None = None,
 ) -> Path:
     """Write a finished toy campaign into `root` (the store root) and return it.
+
+    The run index it goes to is the settings' (`location_of(root)`) unless `location` is given.
 
     `scores` is stored as the draw run's `signal_scores` output unless `draw` is False; `names` gives the
     snapshot members a name and listing country (holdings import); `config` is the stored campaign config
@@ -215,7 +225,7 @@ def write_campaign(
     if names is not None:
         members = [CandidateRef(id=s, attrs={"name": n, "listing_country": m}) for s, n, m in zip(SYMBOLS, names, MARKETS, strict=True)]
         snapshot_hash = blobs.put(PopulationSnapshot(members=sorted(members, key=lambda c: c.id)))
-    index = DuckDBRunIndex(root / "index.duckdb")
+    index = PostgresRunIndex.open((location or location_of(root)).index_dsn)
     try:
         index.start_campaign(CAMPAIGN, config or {}, snapshot_hash)
         if draw:
@@ -238,7 +248,7 @@ def write_campaign(
 
 
 @pytest.fixture
-def make_campaign(tmp_path: Path) -> Callable[..., Path]:
+def make_campaign(tmp_path: Path, _store_databases: StoreLocation) -> Callable[..., Path]:
     """Write a finished campaign into `tmp_path` (the store root) and return the root; see `write_campaign`."""
 
     def make(scores: SignalScores, accepted: list[str] = ACCEPTED, *, draw: bool = True, names: list[str] | None = None) -> Path:
@@ -274,12 +284,21 @@ def config_file(tmp_path: Path, build_spec: PortfolioSpec) -> Callable[..., Path
     return write
 
 
+@pytest.fixture
+def _store_databases(store_env: StoreLocation) -> StoreLocation:
+    """Point the settings at this test's databases, so a CLI run with `--store <root>` finds them.
+
+    `make_campaign` and the stores the CLI tests build request it; tests that need no database do not pay for one.
+    """
+    return store_env
+
+
 @pytest.fixture(autouse=True)
-def _toy_sources(monkeypatch: pytest.MonkeyPatch, toy_sources: Callable[..., DuckDBSourceStore]) -> list[bool]:
+def _toy_sources(monkeypatch: pytest.MonkeyPatch, toy_sources: Callable[..., PostgresSourceStore]) -> list[bool]:
     """Replace the CLI's source-store opener with the seeded toy store; the list records each `offline` flag."""
     seen: list[bool] = []
 
-    def opener(config: Path, store_root: Path, *, offline: bool) -> DuckDBSourceStore:
+    def opener(config: Path, store: StoreLocation, *, offline: bool) -> PostgresSourceStore:
         seen.append(offline)
         return toy_sources(seed_feed())
 

@@ -65,7 +65,7 @@ def store(make_store: Callable[..., PostgresSourceStore]) -> PostgresSourceStore
 def seed(
     engine: Engine,
     day: int,
-    od600: float,
+    od600: float | None,
     *,
     provider: str = "fake",
     entity: str = "s1",
@@ -256,6 +256,39 @@ def test_query_returns_lists_and_utc_times(engine: Engine, store: PostgresSource
     assert frame.loc[0, "known_at"] == pd.Timestamp(T0)
     assert str(frame["day"].dtype) == "datetime64[ns]"
     assert frame["od600"].dtype == "float64"
+
+
+def test_query_all_null_numeric_column_is_float(engine: Engine, store: PostgresSourceStore):
+    """A numeric column that is NULL in every row arrives as NaN floats, not as an object column of None."""
+    seed(engine, 1, None)
+    seed(engine, 2, None)
+    frame = store.query("assays", "s1").frame
+    assert frame["od600"].dtype == "float64" and bool(frame["od600"].isna().all())
+
+
+def test_facts_summary_counts_versions_quality_and_routing(engine: Engine, store: PostgresSourceStore):
+    seed(engine, 1, 1.0)
+    seed(engine, 2, 2.0, quality="suspect", reasons=["spike"])
+    seed(engine, 3, 3.0, quality="rejected", reasons=["bad_row"])
+    seed(engine, 1, 1.5)  # a later version of day 1: counted, as every stored version is
+    seed(engine, 1, 9.0, provider="other")
+    rows = {(r.dataset, r.provider): r for r in store.facts_summary()}
+    fake = rows[("assays", "fake")]
+    assert (fake.normaliser_version, fake.rows, fake.suspect, fake.rejected, fake.routing) == ("n1", 4, 1, 1, "shared")
+    assert rows[("assays", "other")].rows == 1
+    assert ("strain_info", "fake") not in rows  # a dataset with no facts has no row
+
+
+def test_suspect_facts_lists_suspect_rows_with_their_reasons(engine: Engine, store: PostgresSourceStore):
+    seed(engine, 1, 1.0)
+    seed(engine, 3, 3.0, quality="suspect", reasons=["spike"])
+    seed(engine, 2, 2.0, quality="suspect", reasons=["jump"], entity="s0")
+    frame = store.suspect_facts("assays", "fake")
+    assert list(frame["entity"]) == ["s0", "s1"] and list(frame["quality_reasons"]) == [["jump"], ["spike"]]
+    assert list(frame.columns)[: list(frame.columns).index("entity")] == ["day", "od600"]
+    assert len(store.suspect_facts("assays", "fake", limit=1)) == 1
+    with pytest.raises(ValueError):
+        store.suspect_facts("nope", "fake")
 
 
 def test_query_empty_has_columns_and_dtypes(store: PostgresSourceStore):

@@ -30,6 +30,8 @@ from lensgraph.llm import LLMProfile, ProfileRegistry
 from lensgraph.observe import Observer
 from lensgraph.plan import RunResult
 from lensgraph.sources import FakeClock
+from lensgraph.store.location import StoreLocation
+from pg_fixtures import location_for, set_store_env
 from pydantic import BaseModel, ConfigDict
 from pydantic_ai.messages import (
     ModelMessage,
@@ -192,14 +194,19 @@ def use_clock(monkeypatch: pytest.MonkeyPatch, clock: FakeClock) -> None:
 
 
 class Campaign:
-    """Runs the shipped campaign config on the fake clock into one store (`root`) with a shared model."""
+    """Runs the shipped campaign config on the fake clock into one store (`location`) with a shared model."""
 
-    def __init__(self, root: Path, clock: FakeClock, model: ScriptedModel) -> None:
-        self.root, self.clock, self.model = root, clock, model
+    def __init__(self, location: StoreLocation, clock: FakeClock, model: ScriptedModel) -> None:
+        self.location, self.clock, self.model = location, clock, model
         self.profiles = ProfileRegistry(
             {"dev": LLMProfile(name="dev", model=PRICED_MODEL)},
             model_overrides={"dev": model},
         )
+
+    @property
+    def root(self) -> Path:
+        """The store's directory (blobs, logs)."""
+        return self.location.root
 
     def config(self, quota: int = SECTORS, **campaign: Any) -> CampaignConfig:
         """The shipped config narrowed to the replayed countries, with `quota` accepted wanted."""
@@ -225,7 +232,7 @@ class Campaign:
         """One campaign run (optionally observed); the id is fixed, so a second run resumes from the memo cache."""
         return await acampaign(
             config or self.config(), build_registry(), build_campaign_registry(),
-            store_root=self.root, services={"profiles": self.profiles}, campaign_id=CAMPAIGN_ID,
+            store=self.location, services={"profiles": self.profiles}, campaign_id=CAMPAIGN_ID,
             observer=observer,
         )  # fmt: skip
 
@@ -270,18 +277,23 @@ class ReplayedCampaign(BaseModel):
 
 
 class StoreRun(BaseModel):
-    """A finished panel run and the store (`root`) it wrote, shared by a module's tests (see `offline_replay`)."""
+    """A finished panel run and the store it wrote, shared by a module's tests (see `offline_replay`)."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    root: Path
+    location: StoreLocation
     result: RunResult
 
+    @property
+    def root(self) -> Path:
+        """The store's directory."""
+        return self.location.root
 
-def run_default_campaign(root: Path) -> ReplayedCampaign:
-    """Replay the default scripted campaign once into `root` (for a module-scoped fixture)."""
+
+def run_default_campaign(location: StoreLocation) -> ReplayedCampaign:
+    """Replay the default scripted campaign once into `location` (for a module-scoped fixture)."""
     with offline_replay() as (replay, clock):
-        env = Campaign(root, clock, ScriptedModel())
+        env = Campaign(location, clock, ScriptedModel())
         result = asyncio.run(env.run())
         return ReplayedCampaign(env=env, result=result, fetched=bool(replay.calls))
 
@@ -300,10 +312,15 @@ class CliCampaign(BaseModel):
     exit_code: int
     output: str
     stdout: str
-    store: Path
+    location: StoreLocation
+
+    @property
+    def store(self) -> Path:
+        """The store's directory (`--store`)."""
+        return self.location.root
 
 
-def run_quota50_cli(root: Path) -> CliCampaign:
+def run_quota50_cli(root: Path, dsn: str) -> CliCampaign:
     """Run `alpha-nodes campaign` over the m7 replay with a quota (50) far beyond the universe.
 
     The campaign ends `exhausted` with a shortfall per stratum; shared by the CLI and the m7 tests.
@@ -312,13 +329,14 @@ def run_quota50_cli(root: Path) -> CliCampaign:
 
     with offline_replay() as (_, clock), pytest.MonkeyPatch.context() as mp:
         mp.chdir(tempfile.mkdtemp(prefix="cwd", dir=root))  # the CLI loads ./.env: never a real key
-        env = Campaign(root, clock, ScriptedModel())
+        location = location_for(root / "cli_store", dsn)
+        set_store_env(mp, location)  # the CLI resolves the databases from the settings
+        env = Campaign(location, clock, ScriptedModel())
         _CLI_SERVICES.clear()
         _CLI_SERVICES["profiles"] = env.profiles
         raw = env.config(quota=50).model_dump(mode="json", exclude_none=True)
         raw["services"] = f"{__name__}:cli_services"
         config = root / "shortfall.yaml"
         config.write_text(yaml.safe_dump(raw))
-        store = root / "cli_store"
-        out = CliRunner().invoke(main, ["campaign", str(config), "--store", str(store)])
-        return CliCampaign(exit_code=out.exit_code, output=out.output, stdout=out.stdout, store=store)
+        out = CliRunner().invoke(main, ["campaign", str(config), "--store", str(location.root)])
+        return CliCampaign(exit_code=out.exit_code, output=out.output, stdout=out.stdout, location=location)

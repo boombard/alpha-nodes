@@ -127,7 +127,7 @@ async def test_empty_slice_is_empty_frame_not_failure(make_store: Any) -> None:
     assert frame.empty
 
 
-async def test_source_unavailable_fails_node_and_skips_dependents(make_store: Any, tmp_path: Path) -> None:
+async def test_source_unavailable_fails_node_and_skips_dependents(make_store: Any, tmp_path: Path, store_location) -> None:
     path = tmp_path / "offline.duckdb"
     make_store(FakeAssayProvider(), path=path).close()  # create the file, nothing fetched
     provider = FakeAssayProvider()
@@ -136,7 +136,7 @@ async def test_source_unavailable_fails_node_and_skips_dependents(make_store: An
     result = await arun(
         RunSpec(targets=["assay_mean"], candidates=[CandidateRef(id="S1")]),
         registry,
-        store_root=tmp_path / "root",
+        store=store_location,
         services={"sources": store},
     )
     status = {k.name: r.status for k, r in result.results.items()}
@@ -154,7 +154,7 @@ async def test_fetch_many_one_ensure_call_batches(make_store: Any) -> None:
     assert list(frame["entity"]) == sorted(frame["entity"])
 
 
-async def test_downstream_reruns_only_when_slice_changes(make_store: Any, clock: FakeClock, tmp_path: Path) -> None:
+async def test_downstream_reruns_only_when_slice_changes(make_store: Any, clock: FakeClock, tmp_path: Path, store_location) -> None:
     class Changing(FakeAssayProvider):
         lab = "lab-a"
 
@@ -173,7 +173,7 @@ async def test_downstream_reruns_only_when_slice_changes(make_store: Any, clock:
         res = await arun(
             RunSpec(targets=["lab_upper"], candidates=[CandidateRef(id="S1")]),
             build_registry(),
-            store_root=tmp_path / "root",
+            store=store_location,
             services={"sources": store},
         )
         return {k.name: r.cache_hit for k, r in res.results.items()}

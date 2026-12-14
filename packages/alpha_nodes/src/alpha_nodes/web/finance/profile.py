@@ -1,23 +1,22 @@
-"""The company's stored profile, read from the source store without taking its write lock.
+"""The company's stored profile, read from the source store.
 
-See documentation/design/frontend.md, Views (`CompanyView`, header) and design/core/source-store.md, Source store
-(read-only open). The population step fetched the profile, so it is stored; this only reads it.
+See documentation/design/frontend.md, Views (`CompanyView`, header) and design/core/source-store.md, Storage
+(Postgres). The population step fetched the profile, so it is stored; this only reads it.
 """
 
 from datetime import date
-from pathlib import Path
 from typing import Any
 
 from lensgraph.graph import ParamsError
 from lensgraph.sources import SourcesConfig, build_source_store
-from lensgraph.store.base import StoreLocked
-from lensgraph.store.memory import InMemoryBlobStore
+from lensgraph.sources.pg_schema import SchemaNotAdditive, SourceSchemaMismatch
+from lensgraph.store.location import StoreLocation
+from sqlalchemy.exc import SQLAlchemyError
 
 from ..views.cited import json_safe
 from .models import SectionStatus
 
 PROFILE_DATASET = "profile"
-LOCKED_REASON = "source store in use by a running campaign"
 MISSING_REASON = "no source store"
 
 
@@ -26,22 +25,21 @@ def _unavailable(reason: str) -> tuple[None, SectionStatus]:
 
 
 def read_profile(
-    store_root: Path, sources: SourcesConfig | None, candidate: str, as_of: date
+    store: StoreLocation, sources: SourcesConfig | None, candidate: str, as_of: date
 ) -> tuple[dict[str, Any] | None, SectionStatus]:
     """The stored profile row of `candidate` as known on `as_of`, and the status of the read.
 
-    The store is opened read-only for this call and closed again (a read-write open would take the
-    file lock and could block a campaign starting), offline, and only ever `query`ed, never
+    The store is opened for this call and closed again, offline, and only ever `query`ed, never
     `ensure`d, so nothing is fetched (F11). Values are JSON-safe.
 
     Args:
-        store_root: the store directory holding `sources.duckdb`.
+        store: where the source database lives.
         sources: the campaign's `sources:` config; None when it recorded none.
         as_of: the snapshot date, so a later profile change is not shown for an earlier campaign.
 
     Returns:
-        (row, status). `ok` with the row; `unavailable` with the reason when the store file is
-        missing, held by another process (a running campaign) or cannot be built from the config;
+        (row, status). `ok` with the row; `unavailable` with the reason when the source database
+        cannot be reached or opened, or the store cannot be built from the config;
         `not_fetched` (no stage) when the store holds no profile for the candidate.
     """
     if sources is None or PROFILE_DATASET not in sources.providers:
@@ -56,19 +54,15 @@ def read_profile(
         }
     )
     try:
-        store = build_source_store(
-            narrowed, store_root, InMemoryBlobStore(), offline=True, read_only=True
-        )
-    except FileNotFoundError:
-        return _unavailable(MISSING_REASON)
-    except StoreLocked:
-        return _unavailable(LOCKED_REASON)
-    except ParamsError as exc:
+        source_store = build_source_store(narrowed, store, offline=True)
+    except (ParamsError, SQLAlchemyError, SchemaNotAdditive, SourceSchemaMismatch) as exc:
         return _unavailable(f"source store cannot be opened: {exc}")
     try:
-        found = store.query(PROFILE_DATASET, candidate, as_of=as_of)
+        found = source_store.query(PROFILE_DATASET, candidate, as_of=as_of)
+    except SQLAlchemyError as exc:
+        return _unavailable(f"source store cannot be read: {exc}")
     finally:
-        store.close()
+        source_store.close()
     if found.empty or found.frame.empty:
         return None, SectionStatus(state="not_fetched")
     row = found.frame.iloc[-1].to_dict()

@@ -20,8 +20,8 @@ from lensgraph.lineage import CitedValue
 from lensgraph.plan import NodeResult
 from lensgraph.plangraph import PlanGraph
 from lensgraph.records import LLMCall, RunInfo
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.pg_index import PostgresRunIndex
 from pydantic import BaseModel
 
 TOY_GLOSSARY = Path(__file__).parents[3] / "lensgraph" / "tests" / "toy" / "glossary"
@@ -41,7 +41,7 @@ class GrowthResult(BaseModel):
 class ReaderOnly:
     """A `RunReader` double exposing exactly the protocol's methods, delegating to an index."""
 
-    def __init__(self, index: DuckDBRunIndex) -> None:
+    def __init__(self, index: PostgresRunIndex) -> None:
         self._index = index
 
     def run_info(self, run_id: str) -> RunInfo:
@@ -61,8 +61,8 @@ class ReaderOnly:
 
 
 @pytest.fixture
-def index(toy_run_store: "ToyStore") -> Iterator[DuckDBRunIndex]:
-    idx = DuckDBRunIndex.open_read_only(toy_run_store.root / "index.duckdb")
+def index(toy_run_store: "ToyStore") -> Iterator[PostgresRunIndex]:
+    idx = PostgresRunIndex.open(toy_run_store.location.index_dsn)
     yield idx
     idx.close()
 
@@ -73,7 +73,7 @@ def blobs(toy_run_store: "ToyStore") -> FileBlobStore:
 
 
 def test_run_view_reads_only_through_reader(
-    toy_run_store: "ToyStore", index: DuckDBRunIndex, blobs: FileBlobStore
+    toy_run_store: "ToyStore", index: PostgresRunIndex, blobs: FileBlobStore
 ) -> None:
     assert toy_run_store.run_id is not None
     view = build_run_view(toy_run_store.run_id, ReaderOnly(index), blobs, source=SOURCE)
@@ -108,7 +108,7 @@ def test_cited_terms_from_toy_glossary() -> None:
     assert cited_view(field, parent_model="GrowthResult", max_rows=10).terms == {}
 
 
-def test_running_run_view(toy_run_store: "ToyStore", index: DuckDBRunIndex, blobs: FileBlobStore) -> None:
+def test_running_run_view(toy_run_store: "ToyStore", index: PostgresRunIndex, blobs: FileBlobStore) -> None:
     """A run still going: some node results, no dossier yet, so no candidates."""
     run_id = toy_run_store.run_id
     assert run_id is not None
@@ -129,7 +129,7 @@ def test_running_run_view(toy_run_store: "ToyStore", index: DuckDBRunIndex, blob
 
 
 def test_candidate_view_matches_run_view(
-    toy_run_store: "ToyStore", index: DuckDBRunIndex, blobs: FileBlobStore
+    toy_run_store: "ToyStore", index: PostgresRunIndex, blobs: FileBlobStore
 ) -> None:
     assert toy_run_store.run_id is not None
     view = build_run_view(toy_run_store.run_id, index, blobs, source=SOURCE)
@@ -142,7 +142,7 @@ def test_candidate_view_matches_run_view(
 
 
 def test_run_list_item_derives_from_view(
-    toy_run_store: "ToyStore", index: DuckDBRunIndex, blobs: FileBlobStore
+    toy_run_store: "ToyStore", index: PostgresRunIndex, blobs: FileBlobStore
 ) -> None:
     assert toy_run_store.run_id is not None
     view = build_run_view(toy_run_store.run_id, index, blobs, source=SOURCE)

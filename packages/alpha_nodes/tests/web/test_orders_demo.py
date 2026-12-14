@@ -1,18 +1,22 @@
 """The orders demo app (`serve_orders_demo.py`) imports and confirms through the real routes, with no model or network."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from alpha_nodes.web import routes
 from alpha_nodes.web.finance.models import HoldingsDraftView, OrderTicketPage, OrderTicketView
 from fastapi.testclient import TestClient
+from lensgraph.store.location import StoreLocation
 
 from .serve_orders_demo import build_demo_app
 
 
 @pytest.fixture
-def demo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, str, Path]:
-    app, campaign, png = build_demo_app(tmp_path, monkeypatch.setattr)
+def demo(
+    store_location: StoreLocation, monkeypatch: pytest.MonkeyPatch, pg_dsn_factory: Callable[[], str]
+) -> tuple[TestClient, str, Path]:
+    app, campaign, png = build_demo_app(store_location, monkeypatch.setattr, pg_dsn_factory)
     return TestClient(app, raise_server_exceptions=False), campaign, png
 
 
@@ -36,8 +40,10 @@ def test_demo_imports_four_statuses_and_confirms(demo: tuple[TestClient, str, Pa
     assert sides == sorted(sides, key=lambda s: s != "sell")  # sells first
 
 
-def test_demo_without_config_disables_the_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    app, campaign, _ = build_demo_app(tmp_path, monkeypatch.setattr, config=False, with_ticket=True)
+def test_demo_without_config_disables_the_import(
+    store_location: StoreLocation, monkeypatch: pytest.MonkeyPatch, pg_dsn_factory: Callable[[], str]
+) -> None:
+    app, campaign, _ = build_demo_app(store_location, monkeypatch.setattr, pg_dsn_factory, config=False, with_ticket=True)
     page = OrderTicketPage.model_validate(TestClient(app).get(routes.ORDERS.format(campaign_id=campaign)).json())
     assert not page.import_enabled and page.ticket is not None
 

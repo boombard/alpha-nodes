@@ -160,10 +160,10 @@ async def test_claims_cite_component_source():
     assert by_cite["pair.a"].text == "a: 0.5"
 
 
-def test_growth_lens_toy_run(toy_registry: NodeRegistry, toy_candidates, toy_services, tmp_path):
+def test_growth_lens_toy_run(toy_registry: NodeRegistry, toy_candidates, toy_services, tmp_path, store_location):
     toy_registry.register(GrowthLens)
     spec = RunSpec(targets=["growth_lens"], candidates=toy_candidates)
-    result = run(spec, toy_registry, store_root=tmp_path, services=toy_services)
+    result = run(spec, toy_registry, store=store_location, services=toy_services)
     for strain in ("S1", "S2"):
         verdict = result.values[NodeKey(name="growth_lens", candidate=strain)]
         assert isinstance(verdict, LensVerdict) and verdict.status == "ok"
@@ -267,23 +267,23 @@ def test_deterministic_component_source_needs_unit():
     build_plan(["unit_lens"], registry, candidates)
 
 
-def test_claim_template_value_signed_raw(tmp_path):
+def test_claim_template_value_signed_raw(tmp_path, store_location):
     from toy.unit_models import CultureNode
 
     template = "{name}: {value} / {signed} / {raw:.3f}"
     registry, candidates = _unit_plan(CultureNode, "culture.yield_frac", template)
     result = run(
-        RunSpec(targets=["unit_lens"], candidates=candidates), registry, store_root=tmp_path
+        RunSpec(targets=["unit_lens"], candidates=candidates), registry, store=store_location
     )
     claim = result.values[NodeKey(name="unit_lens", candidate="S1")].claims[0]
     assert claim.text == "c: 15.3% / +15.3% / 0.153"
 
 
-def test_default_claim_template_uses_the_unit(tmp_path):
+def test_default_claim_template_uses_the_unit(tmp_path, store_location):
     from toy.unit_models import CultureNode
 
     registry, candidates = _unit_plan(CultureNode, "culture.volume")
     result = run(
-        RunSpec(targets=["unit_lens"], candidates=candidates), registry, store_root=tmp_path
+        RunSpec(targets=["unit_lens"], candidates=candidates), registry, store=store_location
     )
     assert result.values[NodeKey(name="unit_lens", candidate="S1")].claims[0].text == "c: L 12.3m"

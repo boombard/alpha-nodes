@@ -12,27 +12,27 @@ from alpha_nodes.portfolio.trades import load_holdings
 from click.testing import CliRunner
 from lensgraph.campaign.models import CampaignResult, PopulationSnapshot
 from lensgraph.llm import LLMProfile, ProfileRegistry
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.pg_index import PostgresRunIndex
 from lensgraph.types import CandidateRef
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from .conftest import CAMPAIGN, MARKETS, SYMBOLS
+from .conftest import CAMPAIGN, MARKETS, SYMBOLS, location_of
 
 NAMES = ["Alpha Resources PLC", "Bravo Bank PLC", "Charlie Oil PLC", "Delta Pharma PLC", "Echo Corp", "Foxtrot Inc", "Golf Health Inc", "Hotel Group"]
 IMAGE = b"\x89PNG\r\n\x1a\nsynthetic"
 
 
 @pytest.fixture
-def store(tmp_path: Path) -> Path:
+def store(tmp_path: Path, _store_databases) -> Path:
     """A store with a finished toy campaign whose snapshot members carry a name and a listing country."""
     blobs = FileBlobStore(tmp_path / "blobs")
     snapshot = PopulationSnapshot(members=sorted(
         (CandidateRef(id=s, attrs={"name": n, "listing_country": m}) for s, n, m in zip(SYMBOLS, NAMES, MARKETS, strict=True)),
         key=lambda c: c.id,
     ))  # fmt: skip
-    index = DuckDBRunIndex(tmp_path / "index.duckdb")
+    index = PostgresRunIndex.open(location_of(tmp_path).index_dsn)
     try:
         index.start_campaign(CAMPAIGN, {}, blobs.put(snapshot))
         result = CampaignResult(

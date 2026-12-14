@@ -1,7 +1,6 @@
 """M5 demo gate offline: `runs/m5_price_behaviour.yaml` replayed from the recorded yfinance fixtures."""
 
 import asyncio
-import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -13,9 +12,11 @@ from alpha_nodes.web.views import RunView, SourceNote, build_run_view
 from lensgraph import RunConfig, arun
 from lensgraph.plan import NodeKey, RunResult
 from lensgraph.sources import FakeClock, build_source_store
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
 from lensgraph.types import CandidateRef
+from pg_fixtures import location_for, restore_store
 
 from .conftest import YF_FIXTURES
 from .m7_replay import StoreRun, install_peer_screens, offline_replay, peer_nodes
@@ -66,43 +67,43 @@ def ten_year(replay: YFReplay) -> None:
 
 
 async def _run_config(
-    root: Path,
+    store: StoreLocation,
     clock: FakeClock,
     symbols: list[str] = [*SYMBOLS, UNKNOWN],  # noqa: B006
     thresholds: list[float] | None = None,
     days: int = 700,
 ) -> RunResult:
-    """Run the shipped config over `symbols` on the fake clock into `root` (the same store every call)."""
+    """Run the shipped config over `symbols` on the fake clock into `store` (the same store every call)."""
     cfg = make_config(symbols, thresholds, days)
     assert cfg.sources is not None
-    store = build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), clock=clock)
+    sources = build_source_store(cfg.sources, store, clock=clock)
     try:
-        return await arun(cfg, build_registry(), store_root=root, services={"sources": store})
+        return await arun(cfg, build_registry(), store=store, services={"sources": sources})
     finally:
-        store.close()
+        sources.close()
 
 
 @pytest.fixture
-def run_once(tmp_path: Path, clock: FakeClock, replay: YFReplay, ten_year: None) -> Runner:
-    """Run the config on the fake clock into `tmp_path` (the same store every call)."""
+def run_once(store_location: StoreLocation, clock: FakeClock, replay: YFReplay, ten_year: None) -> Runner:
+    """Run the config on the fake clock into `store_location` (the same store every call)."""
 
     async def run(
         symbols: list[str] = [*SYMBOLS, UNKNOWN],  # noqa: B006
         thresholds: list[float] | None = None,
         days: int = 700,
     ) -> RunResult:
-        return await _run_config(tmp_path, clock, symbols, thresholds, days)
+        return await _run_config(store_location, clock, symbols, thresholds, days)
 
     return run
 
 
 @pytest.fixture(scope="module")
-def default_run(tmp_path_factory: pytest.TempPathFactory) -> StoreRun:
+def default_run(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> StoreRun:
     """The default run, replayed once; read-only tests share it and re-run tests copy its store."""
-    root = tmp_path_factory.mktemp("m5_default")
+    location = location_for(tmp_path_factory.mktemp("m5_default"), pg_session_dsn_factory())
     with offline_replay() as (replay, clock):
         prepare_replay(replay)
-        return StoreRun(root=root, result=asyncio.run(_run_config(root, clock)))
+        return StoreRun(location=location, result=asyncio.run(_run_config(location, clock)))
 
 
 def node_results(result: RunResult, name: str) -> dict[str | None, Any]:
@@ -131,12 +132,12 @@ def test_every_candidate_gets_a_price_behaviour_verdict(default_run: StoreRun) -
 
 
 @pytest.fixture(scope="module")
-def ten_year_run(tmp_path_factory: pytest.TempPathFactory) -> StoreRun:
+def ten_year_run(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> StoreRun:
     """`TEN_YEAR` over the full ten-year lookback: the 700-day `default_run` has no ten-year window."""
-    root = tmp_path_factory.mktemp("m5_ten_year")
+    location = location_for(tmp_path_factory.mktemp("m5_ten_year"), pg_session_dsn_factory())
     with offline_replay() as (replay, clock):
         prepare_replay(replay)
-        return StoreRun(root=root, result=asyncio.run(_run_config(root, clock, TEN_YEAR, days=3653)))
+        return StoreRun(location=location, result=asyncio.run(_run_config(location, clock, TEN_YEAR, days=3653)))
 
 
 def test_ten_year_symbols_get_a_full_verdict(ten_year_run: StoreRun) -> None:
@@ -147,9 +148,9 @@ def test_ten_year_symbols_get_a_full_verdict(ten_year_run: StoreRun) -> None:
 
 
 async def test_threshold_change_recomputes_only_lens_and_aggregator(
-    run_once: Runner, replay: YFReplay, default_run: StoreRun, tmp_path: Path
+    run_once: Runner, replay: YFReplay, default_run: StoreRun, store_location: StoreLocation
 ) -> None:
-    shutil.copytree(default_run.root, tmp_path, dirs_exist_ok=True)  # re-run over the default run's store
+    restore_store(default_run.location, store_location)  # re-run over the default run's store
     first = default_run.result
     second = await run_once(thresholds=[-0.3, -0.1, 0.1, 0.3])
     assert replay.calls == []
@@ -188,12 +189,12 @@ RUN_SOURCE = SourceNote(origin="index", live=False, stalled=False, last_activity
 @pytest.fixture
 def run_view(default_run: StoreRun) -> RunView:
     """The `RunView` of the default run."""
-    index = DuckDBRunIndex(default_run.root / "index.duckdb")
+    index = PostgresRunIndex.open(default_run.location.index_dsn)
     try:
         return build_run_view(
             default_run.result.run_id,
             index,
-            FileBlobStore(default_run.root / "blobs"),
+            FileBlobStore(default_run.location.blobs_dir),
             source=RUN_SOURCE,
         )
     finally:

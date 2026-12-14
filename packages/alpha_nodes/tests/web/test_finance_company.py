@@ -4,11 +4,8 @@ The store (`web/conftest.py`): SAP.DE rejected at the price gate (stage[0]), VOD
 `metric_gate` pre-gate (stage[1]), HSBA.L at the quality gate (stage[2]) and BP.L accepted after review.
 """
 
-import subprocess
-import sys
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -26,8 +23,9 @@ from lensgraph.campaign import CampaignConfig
 from lensgraph.glossary import Glossary
 from lensgraph.plan import NodeResult
 from lensgraph.sources import RateLimitPolicy, SourcesConfig
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.pg_index import PostgresRunIndex
+from pg_fixtures import fetch_rows
 
 from ..conftest import ToyStore
 
@@ -45,7 +43,7 @@ class Doctored:
 
     def __init__(
         self,
-        inner: DuckDBRunIndex,
+        inner: PostgresRunIndex,
         decisions: bool = True,
         results: Callable[[list[NodeResult]], list[NodeResult]] = lambda r: r,
     ) -> None:
@@ -62,8 +60,8 @@ class Doctored:
 
 
 @pytest.fixture(scope="module")
-def index(finance_campaign_store: ToyStore) -> Iterator[DuckDBRunIndex]:
-    reader = DuckDBRunIndex.open_read_only(finance_campaign_store.root / "index.duckdb")
+def index(finance_campaign_store: ToyStore) -> Iterator[PostgresRunIndex]:
+    reader = PostgresRunIndex.open(finance_campaign_store.location.index_dsn)
     yield reader
     reader.close()
 
@@ -79,7 +77,7 @@ def glossary() -> Any:
 
 
 @pytest.fixture(scope="module")
-def build(finance_campaign_store: ToyStore, index: DuckDBRunIndex, blobs: FileBlobStore, glossary: Any) -> Build:
+def build(finance_campaign_store: ToyStore, index: PostgresRunIndex, blobs: FileBlobStore, glossary: Any) -> Build:
     """`build(candidate, reader=index)` -> the company view of the campaign store."""
     campaign_id = finance_campaign_store.campaign_id
     assert campaign_id is not None
@@ -88,14 +86,14 @@ def build(finance_campaign_store: ToyStore, index: DuckDBRunIndex, blobs: FileBl
         reader = reader or index
         return build_company_view(
             campaign_id, candidate, reader, reader, blobs, build_registry(),
-            store_root=finance_campaign_store.root, glossary=glossary, source=SOURCE,
+            store=finance_campaign_store.location, glossary=glossary, source=SOURCE,
         )  # fmt: skip
 
     return make
 
 
 @pytest.fixture(scope="module")
-def spec(finance_campaign_store: ToyStore, index: DuckDBRunIndex) -> Any:
+def spec(finance_campaign_store: ToyStore, index: PostgresRunIndex) -> Any:
     assert finance_campaign_store.campaign_id is not None
     record = index.campaign_record(finance_campaign_store.campaign_id)
     return CampaignConfig.model_validate(record.config).campaign
@@ -179,7 +177,7 @@ def test_price_gate_reject_financials_not_fetched(build: Build, spec: Any) -> No
     assert view.header.profile_status.state == "ok"  # the profile was gathered with the population
 
 
-def test_pre_gate_reject_has_financials_and_no_ai_verdicts(build: Build, index: DuckDBRunIndex, finance_campaign_store: ToyStore) -> None:
+def test_pre_gate_reject_has_financials_and_no_ai_verdicts(build: Build, index: PostgresRunIndex, finance_campaign_store: ToyStore) -> None:
     view = build("VOD.L")
 
     assert (view.verdict.outcome, view.verdict.stopped_at, view.verdict.rule) == ("reject", "stage[1]", "metric_gate")
@@ -202,7 +200,7 @@ def test_quality_gate_reject_abstained_lens(build: Build) -> None:
     assert view.verdict.stopped_at == "stage[2]" and view.verdicts.status.state == "ok"
 
 
-def test_drawn_undecided_company_header_only(build: Build, index: DuckDBRunIndex) -> None:
+def test_drawn_undecided_company_header_only(build: Build, index: PostgresRunIndex) -> None:
     view = build("BP.L", Doctored(index, decisions=False))
 
     assert view.run_id is None
@@ -230,7 +228,7 @@ def test_drawn_undecided_company_header_only(build: Build, index: DuckDBRunIndex
     assert view.financials.lines == [] and view.price.charts == [] and view.data.datasets == []
 
 
-def test_failed_node_section_failed(build: Build, index: DuckDBRunIndex) -> None:
+def test_failed_node_section_failed(build: Build, index: PostgresRunIndex) -> None:
     def fail_fundamentals(results: list[NodeResult]) -> list[NodeResult]:
         return [
             r.model_copy(update={"status": "failed", "error": "fundamentals boom", "output_hash": None})
@@ -247,43 +245,30 @@ def test_failed_node_section_failed(build: Build, index: DuckDBRunIndex) -> None
     assert view.price.status.state == "ok"  # other sections are untouched
 
 
-@pytest.fixture
-def holding_sources(finance_campaign_store: ToyStore) -> Iterator[None]:
-    """Another process holds `sources.duckdb` open, as a running campaign would."""
-    holder = subprocess.Popen(
-        [sys.executable, "-c",
-         "import duckdb, sys, time; c = duckdb.connect(sys.argv[1]); print('ready', flush=True); time.sleep(60)",
-         str(finance_campaign_store.root / "sources.duckdb")],
-        stdout=subprocess.PIPE, text=True,
+def test_profile_unavailable_when_source_database_unreachable(
+    finance_campaign_store: ToyStore, index: PostgresRunIndex, blobs: FileBlobStore, store_location
+) -> None:
+    assert finance_campaign_store.campaign_id is not None
+    unreachable = store_location.model_copy(update={"sources_dsn": store_location.sources_dsn + "_no_such_database"})
+    view = build_company_view(
+        finance_campaign_store.campaign_id, "BP.L", index, index, blobs, build_registry(),
+        store=unreachable, glossary=None, source=SOURCE,
     )  # fmt: skip
-    try:
-        assert holder.stdout is not None and holder.stdout.readline().strip() == "ready"
-        yield
-    finally:
-        holder.kill()
-        holder.wait()
-
-
-def test_profile_unavailable_when_store_locked(build: Build, holding_sources: None) -> None:
-    view = build("BP.L")
-
     status = view.header.profile_status
-    assert (status.state, status.error) == ("unavailable", "source store in use by a running campaign")
-    assert view.header.business_summary is None and view.header.profile == []
+    assert status.state == "unavailable" and (status.error or "").startswith("source store cannot be opened")
     assert view.header.attrs["sector"] == "Energy" and view.header.name == "BP p.l.c."  # the snapshot attrs still show
     assert view.financials.status.state == "ok"
 
 
-def test_profile_unavailable_when_source_store_missing(
-    finance_campaign_store: ToyStore, index: DuckDBRunIndex, blobs: FileBlobStore, tmp_path: Path
+def test_profile_not_fetched_when_the_source_database_holds_none(
+    finance_campaign_store: ToyStore, index: PostgresRunIndex, blobs: FileBlobStore, store_location
 ) -> None:
     assert finance_campaign_store.campaign_id is not None
     view = build_company_view(
         finance_campaign_store.campaign_id, "BP.L", index, index, blobs, build_registry(),
-        store_root=tmp_path, glossary=None, source=SOURCE,
+        store=store_location, glossary=None, source=SOURCE,
     )  # fmt: skip
-    assert (view.header.profile_status.state, view.header.profile_status.error) == ("unavailable", "no source store")
-    assert not (tmp_path / "sources.duckdb").exists()  # a read-only open never creates the file
+    assert view.header.profile_status.state == "not_fetched"
 
 
 def test_company_not_drawn_raises(build: Build) -> None:
@@ -291,7 +276,7 @@ def test_company_not_drawn_raises(build: Build) -> None:
         build("NOPE.L")
 
 
-def test_valuation_history_uses_valuation_on(build: Build, index: DuckDBRunIndex, blobs: FileBlobStore) -> None:
+def test_valuation_history_uses_valuation_on(build: Build, index: PostgresRunIndex, blobs: FileBlobStore) -> None:
     view = build("BP.L")
     run_id = view.run_id
     assert run_id is not None
@@ -380,12 +365,13 @@ def test_valuation_history_empty_without_periods(fundamentals_rows: Callable[...
     assert valuation_history(prices, fundamentals_rows(), fx) == []
 
 
-def test_company_view_never_fetches(build: Build, index: DuckDBRunIndex, finance_campaign_store: ToyStore) -> None:
-    """Built over a read-only index and a read-only source store: nothing is written anywhere."""
-    sources = finance_campaign_store.root / "sources.duckdb"
-    before = sources.stat().st_mtime_ns
+def test_company_view_never_fetches(build: Build, index: PostgresRunIndex, finance_campaign_store: ToyStore) -> None:
+    """Nothing is written to the source store: its attempt log and raw responses are as they were."""
+    dsn = finance_campaign_store.location.sources_dsn
+    count = "SELECT (SELECT count(*) FROM attempts), (SELECT count(*) FROM raw_responses)"
+    before = fetch_rows(dsn, count)
     build("BP.L")
-    assert sources.stat().st_mtime_ns == before
+    assert fetch_rows(dsn, count) == before
 
 
 def test_cite_anchors_point_at_shown_values(build: Build) -> None:
@@ -426,15 +412,15 @@ def test_profile_read_ignores_other_configured_providers(
 ) -> None:
     """A second dataset whose provider cannot be built (no EDGAR credentials) leaves the profile ok."""
     monkeypatch.delenv("ALPHA_NODES_SEC_USER_AGENT", raising=False)
-    root = finance_campaign_store.root
+    location = finance_campaign_store.location
     sources = SourcesConfig(
         catalog="alpha_nodes.catalog:CATALOG",
         providers={"profile": ["yfinance"], "fundamentals": ["edgar"]},
         limits={"edgar": RateLimitPolicy(per_second=1)},
     )
-    profile, status = read_profile(root, sources, "BP.L", date(2026, 12, 6))
+    profile, status = read_profile(location, sources, "BP.L", date(2026, 12, 6))
     assert status.state == "ok" and profile is not None and profile["exchange"] == "XLON"
-    assert not (root / "provider_cache" / "edgar").exists()
+    assert not (location.root / "provider_cache" / "edgar").exists()
 
 
 PRICE_VIEW_NODES = {"total_return", "momentum", "price_chart", "trend", "volatility", "drawdown"}
@@ -445,7 +431,7 @@ def _without(*names: str) -> Callable[[list[NodeResult]], list[NodeResult]]:
     return lambda results: [r for r in results if r.key.name not in names]
 
 
-def test_price_section_is_derived_when_no_stage_ran_the_price_nodes(build: Build, index: DuckDBRunIndex) -> None:
+def test_price_section_is_derived_when_no_stage_ran_the_price_nodes(build: Build, index: PostgresRunIndex) -> None:
     """The GAMA.L case: prices (and total_return) are stored, the display nodes never ran."""
     view = build("BP.L", reader=Doctored(index, results=_without("momentum", "price_chart", "trend", "volatility", "drawdown")))
 
@@ -459,7 +445,7 @@ def test_price_section_is_derived_when_no_stage_ran_the_price_nodes(build: Build
     assert metrics["momentum.total_return"].status.derived == ["momentum"]
 
 
-def test_price_section_derives_total_return_from_stored_prices(build: Build, index: DuckDBRunIndex) -> None:
+def test_price_section_derives_total_return_from_stored_prices(build: Build, index: PostgresRunIndex) -> None:
     view = build("BP.L", reader=Doctored(index, results=_without(*PRICE_VIEW_NODES)))
 
     assert view.price.status.state == "ok"
@@ -467,14 +453,14 @@ def test_price_section_derives_total_return_from_stored_prices(build: Build, ind
     assert len(view.price.charts) == 2
 
 
-def test_price_section_not_fetched_without_stored_prices(build: Build, index: DuckDBRunIndex) -> None:
+def test_price_section_not_fetched_without_stored_prices(build: Build, index: PostgresRunIndex) -> None:
     view = build("BP.L", reader=Doctored(index, results=_without("prices", *PRICE_VIEW_NODES)))
 
     assert view.price.status.state == "not_fetched"
     assert view.price.charts == [] and view.price.facts == []
 
 
-def test_failed_price_node_is_not_recomputed(build: Build, index: DuckDBRunIndex) -> None:
+def test_failed_price_node_is_not_recomputed(build: Build, index: PostgresRunIndex) -> None:
     def fail_total_return(results: list[NodeResult]) -> list[NodeResult]:
         return [
             r.model_copy(update={"status": "failed", "error": "boom", "output_hash": None})
@@ -496,7 +482,7 @@ def test_stored_price_outputs_are_not_marked_derived(build: Build) -> None:
     assert all(f.status.derived == [f.key.split(".")[0]] for f in view.price.facts if f.key.startswith("trend."))
 
 
-def test_header_metric_says_failed_when_the_price_section_failed(build: Build, index: DuckDBRunIndex) -> None:
+def test_header_metric_says_failed_when_the_price_section_failed(build: Build, index: PostgresRunIndex) -> None:
     def fail_total_return(results: list[NodeResult]) -> list[NodeResult]:
         kept = [r for r in results if r.key.name not in {"momentum", "price_chart"}]
         return [

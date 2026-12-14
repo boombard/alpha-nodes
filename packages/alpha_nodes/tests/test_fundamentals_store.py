@@ -1,4 +1,4 @@
-"""The DuckDB source store with the fundamentals and news datasets: nullable keys, restatements, as-of."""
+"""The Postgres source store with the fundamentals and news datasets: nullable keys, restatements, as-of."""
 
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
@@ -10,15 +10,16 @@ import pytest
 from alpha_nodes.datasets import FUNDAMENTALS, NEWS
 from lensgraph.sources import (
     Dataset,
-    DuckDBSourceStore,
     FakeClock,
     FetchOutcome,
+    PostgresSourceStore,
     ProviderCapabilities,
     RateLimitPolicy,
     RawResponse,
     WorkItem,
 )
 from lensgraph.store.memory import InMemoryBlobStore
+from pg_fixtures import open_source_store
 
 T0 = datetime(2026, 3, 10, 12, tzinfo=UTC)
 ENTITY = "AAA"
@@ -68,9 +69,9 @@ def provider() -> FakeStatementsProvider:
 
 
 @pytest.fixture
-def store(tmp_path: Path, clock: FakeClock, provider: FakeStatementsProvider) -> Iterator[DuckDBSourceStore]:
-    s = DuckDBSourceStore(
-        tmp_path / "sources.duckdb",
+def store(tmp_path: Path, clock: FakeClock, provider: FakeStatementsProvider, pg_dsn) -> Iterator[PostgresSourceStore]:
+    s = open_source_store(
+        pg_dsn,
         InMemoryBlobStore(),
         {FUNDAMENTALS.name: FUNDAMENTALS, NEWS.name: NEWS},
         {FUNDAMENTALS.name: [provider], NEWS.name: [provider]},
@@ -81,7 +82,7 @@ def store(tmp_path: Path, clock: FakeClock, provider: FakeStatementsProvider) ->
 
 
 async def test_fundamentals_roundtrip_with_null_filed_at(
-    store: DuckDBSourceStore, provider: FakeStatementsProvider, fundamentals_frame: pd.DataFrame
+    store: PostgresSourceStore, provider: FakeStatementsProvider, fundamentals_frame: pd.DataFrame
 ) -> None:
     provider.frames["fundamentals"] = fundamentals_frame.iloc[:1]  # the null-filed_at period only
     got = (await store.get("fundamentals", ENTITY, None)).frame
@@ -97,7 +98,7 @@ async def test_fundamentals_roundtrip_with_null_filed_at(
 
 
 async def test_null_and_dated_periods_are_served_together(
-    store: DuckDBSourceStore, provider: FakeStatementsProvider, fundamentals_frame: pd.DataFrame
+    store: PostgresSourceStore, provider: FakeStatementsProvider, fundamentals_frame: pd.DataFrame
 ) -> None:
     provider.frames["fundamentals"] = fundamentals_frame
     got = (await store.get("fundamentals", ENTITY, None)).frame
@@ -106,7 +107,7 @@ async def test_null_and_dated_periods_are_served_together(
 
 
 async def test_two_filings_of_one_period_are_distinct_facts(
-    store: DuckDBSourceStore, provider: FakeStatementsProvider, fundamentals_frame: pd.DataFrame
+    store: PostgresSourceStore, provider: FakeStatementsProvider, fundamentals_frame: pd.DataFrame
 ) -> None:
     original = fundamentals_frame.iloc[[1]].copy()  # 10-K filed 2025-03-01
     amended = original.assign(filed_at=pd.Timestamp("2025-09-15"), net_income=95.0)  # 10-K/A, restated
@@ -119,7 +120,7 @@ async def test_two_filings_of_one_period_are_distinct_facts(
 
 
 async def test_as_of_sees_only_filings_known_then(
-    store: DuckDBSourceStore, provider: FakeStatementsProvider, fundamentals_frame: pd.DataFrame
+    store: PostgresSourceStore, provider: FakeStatementsProvider, fundamentals_frame: pd.DataFrame
 ) -> None:
     original = fundamentals_frame.iloc[[1]].copy()
     amended = original.assign(filed_at=pd.Timestamp("2025-09-15"), net_income=95.0)
@@ -136,7 +137,7 @@ async def test_as_of_sees_only_filings_known_then(
 
 
 async def test_news_items_accumulate_across_snapshots(
-    store: DuckDBSourceStore, provider: FakeStatementsProvider, clock: FakeClock, news_frame: pd.DataFrame
+    store: PostgresSourceStore, provider: FakeStatementsProvider, clock: FakeClock, news_frame: pd.DataFrame
 ) -> None:
     provider.frames["news"] = news_frame.iloc[:1]
     assert (await store.get("news", ENTITY, None)).frame["id"].tolist() == ["a1"]

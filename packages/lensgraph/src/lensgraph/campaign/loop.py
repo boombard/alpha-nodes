@@ -8,9 +8,7 @@ index). Per-candidate work is delegated to `arun`, so the memo cache makes rerun
 
 import math
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
-from pathlib import Path
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -26,8 +24,9 @@ from ..registry import NodeRegistry
 from ..review import DossierReviewer
 from ..run import arun
 from ..sources.catalog import build_source_store
-from ..store.duckdb_index import DuckDBRunIndex
 from ..store.files import FileBlobStore
+from ..store.location import StoreLocation
+from ..store.pg_index import PostgresRunIndex
 from ..types import CandidateRef
 from ..verdict import Dossier, DossierReview
 from .allocate import (
@@ -172,16 +171,6 @@ def _check_draw_node(name: str, registry: NodeRegistry) -> None:
         raise ParamsError(f"draw.node {name!r} output {cls.output!r} has no score(candidate_id) method (DrawScores)")
 
 
-@contextmanager
-def _open_index(store_root: Path) -> Iterator[DuckDBRunIndex]:
-    """Open the run index briefly; `arun` is the writer during a run, so never hold it across one."""
-    index = DuckDBRunIndex(store_root / "index.duckdb")
-    try:
-        yield index
-    finally:
-        index.close()
-
-
 def _first_missing(m: CandidateRef, strata: Sequence[str]) -> str | None:
     """The first of the `strata` attrs the member lacks, or None."""
     return next((a for a in strata if a not in m.attrs), None)
@@ -207,14 +196,16 @@ class _Loop:
     """The state and steps of one campaign run (`acampaign` builds and drives it)."""
 
     def __init__(self, config: CampaignConfig, registry: NodeRegistry, setup: _Setup, *,
-                 store_root: Path, services: Mapping[str, Any], blobs: FileBlobStore,
+                 store: StoreLocation, index: PostgresRunIndex, services: Mapping[str, Any],
+                 blobs: FileBlobStore,
                  clock: Callable[[], float], started: float,
                  on_batch: Callable[[BatchProgress], None] | None, observer: Observer) -> None:
         self.config = config
         self.spec: CampaignSpec = config.campaign
         self.registry = registry
         self.setup = setup
-        self.store_root = store_root
+        self.store = store
+        self.index = index
         self.services = services
         self.blobs = blobs
         self.clock = clock
@@ -323,9 +314,8 @@ class _Loop:
             drawn += [DrawRecord(batch=batch, stratum=name, candidate=i, score=self.scores.get(i)) for i in ids]
         self.draws += drawn
         self.evaluated += len(drawn)
-        with _open_index(self.store_root) as index:
-            index.record_draws(self.campaign_id, drawn)
-            stored = index.campaign_draws(self.campaign_id, offset=len(self.draws) - len(drawn)) if drawn else []
+        self.index.record_draws(self.campaign_id, drawn)
+        stored = self.index.campaign_draws(self.campaign_id, offset=len(self.draws) - len(drawn)) if drawn else []
         if stored:
             self.observer.draws_recorded(self.campaign_id, stored)
         survivors = [self.members[d.candidate] for d in drawn]
@@ -446,9 +436,8 @@ class _Loop:
 
     def _flush_decisions(self) -> None:
         """Write decisions not yet in the index (the tail of `self.decisions`)."""
-        with _open_index(self.store_root) as index:
-            index.record_decisions(self.campaign_id, self.decisions[self._flushed:])
-            stored = index.campaign_decisions(self.campaign_id, offset=self._flushed)
+        self.index.record_decisions(self.campaign_id, self.decisions[self._flushed:])
+        stored = self.index.campaign_decisions(self.campaign_id, offset=self._flushed)
         if stored:
             self.observer.decisions_recorded(self.campaign_id, stored)
         self._flushed = len(self.decisions)
@@ -470,7 +459,7 @@ class _Loop:
             nodes={n: p for n, p in cfg.nodes.items() if n in in_graph}, limits=cfg.limits, profile_override=cfg.profile_override,
         )
         try:
-            result = await arun(spec, self.registry, store_root=self.store_root, services=self.services,
+            result = await arun(spec, self.registry, store=self.store, services=self.services,
                                observer=self.observer)
         except RunAborted as exc:
             self._account(batch, stage, exc.result.run_id)
@@ -481,10 +470,9 @@ class _Loop:
     def _account(self, batch: int, stage: str, run_id: str) -> None:
         """Record the run under the campaign and add the cost of its model calls."""
         self.run_ids.append(run_id)
-        with _open_index(self.store_root) as index:
-            index.record_campaign_run(self.campaign_id, run_id, batch, stage)
-            calls = index.llm_calls(run_id)
-            link = index.campaign_runs(self.campaign_id, offset=len(self.run_ids) - 1)[0]
+        self.index.record_campaign_run(self.campaign_id, run_id, batch, stage)
+        calls = self.index.llm_calls(run_id)
+        link = self.index.campaign_runs(self.campaign_id, offset=len(self.run_ids) - 1)[0]
         self.observer.run_linked(self.campaign_id, link)
         self.cost += sum(c.cost_usd or 0.0 for c in calls)
         if self.spec.budget.max_llm_cost_usd is not None and any(c.cost_usd is None for c in calls):
@@ -520,7 +508,7 @@ async def acampaign(
     registry: NodeRegistry,
     campaigns: CampaignRegistry,
     *,
-    store_root: Path,
+    store: StoreLocation,
     services: Mapping[str, Any] | None = None,
     campaign_id: str | None = None,
     clock: Callable[[], float] = time.monotonic,
@@ -532,7 +520,7 @@ async def acampaign(
     Validates every registered name first (`ParamsError` names the bad one), snapshots the
     population once, then loops batches: allocate, draw, run the cumulative stages with their
     gates, accept, review (reject-only). Every draw, decision and run is written to
-    `<store_root>/index.duckdb`, the result is saved as a blob and its hash recorded.
+    the run-index database of `store`, the result is saved as a blob and its hash recorded.
 
     Args:
         config: the campaign file; its `sources` build the source store once, shared by the
@@ -552,47 +540,43 @@ async def acampaign(
     started = clock()
     watch = guarded(observer)
     setup = _validate(config, registry, campaigns)
-    store_root = Path(store_root)
-    store_root.mkdir(parents=True, exist_ok=True)
-    blobs = FileBlobStore(store_root / "blobs")
+    store.root.mkdir(parents=True, exist_ok=True)
+    blobs = FileBlobStore(store.blobs_dir)
     wired = dict(services or {})
     source_store = None
-    if config.sources is not None and "sources" not in wired:
-        source_store = build_source_store(config.sources, store_root, blobs)
-        wired["sources"] = source_store
+    index = PostgresRunIndex.open(store.index_dsn)
     try:
+        if config.sources is not None and "sources" not in wired:
+            source_store = build_source_store(config.sources, store)
+            wired["sources"] = source_store
         snapshot = _usable(await setup.population.snapshot(wired), config.campaign.strata_attrs)
         snapshot_hash = blobs.put(snapshot)
-        loop = _Loop(config, registry, setup, store_root=store_root, services=wired, blobs=blobs,
+        loop = _Loop(config, registry, setup, store=store, index=index, services=wired, blobs=blobs,
                      clock=clock, started=started, on_batch=on_batch, observer=watch)
         dump = config.model_dump(mode="json")
         loop.campaign_id = campaign_id or f"campaign-{content_hash([dump, snapshot_hash])[:12]}"
         loop.prepare(snapshot)
-        with _open_index(store_root) as index:
-            index.start_campaign(loop.campaign_id, dump, snapshot_hash)
-            record = index.campaign_record(loop.campaign_id)
-        watch.campaign_started(record)
+        index.start_campaign(loop.campaign_id, dump, snapshot_hash)
+        watch.campaign_started(index.campaign_record(loop.campaign_id))
         try:
             stop = await loop.run()
             result = loop.result(snapshot_hash, stop)
             result_hash = blobs.put(result)
         except RunAborted:
-            _finish(store_root, watch, loop.campaign_id, "aborted", None)
+            _finish(index, watch, loop.campaign_id, "aborted", None)
             raise
         except BaseException:
-            _finish(store_root, watch, loop.campaign_id, "failed", None)
+            _finish(index, watch, loop.campaign_id, "failed", None)
             raise
-        _finish(store_root, watch, loop.campaign_id, "ok", result_hash)
+        _finish(index, watch, loop.campaign_id, "ok", result_hash)
         return result
     finally:
+        index.close()
         if source_store is not None:
             source_store.close()
 
 
-def _finish(store_root: Path, watch: Observer, campaign_id: str, status: str, result_hash: str | None) -> None:
+def _finish(index: PostgresRunIndex, watch: Observer, campaign_id: str, status: str, result_hash: str | None) -> None:
     """Stamp the campaign's final status in the index, then tell the observer what was stored."""
-    with _open_index(store_root) as index:
-        index.finish_campaign(campaign_id, status, result_hash)
-        record = index.campaign_record(campaign_id)
-    watch.campaign_finished(record)
-
+    index.finish_campaign(campaign_id, status, result_hash)
+    watch.campaign_finished(index.campaign_record(campaign_id))

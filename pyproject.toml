@@ -67,4 +67,6 @@ line-length = 100
 [tool.pyright]
 # The spikes are archived one-off scripts; with cvxpy installed pyright now checks their solver code.
 exclude = ["spikes", "**/node_modules", "**/__pycache__", "**/.*"]
+# The test packages put these on sys.path (pytest `pythonpath`), so tests import `pg_fixtures` and `campaign_helpers` by bare name.
+extraPaths = ["packages/lensgraph/tests", "packages/alpha_nodes/tests"]
 typeCheckingMode = "basic"

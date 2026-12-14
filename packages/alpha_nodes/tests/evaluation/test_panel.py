@@ -9,11 +9,11 @@ import pytest
 from alpha_nodes.evaluation.models import PANEL_SCHEMA, LabSpec, MarketSpec, PricePanel
 from alpha_nodes.evaluation.panel import load_panel, month_end_sessions
 from alpha_nodes.universe import ListingScreen
-from lensgraph.sources import DuckDBSourceStore
+from lensgraph.sources import PostgresSourceStore
 
 from .conftest import PriceFeed
 
-Feed = tuple[DuckDBSourceStore, PriceFeed]
+Feed = tuple[PostgresSourceStore, PriceFeed]
 
 
 def _market(symbols: list[str] | None = None, **extra: object) -> dict:

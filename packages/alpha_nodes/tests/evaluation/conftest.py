@@ -10,9 +10,10 @@ import pandas as pd
 import pytest
 from alpha_nodes.datasets import FX, LISTINGS, PRICES, PROFILE
 from alpha_nodes.evaluation.models import LabSpec, PanelCoverage, PricePanel
-from lensgraph.sources import DuckDBSourceStore, FakeClock, RawResponse, WorkItem
+from lensgraph.sources import FakeClock, PostgresSourceStore, RawResponse, WorkItem
 from lensgraph.sources.models import Dataset, FetchOutcome, ProviderCapabilities, RateLimitPolicy
 from lensgraph.store.memory import InMemoryBlobStore
+from pg_fixtures import open_source_store
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 
@@ -176,8 +177,8 @@ class PriceFeed:
 
 
 @pytest.fixture
-def price_feed(tmp_path: Path) -> Iterator[tuple[DuckDBSourceStore, PriceFeed]]:
-    """A `DuckDBSourceStore` over a `PriceFeed` on a `FakeClock` (today 2026-11-30).
+def price_feed(tmp_path: Path, pg_dsn) -> Iterator[tuple[PostgresSourceStore, PriceFeed]]:
+    """A `PostgresSourceStore` over a `PriceFeed` on a `FakeClock` (today 2026-11-30).
 
     Symbols AAA.L (listed 2025-01-02), BBB.L (2025-06-02) and CCC.L (listed, no bars).
     """
@@ -189,8 +190,8 @@ def price_feed(tmp_path: Path) -> Iterator[tuple[DuckDBSourceStore, PriceFeed]]:
     )
     feed.no_bars.add("CCC.L")
     feed.listed["CCC.L"] = date(2025, 1, 2)
-    store = DuckDBSourceStore(
-        tmp_path / "s.duckdb",
+    store = open_source_store(
+        pg_dsn,
         InMemoryBlobStore(),
         {"listings": LISTINGS, "profile": PROFILE, "fx": FX, "prices": PRICES},
         {d: [feed] for d in ("listings", "profile", "fx", "prices")},

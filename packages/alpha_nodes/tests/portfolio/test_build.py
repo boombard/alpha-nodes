@@ -18,17 +18,17 @@ from alpha_nodes.portfolio.models import (
     SignalScores,
 )
 from alpha_nodes.portfolio.store import latest_portfolio, list_portfolios, save_portfolio
-from lensgraph.sources import DuckDBSourceStore
+from lensgraph.sources import PostgresSourceStore
 
-from .conftest import CAMPAIGN, FORMATION, SYMBOLS, seed_feed
+from .conftest import CAMPAIGN, FORMATION, SYMBOLS, location_of, seed_feed
 
 
-async def build(root: Path, spec: PortfolioSpec, sources: DuckDBSourceStore, **kw: object) -> PortfolioResult:
-    return await build_portfolio(CAMPAIGN, spec, store_root=root, sources=sources, **kw)  # pyright: ignore[reportArgumentType]
+async def build(root: Path, spec: PortfolioSpec, sources: PostgresSourceStore, **kw: object) -> PortfolioResult:
+    return await build_portfolio(CAMPAIGN, spec, store=location_of(root), sources=sources, **kw)  # pyright: ignore[reportArgumentType]
 
 
 async def test_build_end_to_end_toy_campaign(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     root = make_campaign(signal_scores)
@@ -44,7 +44,7 @@ async def test_build_end_to_end_toy_campaign(
 
 
 async def test_formation_date_is_scores_effective_date(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     result = await build(make_campaign(signal_scores), build_spec, toy_sources(seed_feed()))
@@ -53,7 +53,7 @@ async def test_formation_date_is_scores_effective_date(
 
 
 async def test_evidence_after_formation_raises(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     late = [e.model_copy(update={"window_end": FORMATION}) for e in signal_scores.evidence]
@@ -63,7 +63,7 @@ async def test_evidence_after_formation_raises(
 
 
 async def test_campaign_without_draw_run_refused(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     root = make_campaign(signal_scores, draw=False)
@@ -72,16 +72,16 @@ async def test_campaign_without_draw_run_refused(
 
 
 async def test_unknown_campaign_refused(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     root = make_campaign(signal_scores)
     with pytest.raises(PortfolioError, match="unknown campaign"):
-        await build_portfolio("nope", build_spec, store_root=root, sources=toy_sources(seed_feed()))
+        await build_portfolio("nope", build_spec, store=location_of(root), sources=toy_sources(seed_feed()))
 
 
 async def test_accepted_without_composite_or_returns_dropped_with_note(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     root = make_campaign(signal_scores)
@@ -92,7 +92,7 @@ async def test_accepted_without_composite_or_returns_dropped_with_note(
 
 
 async def test_policy_swaps_by_config_in_build(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     spec = build_spec.model_copy(update={"policy": "top_n_equal", "max_names": 3})
@@ -101,7 +101,7 @@ async def test_policy_swaps_by_config_in_build(
 
 
 async def test_same_inputs_same_portfolio_id(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     root = make_campaign(signal_scores)
@@ -114,7 +114,7 @@ async def test_same_inputs_same_portfolio_id(
 
 
 async def test_saved_json_roundtrip_and_latest(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     root = make_campaign(signal_scores)
@@ -132,7 +132,7 @@ async def test_saved_json_roundtrip_and_latest(
 
 
 async def test_build_reads_nothing_after_formation_date(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     root = make_campaign(signal_scores)
@@ -142,7 +142,7 @@ async def test_build_reads_nothing_after_formation_date(
 
 
 async def test_holdings_become_current_weights_and_sells(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     from alpha_nodes.portfolio.models import Holding
@@ -154,7 +154,7 @@ async def test_holdings_become_current_weights_and_sells(
 
 
 async def test_build_region_cap_spreads_weights_across_regions(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     """US composites are far below GB's, so without the cap no weight goes to the US; `region_cap` 0.6 forces >= 40%."""
@@ -189,7 +189,7 @@ def test_region_level_subregion_maps_gb_and_de_apart() -> None:
 
 
 async def test_region_caps_typo_raises(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     spec = build_spec.model_copy(update={"region_caps": {"Amercas": 0.5}})
@@ -198,7 +198,7 @@ async def test_region_caps_typo_raises(
 
 
 async def test_region_caps_level_mismatch_raises(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     spec = build_spec.model_copy(update={"region_level": "un_subregion", "region_caps": {"Europe": 0.5}})
@@ -207,7 +207,7 @@ async def test_region_caps_level_mismatch_raises(
 
 
 async def test_region_caps_known_but_absent_region_is_noted(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., DuckDBSourceStore],
+    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
     signal_scores: SignalScores, build_spec: PortfolioSpec,
 ) -> None:
     spec = build_spec.model_copy(update={"region_caps": {"Asia": 0.3, "Europe": 0.9}})

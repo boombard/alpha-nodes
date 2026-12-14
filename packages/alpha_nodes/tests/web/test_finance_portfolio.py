@@ -28,8 +28,8 @@ from alpha_nodes.web.server.app import create_app
 from fastapi.testclient import TestClient
 from lensgraph.campaign.models import CampaignResult
 from lensgraph.glossary import Glossary
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.pg_index import PostgresRunIndex
 from lensgraph.types import CandidateRef
 
 CAMPAIGN = "pf-campaign"
@@ -91,14 +91,14 @@ def _result(portfolio_id: str = "p1", created: int = 1) -> PortfolioResult:
 
 
 @pytest.fixture
-def store(tmp_path: Path) -> Path:
+def store(tmp_path: Path, store_location) -> Path:
     """A finished campaign (snapshot with attrs; accepted: every name but FFF's rival ordering) and no portfolio yet."""
     from lensgraph.campaign.models import PopulationSnapshot
 
     blobs = FileBlobStore(tmp_path / "blobs")
     members = [CandidateRef(id=i, attrs=a) for i, a in sorted(ATTRS.items())]
     snapshot_hash = blobs.put(PopulationSnapshot(members=members))
-    index = DuckDBRunIndex(tmp_path / "index.duckdb")
+    index = PostgresRunIndex.open(store_location.index_dsn)
     try:
         index.start_campaign(CAMPAIGN, {}, snapshot_hash)
         result = CampaignResult(
@@ -113,9 +113,9 @@ def store(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def build(store: Path) -> Callable[[], PortfolioView | PortfolioEmpty]:
+def build(store: Path, store_location) -> Callable[[], PortfolioView | PortfolioEmpty]:
     def run() -> PortfolioView | PortfolioEmpty:
-        index = DuckDBRunIndex.open_read_only(store / "index.duckdb")
+        index = PostgresRunIndex.open(store_location.index_dsn)
         try:
             return build_portfolio_view(CAMPAIGN, store, index)
         finally:
@@ -208,8 +208,8 @@ def test_column_terms_exist_in_glossary(store: Path, build: Callable[[], Portfol
     assert terms["prior"] == "information-coefficient-prior"
 
 
-def test_route_returns_view_and_empty(store: Path) -> None:
-    client = TestClient(create_app(store))
+def test_route_returns_view_and_empty(store: Path, store_location) -> None:
+    client = TestClient(create_app(store_location))
     url = routes.PORTFOLIO.format(campaign_id=CAMPAIGN)
     empty = client.get(url)
     assert empty.status_code == 200 and empty.json()["kind"] == "empty"
@@ -230,11 +230,11 @@ def test_view_contract_schema_hash_updated() -> None:
     assert schema_hash() in generated.splitlines()[0] and "export interface PortfolioView" in generated
 
 
-def test_server_never_fetches_for_portfolio(store: Path) -> None:
-    """Serving a portfolio opens no source store: no `sources.duckdb` appears and the stored files are untouched."""
+def test_server_never_fetches_for_portfolio(store: Path, store_location) -> None:
+    """Serving a portfolio opens no source store: no raw-blob directory appears and the stored files are untouched."""
     save_portfolio(store, _result())
     before = sorted((p.name, p.stat().st_mtime_ns) for p in store.rglob("*") if p.is_file())
-    TestClient(create_app(store)).get(routes.PORTFOLIO.format(campaign_id=CAMPAIGN))
+    TestClient(create_app(store_location)).get(routes.PORTFOLIO.format(campaign_id=CAMPAIGN))
     after = sorted((p.name, p.stat().st_mtime_ns) for p in store.rglob("*") if p.is_file())
-    assert not (store / "sources.duckdb").exists()
+    assert not (store / "raw").exists()
     assert after == before

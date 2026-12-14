@@ -6,15 +6,15 @@ screen, the profiles, prices, fundamentals and fx all replay without a network. 
 the reviewer answer through one scripted `FunctionModel`.
 """
 
-import shutil
-from pathlib import Path
+from collections.abc import Callable
 
-import duckdb
 import pytest
 from alpha_nodes.web.events import EventLogCampaignReader
 from lensgraph.campaign import CampaignResult
 from lensgraph.sources import FakeClock
-from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
+from pg_fixtures import fetch_rows, location_for, restore_store
 
 from .m7_replay import (
     LENSES,
@@ -40,17 +40,17 @@ def universe(replay: YFReplay) -> None:
 
 @pytest.fixture
 def campaign_env(
-    tmp_path: Path, clock: FakeClock, universe: None, monkeypatch: pytest.MonkeyPatch
+    store_location: StoreLocation, clock: FakeClock, universe: None, monkeypatch: pytest.MonkeyPatch
 ) -> Campaign:
-    """A fresh `Campaign` over `tmp_path`, for tests that change the model or re-run the store."""
+    """A fresh `Campaign` over `store_location`, for tests that change the model or re-run the store."""
     use_clock(monkeypatch, clock)
-    return Campaign(tmp_path, clock, ScriptedModel())
+    return Campaign(store_location, clock, ScriptedModel())
 
 
 @pytest.fixture(scope="module")
-def default_campaign(tmp_path_factory: pytest.TempPathFactory) -> ReplayedCampaign:
+def default_campaign(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> ReplayedCampaign:
     """The default scripted campaign, replayed once: the read-only tests below share it."""
-    return run_default_campaign(tmp_path_factory.mktemp("m7_default"))
+    return run_default_campaign(location_for(tmp_path_factory.mktemp("m7_default"), pg_session_dsn_factory()))
 
 
 def test_m7_campaign_replayed(default_campaign: ReplayedCampaign) -> None:
@@ -108,20 +108,17 @@ async def test_m7_rerun_reuses_cache(
 ) -> None:
     """A second run over a copy of the default campaign's store fetches nothing and calls no model."""
     assert default_campaign.fetched, "the first run fetched from the (replayed) provider"
-    shutil.copytree(default_campaign.env.root, campaign_env.root, dirs_exist_ok=True)
+    restore_store(default_campaign.env.location, campaign_env.location)
     first = default_campaign.result
     second = await campaign_env.run()
     assert second.accepted == first.accepted
     assert replay.calls == []
     assert campaign_env.model.lens_calls + campaign_env.model.review_calls == 0
-    con = duckdb.connect(str(campaign_env.root / "index.duckdb"), read_only=True)
-    try:
-        rows = con.execute(
-            "SELECT node, cache_hit FROM node_results WHERE run_id IN (SELECT unnest(?)) AND node IN (SELECT unnest(?))",
-            [second.run_ids, LENSES],
-        ).fetchall()
-    finally:
-        con.close()
+    rows = fetch_rows(
+        campaign_env.location.index_dsn,
+        "SELECT node, cache_hit FROM node_results WHERE run_id = ANY(:runs) AND node = ANY(:nodes)",
+        runs=second.run_ids, nodes=list(LENSES),
+    )
     assert rows and all(hit for _, hit in rows), rows
 
 
@@ -151,14 +148,11 @@ def test_m7_roic_pre_gate_rejects_before_the_ai_lenses(default_campaign: Replaye
     assert pre["VOD.L"].rule == "metric_gate"
     assert "capital_returns.roic_pretax_mean" in pre["VOD.L"].reason
     assert {d.stage for d in result.decisions if d.candidate == "VOD.L"} == {"stage[0]", "stage[1]"}
-    con = duckdb.connect(str(default_campaign.env.root / "index.duckdb"), read_only=True)
-    try:
-        ai = con.execute(
-            "SELECT count(*) FROM node_results WHERE candidate = 'VOD.L' AND node IN ('quality_value', 'price_vs_fundamentals')"
-        ).fetchone()
-    finally:
-        con.close()
-    assert ai == (0,)
+    ai = fetch_rows(
+        default_campaign.env.location.index_dsn,
+        "SELECT count(*) FROM node_results WHERE candidate = 'VOD.L' AND node IN ('quality_value', 'price_vs_fundamentals')",
+    )
+    assert ai == [(0,)]
 
 
 def test_alpha_nodes_campaign_writes_logs(quota50_cli: CliCampaign) -> None:
@@ -168,7 +162,7 @@ def test_alpha_nodes_campaign_writes_logs(quota50_cli: CliCampaign) -> None:
     assert quota50_cli.stdout.splitlines()[-1] == f"view: alpha-nodes serve --store {store}"
     (campaign_dir,) = (store / "campaigns").iterdir()
     assert (campaign_dir / "events.jsonl").is_file() and (campaign_dir / "glossary.json").is_file()
-    index = DuckDBRunIndex.open_read_only(store / "index.duckdb")
+    index = PostgresRunIndex.open(quota50_cli.location.index_dsn)
     try:
         cid = campaign_dir.name
         reader = EventLogCampaignReader(store)

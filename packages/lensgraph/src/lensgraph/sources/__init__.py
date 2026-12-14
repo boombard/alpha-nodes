@@ -23,7 +23,7 @@ from .models import (
 )
 from .node import DatasetFetch, DatasetFetchMany
 from .pg_schema import FactsSchema, SchemaNotAdditive, SourceSchemaMismatch
-from .pg_store import PostgresSourceStore
+from .pg_store import FactsSummaryRow, PostgresSourceStore
 
 __all__ = [
     "FACT_META_COLUMNS",
@@ -35,6 +35,7 @@ __all__ = [
     "DateInterval",
     "DuckDBSourceStore",
     "FactsSchema",
+    "FactsSummaryRow",
     "FakeClock",
     "FetchAttempt",
     "FetchOutcome",

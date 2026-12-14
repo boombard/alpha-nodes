@@ -62,7 +62,7 @@ def finance_router(
                     "company", f"{campaign_id}/{candidate}", record.finished_at,
                     lambda: build_company_view(
                         campaign_id, candidate, reader, runs, access.blobs, registry,
-                        store_root=root, glossary=export, source=note,
+                        store=access.location, glossary=export, source=note,
                     ),
                 )  # fmt: skip
 

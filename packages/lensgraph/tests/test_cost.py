@@ -2,7 +2,7 @@
 
 from lensgraph.cost import llm_calls_from_result, price_usd
 from lensgraph.plan import NodeKey
-from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.store.pg_index import PostgresRunIndex
 
 
 def test_price_known_model():
@@ -29,10 +29,10 @@ def test_llm_calls_skip_cache_hits(toy_panel_runner):
     assert llm_calls_from_result(second.run_id, second) == []
 
 
-def test_llm_calls_recorded_in_index(toy_panel_runner, tmp_path):
+def test_llm_calls_recorded_in_index(toy_panel_runner, tmp_path, store_location):
     result = toy_panel_runner()
     expected = llm_calls_from_result(result.run_id, result)
     assert expected
-    index = DuckDBRunIndex(tmp_path / "index.duckdb")
+    index = PostgresRunIndex.open(store_location.index_dsn)
     assert index.llm_calls(result.run_id) == expected
     assert NodeKey(name="safety_lens", candidate="S1") in result.values

@@ -27,13 +27,14 @@ from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError
 from curl_cffi.requests.exceptions import Timeout as CurlTimeout
 from lensgraph.sources import (
     DateInterval,
-    DuckDBSourceStore,
     FakeClock,
+    PostgresSourceStore,
     RawResponse,
     WorkItem,
 )
 from lensgraph.store.memory import InMemoryBlobStore
 from lensgraph.types import GlobalFailure
+from pg_fixtures import open_source_store
 from yfinance.exceptions import YFPricesMissingError, YFRateLimitError, YFTzMissingError
 
 from .conftest import yf_frame
@@ -557,15 +558,15 @@ def test_news_errors_are_classified(
 
 
 async def test_rejected_null_currency_rows_round_trip_through_the_store(
-    replay: YFReplay, tmp_path: Path
+    replay: YFReplay, tmp_path: Path, pg_dsn
 ) -> None:
     """A payload with no `financialCurrency` is stored as rejected rows with a null currency."""
     payload = replay._statements("BP.L")
     assert payload is not None
     replay.statements["BP.L"] = payload.model_copy(update={"financial_currency": None})
     provider = YFinanceProvider(tmp_path, FakeClock(NOW))
-    store = DuckDBSourceStore(
-        tmp_path / "sources.duckdb",
+    store = open_source_store(
+        pg_dsn,
         InMemoryBlobStore(),
         {"fundamentals": datasets.FUNDAMENTALS},
         {"fundamentals": [provider]},
@@ -589,26 +590,26 @@ def test_declares_four_annual_fundamentals_periods(provider: YFinanceProvider) -
 
 
 def _delisted_store(
-    provider: YFinanceProvider, stub: YFStub, clock: FakeClock, tmp_path: Path, count: int
-) -> tuple[DuckDBSourceStore, list[str]]:
+    provider: YFinanceProvider, stub: YFStub, clock: FakeClock, pg_dsn, count: int
+) -> tuple[PostgresSourceStore, list[str]]:
     """A store over `provider` and `count` known-timezone symbols that all answer `YFPricesMissingError`."""
     symbols = [f"D{i:02d}.DE" for i in range(count)]
     for symbol in symbols:
         stub.answers[symbol] = YFPricesMissingError(symbol, "")
         stub.known_tz[symbol] = "Europe/Berlin"
-    store = DuckDBSourceStore(
-        tmp_path / "sources.duckdb", InMemoryBlobStore(), {"prices": datasets.PRICES}, {"prices": [provider]}, clock=clock
+    store = open_source_store(
+        pg_dsn, InMemoryBlobStore(), {"prices": datasets.PRICES}, {"prices": [provider]}, clock=clock
     )
     return store, symbols
 
 
 async def test_delisted_run_below_empty_limit_is_cached_as_negative_results(
-    provider: YFinanceProvider, stub: YFStub, clock: FakeClock, tmp_path: Path
+    provider: YFinanceProvider, stub: YFStub, clock: FakeClock, tmp_path: Path, pg_dsn
 ) -> None:
     """Fewer than `max_consecutive_empty` delisted symbols in a row: each is stored as an empty and not refetched."""
     limit = provider.capabilities.rate_limit.max_consecutive_empty
     assert limit == 20
-    store, symbols = _delisted_store(provider, stub, clock, tmp_path, limit - 1)
+    store, symbols = _delisted_store(provider, stub, clock, pg_dsn, limit - 1)
     interval = DateInterval(start=date(2026, 11, 2), end=date(2026, 11, 24))
     await store.ensure("prices", symbols, interval)
     fetched = len(stub.calls)
@@ -618,7 +619,7 @@ async def test_delisted_run_below_empty_limit_is_cached_as_negative_results(
 
 
 async def test_delisted_streak_at_empty_limit_aborts_and_caches_nothing(
-    provider: YFinanceProvider, stub: YFStub, clock: FakeClock, tmp_path: Path
+    provider: YFinanceProvider, stub: YFStub, clock: FakeClock, tmp_path: Path, pg_dsn
 ) -> None:
     """`max_consecutive_empty` distinct delisted symbols in a row raise `GlobalFailure` and store no negative result.
 
@@ -627,7 +628,7 @@ async def test_delisted_streak_at_empty_limit_aborts_and_caches_nothing(
     """
     limit = provider.capabilities.rate_limit.max_consecutive_empty
     assert limit is not None
-    store, symbols = _delisted_store(provider, stub, clock, tmp_path, limit + 5)
+    store, symbols = _delisted_store(provider, stub, clock, pg_dsn, limit + 5)
     interval = DateInterval(start=date(2026, 11, 2), end=date(2026, 11, 24))
     with pytest.raises(GlobalFailure, match="answered empty"):
         await store.ensure("prices", symbols, interval)

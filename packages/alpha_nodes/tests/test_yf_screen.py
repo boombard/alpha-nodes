@@ -20,8 +20,9 @@ from alpha_nodes.providers.yfinance.screen import (
     parse_listings_entity,
 )
 from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError
-from lensgraph.sources import DuckDBSourceStore, FakeClock, NormalisedMeta, RawResponse, WorkItem
+from lensgraph.sources import FakeClock, NormalisedMeta, PostgresSourceStore, RawResponse, WorkItem
 from lensgraph.store.memory import InMemoryBlobStore
+from pg_fixtures import open_source_store
 
 from .conftest import YF_FIXTURES
 from .yf_replay import YFReplay
@@ -206,10 +207,10 @@ def _item(country: str) -> WorkItem:
 
 
 @pytest.fixture
-def store(replay: YFReplay, tmp_path: Path) -> Iterator[DuckDBSourceStore]:
+def store(replay: YFReplay, tmp_path: Path, pg_dsn) -> Iterator[PostgresSourceStore]:
     provider = YFinanceProvider(tmp_path, FakeClock(NOW))
-    s = DuckDBSourceStore(
-        tmp_path / "sources.duckdb",
+    s = open_source_store(
+        pg_dsn,
         InMemoryBlobStore(),
         {"listings": LISTINGS},
         {"listings": [provider]},
@@ -220,7 +221,7 @@ def store(replay: YFReplay, tmp_path: Path) -> Iterator[DuckDBSourceStore]:
 
 
 async def test_listings_through_source_store_cached(
-    replay: YFReplay, store: DuckDBSourceStore
+    replay: YFReplay, store: PostgresSourceStore
 ) -> None:
     first = (await store.get("listings", "CH", None)).frame
     calls = len(replay.calls)
@@ -415,7 +416,7 @@ def test_drift_reaches_the_attempt_message(fake_screen: Any, tmp_path: Path) -> 
     assert outcome.kind == "ok" and outcome.message == screen_mod.drift_message(2)
 
 
-async def test_replay_de_xetr_fixture(replay: YFReplay, store: DuckDBSourceStore) -> None:
+async def test_replay_de_xetr_fixture(replay: YFReplay, store: PostgresSourceStore) -> None:
     frame = (await store.get("listings", "DE:XETR", None)).frame
     assert len(frame) > 0
     assert set(frame.loc[frame["quality"] == "ok", "exchange"]) == {"XETR"}

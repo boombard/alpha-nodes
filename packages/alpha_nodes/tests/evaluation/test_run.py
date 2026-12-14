@@ -14,11 +14,11 @@ from alpha_nodes.evaluation.run import (
     run_lab,
 )
 from alpha_nodes.evaluation.synthetic import synthetic_panel
-from lensgraph.sources import DuckDBSourceStore
+from lensgraph.sources import PostgresSourceStore
 
 from .conftest import NOW, PriceFeed
 
-Feed = tuple[DuckDBSourceStore, PriceFeed]
+Feed = tuple[PostgresSourceStore, PriceFeed]
 
 
 def _feed_spec(**extra: object) -> LabSpec:

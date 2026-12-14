@@ -15,7 +15,7 @@ from lensgraph.plan import NodeResult
 from lensgraph.plangraph import PlanGraph
 from lensgraph.records import LLMCall, RunInfo
 from lensgraph.registry import NodeRegistry
-from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.store.pg_index import PostgresRunIndex
 from toy.sources import FakeAssaySource
 
 GROWTH = ["growth_rate", "tox_notes"]
@@ -70,11 +70,11 @@ def _spec(candidates: list[Any]) -> RunSpec:
     return RunSpec(targets=GROWTH, candidates=candidates)
 
 
-async def test_observer_sees_run_in_order(toy_registry: NodeRegistry, toy_candidates, toy_services, tmp_path: Path) -> None:
+async def test_observer_sees_run_in_order(toy_registry: NodeRegistry, toy_candidates, toy_services, tmp_path: Path, store_location) -> None:
     rec = Recorder()
-    result = await arun(_spec(toy_candidates), toy_registry, store_root=tmp_path,
+    result = await arun(_spec(toy_candidates), toy_registry, store=store_location,
                         services=toy_services, observer=rec)
-    index = DuckDBRunIndex.open_read_only(tmp_path / "index.duckdb")
+    index = PostgresRunIndex.open(store_location.index_dsn)
     rid = result.run_id
     nodes = index.node_results(rid)
     names = rec.names()
@@ -90,7 +90,7 @@ async def test_observer_sees_run_in_order(toy_registry: NodeRegistry, toy_candid
 
 
 async def test_observer_on_aborted_run(toy_registry, toy_candidates, toy_services, tmp_path: Path,
-                                       monkeypatch: pytest.MonkeyPatch) -> None:
+                                       monkeypatch: pytest.MonkeyPatch, store_location) -> None:
     from lensgraph.types import GlobalFailure
 
     def boom(self: Any, strain: str) -> None:
@@ -99,16 +99,16 @@ async def test_observer_on_aborted_run(toy_registry, toy_candidates, toy_service
     monkeypatch.setattr(FakeAssaySource, "assays", boom)
     rec = Recorder()
     with pytest.raises(RunAborted):
-        await arun(_spec(toy_candidates), toy_registry, store_root=tmp_path,
+        await arun(_spec(toy_candidates), toy_registry, store=store_location,
                    services=toy_services, observer=rec)
     assert rec.names()[0] == "run_started" and rec.names()[-1] == "run_finished"
     assert rec.events[-1][1][0].status == "aborted"
 
 
 async def test_observer_error_does_not_break_run(toy_registry, toy_candidates, toy_services, tmp_path: Path,
-                                                 caplog: pytest.LogCaptureFixture) -> None:
+                                                 caplog: pytest.LogCaptureFixture, store_location) -> None:
     caplog.set_level(logging.ERROR, logger="lensgraph.observe")
-    result = await arun(_spec(toy_candidates), toy_registry, store_root=tmp_path,
+    result = await arun(_spec(toy_candidates), toy_registry, store=store_location,
                         services=toy_services, observer=Exploding())
     assert result.status == "ok"
     messages = [r.getMessage() for r in caplog.records if r.name == "lensgraph.observe"]
@@ -122,12 +122,12 @@ def test_guarded_none_is_noop_observer() -> None:
     obs.node_finished("r", None)  # type: ignore[arg-type]
 
 
-async def test_campaign_observer_matches_index(campaigns: CampaignRegistry, tmp_path: Path) -> None:
+async def test_campaign_observer_matches_index(campaigns: CampaignRegistry, tmp_path: Path, store_location) -> None:
     rec = Recorder()
     result = await acampaign(_config(total_min=3, reject_at_gate=["bacterium-1"]), _registry(), campaigns,
-                             store_root=tmp_path, services=_services(), observer=rec)
+                             store=store_location, services=_services(), observer=rec)
     cid = result.campaign_id
-    index = DuckDBRunIndex.open_read_only(tmp_path / "index.duckdb")
+    index = PostgresRunIndex.open(store_location.index_dsn)
     ev = rec.events
     assert ev[0] == ("campaign_started", (index.campaign_record(cid).model_copy(
         update={"status": "running", "finished_at": None, "result_hash": None}),))
@@ -141,19 +141,19 @@ async def test_campaign_observer_matches_index(campaigns: CampaignRegistry, tmp_
     index.close()
 
 
-async def test_campaign_observer_error_does_not_break_campaign(campaigns: CampaignRegistry, tmp_path: Path) -> None:
-    result = await acampaign(_config(total_min=3), _registry(), campaigns, store_root=tmp_path,
+async def test_campaign_observer_error_does_not_break_campaign(campaigns: CampaignRegistry, tmp_path: Path, store_location) -> None:
+    result = await acampaign(_config(total_min=3), _registry(), campaigns, store=store_location,
                              services=_services(), observer=Exploding())
     assert result.stop_reason == "quotas_met"
 
 
 async def test_failed_finish_readback_keeps_run_ok(toy_registry, toy_candidates, toy_services, tmp_path: Path,
                                                    monkeypatch: pytest.MonkeyPatch,
-                                                   caplog: pytest.LogCaptureFixture) -> None:
-    real = DuckDBRunIndex.llm_calls
+                                                   caplog: pytest.LogCaptureFixture, store_location) -> None:
+    real = PostgresRunIndex.llm_calls
     ended = False
 
-    def flaky(self: DuckDBRunIndex, run_id: str) -> list[LLMCall]:
+    def flaky(self: PostgresRunIndex, run_id: str) -> list[LLMCall]:
         if ended:
             raise RuntimeError("read-back failed")
         return real(self, run_id)
@@ -163,13 +163,13 @@ async def test_failed_finish_readback_keeps_run_ok(toy_registry, toy_candidates,
             nonlocal ended
             ended = True  # from here on the index's llm_calls read raises
 
-    monkeypatch.setattr(DuckDBRunIndex, "llm_calls", flaky)
+    monkeypatch.setattr(PostgresRunIndex, "llm_calls", flaky)
     caplog.set_level(logging.ERROR, logger="lensgraph.observe")
-    result = await arun(_spec(toy_candidates), toy_registry, store_root=tmp_path,
+    result = await arun(_spec(toy_candidates), toy_registry, store=store_location,
                         services=toy_services, observer=Mark())
     monkeypatch.undo()
     assert result.status == "ok"
-    index = DuckDBRunIndex.open_read_only(tmp_path / "index.duckdb")
+    index = PostgresRunIndex.open(store_location.index_dsn)
     assert index.run_info(result.run_id).status == "ok"
     index.close()
     assert any("run_finished" in r.getMessage() for r in caplog.records)

@@ -27,8 +27,10 @@ from alpha_nodes.providers.yfinance.provider import YFinanceProvider, symbol_mic
 from alpha_nodes.sectors import INDUSTRY_INVESTMENT_FUNDS, SECTORS
 from curl_cffi.requests.exceptions import ConnectionError as CurlConnectionError
 from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError
-from lensgraph.sources import DuckDBSourceStore, FakeClock, NormalisedMeta, RawResponse, WorkItem
+from lensgraph.sources import FakeClock, NormalisedMeta, RawResponse, WorkItem
 from lensgraph.store.memory import InMemoryBlobStore
+from pg_fixtures import open_source_store
+from sqlalchemy import text
 from yfinance.exceptions import YFRateLimitError, YFTzMissingError
 
 from .conftest import YF_FIXTURES
@@ -582,25 +584,19 @@ def test_primary_listing_equal_to_own_symbol_is_null() -> None:
     assert norm(payload).iloc[0]["primary_listing"] is None
 
 
-async def test_store_from_before_primary_listing_upgrades_on_reopen_and_renormalise(
-    provider: YFinanceProvider, info_stub: InfoStub, search_stub: SearchStub, tmp_path: Path
+async def test_rows_stored_before_primary_listing_are_filled_by_renormalise(
+    provider: YFinanceProvider, info_stub: InfoStub, search_stub: SearchStub, pg_dsn
 ) -> None:
-    """An old facts_profile (no `primary_listing`) gains the column on reopen; renormalise fills it."""
+    """Rows from before `primary_listing` read NULL after `lensgraph sources upgrade` added the column; renormalise fills it."""
     _serve_microsoft(search_stub, info_stub)
-    path, blobs = tmp_path / "store.duckdb", InMemoryBlobStore()
-
-    def open_store() -> DuckDBSourceStore:
-        return DuckDBSourceStore(
-            path, blobs, {"profile": PROFILE}, {"profile": [provider]}, clock=FakeClock(NOW)
-        )
-
-    store = open_store()
-    await store.ensure("profile", ["0QYP.L"])
-    store._con.execute("ALTER TABLE facts_profile DROP COLUMN primary_listing")  # a pre-v8 table
-    store.close()
-    store = open_store()
+    store = open_source_store(
+        pg_dsn, InMemoryBlobStore(), {"profile": PROFILE}, {"profile": [provider]}, clock=FakeClock(NOW)
+    )
     try:
-        assert store._con.execute("SELECT primary_listing FROM facts_profile").fetchall() == [(None,)]
+        await store.ensure("profile", ["0QYP.L"])
+        with store._engine.begin() as con:  # pyright: ignore[reportPrivateUsage]
+            con.execute(text("UPDATE facts_profile SET primary_listing = NULL"))  # as a freshly added column reads
+        assert store.query("profile", "0QYP.L").frame.iloc[-1]["primary_listing"] is None
         assert store.renormalise("profile", "yfinance") == 1
         assert store.query("profile", "0QYP.L").frame.iloc[-1]["primary_listing"] == "MSFT"
     finally:

@@ -14,14 +14,22 @@ from alpha_nodes.web.events.reader import read_campaign_events
 from alpha_nodes.web.events.sink import campaign_log_path
 from alpha_nodes.web.server.glossary import read_glossary_snapshot
 from click.testing import CliRunner
+from lensgraph.config import Settings
 from lensgraph.glossary import Glossary
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
 from toy.sources import FakeAssaySource  # pyright: ignore[reportMissingImports]
 
 from .conftest import TOY_RUN_YAML, ToyStore
 
 LENSGRAPH_TESTS = TOY_RUN_YAML.parents[1]
+
+
+@pytest.fixture(autouse=True)
+def _store_databases(store_env: StoreLocation) -> StoreLocation:
+    """Point the settings at this test's databases; `--store` then only picks the blob directory."""
+    return store_env
 
 
 @pytest.fixture(autouse=True)
@@ -59,7 +67,7 @@ def test_alpha_nodes_run_writes_log_and_glossary_sidecar(tmp_path: Path) -> None
     assert result.stdout.splitlines()[-1] == f"view: alpha-nodes serve --store {tmp_path}"
     snapshot = read_glossary_snapshot(tmp_path, "runs", run_id, FileBlobStore(tmp_path / "blobs"))
     assert snapshot == Glossary.load(FINANCE_GLOSSARY_DIR).export()
-    index = DuckDBRunIndex.open_read_only(tmp_path / "index.duckdb")
+    index = PostgresRunIndex.open(StoreLocation.from_settings(Settings(), tmp_path).index_dsn)
     try:
         reader = EventLogRunReader(tmp_path)
         assert reader.run_info(run_id) == index.run_info(run_id)
@@ -71,7 +79,7 @@ def test_alpha_nodes_run_writes_log_and_glossary_sidecar(tmp_path: Path) -> None
 
 def test_campaign_restart_truncates_log(tmp_path: Path, toy_campaign_store: ToyStore) -> None:
     cid = toy_campaign_store.campaign_id or ""
-    index = DuckDBRunIndex.open_read_only(toy_campaign_store.root / "index.duckdb")
+    index = PostgresRunIndex.open(toy_campaign_store.location.index_dsn)
     try:
         record = index.campaign_record(cid)
     finally:
@@ -116,7 +124,7 @@ def test_serve_builds_app_and_respects_no_open(tmp_path: Path, monkeypatch: pyte
 
 def test_serve_store_root_from_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     created: list[Path] = []
-    monkeypatch.setattr("alpha_nodes.cli.create_app", lambda root, **_: created.append(root) or "app")
+    monkeypatch.setattr("alpha_nodes.cli.create_app", lambda store, **_: created.append(store.root) or "app")
     monkeypatch.setattr("uvicorn.run", lambda app, **kw: None)
     monkeypatch.setenv("LENSGRAPH_STORE_ROOT", str(tmp_path / "env"))
     assert CliRunner().invoke(main, ["serve", "--no-open"]).exit_code == 0
@@ -208,7 +216,8 @@ def test_cli_lab_offline_on_fake_store(tmp_path: Path) -> None:
     from alpha_nodes.datasets import DATASETS
     from alpha_nodes.evaluation.models import LabReport, LabSpec
     from alpha_nodes.evaluation.run import run_lab
-    from lensgraph.sources import DuckDBSourceStore, FakeClock
+    from lensgraph.sources import FakeClock
+    from pg_fixtures import open_source_store
 
     from .evaluation.conftest import NOW, PriceFeed
 
@@ -228,8 +237,9 @@ def test_cli_lab_offline_on_fake_store(tmp_path: Path) -> None:
         {"AAA.L": date(2025, 1, 2), "BBB.L": date(2025, 6, 2)}, NOW.date(),
         profiles={"AAA.L": {}, "BBB.L": {"sector": "Utilities"}}, fx={"GBP": 1.25},
     )
-    fake = DuckDBSourceStore(
-        store_dir / "sources.duckdb", FileBlobStore(store_dir / "blobs"),
+    location = StoreLocation.from_settings(Settings(), store_dir)
+    fake = open_source_store(
+        location.sources_dsn, FileBlobStore(location.raw_blobs),
         {d: DATASETS[d] for d in ("listings", "profile", "fx", "prices")},
         {d: [feed] for d in ("listings", "profile", "fx", "prices")}, clock=FakeClock(NOW),
     )
@@ -260,7 +270,7 @@ def test_cli_lab_offline_on_fake_store(tmp_path: Path) -> None:
 def test_serve_passes_config_to_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`serve --config` hands the campaign YAML to `create_app` (the holdings actions' only source of it)."""
     seen: dict[str, Any] = {}
-    monkeypatch.setattr("alpha_nodes.cli.create_app", lambda root, **kw: seen.update(root=root, **kw))
+    monkeypatch.setattr("alpha_nodes.cli.create_app", lambda store, **kw: seen.update(root=store.root, **kw))
     monkeypatch.setattr("uvicorn.run", lambda *a, **k: None)
     config = tmp_path / "campaign.yaml"
     config.write_text("{}")

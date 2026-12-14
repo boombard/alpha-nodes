@@ -21,8 +21,8 @@ from lensgraph.campaign.models import (
 from lensgraph.plan import NodeResult
 from lensgraph.plangraph import PlanGraph
 from lensgraph.records import LLMCall, RunInfo
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.pg_index import PostgresRunIndex
 
 if TYPE_CHECKING:
     from ..conftest import ToyStore
@@ -38,7 +38,7 @@ class PartialCampaign:
     """
 
     def __init__(
-        self, index: DuckDBRunIndex, *, decisions: int | None = None, status: str | None = None,
+        self, index: PostgresRunIndex, *, decisions: int | None = None, status: str | None = None,
         legacy_report: bool = False,
     ) -> None:
         self._index = index
@@ -70,7 +70,7 @@ class PartialCampaign:
 class KnownCosts:
     """A `RunReader` double over an index whose LLM calls all have a known (zero) cost."""
 
-    def __init__(self, index: DuckDBRunIndex) -> None:
+    def __init__(self, index: PostgresRunIndex) -> None:
         self._index = index
 
     def run_info(self, run_id: str) -> RunInfo:
@@ -90,8 +90,8 @@ class KnownCosts:
 
 
 @pytest.fixture
-def index(toy_campaign_store: "ToyStore") -> Iterator[DuckDBRunIndex]:
-    idx = DuckDBRunIndex.open_read_only(toy_campaign_store.root / "index.duckdb")
+def index(toy_campaign_store: "ToyStore") -> Iterator[PostgresRunIndex]:
+    idx = PostgresRunIndex.open(toy_campaign_store.location.index_dsn)
     yield idx
     idx.close()
 
@@ -108,7 +108,7 @@ def campaign_id(toy_campaign_store: "ToyStore") -> str:
 
 
 @pytest.fixture
-def result(index: DuckDBRunIndex, blobs: FileBlobStore, campaign_id: str) -> CampaignResult:
+def result(index: PostgresRunIndex, blobs: FileBlobStore, campaign_id: str) -> CampaignResult:
     result_hash = index.campaign_record(campaign_id).result_hash
     assert result_hash is not None
     stored = blobs.get(result_hash)
@@ -117,7 +117,7 @@ def result(index: DuckDBRunIndex, blobs: FileBlobStore, campaign_id: str) -> Cam
 
 
 @pytest.fixture
-def finished(index: DuckDBRunIndex, blobs: FileBlobStore, campaign_id: str) -> CampaignView:
+def finished(index: PostgresRunIndex, blobs: FileBlobStore, campaign_id: str) -> CampaignView:
     return build_campaign_view(campaign_id, index, KnownCosts(index), blobs, source=SOURCE)
 
 
@@ -137,7 +137,7 @@ def test_campaign_view_matches_result(finished: CampaignView, result: CampaignRe
 
 
 def test_shortfall_matches_result_when_quota_unmet(
-    index: DuckDBRunIndex, blobs: FileBlobStore, campaign_id: str
+    index: PostgresRunIndex, blobs: FileBlobStore, campaign_id: str
 ) -> None:
     """A stopped campaign names strata under target: here by cutting decisions off mid-batch."""
     view = build_campaign_view(campaign_id, PartialCampaign(index, decisions=1, status="running"), index, blobs, source=SOURCE)
@@ -146,7 +146,7 @@ def test_shortfall_matches_result_when_quota_unmet(
 
 
 def test_unknown_cost_is_none(
-    index: DuckDBRunIndex, blobs: FileBlobStore, campaign_id: str
+    index: PostgresRunIndex, blobs: FileBlobStore, campaign_id: str
 ) -> None:
     """The toy model has no price: cost stays unknown, never guessed as zero."""
     view = build_campaign_view(campaign_id, index, index, blobs, source=SOURCE)
@@ -155,7 +155,7 @@ def test_unknown_cost_is_none(
 
 
 def test_view_of_a_config_recorded_with_the_removed_report_key(
-    index: DuckDBRunIndex, blobs: FileBlobStore, campaign_id: str, finished: CampaignView
+    index: PostgresRunIndex, blobs: FileBlobStore, campaign_id: str, finished: CampaignView
 ) -> None:
     """Campaigns recorded before TASK-106 carry `report` in their stored config; they still open."""
     view = build_campaign_view(campaign_id, PartialCampaign(index, legacy_report=True), index, blobs, source=SOURCE)
@@ -174,7 +174,7 @@ def test_campaign_funnel_counts(finished: CampaignView, result: CampaignResult) 
 
 
 def test_running_campaign_view_partial(
-    index: DuckDBRunIndex, blobs: FileBlobStore, campaign_id: str
+    index: PostgresRunIndex, blobs: FileBlobStore, campaign_id: str
 ) -> None:
     reader = PartialCampaign(index, decisions=2, status="running")
     view = build_campaign_view(campaign_id, reader, index, blobs, source=SOURCE)
@@ -189,7 +189,7 @@ def test_running_campaign_view_partial(
 
 
 def test_aborted_campaign_view(
-    index: DuckDBRunIndex, blobs: FileBlobStore, campaign_id: str, result: CampaignResult
+    index: PostgresRunIndex, blobs: FileBlobStore, campaign_id: str, result: CampaignResult
 ) -> None:
     reader = PartialCampaign(index, status="aborted")
     view = build_campaign_view(campaign_id, reader, KnownCosts(index), blobs, source=SOURCE)
@@ -201,7 +201,7 @@ def test_aborted_campaign_view(
 
 
 def test_view_carries_snapshot_and_config(
-    finished: CampaignView, index: DuckDBRunIndex, blobs: FileBlobStore, campaign_id: str
+    finished: CampaignView, index: PostgresRunIndex, blobs: FileBlobStore, campaign_id: str
 ) -> None:
     record = index.campaign_record(campaign_id)
     snapshot = blobs.get(record.snapshot_hash)

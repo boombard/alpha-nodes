@@ -15,15 +15,23 @@ from make_ui_fixtures import _builders  # pyright: ignore[reportMissingImports]
 
 
 def build_e2e_store(root: Path) -> str:
-    """Write the finance campaign and the toy run into `root`; return the campaign id."""
+    """Write the finance campaign and the toy run into `root`; return the campaign id.
+
+    The run index and source store go to the databases the `LENSGRAPH_*` settings name (`LENSGRAPH_PG_URL`,
+    `LENSGRAPH_INDEX_DB`, `LENSGRAPH_SOURCES_DB`), which `alpha-nodes serve --store root` then reads: point them at a
+    scratch database.
+    """
     from alpha_nodes.cli import FinanceObserver
     from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
+    from lensgraph.config import Settings
     from lensgraph.glossary import Glossary
+    from lensgraph.store.location import StoreLocation
 
     builders = _builders()
     observer = FinanceObserver(root, Glossary.load(FINANCE_GLOSSARY_DIR).export())
-    builders.build_toy_run_store(root, observer=observer)
-    finance = builders.build_finance_campaign_store(root, observer=observer)
+    location = StoreLocation.from_settings(Settings(), root)
+    builders.build_toy_run_store(location, observer=observer)
+    finance = builders.build_finance_campaign_store(location, observer=observer)
     assert finance.campaign_id is not None
     return finance.campaign_id
 

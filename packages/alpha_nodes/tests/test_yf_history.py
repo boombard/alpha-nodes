@@ -19,7 +19,7 @@ from alpha_nodes.providers.yfinance.history import (
 from alpha_nodes.providers.yfinance.provider import symbol_mic as markets_mic
 from lensgraph import RunConfig
 from lensgraph.sources import DateInterval, FakeClock, NormalisedMeta, build_source_store
-from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
 
 from .conftest import YF_FIXTURES
 from .yf_replay import YFReplay
@@ -333,18 +333,18 @@ def test_recorded_fixtures_have_no_new_suspects(yf_payload: Loader, name: str) -
 
 @pytest.mark.parametrize("symbol", ["SAP.DE", "MC.PA"])
 async def test_ten_year_history_with_only_its_newest_bar_repaired_is_stored(
-    replay: YFReplay, clock: FakeClock, tmp_path: Path, symbol: str
+    replay: YFReplay, clock: FakeClock, store_location: StoreLocation, symbol: str
 ) -> None:
     """The live demo failed on these two: ~2500 bars, repaired only on the last one (see fixtures README).
 
-    Goes provider -> normaliser -> `DuckDBSourceStore` with the shipped M4 sources config, without a run.
+    Goes provider -> normaliser -> `PostgresSourceStore` with the shipped M4 sources config, without a run.
     """
     replay.histories[symbol] = YFHistoryPayload.model_validate_json(
         (YF_FIXTURES / f"prices_{symbol}_10y.json").read_text()
     )
     cfg = RunConfig.from_yaml(Path(__file__).parents[3] / "runs" / "m4_prices.yaml")
     assert cfg.sources is not None
-    store = build_source_store(cfg.sources, tmp_path, FileBlobStore(tmp_path / "blobs"), clock=clock)
+    store = build_source_store(cfg.sources, store_location, clock=clock)
     try:
         end = clock.now().date()
         stored = (await store.get("prices", symbol, DateInterval(start=end - timedelta(days=3653), end=end))).frame

@@ -8,12 +8,12 @@ closes as of the trading day, then adds the limit orders. `render_ticket` prints
 
 from collections.abc import Mapping, Sequence
 from datetime import date
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from lensgraph.hashing import content_hash
 from lensgraph.sources import SourceStore
+from lensgraph.store.location import StoreLocation
 
 from alpha_nodes.kernels.execution import limit_level, limit_offset, mean_daily_range
 from alpha_nodes.portfolio.build import _load_campaign, _quotes  # pyright: ignore[reportPrivateUsage]
@@ -137,7 +137,7 @@ def _ticket_id(
 async def build_orders(
     campaign_id: str,
     *,
-    store_root: Path,
+    store: StoreLocation,
     sources: SourceStore,
     holdings: Sequence[Holding],
     execution: ExecutionSpec,
@@ -155,18 +155,18 @@ async def build_orders(
     precedes its formation date.
     """
     if portfolio_id is None:
-        stored = latest_portfolio(store_root, campaign_id)
+        stored = latest_portfolio(store.root, campaign_id)
         if stored is None:
             raise PortfolioError(f"no stored portfolio for campaign {campaign_id}: run `alpha-nodes portfolio` first")
     else:
-        stored = get_portfolio(store_root, campaign_id, portfolio_id)
+        stored = get_portfolio(store.root, campaign_id, portfolio_id)
     if as_of < stored.formation_date:
         raise PortfolioError(
             f"as-of {as_of} is before the portfolio's formation date {stored.formation_date}: "
             "orders are sized at or after formation"
         )
     spec = stored.spec if account_value is None else stored.spec.model_copy(update={"account_value": account_value})
-    scores, _ = _load_campaign(store_root, campaign_id)
+    scores, _ = _load_campaign(store, campaign_id)
     markets = dict(zip(scores.symbols, scores.markets, strict=True))
     quotes, notes, bars = await _quotes(
         sources, [*stored.target.weights, *(h.symbol for h in holdings)], markets, spec, offline, as_of,

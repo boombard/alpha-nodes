@@ -6,7 +6,6 @@ configuration, and core/nodes.md, Memoization (last bullet: the escape hatches).
 
 import asyncio
 from collections.abc import Mapping
-from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -23,8 +22,9 @@ from .plan import RunResult
 from .registry import NodeRegistry
 from .review import DossierReviewer
 from .sources.catalog import build_source_store
-from .store.duckdb_index import DuckDBRunIndex
 from .store.files import FileBlobStore
+from .store.location import StoreLocation
+from .store.pg_index import PostgresRunIndex
 from .types import CandidateRef
 from .verdict import AssessmentBrief
 
@@ -60,16 +60,16 @@ async def arun(
     spec: RunSpec,
     registry: NodeRegistry,
     *,
-    store_root: Path,
+    store: StoreLocation,
     services: Mapping[str, Any] | None = None,
     executor: Executor | None = None,
     run_id: str | None = None,
     observer: Observer | None = None,
 ) -> RunResult:
-    """Plan and execute `spec`, recording the run in `store_root/index.duckdb`.
+    """Plan and execute `spec`, recording the run in the run-index database of `store`.
 
-    Blobs live in `store_root/blobs`. `spec` may be a `RunConfig`:
-    - its `sources` section builds the source store (`<store_root>/sources.duckdb`), injected as the
+    Blobs live in `store.blobs_dir`. `spec` may be a `RunConfig`:
+    - its `sources` section builds the source store (`store.sources_dsn`), injected as the
       `sources` service unless `services` already has one (which wins) and closed when the run ends;
     - its `brief` is wired into the reviewer's `brief` param;
     - its resolved dump (with that wiring and `profile_override` applied to `nodes`) is stored as the
@@ -86,8 +86,7 @@ async def arun(
     logged, never raised. See documentation/design/core/nodes.md, Execution (observer).
     """
     watch = guarded(observer)
-    store_root = Path(store_root)
-    store_root.mkdir(parents=True, exist_ok=True)
+    store.root.mkdir(parents=True, exist_ok=True)
     if not spec.targets and spec.panel is None:
         raise ParamsError("RunSpec needs targets or a panel")
     if spec.panel is not None and spec.panel.aggregator not in registry.names():
@@ -99,15 +98,15 @@ async def arun(
     if unknown:
         raise ParamsError(f"invalidate names not in the plan: {unknown}")
     bypass = set(plan.nodes) if spec.no_cache else plan.descendants(set(spec.invalidate))
-    blobs = FileBlobStore(store_root / "blobs")
+    blobs = FileBlobStore(store.blobs_dir)
     sources_cfg = getattr(spec, "sources", None)  # only a RunConfig has one (config.py imports this module)
     source_store = None
     try:
         if sources_cfg is not None and "sources" not in (services or {}):
-            source_store = build_source_store(sources_cfg, store_root, blobs)
+            source_store = build_source_store(sources_cfg, store)
             services = {**(services or {}), "sources": source_store}
-        index = DuckDBRunIndex(store_root / "index.duckdb")
-    except BaseException:  # the store holds a file lock: never leak it
+        index = PostgresRunIndex.open(store.index_dsn)
+    except BaseException:  # never leak the source store's connections
         if source_store is not None:
             source_store.close()
         raise
@@ -176,13 +175,13 @@ def _as_brief(value: Any, node: str) -> AssessmentBrief:
         raise ParamsError(f"invalid params for node {node!r}: {exc}") from exc
 
 
-def _record_llm_calls(index: DuckDBRunIndex, result: RunResult) -> None:
+def _record_llm_calls(index: PostgresRunIndex, result: RunResult) -> None:
     """Write the run's model calls (cache hits excluded) to the index's `llm_calls` ledger."""
     for call in llm_calls_from_result(result.run_id, result):
         index.record_llm_call(call)
 
 
-def _finished(watch: Observer, index: DuckDBRunIndex, run_id: str) -> None:
+def _finished(watch: Observer, index: PostgresRunIndex, run_id: str) -> None:
     """Tell the observer the run ended, passing its final `RunInfo` and LLM calls as the index holds them.
 
     Never raises (a failed read-back is logged on "lensgraph.observe"), so it cannot change the

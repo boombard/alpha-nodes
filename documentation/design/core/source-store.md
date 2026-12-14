@@ -194,4 +194,6 @@ single-writer file lock and has a read-only open; both go with M14.
   in one transaction. A non-additive change aborts it with nothing changed. Until it runs, main fails
   on open for that dataset and worktrees on the new schema use local copies.
 
+`sources status` reads the store through `facts_summary()` (rows, suspect and rejected counts per dataset, provider and normaliser version, with the dataset's routing) and `suspect_facts(dataset, provider, limit)`.
+
 Operator commands for this store (`sources status|renormalise|expire|upgrade`): [../../operations.md](../../operations.md), CLI reference.

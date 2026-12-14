@@ -1,7 +1,6 @@
 """M4 demo gate offline: `runs/m4_prices.yaml` replayed from the recorded yfinance fixtures."""
 
 import asyncio
-import shutil
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -11,9 +10,10 @@ import pandas as pd
 import pytest
 from alpha_nodes.registry import build_registry
 from lensgraph import RunConfig, arun
-from lensgraph.sources import DuckDBSourceStore, FakeClock, build_source_store
-from lensgraph.store.files import FileBlobStore
+from lensgraph.sources import FakeClock, PostgresSourceStore, build_source_store
+from lensgraph.store.location import StoreLocation
 from lensgraph.types import CandidateRef
+from pg_fixtures import location_for, restore_store
 
 from .m7_replay import StoreRun, offline_replay
 from .yf_replay import YFReplay
@@ -45,41 +45,41 @@ def make_config(symbols: list[str], prices_days: int = 700) -> RunConfig:
 
 
 async def _run_config(
-    root: Path, clock: FakeClock, symbols: list[str] = SYMBOLS, *, offline: bool = False
+    store: StoreLocation, clock: FakeClock, symbols: list[str] = SYMBOLS, *, offline: bool = False
 ) -> Any:
-    """Run the config on the fake clock into `root` (the same store every call)."""
+    """Run the config on the fake clock into `store` (the same store every call)."""
     cfg = make_config(symbols)
     assert cfg.sources is not None
-    store = build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), clock=clock, offline=offline)
+    sources = build_source_store(cfg.sources, store, clock=clock, offline=offline)
     try:
-        return await arun(cfg, build_registry(), store_root=root, services={"sources": store})
+        return await arun(cfg, build_registry(), store=store, services={"sources": sources})
     finally:
-        store.close()
+        sources.close()
 
 
 @pytest.fixture
-def run_once(tmp_path: Path, clock: FakeClock) -> Runner:
-    """Run the config on the fake clock into `tmp_path` (the same store every call)."""
+def run_once(store_location: StoreLocation, clock: FakeClock) -> Runner:
+    """Run the config on the fake clock into `store_location` (the same store every call)."""
 
     async def run(symbols: list[str] = SYMBOLS, *, offline: bool = False) -> Any:
-        return await _run_config(tmp_path, clock, symbols, offline=offline)
+        return await _run_config(store_location, clock, symbols, offline=offline)
 
     return run
 
 
 @pytest.fixture(scope="module")
-def default_run(tmp_path_factory: pytest.TempPathFactory) -> StoreRun:
+def default_run(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> StoreRun:
     """The config over `SYMBOLS`, run once; read-only tests share it and re-run tests copy its store."""
-    root = tmp_path_factory.mktemp("m4_default")
+    location = location_for(tmp_path_factory.mktemp("m4_default"), pg_session_dsn_factory())
     with offline_replay() as (_, clock):
-        return StoreRun(root=root, result=asyncio.run(_run_config(root, clock)))
+        return StoreRun(location=location, result=asyncio.run(_run_config(location, clock)))
 
 
-def open_store(root: Path, clock: FakeClock) -> DuckDBSourceStore:
+def open_store(store: StoreLocation, clock: FakeClock) -> PostgresSourceStore:
     """Reopen the run's source store for inspection (close it before the next run)."""
     cfg = make_config(SYMBOLS)
     assert cfg.sources is not None
-    return build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), clock=clock)
+    return build_source_store(cfg.sources, store, clock=clock)
 
 
 def output(result: Any, node: str, candidate: str | None) -> pd.DataFrame:
@@ -88,10 +88,10 @@ def output(result: Any, node: str, candidate: str | None) -> pd.DataFrame:
 
 
 async def test_offline_rerun_serves_from_the_store(
-    run_once: Runner, replay: YFReplay, default_run: StoreRun, tmp_path: Path
+    run_once: Runner, replay: YFReplay, default_run: StoreRun, store_location: StoreLocation
 ) -> None:
     assert all(r.status == "ok" for r in default_run.result.results.values())
-    shutil.copytree(default_run.root, tmp_path, dirs_exist_ok=True)
+    restore_store(default_run.location, store_location)
     result = await run_once(offline=True)
     assert all(r.status == "ok" for r in result.results.values())
     assert replay.calls == []
@@ -107,11 +107,11 @@ def test_gbp_minor_unit_normalised_in_run_output(default_run: StoreRun) -> None:
 
 
 async def test_live_bar_never_stored(
-    run_once: Runner, replay: YFReplay, clock: FakeClock, tmp_path: Path
+    run_once: Runner, replay: YFReplay, clock: FakeClock, store_location: StoreLocation
 ) -> None:
     replay.add_bar("BP.L", TODAY, close=999.0)  # Yahoo serving today's still-forming bar
     await run_once(["BP.L"])
-    store = open_store(tmp_path, clock)
+    store = open_store(store_location, clock)
     try:
         stored = store.query("prices", "BP.L", None).frame
         attempts = store.attempts("prices", "BP.L")
@@ -123,14 +123,14 @@ async def test_live_bar_never_stored(
 
 
 async def test_unknown_ticker_is_empty_not_failure(
-    run_once: Runner, replay: YFReplay, clock: FakeClock, tmp_path: Path
+    run_once: Runner, replay: YFReplay, clock: FakeClock, store_location: StoreLocation
 ) -> None:
     symbols = ["BP.L", "NOSUCH.L"]
     first = await run_once(symbols)
     assert all(r.status == "ok" for r in first.results.values())
     assert len(output(first, "prices", "NOSUCH.L")) == 0
     assert "close" in output(first, "prices", "NOSUCH.L").columns
-    store = open_store(tmp_path, clock)
+    store = open_store(store_location, clock)
     try:
         assert "empty" in {a.kind for a in store.attempts("prices", "NOSUCH.L")}
     finally:

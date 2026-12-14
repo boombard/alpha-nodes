@@ -5,12 +5,14 @@ them anywhere. See documentation/design/core/artifact-store.md, Run index on Pos
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from ..config import Settings
 from ..db.engine import dsn_for
+
+if TYPE_CHECKING:  # config imports run, which imports the source catalog, which imports this module
+    from ..config import Settings
 
 
 class StoreLocation(BaseModel):
@@ -38,7 +40,7 @@ class StoreLocation(BaseModel):
         return self.root / "blobs"
 
     @classmethod
-    def from_settings(cls, settings: Settings, root: Path | None = None) -> "StoreLocation":
+    def from_settings(cls, settings: "Settings", root: Path | None = None) -> "StoreLocation":
         """Resolve `settings` into a location; `root` overrides `settings.store_root`.
 
         `raw_blobs` defaults to `<root>/raw` when the setting is unset.

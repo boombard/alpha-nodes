@@ -20,9 +20,11 @@ from lensgraph.hashing import content_hash
 from lensgraph.sources import SourceStore
 from lensgraph.sources.catalog import SourcesConfig, build_source_store
 from lensgraph.sources.models import DateInterval
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import SQLAlchemyError
 
 from alpha_nodes.evaluation.panel import ensure_each
 from alpha_nodes.geography import countries
@@ -146,21 +148,21 @@ def expected_returns(scores: SignalScores, symbols: Sequence[str], dispersion: f
     )
 
 
-def _load_campaign(store_root: Path, campaign_id: str) -> tuple[SignalScores, list[str]]:
+def _load_campaign(store: StoreLocation, campaign_id: str) -> tuple[SignalScores, list[str]]:
     """The draw run's stored `SignalScores` and the campaign's accepted candidate ids.
 
     `PortfolioError` for an unknown or unfinished campaign, one without a draw run, or a lost blob.
     """
-    index_path = store_root / "index.duckdb"
-    if not index_path.exists():
-        raise PortfolioError(f"no run index at {index_path}")
-    blobs = FileBlobStore(store_root / "blobs")
-    index = DuckDBRunIndex.open_read_only(index_path)
+    blobs = FileBlobStore(store.blobs_dir)
+    try:
+        index = PostgresRunIndex.open(store.index_dsn)
+    except SQLAlchemyError as exc:
+        raise PortfolioError(f"cannot open the run index: {exc}") from exc
     try:
         try:
             record = index.campaign_record(campaign_id)
         except KeyError:
-            raise PortfolioError(f"unknown campaign {campaign_id!r} in {store_root}") from None
+            raise PortfolioError(f"unknown campaign {campaign_id!r} in {store.root}") from None
         if record.status != "ok" or record.result_hash is None:
             raise PortfolioError(f"campaign {campaign_id} has not finished (status {record.status})")
         draw_runs = [link.run_id for link in index.campaign_runs(campaign_id) if link.stage == "draw"]
@@ -346,7 +348,7 @@ async def build_portfolio(
     campaign_id: str,
     spec: PortfolioSpec,
     *,
-    store_root: Path,
+    store: StoreLocation,
     sources: SourceStore,
     holdings: Sequence[Holding] = (),
     offline: bool = False,
@@ -360,20 +362,20 @@ async def build_portfolio(
     for a campaign that cannot feed a portfolio; optimiser and cost errors propagate. Prices are
     read only up to the formation date.
     """
-    return (await _build(campaign_id, spec, store_root, sources, holdings, offline))[0]
+    return (await _build(campaign_id, spec, store, sources, holdings, offline))[0]
 
 
 async def _build(
     campaign_id: str,
     spec: PortfolioSpec,
-    store_root: Path,
+    store: StoreLocation,
     sources: SourceStore,
     holdings: Sequence[Holding],
     offline: bool,
 ) -> tuple[PortfolioResult, dict[str, str | None]]:
     """`build_portfolio`, also returning the sector of each name (the result does not store them)."""
     _check_region_caps(spec)
-    scores, accepted = _load_campaign(store_root, campaign_id)
+    scores, accepted = _load_campaign(store, campaign_id)
     _guard_evidence(scores)
     formation = scores.effective_date
     notes = [SURVIVORSHIP_NOTE]
@@ -437,8 +439,8 @@ async def _build(
     return result, sectors
 
 
-def open_sources(config: Path, store_root: Path, *, offline: bool) -> SourceStore:
-    """The source store the campaign file's `sources:` section describes, over `store_root`.
+def open_sources(config: Path, store: StoreLocation, *, offline: bool) -> SourceStore:
+    """The source store the campaign file's `sources:` section describes, over `store`.
 
     The one place the CLI opens it, so tests substitute a seeded store here. The caller closes it.
     """
@@ -446,7 +448,7 @@ def open_sources(config: Path, store_root: Path, *, offline: bool) -> SourceStor
     if doc.get("sources") is None:
         raise PortfolioConfigError(f"{config} has no `sources:` section")
     cfg = SourcesConfig.model_validate(doc["sources"])
-    return build_source_store(cfg, store_root, FileBlobStore(store_root / "blobs"), offline=offline or None)
+    return build_source_store(cfg, store, offline=offline or None)
 
 
 async def build_and_save(
@@ -455,16 +457,16 @@ async def build_and_save(
     spec: PortfolioSpec,
     holdings: Sequence[Holding],
     *,
-    store_root: Path,
+    store: StoreLocation,
     offline: bool,
 ) -> SavedPortfolio:
     """Build and store a portfolio from a campaign file: the one path of `alpha-nodes portfolio` and the auto-build."""
-    sources = open_sources(config, store_root, offline=offline)
+    sources = open_sources(config, store, offline=offline)
     try:
-        result, sectors = await _build(campaign_id, spec, store_root, sources, holdings, offline)
+        result, sectors = await _build(campaign_id, spec, store, sources, holdings, offline)
     finally:
         sources.close()  # pyright: ignore[reportAttributeAccessIssue]
-    return SavedPortfolio(result=result, path=save_portfolio(store_root, result), sectors=sectors)
+    return SavedPortfolio(result=result, path=save_portfolio(store.root, result), sectors=sectors)
 
 
 def render_summary(saved: SavedPortfolio) -> str:

@@ -14,9 +14,9 @@ from alpha_nodes.providers.edgar.provider import EDGAR_POLICY, EdgarProvider
 from curl_cffi.requests.exceptions import ConnectionError as CurlConnectionError
 from lensgraph.sources import (
     Dataset,
-    DuckDBSourceStore,
     FakeClock,
     FetchOutcome,
+    PostgresSourceStore,
     ProviderCapabilities,
     ProviderContext,
     RateLimitPolicy,
@@ -24,6 +24,7 @@ from lensgraph.sources import (
     WorkItem,
 )
 from lensgraph.store.memory import InMemoryBlobStore
+from pg_fixtures import open_source_store
 
 from .edgar_replay import EdgarReplay
 
@@ -156,17 +157,17 @@ class FakeFundamentalsProvider:
 
 @pytest.fixture
 def store(
-    tmp_path: Path, provider: EdgarProvider, clock: FakeClock, fundamentals_frame: pd.DataFrame
-) -> Iterator[DuckDBSourceStore]:
-    s = DuckDBSourceStore(
-        tmp_path / "sources.duckdb", InMemoryBlobStore(), {"fundamentals": FUNDAMENTALS},
+    tmp_path: Path, provider: EdgarProvider, clock: FakeClock, fundamentals_frame: pd.DataFrame, pg_dsn
+) -> Iterator[PostgresSourceStore]:
+    s = open_source_store(
+        pg_dsn, InMemoryBlobStore(), {"fundamentals": FUNDAMENTALS},
         {"fundamentals": [provider, FakeFundamentalsProvider(fundamentals_frame)]}, clock=clock,
     )
     yield s
     s.close()
 
 
-async def test_store_fallback_edgar_then_fake_yfinance(store: DuckDBSourceStore) -> None:
+async def test_store_fallback_edgar_then_fake_yfinance(store: PostgresSourceStore) -> None:
     aapl = await store.get("fundamentals", "AAPL", None)
     assert aapl.provider == "edgar" and aapl.pit_reliable and len(aapl.frame) >= 8
     assert bool(aapl.frame["known_at"].notna().all())

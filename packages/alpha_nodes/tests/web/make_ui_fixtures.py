@@ -31,13 +31,13 @@ def _builders() -> types.ModuleType:
     return importlib.import_module("_atests.web.conftest")
 
 
-def _run_items(root: Path, campaign_id: str | None):
-    """The `RunListItem` of every run in the store at `root`, read through the real builder."""
+def _run_items(store, campaign_id: str | None):
+    """The `RunListItem` of every run in `store` (a `StoreLocation`), read through the real builder."""
     from alpha_nodes.web.views import SourceNote, run_list_item
-    from lensgraph.store.duckdb_index import DuckDBRunIndex
+    from lensgraph.store.pg_index import PostgresRunIndex
 
     source = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)
-    index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
+    index = PostgresRunIndex.open(store.index_dsn)
     try:
         links = {}
         if campaign_id:
@@ -50,15 +50,15 @@ def _run_items(root: Path, campaign_id: str | None):
         index.close()
 
 
-def _campaign_fixtures(root: Path, campaign_id: str):
+def _campaign_fixtures(store, campaign_id: str):
     """The finance campaign's `CampaignView`, `CampaignTable` and `CampaignListItem`s (real builders)."""
     from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
     from alpha_nodes.registry import build_registry
     from alpha_nodes.web.finance.table import COLUMNS, build_campaign_table
     from alpha_nodes.web.views import SourceNote, build_campaign_view, campaign_list_item
     from lensgraph.glossary import Glossary, contract_model
-    from lensgraph.store.duckdb_index import DuckDBRunIndex
     from lensgraph.store.files import FileBlobStore
+    from lensgraph.store.pg_index import PostgresRunIndex
 
     source = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)
     glossary, registry = Glossary.load(FINANCE_GLOSSARY_DIR), build_registry()
@@ -69,8 +69,8 @@ def _campaign_fixtures(root: Path, campaign_id: str):
             continue
         if term := glossary.term_for(model, field):
             terms[f"{model.__name__}.{field}"] = term
-    index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
-    blobs = FileBlobStore(root / "blobs")
+    index = PostgresRunIndex.open(store.index_dsn)
+    blobs = FileBlobStore(store.blobs_dir)
     try:
         view = build_campaign_view(campaign_id, index, index, blobs, source=source)
         table = build_campaign_table(
@@ -87,25 +87,25 @@ def _campaign_fixtures(root: Path, campaign_id: str):
     return view, table, [stalled, item]
 
 
-def _company_fixtures(root: Path, campaign_id: str):
+def _company_fixtures(store, campaign_id: str):
     """`CompanyView`s of an accepted company (BP.L), one rejected at the price gate (SAP.DE) and one at the metric gate (VOD.L)."""
     from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
     from alpha_nodes.registry import build_registry
     from alpha_nodes.web.finance import build_company_view
     from alpha_nodes.web.views import SourceNote
     from lensgraph.glossary import Glossary
-    from lensgraph.store.duckdb_index import DuckDBRunIndex
     from lensgraph.store.files import FileBlobStore
+    from lensgraph.store.pg_index import PostgresRunIndex
 
     source = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)
     glossary, registry = Glossary.load(FINANCE_GLOSSARY_DIR).export(), build_registry()
-    index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
-    blobs = FileBlobStore(root / "blobs")
+    index = PostgresRunIndex.open(store.index_dsn)
+    blobs = FileBlobStore(store.blobs_dir)
     try:
         return {
             name: build_company_view(
                 campaign_id, candidate, index, index, blobs, registry,
-                store_root=root, glossary=glossary, source=source,
+                store=store, glossary=glossary, source=source,
             )
             for name, candidate in (("company-accepted", "BP.L"), ("company-price-reject", "SAP.DE"), ("company-metric-reject", "VOD.L"))
         }
@@ -113,7 +113,7 @@ def _company_fixtures(root: Path, campaign_id: str):
         index.close()
 
 
-def _portfolio_fixtures(root: Path, campaign_id: str):
+def _portfolio_fixtures(store, campaign_id: str):
     """`PortfolioEmpty` first, then (after saving a hand-built portfolio of BP.L, with an exit of OLD.L, into the store) the `PortfolioView`."""
     from datetime import date
 
@@ -129,19 +129,19 @@ def _portfolio_fixtures(root: Path, campaign_id: str):
     )
     from alpha_nodes.portfolio.store import save_portfolio
     from alpha_nodes.web.finance.portfolio import build_portfolio_view
-    from lensgraph.store.duckdb_index import DuckDBRunIndex
+    from lensgraph.store.pg_index import PostgresRunIndex
 
     def build():
-        index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
+        index = PostgresRunIndex.open(store.index_dsn)
         try:
-            return build_portfolio_view(campaign_id, root, index)
+            return build_portfolio_view(campaign_id, store.root, index)
         finally:
             index.close()
 
     empty = build()
     formation = date(2026, 11, 30)
     cost = CostModel(buy_bps={"GB": 50.0}, sell_bps={"GB": 10.0}, flat_fee={"GB": 5.0}, source="prior:fixture")
-    save_portfolio(root, PortfolioResult(
+    save_portfolio(store.root, PortfolioResult(
         portfolio_id="fixture", campaign_id=campaign_id, created_at=datetime(2026, 12, 1, 9, tzinfo=UTC),
         formation_date=formation, spec=PortfolioSpec(cost=cost), scores_effective_date=formation,
         expected=ExpectedReturns(
@@ -249,27 +249,37 @@ def main(out: Path = OUT) -> None:
     from alpha_nodes.web import routes
     from alpha_nodes.web.views import SourceNote, build_run_view
     from lensgraph.glossary import Glossary
-    from lensgraph.store.duckdb_index import DuckDBRunIndex
     from lensgraph.store.files import FileBlobStore
+    from lensgraph.store.pg_index import PostgresRunIndex
 
     glossary = Glossary.load(FINANCE_GLOSSARY_DIR).export()
     builders = _builders()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        toy = builders.build_toy_run_store(Path(tmp) / "toy")
-        finance = builders.build_finance_campaign_store(Path(tmp) / "finance")
+        from lensgraph.config import Settings
+        from lensgraph.store.location import StoreLocation
+        from scratch_db import scratch_dsn  # pyright: ignore[reportMissingImports]
+
+        settings = Settings()
+        toy_dsn, finance_dsn = scratch_dsn(settings.pg_url), scratch_dsn(settings.pg_url)  # scratch databases on the server LENSGRAPH_PG_URL names
+
+        def place(name: str, dsn: str) -> StoreLocation:
+            return StoreLocation.from_settings(settings, Path(tmp) / name).model_copy(update={"index_dsn": dsn, "sources_dsn": dsn})
+
+        toy = builders.build_toy_run_store(place("toy", toy_dsn))
+        finance = builders.build_finance_campaign_store(place("finance", finance_dsn))
         source = SourceNote(origin="index", live=False, stalled=False, last_activity=None, note=None)
-        index = DuckDBRunIndex.open_read_only(toy.root / "index.duckdb")
+        index = PostgresRunIndex.open(toy.location.index_dsn)
         try:
             assert toy.run_id is not None
-            view = build_run_view(toy.run_id, index, FileBlobStore(toy.root / "blobs"), source=source)
+            view = build_run_view(toy.run_id, index, FileBlobStore(toy.location.blobs_dir), source=source)
         finally:
             index.close()
-        campaign_view, campaign_table, campaigns = _campaign_fixtures(finance.root, finance.campaign_id)
-        companies = _company_fixtures(finance.root, finance.campaign_id)
-        portfolio_empty, portfolio = _portfolio_fixtures(finance.root, finance.campaign_id)
+        campaign_view, campaign_table, campaigns = _campaign_fixtures(finance.location, finance.campaign_id)
+        companies = _company_fixtures(finance.location, finance.campaign_id)
+        portfolio_empty, portfolio = _portfolio_fixtures(finance.location, finance.campaign_id)
         orders_page, orders_empty, holdings_draft = _orders_fixtures(finance.root, finance.campaign_id)
-        runs = [*_run_items(toy.root, None), *_run_items(finance.root, finance.campaign_id)]
+        runs = [*_run_items(toy.location, None), *_run_items(finance.location, finance.campaign_id)]
 
     def write(name: str, text: str) -> None:
         (out / f"{name}.json").write_text(text + "\n")

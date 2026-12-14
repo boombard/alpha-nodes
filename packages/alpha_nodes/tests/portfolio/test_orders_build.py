@@ -23,14 +23,14 @@ from alpha_nodes.portfolio.models import (
 )
 from alpha_nodes.portfolio.orders import build_orders
 from alpha_nodes.portfolio.store import latest_portfolio, latest_ticket, save_portfolio, save_ticket
-from lensgraph.sources import DuckDBSourceStore
+from lensgraph.sources import PostgresSourceStore
 
-from .conftest import CAMPAIGN, DAYS, FORMATION, MARKETS, SYMBOLS, seed_feed
+from .conftest import CAMPAIGN, DAYS, FORMATION, MARKETS, SYMBOLS, location_of, seed_feed
 from .test_returns import bars as make_bars
 
 LATER_DAY = date(2026, 12, 4)
 HOLDINGS = [Holding(symbol="BBB.L", shares=100)]
-Sources = Callable[..., DuckDBSourceStore]
+Sources = Callable[..., PostgresSourceStore]
 
 
 @pytest.fixture
@@ -39,16 +39,16 @@ async def stored(
 ) -> tuple[Path, PortfolioResult]:
     """(store root, portfolio) built and saved at the formation date from the toy campaign."""
     root = make_campaign(signal_scores)
-    result = await build_portfolio(CAMPAIGN, build_spec, store_root=root, sources=toy_sources(seed_feed()))
+    result = await build_portfolio(CAMPAIGN, build_spec, store=location_of(root), sources=toy_sources(seed_feed()))
     save_portfolio(root, result)
     return root, result
 
 
 async def orders(
-    root: Path, sources: DuckDBSourceStore, as_of: date = LATER_DAY, *, holdings: list[Holding] | None = None, **kw: object
+    root: Path, sources: PostgresSourceStore, as_of: date = LATER_DAY, *, holdings: list[Holding] | None = None, **kw: object
 ) -> OrderTicket:
     return await build_orders(
-        CAMPAIGN, store_root=root, sources=sources, holdings=HOLDINGS if holdings is None else holdings,
+        CAMPAIGN, store=location_of(root), sources=sources, holdings=HOLDINGS if holdings is None else holdings,
         execution=ExecutionSpec(), as_of=as_of, **kw,  # pyright: ignore[reportArgumentType]
     )
 
@@ -110,7 +110,7 @@ async def test_orders_latest_portfolio_default(
     root, first = stored
     sources = toy_sources(seed_feed(with_later=True))
     second = await build_portfolio(
-        CAMPAIGN, build_spec, store_root=root, sources=sources, holdings=[Holding(symbol="BBB.L", shares=10)]
+        CAMPAIGN, build_spec, store=location_of(root), sources=sources, holdings=[Holding(symbol="BBB.L", shares=10)]
     )
     save_portfolio(root, second)
     assert second.portfolio_id != first.portfolio_id

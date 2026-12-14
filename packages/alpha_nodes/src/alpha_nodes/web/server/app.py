@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from lensgraph.glossary import Glossary, GlossaryExport
+from lensgraph.store.location import StoreLocation
 
 from ...glossary import FINANCE_GLOSSARY_DIR
 from ...registry import build_registry
@@ -29,8 +30,8 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def create_app(store_root: Path, *, clock: Callable[[], datetime] | None = None, config: Path | None = None) -> FastAPI:
-    """The server over the store at `store_root`; every route is a GET except the two holdings actions.
+def create_app(store: StoreLocation, *, clock: Callable[[], datetime] | None = None, config: Path | None = None) -> FastAPI:
+    """The server over `store`; every route is a GET except the two holdings actions.
 
     Args:
         clock: current UTC time for the stalled check, the draft expiry and the ticket's trading day; tests pass a fake one.
@@ -38,7 +39,7 @@ def create_app(store_root: Path, *, clock: Callable[[], datetime] | None = None,
             and sources from; without it they answer 400 and the server writes nothing.
     """
     now = clock or _utc_now
-    access = StoreAccess(store_root, clock=now)
+    access = StoreAccess(store, clock=now)
 
     @cache
     def current_glossary() -> GlossaryExport:

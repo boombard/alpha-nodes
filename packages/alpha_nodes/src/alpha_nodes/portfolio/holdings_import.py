@@ -23,10 +23,12 @@ from lensgraph.campaign.models import PopulationSnapshot
 from lensgraph.hashing import content_hash
 from lensgraph.llm import ProfileRegistry
 from lensgraph.sources import SourceStore
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
 from pydantic import BaseModel, ConfigDict, field_validator
 from pydantic_ai import ModelRetry
+from sqlalchemy.exc import SQLAlchemyError
 
 from alpha_nodes.portfolio.models import Holding, PortfolioError, PortfolioSpec, Quote
 from alpha_nodes.units import to_major
@@ -430,24 +432,24 @@ def save_import(
 # --- campaign and quote inputs ---------------------------------------------------------------------
 
 
-def campaign_members(store_root: Path, campaign_id: str) -> dict[str, tuple[str, str | None]]:
+def campaign_members(store: StoreLocation, campaign_id: str) -> dict[str, tuple[str, str | None]]:
     """symbol -> (name, listing country) of the campaign's snapshot members, from their attrs.
 
     `PortfolioError` for a missing index or an unknown campaign or snapshot.
     """
-    index_path = store_root / "index.duckdb"
-    if not index_path.exists():
-        raise PortfolioError(f"no run index at {index_path}")
-    index = DuckDBRunIndex.open_read_only(index_path)
+    try:
+        index = PostgresRunIndex.open(store.index_dsn)
+    except SQLAlchemyError as exc:
+        raise PortfolioError(f"cannot open the run index: {exc}") from exc
     try:
         try:
             record = index.campaign_record(campaign_id)
         except KeyError:
-            raise PortfolioError(f"unknown campaign {campaign_id!r} in {store_root}") from None
+            raise PortfolioError(f"unknown campaign {campaign_id!r} in {store.root}") from None
     finally:
         index.close()
     try:
-        snapshot = FileBlobStore(store_root / "blobs").get(record.snapshot_hash)
+        snapshot = FileBlobStore(store.blobs_dir).get(record.snapshot_hash)
     except KeyError as exc:
         raise PortfolioError(f"the snapshot of campaign {campaign_id} is missing: {exc}") from exc
     if not isinstance(snapshot, PopulationSnapshot):

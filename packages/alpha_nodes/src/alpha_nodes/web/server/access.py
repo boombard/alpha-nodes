@@ -5,19 +5,19 @@ opened read-only per request and closed in `finally`; a file held by a running c
 (`StoreLocked`) is retried briefly, then treated as locked. Generic: no finance imports.
 """
 
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from pathlib import Path
 from threading import Lock
 from typing import Any, Literal
 
 from lensgraph.campaign.models import CampaignRecord
+from lensgraph.db.engine import make_engine
 from lensgraph.records import RunInfo
-from lensgraph.store.base import CampaignReader, RunReader, StoreLocked
-from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.store.base import CampaignReader, RunReader
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
 
 from ..events import (
     EventLogCampaignReader,
@@ -63,42 +63,31 @@ class StoreAccess:
     `StoreBusy`. A campaign read from its log reads its runs from their logs.
 
     Args:
-        store_root: the store directory (`index.duckdb`, `blobs/`, `campaigns/`, `runs/`).
+        location: the store: its run-index database and the directory (`blobs/`, `campaigns/`, `runs/`).
         clock: current UTC time; replaced in tests to age a log past `STALL_AFTER`.
     """
 
-    def __init__(self, store_root: Path, *, clock: Callable[[], datetime] = _utc_now) -> None:
-        self.store_root = store_root
-        self.blobs = FileBlobStore(store_root / "blobs")
+    def __init__(self, location: StoreLocation, *, clock: Callable[[], datetime] = _utc_now) -> None:
+        self.location = location
+        self.store_root = location.root
+        self.blobs = FileBlobStore(location.blobs_dir)
         self._clock = clock
         self._cache: dict[tuple[str, str, datetime], object] = {}
         self._latest: dict[tuple[str, str], object] = {}
         self._lock = Lock()
 
     @contextmanager
-    def _index(self) -> Iterator[tuple[DuckDBRunIndex | None, bool]]:
-        """The read-only index and whether it is locked; (None, False) when there is no file.
+    def _index(self) -> Iterator[tuple[PostgresRunIndex | None, bool]]:
+        """A `PostgresRunIndex` for this request and whether it is locked (never, on Postgres).
 
-        Retries a locked file `LOCK_RETRIES` times; the connection closes when the block ends.
+        The index is a fresh connection pool that is closed when the block ends; opening runs no
+        schema statements (the schema is migrated by the writers).
         """
-        index: DuckDBRunIndex | None = None
-        locked = False
-        for attempt in range(LOCK_RETRIES + 1):
-            try:
-                index = DuckDBRunIndex.open_read_only(self.store_root / "index.duckdb")
-                locked = False
-                break
-            except FileNotFoundError:
-                break
-            except StoreLocked:
-                locked = True
-                if attempt < LOCK_RETRIES:
-                    time.sleep(LOCK_RETRY_WAIT_S)
+        index = PostgresRunIndex(make_engine(self.location.index_dsn))
         try:
-            yield index, locked
+            yield index, False
         finally:
-            if index is not None:
-                index.close()
+            index.close()
 
     def _note(
         self, origin: Literal["index", "log"], *, running: bool, live: bool, last: datetime | None, note: str | None = None
@@ -172,7 +161,7 @@ class StoreAccess:
                 raise UnknownId(campaign_id)
 
     @staticmethod
-    def _index_run(index: DuckDBRunIndex, run_id: str) -> RunInfo | None:
+    def _index_run(index: PostgresRunIndex, run_id: str) -> RunInfo | None:
         try:
             return index.run_info(run_id)
         except KeyError:

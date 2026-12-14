@@ -13,8 +13,8 @@ from alpha_nodes.web.views.models import SourceNote
 from lensgraph.campaign import CampaignConfig
 from lensgraph.glossary import Glossary, contract_model, model_fields
 from lensgraph.plan import NodeKey
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.pg_index import PostgresRunIndex
 from pydantic import BaseModel
 
 from ..conftest import ToyStore
@@ -31,7 +31,7 @@ class Env(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
     campaign_id: str
-    index: DuckDBRunIndex
+    index: PostgresRunIndex
     blobs: FileBlobStore
     table: CampaignTable
 
@@ -55,10 +55,10 @@ def _terms(glossary: Glossary) -> dict[str, str]:
 
 @pytest.fixture(scope="module")
 def env(finance_campaign_store: ToyStore, glossary: Glossary) -> Iterator[Env]:
-    root, campaign_id = finance_campaign_store.root, finance_campaign_store.campaign_id
+    location, campaign_id = finance_campaign_store.location, finance_campaign_store.campaign_id
     assert campaign_id is not None
-    index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
-    blobs = FileBlobStore(root / "blobs")
+    index = PostgresRunIndex.open(location.index_dsn)
+    blobs = FileBlobStore(location.blobs_dir)
     table = build_campaign_table(
         campaign_id, index, index, blobs, build_registry(), _terms(glossary), glossary.export(),
         source=SOURCE,

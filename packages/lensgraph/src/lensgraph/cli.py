@@ -14,11 +14,11 @@ from pathlib import Path
 from typing import Any
 
 import click
-import duckdb
+import pandas as pd
 import yaml
 from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from .ai import PROMPT_DUMP_SERVICE, AINode
 from .campaign import (
@@ -42,13 +42,12 @@ from .registry import NodeRegistry
 from .review import DossierReviewer
 from .run import arun
 from .sources.catalog import SourcesConfig, build_source_store
-from .sources.coverage import CoverageState
-from .sources.duckdb_store import DuckDBSourceStore
-from .sources.pg_schema import SchemaNotAdditive
+from .sources.pg_schema import SchemaNotAdditive, SourceSchemaMismatch
+from .sources.pg_store import FactsSummaryRow, PostgresSourceStore
 from .sources.pg_upgrade import catalog_datasets, plan_upgrade, upgrade_sources
-from .store.duckdb_index import DuckDBRunIndex
 from .store.files import FileBlobStore
 from .store.location import StoreLocation
+from .store.pg_index import PostgresRunIndex
 
 EXIT_OK, EXIT_CONFIG, EXIT_ABORTED = 0, 2, 3
 MAX_FAILED_LINES = 20
@@ -64,7 +63,7 @@ class CliError(click.ClickException):
 _STORE = click.option(
     "--store",
     type=click.Path(path_type=Path),
-    help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph).",
+    help="Store root directory for blobs and logs (default: LENSGRAPH_STORE_ROOT, else .lensgraph); the databases come from LENSGRAPH_PG_URL.",
 )
 
 
@@ -136,10 +135,10 @@ def execute_run(
     _require_credentials(_run_ai_classes(cfg, registry), cfg.nodes, cfg.profile_override, services)
     if dump_prompts is not None:
         services = {**(services or {}), PROMPT_DUMP_SERVICE: dump_prompts}
-    root = store_root(store)
+    location = store_location(store)
     code = EXIT_OK
     try:
-        result = asyncio.run(arun(cfg, registry, store_root=root, services=services, observer=observer))
+        result = asyncio.run(arun(cfg, registry, store=location, services=services, observer=observer))
     except RunAborted as exc:
         click.echo(f"Error: {exc}", err=True)
         result, code = exc.result, EXIT_ABORTED
@@ -147,7 +146,7 @@ def execute_run(
         raise CliError(str(exc)) from exc
     run_id = result.run_id
     click.echo(f"run id: {run_id}")
-    click.echo(f"store: {root}")
+    click.echo(f"store: {location.root}")
     for line in _node_status_lines(result):
         click.echo(line)
     return code
@@ -214,10 +213,10 @@ def execute_campaign(
     registry, services = _load_wiring(cfg, paths)
     _require_credentials(_campaign_ai_classes(cfg, registry), cfg.nodes, cfg.profile_override, services)
     campaigns = _load_campaign_registry(cfg)
-    root = store_root(store)
+    location = store_location(store)
     try:
         result = asyncio.run(acampaign(
-            cfg, registry, campaigns, store_root=root, services=services,
+            cfg, registry, campaigns, store=location, services=services,
             on_batch=lambda p: click.echo(progress_line(p)), observer=observer,
         ))
     except RunAborted as exc:
@@ -227,9 +226,9 @@ def execute_campaign(
         return EXIT_ABORTED
     except GraphError as exc:
         raise CliError(str(exc)) from exc
-    click.echo(f"store: {root}")
+    click.echo(f"store: {location.root}")
     click.echo(render_campaign_text(result))
-    click.echo(f"campaign.json: {write_campaign_json(result, root / 'campaigns' / result.campaign_id)}")
+    click.echo(f"campaign.json: {write_campaign_json(result, location.root / 'campaigns' / result.campaign_id)}")
     return EXIT_OK
 
 
@@ -251,17 +250,18 @@ def _load_campaign_registry(config: CampaignConfig) -> CampaignRegistry:
 @_STORE
 def campaign_report_command(campaign_id: str, store: Path | None) -> None:
     """Re-render the text report of CAMPAIGN_ID from its stored result blob."""
-    root = store_root(store)
-    if not (root / "index.duckdb").exists():
-        raise CliError(f"no run index in {root}")
-    index = DuckDBRunIndex(root / "index.duckdb")
+    location = store_location(store)
+    try:
+        index = PostgresRunIndex.open(location.index_dsn)
+    except SQLAlchemyError as exc:
+        raise CliError(f"cannot open the run index: {_db_error(exc)}") from exc
     try:
         result_hash = index.campaign_result_hash(campaign_id)
     finally:
         index.close()
     if result_hash is None:
-        raise CliError(f"unknown or unfinished campaign {campaign_id!r} in {root}")
-    result = FileBlobStore(root / "blobs").get(result_hash)
+        raise CliError(f"unknown or unfinished campaign {campaign_id!r} in {location.root}")
+    result = FileBlobStore(location.blobs_dir).get(result_hash)
     click.echo(render_campaign_text(result))
 
 
@@ -295,91 +295,76 @@ def sources_group() -> None:
 def sources_status_command(store: Path | None, dataset: str | None, suspect: bool, config: Path | None) -> None:
     """Per dataset and provider: entities, covered ranges, attempts by kind, suspect/rejected rows.
 
-    Reads `<store>/sources.duckdb`; row counts cover every stored version of every fact, not
-    just the latest, and the rows are also counted per `normaliser_version`. With `--config`
-    the providers' current versions are loaded from its catalog and stale counts are flagged.
+    Reads the source database (LENSGRAPH_PG_URL, LENSGRAPH_SOURCES_DB) for the datasets the
+    `--config` YAML's `sources:` section serves; row counts cover every stored version of every
+    fact, not just the latest, and the rows are also counted per `normaliser_version`. The
+    providers' current versions come from the catalog, and stale counts are flagged. A dataset
+    served from the checkout's own database (a schema divergence) is marked `(local)`.
     """
-    root = store_root(store)
-    path = root / "sources.duckdb"
-    if not path.exists():
-        raise CliError(f"no source store in {root}")
-    current = _current_versions(root, config) if config is not None else None
-    con = duckdb.connect(str(path), read_only=True)
+    if config is None:
+        raise CliError("sources status needs --config YAML (any YAML with a `sources:` section names the datasets)")
+    sources = _read_yaml_config(load_sources_config, config)
+    if dataset is not None and dataset not in sources.providers:
+        raise CliError(f"unknown dataset {dataset!r}; available: {', '.join(sorted(sources.providers)) or 'none'}")
+    source_store = _open_source_store(store_location(store), sources)
     try:
-        if dataset is not None:
-            available = sorted(
-                r[0].removeprefix("facts_")
-                for r in con.execute("SELECT table_name FROM information_schema.tables WHERE table_name LIKE 'facts\\_%' ESCAPE '\\'").fetchall()
-            )
-            if dataset not in available:
-                raise CliError(f"unknown dataset {dataset!r}; available: {', '.join(available) or 'none'}")
-        for line in _status_lines(con, dataset, suspect, current):
+        current = {
+            (ds, p): source_store.current_normaliser_version(ds, p)
+            for ds, chain in sources.providers.items()
+            for p in chain
+        }
+        for line in _status_lines(source_store, sorted(sources.providers), dataset, suspect, current):
             click.echo(line)
+    except SQLAlchemyError as exc:
+        raise CliError(f"cannot read the source store: {_db_error(exc)}") from exc
     finally:
-        con.close()
+        source_store.close()
 
 
 def _status_lines(
-    con: duckdb.DuckDBPyConnection,
+    store: PostgresSourceStore,
+    datasets: Sequence[str],
     only: str | None,
     suspect: bool,
-    current: dict[tuple[str, str], str] | None = None,
+    current: Mapping[tuple[str, str], str],
 ) -> list[str]:
     """The `sources status` report as lines (see `sources_status_command`).
 
-    `current` maps (dataset, provider) to the provider's current normaliser version.
+    `current` maps (dataset, provider) to the provider's current normaliser version. The entities
+    and covered ranges come from the fetch-attempt log and the coverage table.
     """
-    tables = {r[0] for r in con.execute("SELECT table_name FROM information_schema.tables").fetchall()}
-    datasets = sorted(t.removeprefix("facts_") for t in tables if t.startswith("facts_"))
+    summary: dict[str, list[FactsSummaryRow]] = {}
+    renormalised = {(r.dataset, r.provider, r.normaliser_version) for r in store.renormalisations()}
+    for row in store.facts_summary():
+        summary.setdefault(row.dataset, []).append(row)
+    routing = store.routing()
     lines: list[str] = []
     for ds in datasets:
         if only is not None and ds != only:
             continue
-        facts = '"facts_' + ds.replace('"', '""') + '"'
-        providers = sorted(
-            {r[0] for r in con.execute("SELECT provider FROM attempts WHERE dataset=?", [ds]).fetchall()}
-            | {r[0] for r in con.execute("SELECT provider FROM coverage WHERE dataset=?", [ds]).fetchall()}
-        )
-        lines.append(f"dataset {ds}")
+        attempts = store.attempts(ds)
+        providers = sorted({a.provider for a in attempts} | {r.provider for r in summary.get(ds, [])})
+        lines.append(f"dataset {ds}" + (" (local)" if routing[ds] == "local" else ""))
         for provider in providers:
-            ranges = [
-                (entity, CoverageState.model_validate_json(state).settled)
-                for entity, state in con.execute(
-                    "SELECT entity, state FROM coverage WHERE dataset=? AND provider=? ORDER BY entity",
-                    [ds, provider],
-                ).fetchall()
-            ]
-            kinds = con.execute(
-                "SELECT kind, count(*) FROM attempts WHERE dataset=? AND provider=? GROUP BY kind ORDER BY kind",
-                [ds, provider],
-            ).fetchall()
-            counts = dict(
-                con.execute(
-                    f"SELECT quality, count(*) FROM {facts} WHERE provider=? GROUP BY quality", [provider]
-                ).fetchall()
-            )
-            entities = con.execute(
-                f"SELECT count(DISTINCT entity) FROM {facts} WHERE provider=?", [provider]
-            ).fetchone()
+            mine = [a for a in attempts if a.provider == provider]
+            rows = [r for r in summary.get(ds, []) if r.provider == provider]
+            seen = sorted({(a.entity, tuple(sorted(a.params.items()))) for a in mine})
+            kinds = Counter(a.kind for a in mine)
             lines.append(f"  provider {provider}")
-            lines.append(f"    entities: {entities[0] if entities else 0}")
-            for entity, settled in ranges:
+            lines.append(f"    entities: {len({e for e, _ in seen})}")  # attempted entities
+            for entity, params in seen:
+                settled = store.coverage(ds, entity, provider, dict(params))
                 covered = ", ".join(f"{i.start}..{i.end}" for i in settled.intervals) or "none"
                 lines.append(f"    covered {entity}: {covered}")
-            lines.append("    attempts: " + (" ".join(f"{k}={n}" for k, n in kinds) or "none"))
-            lines.append(f"    rows: suspect={counts.get('suspect', 0)} rejected={counts.get('rejected', 0)}")
-            versions = con.execute(
-                f"SELECT normaliser_version, count(*) FROM {facts} WHERE provider=? GROUP BY 1 ORDER BY 1",
-                [provider],
-            ).fetchall()
-            now = (current or {}).get((ds, provider))
-            done = now is not None and con.execute(
-                "SELECT count(*) FROM renormalisations WHERE dataset=? AND provider=? AND normaliser_version=?",
-                [ds, provider, now],
-            ).fetchone() != (0,)
-            lines.append(_versions_line(versions, now, renormalised=done))
+            lines.append("    attempts: " + (" ".join(f"{k}={n}" for k, n in sorted(kinds.items())) or "none"))
+            lines.append(
+                f"    rows: suspect={sum(r.suspect for r in rows)} rejected={sum(r.rejected for r in rows)}"
+            )
+            now = current.get((ds, provider))
+            done = now is not None and (ds, provider, now) in renormalised
+            lines.append(_versions_line([(r.normaliser_version, r.rows) for r in rows], now, renormalised=done))
             if suspect:
-                lines.extend(_suspect_lines(con, facts, provider))
+                lines.extend(_suspect_lines(store.suspect_facts(ds, provider)))
     return lines
 
 
@@ -396,43 +381,28 @@ def _versions_line(versions: Sequence[tuple[str, int]], current: str | None, ren
     return f"{text} (current {current}" + (f", STALE {stale} rows: run `sources renormalise`)" if stale else ", stale 0)")
 
 
-def _suspect_lines(con: duckdb.DuckDBPyConnection, facts: str, provider: str) -> list[str]:
+def _suspect_lines(frame: pd.DataFrame) -> list[str]:
     """One line per suspect fact row: entity, its canonical columns (the key), and the reasons."""
-    cursor = con.execute(f"SELECT * FROM {facts} WHERE provider=? AND quality='suspect'", [provider])
-    names = [d[0] for d in cursor.description]
+    names = list(frame.columns)
     canonical = names[: names.index("entity")]  # canonical columns come first, then entity and the meta
     out = []
-    for row in sorted(cursor.fetchall(), key=lambda r: (r[names.index("entity")], str(r[:1]))):
-        rec = dict(zip(names, row, strict=True))
+    for rec in frame.to_dict("records"):
         key = " ".join(f"{c}={_plain(rec[c])}" for c in canonical)
         out.append(f"    suspect {rec['entity']} {key} reasons={','.join(rec['quality_reasons'])}")
     return out
 
 
-def _open_source_store(root: Path, config: Path) -> tuple[DuckDBSourceStore, SourcesConfig]:
-    """Parse `config` once and build the source store offline from its `sources:` section.
-
-    Returns the store and that section; `CliError` on any problem.
-    """
-    sources = _read_yaml_config(load_sources_config, config)
+def _open_source_store(location: StoreLocation, sources: SourcesConfig) -> PostgresSourceStore:
+    """Build the source store offline from the parsed `sources:` section; `CliError` on any problem."""
     try:
-        store = build_source_store(sources, root, FileBlobStore(root / "blobs"), offline=True)
-    except (ParamsError, duckdb.Error) as exc:
-        raise CliError(str(exc)) from exc
-    return store, sources
+        return build_source_store(sources, location, offline=True)
+    except (ParamsError, SQLAlchemyError, SchemaNotAdditive, SourceSchemaMismatch) as exc:
+        raise CliError(_db_error(exc)) from exc
 
 
-def _current_versions(root: Path, config: Path) -> dict[tuple[str, str], str]:
-    """(dataset, provider) -> current normaliser version, for the providers `config` wires."""
-    store, sources = _open_source_store(root, config)
-    try:
-        return {
-            (ds, p): store.current_normaliser_version(ds, p)
-            for ds, chain in sources.providers.items()
-            for p in chain
-        }
-    finally:
-        store.close()
+def _db_error(exc: Exception) -> str:
+    """One line for a database or schema error (the driver's message when there is one)."""
+    return " ".join(str(getattr(exc, "orig", None) or exc).split())
 
 
 @sources_group.command("renormalise")
@@ -454,12 +424,9 @@ def sources_renormalise_command(
     store; `--retract` is the opt-in, logged exception to append-only facts. Needs `--config`
     (any YAML with a `sources:` section) to build the providers.
     """
-    root = store_root(store)
-    if not (root / "sources.duckdb").exists():
-        raise CliError(f"no source store in {root}")
     if config is None:
         raise CliError("sources renormalise needs --config YAML (any YAML with a `sources:` section builds the providers)")
-    source_store, _ = _open_source_store(root, config)
+    source_store = _open_source_store(store_location(store), _read_yaml_config(load_sources_config, config))
     try:
         written = source_store.renormalise(dataset, provider, retract=retract)
         record = source_store.renormalisations()[-1]
@@ -493,20 +460,16 @@ def sources_expire_command(
 
     Only snapshot datasets (no date axis) can expire. Raw responses and fact versions are kept;
     see design/core/source-store.md, Source store. At least one entity is required, so nothing expires by accident.
-    Needs `--config` (any YAML with a `sources:` section) to know the datasets. Fails if
-    another process holds the DuckDB file.
+    Needs `--config` (any YAML with a `sources:` section) to know the datasets.
     """
     names = list(entities)
     if entities_file is not None:
         names += [line.strip() for line in entities_file.read_text().splitlines() if line.strip()]
     if not names:
         raise CliError("sources expire needs at least one ENTITY (arguments or --entities-file)")
-    root = store_root(store)
-    if not (root / "sources.duckdb").exists():
-        raise CliError(f"no source store in {root}")
     if config is None:
         raise CliError("sources expire needs --config YAML (any YAML with a `sources:` section names the datasets)")
-    source_store, _ = _open_source_store(root, config)
+    source_store = _open_source_store(store_location(store), _read_yaml_config(load_sources_config, config))
     try:
         expired = source_store.expire(dataset, provider, names)
         unknown = source_store.expirations()[-1].unknown
@@ -534,7 +497,7 @@ def sources_upgrade_command(config: Path, dry_run: bool) -> None:
         datasets = catalog_datasets(sources)
     except ParamsError as exc:
         raise CliError(str(exc)) from exc
-    engine = make_engine(StoreLocation.from_settings(Settings()).sources_dsn)
+    engine = make_engine(store_location(None).sources_dsn)
     try:
         actions = plan_upgrade(engine, datasets) if dry_run else upgrade_sources(engine, datasets)
     except SchemaNotAdditive as exc:
@@ -558,9 +521,9 @@ def _plain(value: Any) -> str:
     return text.removesuffix(" 00:00:00")
 
 
-def store_root(arg: Path | None) -> Path:
-    """`--store`, else `LENSGRAPH_STORE_ROOT`, else the `Settings` default; shared with `alpha-nodes`."""
-    return arg if arg is not None else Settings().store_root
+def store_location(arg: Path | None) -> StoreLocation:
+    """The store `--store` names (else `LENSGRAPH_STORE_ROOT`) with the databases from the settings; shared with `alpha-nodes`."""
+    return StoreLocation.from_settings(Settings(), arg)
 
 
 def _load_config(

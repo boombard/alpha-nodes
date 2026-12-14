@@ -57,7 +57,7 @@ def _bad_cite(cite: str) -> dict[str, Any]:
 
 
 def _run(
-    registry, candidates, services, profiles, tmp_path, prompt_dump: Path | None = None, **node_params
+    registry, candidates, services, profiles, store, prompt_dump: Path | None = None, **node_params
 ) -> RunResult:
     spec = RunSpec(
         targets=["safety_lens"],
@@ -67,7 +67,7 @@ def _run(
     services = {**services, "profiles": profiles}
     if prompt_dump is not None:
         services[PROMPT_DUMP_SERVICE] = prompt_dump
-    return run(spec, registry, store_root=tmp_path, services=services)
+    return run(spec, registry, store=store, services=services)
 
 
 def _key(candidate: str, name: str = "safety_lens") -> NodeKey:
@@ -90,10 +90,10 @@ def s1(toy_candidates):
 
 
 def test_ok_answer_becomes_verdict_with_provenance(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     profiles = scripted_profiles(GOOD, settings={"thinking": "low"})
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location)
     verdict = result.values[_key("S1")]
     assert isinstance(verdict, LensVerdict) and verdict.status == "ok"
     assert (verdict.stance, verdict.conviction, verdict.stance_mean) == (1, "medium", 1.0)
@@ -107,10 +107,10 @@ def test_ok_answer_becomes_verdict_with_provenance(
 
 
 def test_system_prompt_is_static_and_user_prompt_carries_context(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     profiles = scripted_profiles(GOOD)
-    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    _run(ai_registry, s1, toy_services, profiles, store_location)
     messages = profiles.model_for("test").calls[0]
     system = "\n".join(_text_parts(messages, SystemPromptPart))
     user = "\n".join(_text_parts(messages, UserPromptPart))
@@ -121,11 +121,11 @@ def test_system_prompt_is_static_and_user_prompt_carries_context(
 
 
 def test_prompt_dump_writes_exactly_what_the_model_saw(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     profiles = scripted_profiles(GOOD)
     dump_dir = tmp_path / "dump"
-    _run(ai_registry, s1, toy_services, profiles, tmp_path / "store", prompt_dump=dump_dir)
+    _run(ai_registry, s1, toy_services, profiles, store_location, prompt_dump=dump_dir)
     messages = profiles.model_for("test").calls[0]
     stem = dump_dir / "safety_lens"
     assert (stem / "S1.system.md").read_text() == "\n".join(_text_parts(messages, SystemPromptPart))
@@ -135,91 +135,91 @@ def test_prompt_dump_writes_exactly_what_the_model_saw(
     assert json.loads((stem / "S1.output.json").read_text())["stance"] == GOOD["stance"]
 
 
-def test_prompt_dump_changes_no_cache_key(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
-    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path)
+def test_prompt_dump_changes_no_cache_key(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
+    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), store_location)
     result = _run(
-        ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path, prompt_dump=tmp_path / "d"
+        ai_registry, s1, toy_services, scripted_profiles(GOOD), store_location, prompt_dump=tmp_path / "d"
     )
     assert result.results[_key("S1")].cache_hit
     assert not (tmp_path / "d").exists()  # a memo hit makes no call, so dumps nothing
 
 
-def test_no_prompt_dump_by_default(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
-    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path)
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["blobs", "index.duckdb"]
+def test_no_prompt_dump_by_default(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
+    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), store_location)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["blobs"]
 
 
 def test_first_answer_bad_citation_retried_then_ok(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     profiles = scripted_profiles(_bad_cite("made_up"), GOOD)
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location)
     verdict = result.values[_key("S1")]
     assert verdict.provenance.attempts == 2
     valid = {"growth_rate", "tox_notes", "tox_notes[S1-n1]"}
     assert {c for claim in verdict.claims for c in claim.cites} <= valid
 
 
-def test_retries_exhausted_fails_node(ai_registry, toy_candidates, toy_services, scripted_profiles, tmp_path):
+def test_retries_exhausted_fails_node(ai_registry, toy_candidates, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(_bad_cite("made_up"))
-    result = _run(ai_registry, toy_candidates[:1], toy_services, profiles, tmp_path)
+    result = _run(ai_registry, toy_candidates[:1], toy_services, profiles, store_location)
     node_result = result.results[_key("S1")]
     assert result.status == "ok"  # the run completes; the failure is data
     assert node_result.status == "failed"
     assert node_result.error is not None and "citation" in node_result.error.lower()
 
 
-def test_citation_case_variant_rejected(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_citation_case_variant_rejected(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(_bad_cite("Growth_Rate"), GOOD)
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location)
     assert result.values[_key("S1")].provenance.attempts == 2
     retry_text = "\n".join(_text_parts(profiles.model_for("test").calls[1], ToolReturnPart))
     assert "Unknown citation ids: ['Growth_Rate']" in retry_text
     assert "Valid ids:" in retry_text and "growth_rate" in retry_text
 
 
-def test_unknown_flag_code_rejected(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_unknown_flag_code_rejected(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     bad_flag = _with(flags=[{"severity": "warn", "code": "bogus", "text": "t", "cites": []}])
     ok_flag = _with(flags=[{"severity": "warn", "code": "tox_signal", "text": "t", "cites": ["growth_rate"]}])
     profiles = scripted_profiles(bad_flag, ok_flag)
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location)
     verdict = result.values[_key("S1")]
     assert verdict.provenance.attempts == 2
     assert [f.code for f in verdict.flags if f.code != "thin_history"] == ["tox_signal"]
 
 
 def test_ok_without_stance_or_conviction_retried(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     profiles = scripted_profiles(_with(stance=None), _with(conviction=None), GOOD)
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location)
     assert result.values[_key("S1")].provenance.attempts == 3
 
 
-def test_claim_without_cites_retried(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_claim_without_cites_retried(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     no_cites = _with(claims=[{"text": "x", "direction": 1, "cites": []}])
-    result = _run(ai_registry, s1, toy_services, scripted_profiles(no_cites, GOOD), tmp_path)
+    result = _run(ai_registry, s1, toy_services, scripted_profiles(no_cites, GOOD), store_location)
     assert result.values[_key("S1")].provenance.attempts == 2
 
 
 def test_abstain_allowed_maps_to_abstained_verdict(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     abstain = {"status": "abstained", "abstain_reason": "too little evidence"}
-    result = _run(ai_registry, s1, toy_services, scripted_profiles(abstain), tmp_path)
+    result = _run(ai_registry, s1, toy_services, scripted_profiles(abstain), store_location)
     verdict = result.values[_key("S1")]
     assert verdict.status == "abstained" and verdict.error == "too little evidence"
     assert verdict.stance is None and verdict.provenance.attempts == 1
 
 
 def test_absent_optional_input_rendered_not_available_and_not_citable(
-    ai_registry, toy_candidates, toy_services, scripted_profiles, tmp_path
+    ai_registry, toy_candidates, toy_services, scripted_profiles, tmp_path, store_location
 ):
     s2 = toy_candidates[1:2]  # S2 has no tox notes
     cites_empty = _bad_cite("tox_notes")
     cites_ok = _with(claims=[{"text": "x", "direction": 1, "cites": ["growth_rate"]}])
     profiles = scripted_profiles(cites_empty, cites_ok)
-    result = _run(ai_registry, s2, toy_services, profiles, tmp_path, critical_inputs=[])
+    result = _run(ai_registry, s2, toy_services, profiles, store_location, critical_inputs=[])
     verdict = result.values[_key("S2")]
     assert verdict.provenance.attempts == 2  # citing the unavailable input was rejected
     assert verdict.coverage < 1
@@ -228,37 +228,37 @@ def test_absent_optional_input_rendered_not_available_and_not_citable(
 
 
 def test_profile_change_invalidates_ai_memo_only(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
-    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD, settings={"a": 1}), tmp_path)
-    again = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD, settings={"a": 1}), tmp_path)
+    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD, settings={"a": 1}), store_location)
+    again = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD, settings={"a": 1}), store_location)
     assert again.results[_key("S1")].cache_hit
-    changed = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD, settings={"a": 2}), tmp_path)
+    changed = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD, settings={"a": 2}), store_location)
     assert not changed.results[_key("S1")].cache_hit
     assert changed.results[_key("S1", "growth_rate")].cache_hit
 
 
-def test_variant_changes_prompt_hash(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
-    default = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path)
-    strict = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path, variant="strict")
+def test_variant_changes_prompt_hash(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
+    default = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), store_location)
+    strict = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), store_location, variant="strict")
     d, s = default.values[_key("S1")].provenance, strict.values[_key("S1")].provenance
     assert (d.variant, s.variant) == ("default", "strict")
     assert d.prompt_hash != s.prompt_hash
     assert not strict.results[_key("S1")].cache_hit
 
 
-def test_prompted_output_mode_works(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_prompted_output_mode_works(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(GOOD, output_mode="prompted")
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location)
     assert result.values[_key("S1")].status == "ok"
 
 
 def test_no_real_model_requests_allowed(
-    ai_registry, s1, toy_services, tmp_path, monkeypatch: pytest.MonkeyPatch
+    ai_registry, s1, toy_services, tmp_path, monkeypatch: pytest.MonkeyPatch, store_location
 ):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
     spec = RunSpec(targets=["safety_lens"], candidates=s1)  # default `dev` profile, no override
-    result = run(spec, ai_registry, store_root=tmp_path, services=toy_services)
+    result = run(spec, ai_registry, store=store_location, services=toy_services)
     node_result = result.results[_key("S1")]
     assert node_result.status == "failed"
     assert node_result.error is not None and "not allowed" in node_result.error.lower()
@@ -279,14 +279,14 @@ def test_unknown_variant_rejected_at_build_plan(ai_registry, s1):
 
 
 def test_request_limit_below_retries_fails_node_with_usage_limit_error(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     from lensgraph.llm import UsageCaps
 
     profiles = scripted_profiles(
         _bad_cite("made_up"), max_retries=5, usage_limits=UsageCaps(request_limit=2)
     )
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location)
     node_result = result.results[_key("S1")]
     assert result.status == "ok"
     assert node_result.status == "failed"
@@ -294,7 +294,7 @@ def test_request_limit_below_retries_fails_node_with_usage_limit_error(
     assert len(profiles.model_for("test").calls) == 2  # stopped by the ceiling, not retries
 
 
-def test_ai_lens_abstains_without_model_call(ai_registry, toy_candidates, toy_services, tmp_path):
+def test_ai_lens_abstains_without_model_call(ai_registry, toy_candidates, toy_services, tmp_path, store_location):
     from lensgraph.llm import LLMProfile, ProfileRegistry
     from pydantic_ai.models.function import FunctionModel
 
@@ -303,7 +303,7 @@ def test_ai_lens_abstains_without_model_call(ai_registry, toy_candidates, toy_se
 
     profile = LLMProfile(name="test", model="test")
     profiles = ProfileRegistry({"test": profile}, model_overrides={"test": FunctionModel(boom)})
-    result = _run(ai_registry, toy_candidates[1:2], toy_services, profiles, tmp_path)  # S2: no tox notes
+    result = _run(ai_registry, toy_candidates[1:2], toy_services, profiles, store_location)  # S2: no tox notes
     verdict = result.values[_key("S2")]
     assert isinstance(verdict, LensVerdict)
     assert verdict.status == "abstained"
@@ -434,12 +434,12 @@ def _system(profiles, call: int = 0) -> str:
 
 
 def test_dictionary_on_by_default_for_every_profile(
-    glossary_registry, s1, toy_services, scripted_profiles, tmp_path
+    glossary_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     assert all(not hasattr(p, "glossary") for p in DEFAULT_PROFILES.values())
     for kwargs in ({}, {"output_mode": "prompted"}, {"settings": {"thinking": "low"}}):
         profiles = scripted_profiles(GOOD, **kwargs)
-        _run(glossary_registry(), s1, toy_services, profiles, tmp_path)
+        _run(glossary_registry(), s1, toy_services, profiles, store_location)
         system = _system(profiles)
         assert system.index("Raise flags only") < system.index("## Data dictionary")
         assert "- result.rate (ratio): **Growth rate (GR)**: A per-hour fractional growth." in system
@@ -460,12 +460,12 @@ def test_uncovered_field_fails_plan_build(glossary_registry, s1):
 
 
 def test_uncovered_field_fails_the_run_before_any_model_call(
-    glossary_registry, s1, toy_services, scripted_profiles, tmp_path
+    glossary_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     registry = glossary_registry(("growth-rate", "fields: [GrowthResult.rate]", "fields: []"))
     profiles = scripted_profiles(GOOD)
     with pytest.raises(GlossaryError):
-        _run(registry, s1, toy_services, profiles, tmp_path)
+        _run(registry, s1, toy_services, profiles, store_location)
     assert profiles.model_for("test").calls == []
 
 
@@ -484,7 +484,7 @@ def test_list_of_models_contract_resolves_item_model(glossary_registry, s1):
 
 
 def test_bare_contracts_contribute_no_fields(
-    s1, toy_services, scripted_profiles, tmp_path
+    s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     class BareSafety(SafetyLens):
         """The toy lens: a float and a bare list input, so nothing needs a claim."""
@@ -492,7 +492,7 @@ def test_bare_contracts_contribute_no_fields(
         glossary: ClassVar[Path | None] = TOY_GLOSSARY
 
     profiles = scripted_profiles(GOOD)
-    result = _run(build_registry(lenses=(BareSafety,)), s1, toy_services, profiles, tmp_path)
+    result = _run(build_registry(lenses=(BareSafety,)), s1, toy_services, profiles, store_location)
     assert "## Data dictionary" not in _system(profiles)
     assert result.values[_key("S1")].provenance.glossary_terms == []
 
@@ -510,11 +510,11 @@ def test_unknown_concept_fails_plan_build(glossary_registry, s1):
 
 
 def test_concept_ids_listed_without_paths(
-    glossary_registry, s1, toy_services, scripted_profiles, tmp_path
+    glossary_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     profiles = scripted_profiles(GOOD)
     registry = glossary_registry(concepts=frozenset({"toxicity-note"}))
-    result = _run(registry, s1, toy_services, profiles, tmp_path)
+    result = _run(registry, s1, toy_services, profiles, store_location)
     assert "- (count): **Toxicity note (TN)**: A single observation" in _system(profiles)
     assert result.values[_key("S1")].provenance.glossary_terms == [
         "doubling-time", "growth-rate", "toxicity-note",
@@ -529,33 +529,33 @@ def test_broken_entry_fails_only_plans_with_that_ai_lens(glossary_registry, s1):
 
 
 def test_use_glossary_false_omits_block_but_still_checks_coverage(
-    glossary_registry, s1, toy_services, scripted_profiles, tmp_path
+    glossary_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     profiles = scripted_profiles(GOOD)
-    result = _run(glossary_registry(), s1, toy_services, profiles, tmp_path, use_glossary=False)
+    result = _run(glossary_registry(), s1, toy_services, profiles, store_location, use_glossary=False)
     assert "## Data dictionary" not in _system(profiles)
     assert result.values[_key("S1")].provenance.glossary_terms == []
     broken = glossary_registry(("growth-rate", "fields: [GrowthResult.rate]", "fields: []"))
     with pytest.raises(GlossaryError, match="rate"):
-        _run(broken, s1, toy_services, scripted_profiles(GOOD), tmp_path, use_glossary=False)
+        _run(broken, s1, toy_services, scripted_profiles(GOOD), store_location, use_glossary=False)
 
 
 def test_block_is_static_when_an_input_is_absent(
-    glossary_registry, toy_candidates, toy_services, scripted_profiles, tmp_path
+    glossary_registry, toy_candidates, toy_services, scripted_profiles, tmp_path, store_location
 ):
     profiles = scripted_profiles(GOOD)
     registry = glossary_registry(critical=False)
-    _run(registry, toy_candidates[:2], toy_services, profiles, tmp_path)  # S2 has no tox notes
+    _run(registry, toy_candidates[:2], toy_services, profiles, store_location)  # S2 has no tox notes
     systems = {_system(profiles, i) for i in range(len(profiles.model_for("test").calls))}
     assert len(systems) == 1 and "## Data dictionary" in systems.pop()
 
 
 def test_used_note_edit_changes_memo_salt(
-    glossary_registry, s1, toy_services, scripted_profiles, tmp_path
+    glossary_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
-    first = _run(glossary_registry(), s1, toy_services, scripted_profiles(GOOD), tmp_path)
+    first = _run(glossary_registry(), s1, toy_services, scripted_profiles(GOOD), store_location)
     edited = ("growth-rate", "Larger means faster", "Bigger means quicker")
-    second = _run(glossary_registry(edited), s1, toy_services, scripted_profiles(GOOD), tmp_path)
+    second = _run(glossary_registry(edited), s1, toy_services, scripted_profiles(GOOD), store_location)
     assert not second.results[_key("S1")].cache_hit
     assert (
         first.values[_key("S1")].provenance.prompt_hash
@@ -564,11 +564,11 @@ def test_used_note_edit_changes_memo_salt(
 
 
 def test_unused_section_edit_keeps_memo_salt(
-    glossary_registry, s1, toy_services, scripted_profiles, tmp_path
+    glossary_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
-    first = _run(glossary_registry(), s1, toy_services, scripted_profiles(GOOD), tmp_path)
+    first = _run(glossary_registry(), s1, toy_services, scripted_profiles(GOOD), store_location)
     edited = ("doubling-time", "Only valid inside", "Only trustworthy inside")  # a used entry, other section
-    second = _run(glossary_registry(edited), s1, toy_services, scripted_profiles(GOOD), tmp_path)
+    second = _run(glossary_registry(edited), s1, toy_services, scripted_profiles(GOOD), store_location)
     assert second.results[_key("S1")].cache_hit
     assert (
         first.values[_key("S1")].provenance.prompt_hash
@@ -577,18 +577,18 @@ def test_unused_section_edit_keeps_memo_salt(
 
 
 def test_unused_entry_edit_keeps_memo_salt(
-    glossary_registry, s1, toy_services, scripted_profiles, tmp_path
+    glossary_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
-    _run(glossary_registry(), s1, toy_services, scripted_profiles(GOOD), tmp_path)
+    _run(glossary_registry(), s1, toy_services, scripted_profiles(GOOD), store_location)
     edited = ("toxicity-note", "Weigh the wording", "Judge the wording")
-    second = _run(glossary_registry(edited), s1, toy_services, scripted_profiles(GOOD), tmp_path)
+    second = _run(glossary_registry(edited), s1, toy_services, scripted_profiles(GOOD), store_location)
     assert second.results[_key("S1")].cache_hit
 
 
 def test_provenance_records_glossary_terms(
-    glossary_registry, s1, toy_services, scripted_profiles, tmp_path
+    glossary_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
-    result = _run(glossary_registry(), s1, toy_services, scripted_profiles(GOOD), tmp_path)
+    result = _run(glossary_registry(), s1, toy_services, scripted_profiles(GOOD), store_location)
     assert result.values[_key("S1")].provenance.glossary_terms == ["doubling-time", "growth-rate"]
 
 
@@ -615,7 +615,7 @@ def test_fetch_without_frame_schema_contributes_nothing(glossary_registry, s1):
     _plan(glossary_registry(obs=BareObsFetch), s1)  # no error: no fields to claim
 
 
-def test_ai_evidence_shows_formatted_units(scripted_model, s1, toy_services, tmp_path):
+def test_ai_evidence_shows_formatted_units(scripted_model, s1, toy_services, tmp_path, store_location):
     """The user message the model sees carries the unit-formatted values (design/core/glossary-units.md, Units)."""
     from toy.unit_models import CultureNode
 
@@ -630,7 +630,7 @@ def test_ai_evidence_shows_formatted_units(scripted_model, s1, toy_services, tmp
     profiles = ProfileRegistry(
         {"test": LLMProfile(name="test", model="test")}, model_overrides={"test": model}
     )
-    result = _run(registry, s1, toy_services, profiles, tmp_path)
+    result = _run(registry, s1, toy_services, profiles, store_location)
     assert result.values[_key("S1")].status == "ok"
     user = next(
         p.content for m in model.calls[0] for p in m.parts if isinstance(p, UserPromptPart)
@@ -642,18 +642,18 @@ def _many_claims(n: int) -> dict[str, Any]:
     return _with(claims=[{"text": f"c{i}", "direction": 1, "cites": ["growth_rate"]} for i in range(n)])
 
 
-def test_output_tokens_limit_fails_the_node(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_output_tokens_limit_fails_the_node(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     from lensgraph.llm import UsageCaps
 
     profiles = scripted_profiles(
         _bad_cite("made_up"), GOOD, usage_limits=UsageCaps(output_tokens_limit=1)
     )
-    node_result = _run(ai_registry, s1, toy_services, profiles, tmp_path).results[_key("S1")]
+    node_result = _run(ai_registry, s1, toy_services, profiles, store_location).results[_key("S1")]
     assert node_result.status == "failed"  # no verdict, no fallback
     assert node_result.error is not None and "output_tokens_limit" in node_result.error
 
 
-def test_truncated_answer_fails_the_node(ai_registry, s1, toy_services, tmp_path):
+def test_truncated_answer_fails_the_node(ai_registry, s1, toy_services, tmp_path, store_location):
     from lensgraph.llm import LLMProfile, ProfileRegistry
     from pydantic_ai.messages import ModelResponse, ToolCallPart
     from pydantic_ai.models.function import FunctionModel
@@ -667,25 +667,25 @@ def test_truncated_answer_fails_the_node(ai_registry, s1, toy_services, tmp_path
     profiles = ProfileRegistry(
         {"test": LLMProfile(name="test", model="test")}, model_overrides={"test": FunctionModel(cut_off)}
     )
-    node_result = _run(ai_registry, s1, toy_services, profiles, tmp_path).results[_key("S1")]
+    node_result = _run(ai_registry, s1, toy_services, profiles, store_location).results[_key("S1")]
     assert node_result.status == "failed"
 
 
-def test_too_many_claims_fails_schema(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_too_many_claims_fails_schema(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location, store_factory):
     profiles = scripted_profiles(_many_claims(6))
-    node_result = _run(ai_registry, s1, toy_services, profiles, tmp_path).results[_key("S1")]
+    node_result = _run(ai_registry, s1, toy_services, profiles, store_location).results[_key("S1")]
     assert node_result.status == "failed"
-    ok = _run(ai_registry, s1, toy_services, scripted_profiles(_many_claims(5)), tmp_path / "ok")
+    ok = _run(ai_registry, s1, toy_services, scripted_profiles(_many_claims(5)), store_factory("ok"))
     assert ok.values[_key("S1")].status == "ok"
 
 
-def test_overlong_claim_text_fails_schema(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_overlong_claim_text_fails_schema(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     long = _with(claims=[{"text": "x" * 301, "direction": 1, "cites": ["growth_rate"]}])
-    node_result = _run(ai_registry, s1, toy_services, scripted_profiles(long), tmp_path).results[_key("S1")]
+    node_result = _run(ai_registry, s1, toy_services, scripted_profiles(long), store_location).results[_key("S1")]
     assert node_result.status == "failed"
 
 
-def test_output_schema_states_claim_bounds(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_output_schema_states_claim_bounds(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     from lensgraph.ai import assessment_schema
 
     schema = assessment_schema(max_claims=4, max_claim_chars=120).model_json_schema()
@@ -694,39 +694,39 @@ def test_output_schema_states_claim_bounds(ai_registry, s1, toy_services, script
     assert schema["$defs"][claims["items"]["$ref"].split("/")[-1]]["properties"]["text"]["maxLength"] == 120
     # the same numbers reach the model: in the tool schema and in the system prompt
     profiles = scripted_profiles(GOOD)
-    _run(ai_registry, s1, toy_services, profiles, tmp_path, max_claims=4, max_claim_chars=120)
+    _run(ai_registry, s1, toy_services, profiles, store_location, max_claims=4, max_claim_chars=120)
     system = "\n".join(_text_parts(profiles.model_for("test").calls[0], SystemPromptPart))
     assert "at most 4 claims" in system and "120 characters" in system
 
 
 def test_rejections_recorded_for_schema_retry(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     claim = {"text": "grows", "direction": 1, "cites": ["growth_rate"]}
     profiles = scripted_profiles(_with(claims=[claim] * 6), _with(claims=[claim] * 5))
-    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    verdict = _run(ai_registry, s1, toy_services, profiles, store_location).values[_key("S1")]
     assert verdict.provenance.attempts == 2
     assert len(verdict.provenance.rejections) == 1
     assert "claims" in verdict.provenance.rejections[0]  # names the offending field
 
 
 def test_rejections_recorded_for_guard_rail_retry(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     profiles = scripted_profiles(_bad_cite("made_up"), GOOD)
-    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    verdict = _run(ai_registry, s1, toy_services, profiles, store_location).values[_key("S1")]
     assert len(verdict.provenance.rejections) == 1
     assert verdict.provenance.rejections[0].startswith("Unknown citation ids: ['made_up']")
 
 
-def test_rejections_text_is_bounded(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_rejections_text_is_bounded(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(_bad_cite("x" * 2000), GOOD)
-    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    verdict = _run(ai_registry, s1, toy_services, profiles, store_location).values[_key("S1")]
     assert 0 < len(verdict.provenance.rejections[0]) <= 300
 
 
-def test_no_rejections_on_first_pass(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
-    verdict = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path).values[_key("S1")]
+def test_no_rejections_on_first_pass(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
+    verdict = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), store_location).values[_key("S1")]
     assert verdict.provenance.rejections == []
 
 
@@ -734,9 +734,9 @@ def _retry_text(profiles) -> str:
     return "\n".join(_text_parts(profiles.model_for("test").calls[1], ToolReturnPart))
 
 
-def test_bracketed_valid_id_rejected_with_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_bracketed_valid_id_rejected_with_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(_bad_cite("[growth_rate]"), GOOD)
-    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    verdict = _run(ai_registry, s1, toy_services, profiles, store_location).values[_key("S1")]
     assert verdict.provenance.attempts == 2  # still rejected, never normalised
     text = _retry_text(profiles)
     assert "Unknown citation ids: ['[growth_rate]']" in text
@@ -744,45 +744,45 @@ def test_bracketed_valid_id_rejected_with_hint(ai_registry, s1, toy_services, sc
     assert "Valid ids:" in text  # the full list stays
 
 
-def test_plain_invented_id_gets_no_bracket_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_plain_invented_id_gets_no_bracket_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(_bad_cite("made_up"), GOOD)
-    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    _run(ai_registry, s1, toy_services, profiles, store_location)
     assert "without brackets" not in _retry_text(profiles)
 
 
-def test_bracketed_invented_id_gets_no_bracket_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_bracketed_invented_id_gets_no_bracket_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(_bad_cite("[made_up]"), GOOD)
-    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    _run(ai_registry, s1, toy_services, profiles, store_location)
     assert "without brackets" not in _retry_text(profiles)
 
 
-def test_system_prompt_carries_shared_cite_rule(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_system_prompt_carries_shared_cite_rule(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(GOOD)
-    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    _run(ai_registry, s1, toy_services, profiles, store_location)
     system = "\n".join(_text_parts(profiles.model_for("test").calls[0], SystemPromptPart))
     assert "### [id]" in system
     assert "growth_rate, not [growth_rate]" in system
     assert "at least one citation" in system
 
 
-def test_suffixed_valid_id_rejected_with_prefix_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_suffixed_valid_id_rejected_with_prefix_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(_bad_cite("growth_rate.made_up"), GOOD)
-    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    verdict = _run(ai_registry, s1, toy_services, profiles, store_location).values[_key("S1")]
     assert verdict.provenance.attempts == 2  # still rejected, never normalised
     text = _retry_text(profiles)
     assert "Unknown citation ids: ['growth_rate.made_up']" in text
     assert "cite 'growth_rate'" in text
 
 
-def test_longest_valid_prefix_wins_in_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_longest_valid_prefix_wins_in_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(_bad_cite("tox_notes[S1-n1].made_up"), GOOD)
-    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    _run(ai_registry, s1, toy_services, profiles, store_location)
     assert "cite 'tox_notes[S1-n1]'" in _retry_text(profiles)
 
 
-def test_no_prefix_hint_when_no_prefix_is_valid(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_no_prefix_hint_when_no_prefix_is_valid(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(_bad_cite("nothing.made_up"), GOOD)
-    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    _run(ai_registry, s1, toy_services, profiles, store_location)
     assert "Hint" not in _retry_text(profiles)
 
 
@@ -798,10 +798,10 @@ def test_cite_hint_for_rank_whose_bare_id_is_not_citable_falls_back_to_prefix():
 
 
 def test_system_prompt_carries_suffix_and_direction_rules(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     profiles = scripted_profiles(GOOD)
-    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    _run(ai_registry, s1, toy_services, profiles, store_location)
     system = "\n".join(_text_parts(profiles.model_for("test").calls[0], SystemPromptPart))
     assert "never add a field or column suffix" in system
     assert "never 0" in system and "left out" in system
@@ -897,31 +897,31 @@ DATA_LIMIT_CLAIM = {
 
 
 def test_data_notes_reach_the_verdict_without_changing_stance(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location, store_factory
 ):
     notes = ["history is short", "price date is after the latest period"]
-    with_notes = _run(ai_registry, s1, toy_services, scripted_profiles(_with(data_notes=notes)), tmp_path)
-    plain = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path / "plain")
+    with_notes = _run(ai_registry, s1, toy_services, scripted_profiles(_with(data_notes=notes)), store_location)
+    plain = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), store_factory("plain"))
     v, p = with_notes.values[_key("S1")], plain.values[_key("S1")]
     assert v.data_notes == notes and p.data_notes == []
     assert (v.stance, v.stance_mean, v.conviction, v.coverage) == (p.stance, p.stance_mean, p.conviction, p.coverage)
     assert LensVerdict.model_validate_json(v.model_dump_json()).data_notes == notes
 
 
-def test_data_notes_are_bounded(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_data_notes_are_bounded(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     too_many = _with(data_notes=[f"n{i}" for i in range(4)])
     profiles = scripted_profiles(too_many, _with(data_notes=["ok"]))
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path, max_data_notes=3)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location, max_data_notes=3)
     assert result.values[_key("S1")].provenance.attempts == 2
 
 
 def test_data_limit_claim_retried_then_passes_once_moved(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     bad = _with(claims=[*GOOD["claims"], DATA_LIMIT_CLAIM])
     moved = _with(data_notes=[DATA_LIMIT_CLAIM["text"]])
     profiles = scripted_profiles(bad, moved)
-    verdict = _run(ai_registry, s1, toy_services, profiles, tmp_path).values[_key("S1")]
+    verdict = _run(ai_registry, s1, toy_services, profiles, store_location).values[_key("S1")]
     assert verdict.provenance.attempts == 2
     assert verdict.data_notes == [DATA_LIMIT_CLAIM["text"]]
     assert [c.text for c in verdict.claims] == ["grows steadily"]
@@ -930,29 +930,29 @@ def test_data_limit_claim_retried_then_passes_once_moved(
 
 
 def test_exhausted_data_limit_retries_fail_the_node(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     bad = _with(claims=[DATA_LIMIT_CLAIM])
-    result = _run(ai_registry, s1, toy_services, scripted_profiles(bad), tmp_path)
+    result = _run(ai_registry, s1, toy_services, scripted_profiles(bad), store_location)
     node_result = result.results[_key("S1")]
     assert node_result.status == "failed" and "data_notes" in (node_result.error or "")
 
 
-def test_factual_multi_year_claim_passes(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_factual_multi_year_claim_passes(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     fact = {"text": "Revenue fell in each of the last four years", "direction": -1, "cites": ["growth_rate"]}
-    verdict = _run(ai_registry, s1, toy_services, scripted_profiles(_with(claims=[fact])), tmp_path).values[_key("S1")]
+    verdict = _run(ai_registry, s1, toy_services, scripted_profiles(_with(claims=[fact])), store_location).values[_key("S1")]
     assert verdict.provenance.attempts == 1
 
 
 def test_lens_can_extend_data_limit_patterns(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path, monkeypatch
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, monkeypatch, store_location, store_factory
 ):
     claim = {"text": "Assay coverage is patchy", "direction": -1, "cites": ["growth_rate"]}
-    ok = _run(ai_registry, s1, toy_services, scripted_profiles(_with(claims=[claim])), tmp_path)
+    ok = _run(ai_registry, s1, toy_services, scripted_profiles(_with(claims=[claim])), store_location)
     assert ok.values[_key("S1")].provenance.attempts == 1
     monkeypatch.setattr(SafetyLens, "data_limit_patterns", (*SafetyLens.data_limit_patterns, r"\bpatchy\b"))
     profiles = scripted_profiles(_with(claims=[claim]), GOOD)
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path / "ext")
+    result = _run(ai_registry, s1, toy_services, profiles, store_factory("ext"))
     assert result.values[_key("S1")].provenance.attempts == 2
 
 
@@ -1077,16 +1077,16 @@ def _stance(stance: int, text: str | None = None, conviction: str = "medium") ->
     return _with(stance=stance, conviction=conviction, claims=[claim])
 
 
-def _sampled(ai_registry, s1, toy_services, scripted_profiles, tmp_path, *payloads, samples):
+def _sampled(ai_registry, s1, toy_services, scripted_profiles, store_location, *payloads, samples):
     profiles = scripted_profiles(*payloads)
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path, samples=samples)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location, samples=samples)
     return result.values[_key("S1")], profiles
 
 
-def test_samples_mode_mean_spread(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_samples_mode_mean_spread(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     answers = [_stance(s) for s in (-2, -2, -1, -2, -1)]
     verdict, profiles = _sampled(
-        ai_registry, s1, toy_services, scripted_profiles, tmp_path, *answers, samples=5
+        ai_registry, s1, toy_services, scripted_profiles, store_location, *answers, samples=5
     )
     assert verdict.status == "ok"
     assert verdict.stance == -2
@@ -1097,21 +1097,21 @@ def test_samples_mode_mean_spread(ai_registry, s1, toy_services, scripted_profil
     assert len(profiles.model_for("test").calls) == 5
 
 
-def test_samples_tie_toward_median(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_samples_tie_toward_median(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location, store_factory):
     # Three-way tie (-2, 2, 0 twice each); the median of all samples is 0, so 0 wins.
     answers = [_stance(s) for s in (-2, 2, -2, 2, 0, 0)]
-    verdict, _ = _sampled(ai_registry, s1, toy_services, scripted_profiles, tmp_path, *answers, samples=6)
+    verdict, _ = _sampled(ai_registry, s1, toy_services, scripted_profiles, store_location, *answers, samples=6)
     assert verdict.stance == 0
     tie = [_stance(s) for s in (1, -1)]  # two-way tie, median 0: equidistant, lower stance wins
     verdict2, _ = _sampled(
-        ai_registry, s1, toy_services, scripted_profiles, tmp_path / "b", *tie, samples=2
+        ai_registry, s1, toy_services, scripted_profiles, store_factory("b"), *tie, samples=2
     )
     assert verdict2.stance == -1
 
 
-def test_majority_abstain(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_majority_abstain(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     verdict, _ = _sampled(
-        ai_registry, s1, toy_services, scripted_profiles, tmp_path,
+        ai_registry, s1, toy_services, scripted_profiles, store_location,
         _stance(1), ABSTAIN, ABSTAIN, samples=3,
     )  # fmt: skip
     assert verdict.status == "abstained"
@@ -1119,23 +1119,23 @@ def test_majority_abstain(ai_registry, s1, toy_services, scripted_profiles, tmp_
     assert verdict.error == "unclear"
 
 
-def test_minority_abstain_uses_ok_samples(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_minority_abstain_uses_ok_samples(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     verdict, _ = _sampled(
-        ai_registry, s1, toy_services, scripted_profiles, tmp_path,
+        ai_registry, s1, toy_services, scripted_profiles, store_location,
         _stance(1), ABSTAIN, _stance(1), samples=3,
     )  # fmt: skip
     assert verdict.status == "ok" and verdict.stance == 1
     assert verdict.provenance.stance_samples == [1, 1]
 
 
-def test_claims_come_from_one_mode_sample(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_claims_come_from_one_mode_sample(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     answers = [
         _stance(1, "minority", "low"),
         _stance(2, "first mode", "high"),
         _stance(2, "second mode", "low"),
     ]
     verdict, _ = _sampled(
-        ai_registry, s1, toy_services, scripted_profiles, tmp_path, *answers, samples=3
+        ai_registry, s1, toy_services, scripted_profiles, store_location, *answers, samples=3
     )
     # Either stance-2 sample may come first; claims and conviction come from the same one.
     assert verdict.stance == 2
@@ -1145,25 +1145,25 @@ def test_claims_come_from_one_mode_sample(ai_registry, s1, toy_services, scripte
     )
 
 
-def test_tokens_summed(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
-    single, _ = _sampled(ai_registry, s1, toy_services, scripted_profiles, tmp_path / "a", GOOD, samples=1)
-    triple, _ = _sampled(ai_registry, s1, toy_services, scripted_profiles, tmp_path / "b", GOOD, samples=3)
+def test_tokens_summed(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
+    single, _ = _sampled(ai_registry, s1, toy_services, scripted_profiles, store_location, GOOD, samples=1)
+    triple, _ = _sampled(ai_registry, s1, toy_services, scripted_profiles, store_location, GOOD, samples=3)
     assert triple.provenance.input_tokens == 3 * single.provenance.input_tokens
     assert triple.provenance.output_tokens == 3 * single.provenance.output_tokens
     assert triple.provenance.attempts == 3 * single.provenance.attempts
 
 
-def test_samples_in_memo_key(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
-    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path, samples=1)
-    again = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path, samples=1)
+def test_samples_in_memo_key(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
+    _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), store_location, samples=1)
+    again = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), store_location, samples=1)
     assert again.results[_key("S1")].cache_hit
-    more = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), tmp_path, samples=2)
+    more = _run(ai_registry, s1, toy_services, scripted_profiles(GOOD), store_location, samples=2)
     assert not more.results[_key("S1")].cache_hit
 
 
-def test_one_sample_unchanged(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_one_sample_unchanged(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     verdict, profiles = _sampled(
-        ai_registry, s1, toy_services, scripted_profiles, tmp_path, GOOD, samples=1
+        ai_registry, s1, toy_services, scripted_profiles, store_location, GOOD, samples=1
     )
     assert len(profiles.model_for("test").calls) == 1
     assert verdict.stance_spread is None and verdict.stance_mean == 1.0
@@ -1182,26 +1182,26 @@ def _notes(n: int) -> dict[str, Any]:
     return _with(data_notes=[f"note {i}" for i in range(n)])
 
 
-def test_answer_limits_state_data_notes(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_answer_limits_state_data_notes(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(GOOD)
-    _run(ai_registry, s1, toy_services, profiles, tmp_path, max_data_notes=2)
+    _run(ai_registry, s1, toy_services, profiles, store_location, max_data_notes=2)
     assert "at most 2 data notes" in _system(profiles)
 
 
-def test_too_many_data_notes_retry_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_too_many_data_notes_retry_hint(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     profiles = scripted_profiles(_notes(4), GOOD)
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location)
     verdict = result.values[_key("S1")]
     assert verdict.provenance.attempts == 2
     rejection = verdict.provenance.rejections[0]
     assert "data_notes" in rejection and "merge" in rejection.lower() and "3 or fewer" in rejection
 
 
-def test_failed_call_records_usage(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_failed_call_records_usage(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     from lensgraph.cost import llm_calls_from_result
 
     profiles = scripted_profiles(_bad_cite("made_up"))
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location)
     node_result = result.results[_key("S1")]
     assert node_result.status == "failed"
     meta = node_result.meta
@@ -1213,13 +1213,13 @@ def test_failed_call_records_usage(ai_registry, s1, toy_services, scripted_profi
     assert calls[0].input_tokens == meta["input_tokens"]
 
 
-def test_usage_limit_failure_records_usage(ai_registry, s1, toy_services, scripted_profiles, tmp_path):
+def test_usage_limit_failure_records_usage(ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location):
     from lensgraph.llm import UsageCaps
 
     profiles = scripted_profiles(
         _bad_cite("made_up"), max_retries=5, usage_limits=UsageCaps(request_limit=2)
     )
-    result = _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    result = _run(ai_registry, s1, toy_services, profiles, store_location)
     node_result = result.results[_key("S1")]
     assert node_result.status == "failed"
     assert node_result.meta["reason"] == "usage_limit"
@@ -1231,12 +1231,12 @@ def test_usage_limit_failure_records_usage(ai_registry, s1, toy_services, script
 
 
 def test_render_inputs_default_equals_render_context(
-    ai_registry, s1, toy_services, scripted_profiles, tmp_path
+    ai_registry, s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     from lensgraph.context import render_context
 
     profiles = scripted_profiles(GOOD)
-    _run(ai_registry, s1, toy_services, profiles, tmp_path)
+    _run(ai_registry, s1, toy_services, profiles, store_location)
     user = "\n".join(_text_parts(profiles.model_for("test").calls[0], UserPromptPart))
     lens = SafetyLens()
     inputs = {"growth_rate": 1.5}
@@ -1247,7 +1247,7 @@ def test_render_inputs_default_equals_render_context(
 
 
 def test_render_inputs_override_is_what_the_model_sees(
-    s1, toy_services, scripted_profiles, tmp_path
+    s1, toy_services, scripted_profiles, tmp_path, store_location
 ):
     class Custom(SafetyLens):
         def render_inputs(self, inputs, depth_notes):
@@ -1258,7 +1258,7 @@ def test_render_inputs_override_is_what_the_model_sees(
     spec = RunSpec(
         targets=["safety_lens"], candidates=s1, nodes={"safety_lens": {"profile": "test"}}
     )
-    run(spec, registry, store_root=tmp_path, services={**toy_services, "profiles": profiles})
+    run(spec, registry, store=store_location, services={**toy_services, "profiles": profiles})
     user = "\n".join(_text_parts(profiles.model_for("test").calls[0], UserPromptPart))
     assert user.startswith("CUSTOM EVIDENCE growth_rate")
 

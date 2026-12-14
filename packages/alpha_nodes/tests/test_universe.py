@@ -13,7 +13,7 @@ from alpha_nodes.providers.yfinance.profile import YFProfilePayload
 from alpha_nodes.providers.yfinance.provider import YFinanceProvider
 from alpha_nodes.providers.yfinance.screen import YFScreenPayload
 from alpha_nodes.universe import ListingScreen, _latest_ok_message, dedupe_listings
-from lensgraph.sources import DuckDBSourceStore, FakeClock, RawResponse, WorkItem
+from lensgraph.sources import FakeClock, PostgresSourceStore, RawResponse, WorkItem
 from lensgraph.sources.models import (
     Dataset,
     FetchOutcome,
@@ -21,6 +21,7 @@ from lensgraph.sources.models import (
     RateLimitPolicy,
 )
 from lensgraph.store.memory import InMemoryBlobStore
+from pg_fixtures import open_source_store
 from pydantic import ValidationError
 
 from .conftest import YF_FIXTURES
@@ -195,15 +196,15 @@ FX_RATES = {"GBP": 1.25, "EUR": 1.1}
 
 
 @pytest.fixture
-def feed_store(tmp_path: Path) -> Iterator[tuple[DuckDBSourceStore, FakeFeed]]:
+def feed_store(tmp_path: Path, pg_dsn) -> Iterator[tuple[PostgresSourceStore, FakeFeed]]:
     """A store over a `FakeFeed` with a small gb/de universe; `feed.listings`/`profiles` may be edited."""
     feed = FakeFeed(
         {"GB": [_quote("BP.L", name="BP plc"), _quote("SHEL.L", name="Shell plc")], "DE": []},
         {"BP.L": {"name": "BP plc"}, "SHEL.L": {"name": "Shell plc", "sector": "Utilities"}},
         FX_RATES,
     )
-    store = DuckDBSourceStore(
-        tmp_path / "s.duckdb", InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
+    store = open_source_store(
+        pg_dsn, InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
         {"listings": [feed], "profile": [feed], "fx": [feed]}, clock=FakeClock(NOW),
     )  # fmt: skip
     yield store, feed
@@ -216,7 +217,7 @@ def _screen(**params: Any) -> ListingScreen:
     )
 
 
-async def _run(store: DuckDBSourceStore, **params: Any):
+async def _run(store: PostgresSourceStore, **params: Any):
     return await _screen(**params).snapshot({"sources": store})
 
 
@@ -239,21 +240,21 @@ async def test_population_with_fake_listings_provider(feed_store) -> None:
     assert snap.excluded == []
 
 
-def _offline_store(tmp_path: Path, feed: FakeFeed, days_later: int) -> DuckDBSourceStore:
+def _offline_store(pg_dsn, feed: FakeFeed, days_later: int) -> PostgresSourceStore:
     """The store `feed_store` builds, reopened offline `days_later` days after the fetch day (as the lab's `--offline`)."""
-    return DuckDBSourceStore(
-        tmp_path / "s.duckdb", InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
+    return open_source_store(
+        pg_dsn, InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
         {"listings": [feed], "profile": [feed], "fx": [feed]},
         clock=FakeClock(NOW + timedelta(days=days_later)), offline=True,
     )  # fmt: skip
 
 
-async def test_offline_screen_uses_latest_stored_fx_rate(feed_store, tmp_path: Path) -> None:
+async def test_offline_screen_uses_latest_stored_fx_rate(feed_store, tmp_path: Path, pg_dsn) -> None:
     """FX stored up to two days ago still converts the GBP listings when the store is offline today."""
     store, feed = feed_store
     first = await _run(store)
     store.close()
-    offline = _offline_store(tmp_path, feed, days_later=2)
+    offline = _offline_store(pg_dsn, feed, days_later=2)
     try:
         snap = await _run(offline)
     finally:
@@ -263,14 +264,14 @@ async def test_offline_screen_uses_latest_stored_fx_rate(feed_store, tmp_path: P
     assert snap.members[0].attrs["mcap_usd"] == pytest.approx(first.members[0].attrs["mcap_usd"])
 
 
-async def test_offline_screen_without_stored_fx_still_excludes(feed_store, tmp_path: Path) -> None:
+async def test_offline_screen_without_stored_fx_still_excludes(feed_store, tmp_path: Path, pg_dsn) -> None:
     """A currency with no stored rate is excluded as `no fx rate`, never given a placeholder."""
     store, feed = feed_store
     feed.listings["GB"] = [_quote("BP.L", name="BP plc")]
     await store.ensure("listings", ["GB"])  # listings and profiles stored; fx never fetched
     await store.ensure("profile", ["BP.L"])
     store.close()
-    offline = _offline_store(tmp_path, feed, days_later=0)
+    offline = _offline_store(pg_dsn, feed, days_later=0)
     try:
         snap = await _run(offline)
     finally:
@@ -516,11 +517,11 @@ def test_listings_entity_upper_case() -> None:
 
 
 async def test_snapshot_replay_members_have_sector_and_usd_attrs(
-    replay: YFReplay, tmp_path: Path
+    replay: YFReplay, tmp_path: Path, pg_dsn
 ) -> None:
     provider = YFinanceProvider(tmp_path, FakeClock(NOW))
-    store = DuckDBSourceStore(
-        tmp_path / "r.duckdb", InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
+    store = open_source_store(
+        pg_dsn, InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
         {"listings": [provider], "profile": [provider], "fx": [provider]}, clock=FakeClock(NOW),
     )  # fmt: skip
     try:
@@ -540,7 +541,7 @@ async def test_snapshot_replay_members_have_sector_and_usd_attrs(
 
 
 async def test_replay_gb_large_caps_have_realistic_usd_magnitude(
-    replay: YFReplay, tmp_path: Path
+    replay: YFReplay, tmp_path: Path, pg_dsn
 ) -> None:
     """The recorded gb screen quotes BP.L in pence; its USD cap must still be about USD 100bn."""
     template = YFProfilePayload.model_validate_json((YF_FIXTURES / "profile_BP.L.json").read_text())
@@ -552,8 +553,8 @@ async def test_replay_gb_large_caps_have_realistic_usd_magnitude(
             quote["symbol"], template.model_copy(update={"symbol": quote["symbol"]})
         )
     provider = YFinanceProvider(tmp_path, FakeClock(NOW))
-    store = DuckDBSourceStore(
-        tmp_path / "g.duckdb", InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
+    store = open_source_store(
+        pg_dsn, InMemoryBlobStore(), {"listings": LISTINGS, "profile": PROFILE, "fx": FX},
         {"listings": [provider], "profile": [provider], "fx": [provider]}, clock=FakeClock(NOW),
     )  # fmt: skip
     try:

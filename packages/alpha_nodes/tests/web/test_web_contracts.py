@@ -63,7 +63,7 @@ from lensgraph.glossary import GlossaryExport
 from lensgraph.plan import NodeKey, NodeResult
 from lensgraph.plangraph import PlanGraph
 from lensgraph.records import LLMCall, RunInfo
-from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.store.pg_index import PostgresRunIndex
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 if TYPE_CHECKING:
@@ -224,7 +224,7 @@ def test_routes_are_unique_and_under_api() -> None:
 
 def test_toy_stores_finished(toy_run_store: "ToyStore", toy_campaign_store: "ToyStore") -> None:
     assert toy_run_store.run_id is not None and (toy_run_store.root / "blobs").is_dir()
-    index = DuckDBRunIndex.open_read_only(toy_run_store.root / "index.duckdb")
+    index = PostgresRunIndex.open(toy_run_store.location.index_dsn)
     try:
         assert index.run_info(toy_run_store.run_id).status == "ok"
     finally:
@@ -232,7 +232,7 @@ def test_toy_stores_finished(toy_run_store: "ToyStore", toy_campaign_store: "Toy
 
     cid = toy_campaign_store.campaign_id
     assert cid is not None and (toy_campaign_store.root / "blobs").is_dir()
-    index = DuckDBRunIndex.open_read_only(toy_campaign_store.root / "index.duckdb")
+    index = PostgresRunIndex.open(toy_campaign_store.location.index_dsn)
     try:
         assert index.campaign_record(cid).status == "ok"
         assert index.campaign_draws(cid)

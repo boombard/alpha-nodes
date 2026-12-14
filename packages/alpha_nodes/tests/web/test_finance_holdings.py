@@ -41,11 +41,13 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from ..portfolio.conftest import (  # noqa: F401  (fixtures)
     CAMPAIGN,
     SYMBOLS,
+    _store_databases,
     _toy_sources,
     build_spec,
     config_file,
     cost_model,
     evidence,
+    location_of,
     make_campaign,
     portfolio_spec,
     seed_feed,
@@ -77,7 +79,7 @@ class Clock:
 async def store(make_campaign: Callable[..., Path], signal_scores: SignalScores, build_spec: PortfolioSpec, toy_sources: Callable[..., Any]) -> Path:
     """The toy store with named snapshot members and a stored portfolio, ready to import into and trade."""
     root = make_campaign(signal_scores, names=NAMES)
-    save_portfolio(root, await build_portfolio(CAMPAIGN, build_spec, store_root=root, sources=toy_sources(seed_feed())))
+    save_portfolio(root, await build_portfolio(CAMPAIGN, build_spec, store=location_of(root), sources=toy_sources(seed_feed())))
     return root
 
 
@@ -93,7 +95,7 @@ def config(config_file: Callable[..., Path]) -> Path:
 
 @pytest.fixture
 def client(store: Path, config: Path, clock: Clock) -> TestClient:
-    return TestClient(create_app(store, clock=clock, config=config), raise_server_exceptions=False)
+    return TestClient(create_app(location_of(store), clock=clock, config=config), raise_server_exceptions=False)
 
 
 def upload(client: TestClient, *images: tuple[str, bytes, str]) -> Any:
@@ -157,7 +159,7 @@ def test_import_missing_key_400(client: TestClient, monkeypatch: pytest.MonkeyPa
 
 
 def test_actions_need_the_serve_config_400(store: Path, model_says: Callable[..., Any]) -> None:
-    bare = TestClient(create_app(store, clock=Clock()), raise_server_exceptions=False)
+    bare = TestClient(create_app(location_of(store), clock=Clock()), raise_server_exceptions=False)
     model_says()
     for response in (upload(bare, PNG), bare.post(CONFIRM, json={"draft_id": "x"})):
         assert response.status_code == 400 and "--config" in response.json()["detail"]
@@ -225,7 +227,7 @@ def test_store_locked_409(
     draft = draft_of(client, model_says, shown("Bravo Bank", 100))
 
     def locked(*_: Any, **__: Any) -> None:
-        raise StoreLocked("sources.duckdb")
+        raise StoreLocked("sources")  # the lock paths are dead on Postgres; they go in TASK-250
 
     monkeypatch.setattr("alpha_nodes.portfolio.build.open_sources", locked)
     response = upload(client, PNG) if action == "import" else client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE})
@@ -239,7 +241,7 @@ def test_store_locked_after_holdings_written_409_keeps_the_draft(
     draft = draft_of(client, model_says, shown("Bravo Bank", 100))
 
     def locked(*_: Any, **__: Any) -> None:
-        raise StoreLocked("index.duckdb")
+        raise StoreLocked("index")  # dead lock path, goes in TASK-250
 
     with monkeypatch.context() as m:
         m.setattr("alpha_nodes.web.finance.holdings.save_ticket", locked)
@@ -259,7 +261,7 @@ def test_other_routes_still_read_only(client: TestClient, store: Path, monkeypat
     for path in (routes.PORTFOLIO, routes.CAMPAIGN_GLOSSARY, routes.ORDERS):
         assert client.get(path.format(campaign_id=CAMPAIGN)).status_code == 200
     assert sorted(p.relative_to(store) for p in store.rglob("*")) == before
-    paths = create_app(store).openapi()["paths"]  # the schema route is off, the schema itself is still built
+    paths = create_app(location_of(store)).openapi()["paths"]  # the schema route is off, the schema itself is still built
     writes = {path: {m.upper() for m in ops} for path, ops in paths.items() if set(ops) - {"get", "head"}}
     assert writes == {IMPORT.replace(CAMPAIGN, "{campaign_id}"): {"POST"}, CONFIRM.replace(CAMPAIGN, "{campaign_id}"): {"POST"}}
 
@@ -325,7 +327,7 @@ def test_orders_page_base_currency_from_the_ticket_portfolio(
     assert stored is not None and ticket is not None
     save_portfolio(store, stored.model_copy(update={"portfolio_id": "eur", "spec": stored.spec.model_copy(update={"base_currency": "EUR"})}))
     save_ticket(store, ticket.model_copy(update={"portfolio_id": "eur", "ticket_id": "eurticket", "as_of": datetime(2026, 12, 2).date()}))
-    bare = TestClient(create_app(store, clock=Clock()), raise_server_exceptions=False)  # no --config
+    bare = TestClient(create_app(location_of(store), clock=Clock()), raise_server_exceptions=False)  # no --config
     page = orders_page(bare)
     assert page.ticket is not None and page.ticket.base_currency == "EUR" and "EUR" in (page.ticket.account_value.display or "")
 
@@ -340,7 +342,7 @@ def test_orders_page_ticket_without_its_portfolio_404(store: Path, model_says: C
 
 
 def test_orders_page_import_disabled_without_config(store: Path) -> None:
-    page = orders_page(TestClient(create_app(store, clock=Clock()), raise_server_exceptions=False))
+    page = orders_page(TestClient(create_app(location_of(store), clock=Clock()), raise_server_exceptions=False))
     assert not page.import_enabled and page.import_note == NEEDS_CONFIG
     assert all("<config>" in c for c in page.commands)
 

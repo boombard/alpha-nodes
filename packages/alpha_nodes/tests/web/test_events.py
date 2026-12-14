@@ -2,6 +2,7 @@
 
 import json
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -17,30 +18,31 @@ from alpha_nodes.web.events import (
     read_run_events,
     run_log_path,
 )
-from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.store.pg_index import PostgresRunIndex
+from pg_fixtures import location_for
 
 from ..conftest import ToyStore, build_toy_campaign_store, build_toy_run_store
 
 
 @pytest.fixture(scope="module")
-def observed_run(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
+def observed_run(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> ToyStore:
     """A finished toy run whose store also holds an events log."""
-    root = tmp_path_factory.mktemp("observed_run")
-    return build_toy_run_store(root, observer=EventSink(root))
+    location = location_for(tmp_path_factory.mktemp("observed_run"), pg_session_dsn_factory())
+    return build_toy_run_store(location, observer=EventSink(location.root))
 
 
 @pytest.fixture(scope="module")
-def observed_campaign(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
+def observed_campaign(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> ToyStore:
     """A finished toy campaign whose store also holds campaign and run events logs."""
-    root = tmp_path_factory.mktemp("observed_campaign")
-    return build_toy_campaign_store(root, observer=EventSink(root))
+    location = location_for(tmp_path_factory.mktemp("observed_campaign"), pg_session_dsn_factory())
+    return build_toy_campaign_store(location, observer=EventSink(location.root))
 
 
-def _index(store: ToyStore) -> DuckDBRunIndex:
-    return DuckDBRunIndex.open_read_only(store.root / "index.duckdb")
+def _index(store: ToyStore) -> PostgresRunIndex:
+    return PostgresRunIndex.open(store.location.index_dsn)
 
 
-def _assert_run_equal(root: Path, run_id: str, index: DuckDBRunIndex) -> None:
+def _assert_run_equal(root: Path, run_id: str, index: PostgresRunIndex) -> None:
     reader = EventLogRunReader(root)
     assert reader.run_info(run_id) == index.run_info(run_id)
     assert reader.run_config(run_id) == index.run_config(run_id)
@@ -59,8 +61,8 @@ def test_sink_writes_one_line_per_callback_with_seq(observed_run: ToyStore) -> N
     assert all(json.loads(line)["kind"] for line in lines)
 
 
-def test_run_started_truncates_existing_log(tmp_path: Path) -> None:
-    store = build_toy_run_store(tmp_path, observer=EventSink(tmp_path))
+def test_run_started_truncates_existing_log(tmp_path: Path, store_location) -> None:
+    store = build_toy_run_store(store_location, observer=EventSink(tmp_path))
     path = run_log_path(tmp_path, store.run_id or "")
     first = path.read_text()
     sink = EventSink(tmp_path)
@@ -71,8 +73,8 @@ def test_run_started_truncates_existing_log(tmp_path: Path) -> None:
     assert [e.seq for e in events] == [0]
 
 
-def test_campaign_started_truncates_existing_log(tmp_path: Path) -> None:
-    store = build_toy_campaign_store(tmp_path, observer=EventSink(tmp_path))
+def test_campaign_started_truncates_existing_log(tmp_path: Path, store_location) -> None:
+    store = build_toy_campaign_store(store_location, observer=EventSink(tmp_path))
     path = campaign_log_path(tmp_path, store.campaign_id or "")
     assert len(read_campaign_events(path)) > 1
     record = _index(store).campaign_record(store.campaign_id or "")
@@ -148,16 +150,16 @@ def test_last_activity(observed_run: ToyStore, tmp_path: Path) -> None:
     assert last_activity(path) == read_run_events(path)[-1].at
 
 
-def test_sink_clock_stamps_events(tmp_path: Path) -> None:
+def test_sink_clock_stamps_events(tmp_path: Path, store_location) -> None:
     fixed = datetime(2026, 1, 2, tzinfo=UTC)
-    store = build_toy_run_store(tmp_path, observer=EventSink(tmp_path, clock=lambda: fixed))
+    store = build_toy_run_store(store_location, observer=EventSink(tmp_path, clock=lambda: fixed))
     assert {e.at for e in read_run_events(run_log_path(tmp_path, store.run_id or ""))} == {fixed}
 
 
-def test_sink_error_does_not_break_campaign(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+def test_sink_error_does_not_break_campaign(tmp_path: Path, caplog: pytest.LogCaptureFixture, store_location) -> None:
     (tmp_path / "campaigns").write_text("a file where the log directory should be")
     (tmp_path / "runs").write_text("a file where the log directory should be")
     with caplog.at_level(logging.ERROR, logger="lensgraph.observe"):
-        store = build_toy_campaign_store(tmp_path, observer=EventSink(tmp_path))
+        store = build_toy_campaign_store(store_location, observer=EventSink(tmp_path))
     assert _index(store).campaign_record(store.campaign_id or "").status != "running"
     assert "observer callback" in caplog.text

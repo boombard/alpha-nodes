@@ -11,9 +11,9 @@ from alpha_nodes.cli import FinanceObserver, main
 from alpha_nodes.portfolio.models import SignalScores
 from alpha_nodes.portfolio.store import latest_portfolio
 from click.testing import CliRunner
-from lensgraph.store.duckdb_index import DuckDBRunIndex
+from lensgraph.store.pg_index import PostgresRunIndex
 
-from .conftest import CAMPAIGN
+from .conftest import CAMPAIGN, location_of
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def fake_campaign(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
     def execute(config: Path, *, store: Path, observer: FinanceObserver, **_: Any) -> int:
         seen.append(yaml.safe_load(config.read_text()))
-        index = DuckDBRunIndex.open_read_only(store / "index.duckdb")
+        index = PostgresRunIndex.open(location_of(store).index_dsn)
         try:
             observer.campaign_started(index.campaign_record(CAMPAIGN))
         finally:
@@ -98,7 +98,7 @@ def test_auto_build_error_keeps_campaign_and_prints_rebuild_command(
     assert "evidence window" in result.output
     assert f"alpha-nodes portfolio {config} --campaign {CAMPAIGN} --store {root} --offline" in result.output
     assert "campaign output" in result.stdout
-    index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
+    index = PostgresRunIndex.open(location_of(root).index_dsn)
     try:
         assert index.campaign_record(CAMPAIGN).status == "ok"
     finally:

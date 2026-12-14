@@ -7,10 +7,10 @@ import asyncio
 import importlib.util
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pytest
 from alpha_nodes.registry import build_registry
 from alpha_nodes.web.views import SourceNote, build_run_view
@@ -18,9 +18,11 @@ from lensgraph import RunConfig, arun
 from lensgraph.llm import LLMProfile, ProfileRegistry
 from lensgraph.plan import NodeKey, RunResult
 from lensgraph.sources import FakeClock, build_source_store
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
 from lensgraph.types import CandidateRef
+from pg_fixtures import fetch_rows, location_for
 from pydantic import BaseModel, ConfigDict
 from pydantic_ai.messages import (
     ModelMessage,
@@ -84,14 +86,14 @@ class Panels(BaseModel):
     `run_a` uses the default rubric variant; `run_b` re-runs it as `buffett_persona` on the same store.
 
     Attributes:
-        root: the store both runs wrote to.
+        location: the store both runs wrote to.
         provider_requests_b: yfinance and EDGAR requests made during `run_b` (a cached re-run makes none).
         model_calls_b: model requests made during `run_b`.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    root: Path
+    location: StoreLocation
     run_a: RunResult
     run_b: RunResult
     provider_requests_b: int
@@ -101,9 +103,9 @@ pytestmark = pytest.mark.e2e
 
 
 async def _run_panel(
-    root: Path, clock: FakeClock, profiles: ProfileRegistry, symbols: list[str], variant: str | None
+    location: StoreLocation, clock: FakeClock, profiles: ProfileRegistry, symbols: list[str], variant: str | None
 ) -> RunResult:
-    """Run the shipped config over `symbols` on the fake clock into `root` (the same store every call)."""
+    """Run the shipped config over `symbols` on the fake clock into `location` (the same store every call)."""
     cfg = RunConfig.from_yaml(RUN_YAML)
     nodes: dict[str, Any] = {**peer_nodes(cfg.nodes), "prices": {"lookback_days": 700}}
     if variant:
@@ -112,19 +114,19 @@ async def _run_panel(
         update={"candidates": [CandidateRef(id=s) for s in symbols], "nodes": nodes}
     )
     assert cfg.sources is not None
-    store = build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), clock=clock)
+    sources = build_source_store(cfg.sources, location, clock=clock)
     try:
         return await arun(
-            cfg, build_registry(), store_root=root, services={"sources": store, "profiles": profiles}
+            cfg, build_registry(), store=location, services={"sources": sources, "profiles": profiles}
         )
     finally:
-        store.close()
+        sources.close()
 
 
 @pytest.fixture(scope="module")
-def panels(tmp_path_factory: pytest.TempPathFactory) -> Panels:
+def panels(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> Panels:
     """The default-rubric run, then the `buffett_persona` run, replayed once for every test below."""
-    root = tmp_path_factory.mktemp("m6_panels")
+    location = location_for(tmp_path_factory.mktemp("m6_panels"), pg_session_dsn_factory())
     model = CountingModel()
     profiles = ProfileRegistry(
         {"dev": LLMProfile(name="dev", model="test")}, model_overrides={"dev": model}
@@ -135,13 +137,13 @@ def panels(tmp_path_factory: pytest.TempPathFactory) -> Panels:
         install_peer_screens(replay, PEERS)
         edgar = EdgarReplay()
         edgar.install(mp)
-        run_a = asyncio.run(_run_panel(root, clock, profiles, candidates, None))
+        run_a = asyncio.run(_run_panel(location, clock, profiles, candidates, None))
         replay.calls.clear()
         edgar.requests.clear()
         calls_a = model.calls
-        run_b = asyncio.run(_run_panel(root, clock, profiles, candidates, "buffett_persona"))
+        run_b = asyncio.run(_run_panel(location, clock, profiles, candidates, "buffett_persona"))
         return Panels(
-            root=root,
+            location=location,
             run_a=run_a,
             run_b=run_b,
             provider_requests_b=len(replay.calls) + len(edgar.requests),
@@ -154,9 +156,9 @@ def verdict(result: RunResult, lens: str, symbol: str) -> Any:
     return result.values[NodeKey(name=lens, candidate=symbol)]
 
 
-def llm_candidates(root: Path, run: RunResult) -> list[str | None]:
+def llm_candidates(location: StoreLocation, run: RunResult) -> list[str | None]:
     """The candidate of every model call the run made (read from the run index)."""
-    index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
+    index = PostgresRunIndex.open(location.index_dsn)
     try:
         return [call.candidate for call in index.llm_calls(run.run_id)]
     finally:
@@ -177,15 +179,12 @@ def test_every_candidate_gets_three_verdicts(panels: Panels) -> None:
             symbol,
             [(v.lens, v.status, (v.error or "")[:140]) for v in dossier.verdicts],
         )
-    con = duckdb.connect(str(panels.root / "sources.duckdb"), read_only=True)
-    try:
-        providers = dict(
-            con.execute(
-                "SELECT entity, any_value(provider) FROM facts_fundamentals GROUP BY entity"
-            ).fetchall()
+    providers = dict(
+        fetch_rows(
+            panels.location.sources_dsn,
+            "SELECT entity, min(provider) FROM facts_fundamentals GROUP BY entity",
         )
-    finally:
-        con.close()
+    )
     assert providers["AAPL"] == "edgar"
     assert providers["BP.L"] == "yfinance"
 
@@ -210,7 +209,7 @@ def test_unknown_ticker_abstains_without_llm_calls(panels: Panels) -> None:
         v = verdict(panels.run_a, lens, UNKNOWN)
         assert v.status == "abstained"
         assert "annual_fundamentals" in (v.error or "")
-    candidates = llm_candidates(panels.root, panels.run_a)
+    candidates = llm_candidates(panels.location, panels.run_a)
     assert "AAPL" in candidates, "the other candidates did call the model"
     assert UNKNOWN not in candidates
 
@@ -234,10 +233,10 @@ RUN_SOURCE = SourceNote(origin="index", live=False, stalled=False, last_activity
 
 
 def test_report_resolves_ai_cites(panels: Panels) -> None:
-    index = DuckDBRunIndex(panels.root / "index.duckdb")
+    index = PostgresRunIndex.open(panels.location.index_dsn)
     try:
         run_view = build_run_view(
-            panels.run_a.run_id, index, FileBlobStore(panels.root / "blobs"), source=RUN_SOURCE
+            panels.run_a.run_id, index, FileBlobStore(panels.location.blobs_dir), source=RUN_SOURCE
         )
     finally:
         index.close()
@@ -252,7 +251,7 @@ def test_compare_variants_on_two_runs(panels: Panels) -> None:
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    comparison = module.compare(panels.root, panels.run_a.run_id, panels.run_b.run_id)
+    comparison = module.compare(panels.location, panels.run_a.run_id, panels.run_b.run_id)
     assert [r.candidate for r in comparison.rows] == sorted([*SYMBOLS, UNKNOWN])
     assert 0.0 <= comparison.agreement_exact <= comparison.agreement_within_1 <= 1.0
     assert comparison.mean_abs_difference == 1.0  # the stub says 1 for the rubric and 2 for the persona

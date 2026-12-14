@@ -26,18 +26,18 @@ def registry(ai_registry):
     return panel_registry(PANEL, ai_registry)
 
 
-def _run(registry, candidates, services, profiles, tmp_path, profile="test", **kw):
+def _run(registry, candidates, services, profiles, store, profile="test", **kw):
     spec = RunSpec(
         panel=PANEL,
         candidates=candidates,
         nodes={"safety_lens": {"profile": profile}},
         **kw,
     )
-    return run(spec, registry, store_root=tmp_path, services={**services, "profiles": profiles})
+    return run(spec, registry, store=store, services={**services, "profiles": profiles})
 
 
-def test_panel_e2e_toy(registry, toy_candidates, toy_services, scripted_profiles, tmp_path):
-    result = _run(registry, toy_candidates, toy_services, scripted_profiles(GOOD), tmp_path)
+def test_panel_e2e_toy(registry, toy_candidates, toy_services, scripted_profiles, tmp_path, store_location):
+    result = _run(registry, toy_candidates, toy_services, scripted_profiles(GOOD), store_location)
     s1, s2, s3 = dossiers(result)
     assert [d.candidate.id for d in (s1, s2, s3)] == ["S1", "S2", "S3"]
     assert [v.status for v in s1.verdicts] == ["ok", "ok"] and s1.overall_stance is not None
@@ -56,8 +56,8 @@ def test_panel_e2e_toy(registry, toy_candidates, toy_services, scripted_profiles
     print(json.dumps([d.model_dump(mode="json") for d in (s1, s2, s3)], indent=2))
 
 
-def test_panel_rerun_cached(registry, toy_candidates, toy_services, scripted_profiles, tmp_path):
-    args = (registry, toy_candidates, toy_services, scripted_profiles(GOOD), tmp_path)
+def test_panel_rerun_cached(registry, toy_candidates, toy_services, scripted_profiles, store_location):
+    args = (registry, toy_candidates, toy_services, scripted_profiles(GOOD), store_location)
     _run(*args)
     second = _run(*args)
     memoizable = [r for r in second.results.values() if r.status == "ok" and r.memo_key is not None]
@@ -66,41 +66,41 @@ def test_panel_rerun_cached(registry, toy_candidates, toy_services, scripted_pro
 
 
 def test_profile_switch_reruns_only_ai_and_dossier(
-    registry, toy_candidates, toy_services, scripted_profiles, tmp_path
+    registry, toy_candidates, toy_services, scripted_profiles, tmp_path, store_location
 ):
     s1 = toy_candidates[:1]
-    _run(registry, s1, toy_services, scripted_profiles(GOOD, settings={"a": 1}), tmp_path)
-    second = _run(registry, s1, toy_services, scripted_profiles(GOOD, settings={"a": 2}), tmp_path)
+    _run(registry, s1, toy_services, scripted_profiles(GOOD, settings={"a": 1}), store_location)
+    second = _run(registry, s1, toy_services, scripted_profiles(GOOD, settings={"a": 2}), store_location)
     hit = {k.name: r.cache_hit for k, r in second.results.items() if r.status == "ok"}
     assert not hit["safety_lens"] and not hit["dossier"]
     assert hit["growth_lens"] and hit["growth_rate"] and hit["assay_clean"]
 
 
 def test_custom_aggregator_class(
-    ai_registry, toy_candidates, toy_services, scripted_profiles, tmp_path
+    ai_registry, toy_candidates, toy_services, scripted_profiles, tmp_path, store_location
 ):
     ai_registry.register(GrowthLens)
     reg = panel_registry(PANEL, ai_registry, aggregator_cls=VetoAggregator)
-    result = _run(reg, toy_candidates[:1], toy_services, scripted_profiles(GOOD), tmp_path)
+    result = _run(reg, toy_candidates[:1], toy_services, scripted_profiles(GOOD), store_location)
     assert isinstance(result.values[NodeKey(name="dossier", candidate="S1")].overall_stance, float)
 
 
 def test_plain_registry_with_panel_spec_produces_dossiers(
-    ai_registry, toy_candidates, toy_services, scripted_profiles, tmp_path
+    ai_registry, toy_candidates, toy_services, scripted_profiles, tmp_path, store_location
 ):
     ai_registry.register(GrowthLens)
-    result = _run(ai_registry, toy_candidates, toy_services, scripted_profiles(GOOD), tmp_path)
+    result = _run(ai_registry, toy_candidates, toy_services, scripted_profiles(GOOD), store_location)
     assert len(dossiers(result)) == 3
 
 
 def test_failed_lens_keys_are_lens_names_for_every_candidate(
-    registry, toy_candidates, toy_services, scripted_profiles, tmp_path
+    registry, toy_candidates, toy_services, scripted_profiles, tmp_path, store_location
 ):
-    result = _run(registry, toy_candidates, toy_services, scripted_profiles(GOOD), tmp_path)
+    result = _run(registry, toy_candidates, toy_services, scripted_profiles(GOOD), store_location)
     for d in dossiers(result):
         assert set(d.coverage) == set(d.weights) == {"growth", "safety"}
 
 
-def test_empty_targets_without_panel_rejected(toy_registry, toy_candidates, tmp_path):
+def test_empty_targets_without_panel_rejected(toy_registry, toy_candidates, tmp_path, store_location):
     with pytest.raises(ParamsError, match="targets or a panel"):
-        run(RunSpec(candidates=toy_candidates), toy_registry, store_root=tmp_path)
+        run(RunSpec(candidates=toy_candidates), toy_registry, store=store_location)

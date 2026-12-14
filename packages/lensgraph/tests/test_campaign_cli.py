@@ -8,9 +8,17 @@ import yaml
 from click.testing import CliRunner, Result
 from lensgraph.campaign import CampaignRegistry, CampaignResult, default_campaign_registry
 from lensgraph.cli import main
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
 from toy.population import ToyPopulation
 
 TESTS_DIR = Path(__file__).parent
+
+
+@pytest.fixture(autouse=True)
+def _store_databases(store_env: StoreLocation) -> StoreLocation:
+    """Point the settings at this test's databases; `--store` then only picks the blob directory."""
+    return store_env
 
 
 @pytest.fixture(autouse=True)
@@ -139,7 +147,7 @@ def test_campaign_cli_abort_exits_aborted(tmp_path: Path, write_config, monkeypa
     assert "provider down" in result.stderr
 
 
-def test_campaign_cli_fails_fast_without_provider_key(tmp_path: Path, write_config, monkeypatch) -> None:
+def test_campaign_cli_fails_fast_without_provider_key(tmp_path: Path, write_config, monkeypatch, store_location) -> None:
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     raw = _raw()
     raw["services"] = "test_cli:keyed_services"
@@ -148,4 +156,8 @@ def test_campaign_cli_fails_fast_without_provider_key(tmp_path: Path, write_conf
     result = _campaign(write_config(raw), store)
     assert result.exit_code == 2
     assert "ANTHROPIC_API_KEY" in result.stderr and "'cloud'" in result.stderr
-    assert not (store / "index.duckdb").exists()  # no campaign was started
+    index = PostgresRunIndex.open(store_location.index_dsn)
+    try:
+        assert index.list_campaigns() == []  # no campaign was started
+    finally:
+        index.close()

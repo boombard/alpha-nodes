@@ -7,7 +7,8 @@ Builds the toy store, its stored portfolio and a campaign YAML with a `holdings:
 synthetic PNG there, and serves the real app (`create_app`) on 127.0.0.1 with the screenshot read replaced by a
 `FunctionModel` that answers four scripted rows (`ok`, an unmatched non-member, `value_mismatch`, `no_quote`) after
 `--delay` seconds, and the source store replaced by the seeded toy one. No network, no real model call, no account
-data. `--no-config` serves without `--config` (import disabled); `--with-ticket` saves one ticket first.
+data. The index and source stores are Postgres databases: the tests pass a fresh one per store; `main` creates
+scratch databases on the server `LENSGRAPH_PG_URL` names (the index goes to `LENSGRAPH_INDEX_DB`: point that at a scratch database). `--no-config` serves without `--config` (import disabled); `--with-ticket` saves one ticket first.
 `build_demo_app` is the in-process entry the tests use.
 """
 
@@ -24,6 +25,7 @@ from typing import Any
 import click
 import yaml
 from fastapi import FastAPI
+from lensgraph.store.location import StoreLocation
 
 TESTS = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
@@ -48,11 +50,13 @@ def _toy() -> types.ModuleType:
 
 
 def build_demo_app(
-    root: Path, patch: Callable[[str, object], None], *, config: bool = True, with_ticket: bool = False, delay_s: float = 0.0
+    location: StoreLocation, patch: Callable[[str, object], None], new_dsn: Callable[[], str], *,
+    config: bool = True, with_ticket: bool = False, delay_s: float = 0.0,
 ) -> tuple[FastAPI, str, Path]:
-    """The demo app over a toy store built under `root`: (app, campaign id, path of the synthetic PNG).
+    """The demo app over a toy store at `location` (files under its root): (app, campaign id, path of the synthetic PNG).
 
-    `patch(name, value)` replaces a dotted attribute (a pytest `monkeypatch.setattr`, or a plain setter in `main`).
+    `patch(name, value)` replaces a dotted attribute (a pytest `monkeypatch.setattr`, or a plain setter in `main`);
+    `new_dsn()` returns a fresh migrated database for each seeded source store.
     """
     from alpha_nodes.portfolio.build import build_portfolio
     from alpha_nodes.portfolio.models import ExecutionSpec, Holding
@@ -66,27 +70,29 @@ def build_demo_app(
 
     toy = _toy()
     cli = importlib.import_module("_atests.portfolio.test_holdings_cli")
+    root = location.root
     root.mkdir(parents=True, exist_ok=True)
     store, cfg = root / "store", root / "cfg" / "campaign.yaml"
     store.mkdir(exist_ok=True)
+    location = location.model_copy(update={"root": store, "raw_blobs": store / "raw"})
     spec = toy.toy_build_spec(toy.PortfolioSpec(cost=toy.toy_cost_model()))
     scores = toy.toy_signal_scores(toy.toy_signal_specs(), toy.toy_evidence())
     toy.write_config(cfg, spec, holdings="held/holdings.yaml")
     doc = {k: v for k, v in yaml.safe_load(cfg.read_text()).items() if k != "portfolio"}
     stored = CampaignConfig.model_validate(doc).model_dump(mode="json")  # the campaign view validates the stored config
-    toy.write_campaign(store, scores, names=cli.NAMES, config=stored)
+    toy.write_campaign(store, scores, names=cli.NAMES, config=stored, location=location)
     png = root / "positions.png"
     png.write_bytes(cli.IMAGE)
 
-    def sources(path: Path, skip: tuple[str, ...] = ()) -> Any:
-        return toy.make_toy_sources(path, toy.seed_feed(skip=skip))
+    def sources(skip: tuple[str, ...] = ()) -> Any:
+        return toy.make_toy_sources(new_dsn(), toy.seed_feed(skip=skip))
 
-    built = sources(root / "sources-build.duckdb")
+    built = sources()
     try:
-        save_portfolio(store, asyncio.run(build_portfolio(toy.CAMPAIGN, spec, store_root=store, sources=built)))
+        save_portfolio(store, asyncio.run(build_portfolio(toy.CAMPAIGN, spec, store=location, sources=built)))
         if with_ticket:
             ticket = asyncio.run(build_orders(
-                toy.CAMPAIGN, store_root=store, sources=built, holdings=[Holding(symbol="FFF", shares=10)],
+                toy.CAMPAIGN, store=location, sources=built, holdings=[Holding(symbol="FFF", shares=10)],
                 execution=ExecutionSpec(), as_of=NOW.date(), account_value=50_000.0,
             ))  # fmt: skip
             save_ticket(store, ticket)
@@ -100,13 +106,13 @@ def build_demo_app(
     registry = ProfileRegistry({"dev": LLMProfile(name="dev", model="test")}, model_overrides={"dev": FunctionModel(answer)})
     opened: list[int] = []
 
-    def opener(config_path: Path, store_root: Path, *, offline: bool) -> Any:
+    def opener(config_path: Path, opened_for: StoreLocation, *, offline: bool) -> Any:
         opened.append(len(opened))
-        return sources(root / f"sources-{len(opened)}.duckdb", skip=("HHH",))  # Hotel Group has no close: the `no_quote` row
+        return sources(skip=("HHH",))  # Hotel Group has no close: the `no_quote` row
 
     patch("alpha_nodes.portfolio.holdings_import.default_registry", lambda: registry)
     patch("alpha_nodes.portfolio.build.open_sources", opener)
-    app = create_app(store, config=cfg if config else None, clock=lambda: NOW)
+    app = create_app(location, config=cfg if config else None, clock=lambda: NOW)
     return app, toy.CAMPAIGN, png
 
 
@@ -124,8 +130,15 @@ def main(port: int, directory: Path | None, delay: float, no_config: bool, with_
         module, _, attr = name.rpartition(".")
         setattr(importlib.import_module(module), attr, value)
 
+    from lensgraph.config import Settings
+    from scratch_db import scratch_dsn  # pyright: ignore[reportMissingImports]
+
     root = directory or Path(tempfile.mkdtemp(prefix="orders-demo-"))
-    app, campaign, png = build_demo_app(root, setter, config=not no_config, with_ticket=with_ticket, delay_s=delay)
+    settings = Settings()
+    app, campaign, png = build_demo_app(
+        StoreLocation.from_settings(settings, root), setter, lambda: scratch_dsn(settings.pg_url),
+        config=not no_config, with_ticket=with_ticket, delay_s=delay,
+    )
     click.echo(f"Portfolio tab: http://127.0.0.1:{port}/#/campaigns/{campaign}/portfolio")
     click.echo(f"Screenshot to drop: {png}")
     uvicorn.run(app, host="127.0.0.1", port=port)

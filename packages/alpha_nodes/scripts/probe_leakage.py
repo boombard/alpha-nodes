@@ -458,16 +458,14 @@ async def _load(args: argparse.Namespace) -> tuple[PricePanel, dict[str, str]]:
     """The market's panel and names from the lab config's source store."""
     from alpha_nodes.evaluation.panel import load_panel
     from alpha_nodes.evaluation.report import load_lab_config
-    from lensgraph.cli import store_root
+    from lensgraph.cli import store_location
     from lensgraph.sources import build_source_store
-    from lensgraph.store.files import FileBlobStore
 
     config = load_lab_config(args.config)
     market = next((m for m in config.lab.markets if m.name == args.market), None)
     if market is None:
         raise SystemExit(f"market {args.market!r} not in {args.config}: {[m.name for m in config.lab.markets]}")
-    root = store_root(args.store)
-    store = build_source_store(config.sources, root, FileBlobStore(root / "blobs"), offline=args.offline or None)
+    store = build_source_store(config.sources, store_location(args.store), offline=args.offline or None)
     try:
         panel = await load_panel(config.lab, market, store, offline=args.offline or config.sources.offline)
         return panel, _names(store, list(panel.tr.columns))
@@ -477,7 +475,7 @@ async def _load(args: argparse.Namespace) -> tuple[PricePanel, dict[str, str]]:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the probe: load the panel, draw the questions, ask the model, print and save the report."""
-    from lensgraph.cli import load_env, store_root
+    from lensgraph.cli import load_env, store_location
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True, help="a lab YAML, e.g. runs/m9_lab.yaml")
@@ -506,7 +504,7 @@ def main(argv: list[str] | None = None) -> int:
     )  # fmt: skip
     print(render_text(report))
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    out = args.out or store_root(args.store) / "probe" / f"probe_leakage-{panel.market}-{stamp}.json"
+    out = args.out or store_location(args.store).root / "probe" / f"probe_leakage-{panel.market}-{stamp}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report.model_dump_json(indent=2))
     print(f"\n{out}")

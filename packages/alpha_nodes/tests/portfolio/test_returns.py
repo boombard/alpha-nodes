@@ -10,9 +10,10 @@ import pandas as pd
 import pytest
 from alpha_nodes.datasets import FX, PRICES
 from alpha_nodes.portfolio.returns import load_levels, load_returns
-from lensgraph.sources import DuckDBSourceStore, FakeClock, RawResponse, WorkItem
+from lensgraph.sources import FakeClock, PostgresSourceStore, RawResponse, WorkItem
 from lensgraph.sources.models import Dataset, FetchOutcome, ProviderCapabilities, RateLimitPolicy
 from lensgraph.store.memory import InMemoryBlobStore
+from pg_fixtures import open_source_store
 
 END = date(2026, 3, 27)  # a Friday
 DAYS = pd.bdate_range("2026-01-05", END)  # 13 full weeks, Monday to Friday
@@ -82,14 +83,14 @@ class SeededFeed:
         return frame
 
 
-Setup = tuple[DuckDBSourceStore, SeededFeed]
+Setup = tuple[PostgresSourceStore, SeededFeed]
 
 
 @pytest.fixture
-def seeded(tmp_path: Path) -> Iterator[Setup]:
+def seeded(tmp_path: Path, pg_dsn) -> Iterator[Setup]:
     feed = SeededFeed()
-    store = DuckDBSourceStore(
-        tmp_path / "s.duckdb",
+    store = open_source_store(
+        pg_dsn,
         InMemoryBlobStore(),
         {"fx": FX, "prices": PRICES},
         {d: [feed] for d in ("fx", "prices")},
@@ -130,7 +131,7 @@ def growing(i: int) -> float:
     return 100.0 * 1.001**i
 
 
-async def weekly(store: DuckDBSourceStore, symbols: list[str], base: str = "GBP", **kw: Any):
+async def weekly(store: PostgresSourceStore, symbols: list[str], base: str = "GBP", **kw: Any):
     kwargs: dict[str, Any] = {
         "end": END,
         "periods": 10,

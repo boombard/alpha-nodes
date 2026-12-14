@@ -27,16 +27,16 @@ Stored profiles with no sector (the `0XXX.L` International Order Book lines, `LI
 ```python
 from pathlib import Path
 from lensgraph.config import RunConfig
+from lensgraph.config import Settings
 from lensgraph.sources.catalog import build_source_store
-from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
 
-root = Path(".lensgraph")  # the store root
 cfg = RunConfig.from_yaml(Path("RUN.yaml"))
-store = build_source_store(cfg.sources, root, FileBlobStore(root / "blobs"), offline=True)
+store = build_source_store(cfg.sources, StoreLocation.from_settings(Settings()), offline=True)
 ids = [e for e in entities  # e.g. the symbols of the candidate listings
        if (f := store.query("profile", e).frame).empty or f["sector"].isna().all()]
 Path("expire.txt").write_text("\n".join(ids))
-store.close()  # the CLI below needs the DuckDB lock
+store.close()
 ```
 
 Then `lensgraph sources expire profile yfinance --entities-file expire.txt --config YAML`. Entities never stored are reported as unknown. Run `lensgraph sources renormalise profile yfinance --config YAML` too, for the fund classification. A genuine no-match is stored and not retried before the 90-day TTL, so expire it as well to retry.
@@ -81,7 +81,7 @@ Click CLI `lensgraph`. Design context: `documentation/design/core/run-config.md`
 
 ### Common behaviour
 
-- Store root: `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`.
+- Store root: `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`: the directory for run-output blobs and events logs. The run index and the source store are Postgres databases named by the settings (`LENSGRAPH_PG_URL`, `LENSGRAPH_INDEX_DB`, `LENSGRAPH_SOURCES_DB`), not by `--store` (design/core/artifact-store.md, Store location, settings and test databases).
 - `.env`: both CLIs (`lensgraph`, `alpha-nodes`) load a `.env` in the working directory (python-dotenv) before the command, never overriding a variable already set, so `ANTHROPIC_API_KEY` can live there.
 - `run` and `campaign` print `run id:`, `store:`, a `nodes:` line (counts by status, zero counts omitted, e.g. `nodes: 21 ok, 2 failed, 3 skipped`) and one `failed: <node>[<candidate>]: <first line of the error>` line per failed node (capped at 20, then `… and N more`; skipped nodes are counted, not listed). An aborted run prints the same status lines (from `RunAborted.result`).
 - Exit codes: 0 ok (failed nodes are data), 2 config or params error (one line on stderr), 3 aborted run (what finished is stored and shown by the finance app).
@@ -101,9 +101,9 @@ Click CLI `lensgraph`. Design context: `documentation/design/core/run-config.md`
 
 All subcommands read only the `sources:` section of the `--config` file (`config.load_sources_config`: validated as strictly as in a run, other top-level blocks ignored), so a lab config such as `runs/m9_lab.yaml` works; a file without one exits 2 naming it.
 
-- `lensgraph sources status [--store PATH] [--dataset NAME] [--suspect] [--config YAML]` reads `<store>/sources.duckdb` and prints, per dataset and provider: entities, covered ranges per entity, attempts by kind, suspect and rejected row counts and rows per `normaliser_version` (all over every stored version). `--suspect` also lists each suspect row (entity, key columns, reasons). With `--config` (it builds the providers, offline) it also shows the provider's current version and flags stale rows (`STALE n rows`); a row a `renormalise` left unchanged keeps its old stamp, so staleness clears once a run at the current version is logged. Exit 0; exit 2 if there is no source store.
+- `lensgraph sources status --config YAML [--store PATH] [--dataset NAME] [--suspect]` reads the source database (`LENSGRAPH_PG_URL`, `LENSGRAPH_SOURCES_DB`) through `PostgresSourceStore.facts_summary()` and `suspect_facts()`, for the datasets the `sources:` section names, and prints, per dataset and provider: attempted entities (from the fetch-attempt log, so including ones whose fetches all failed), covered ranges per entity, attempts by kind, suspect and rejected row counts and rows per `normaliser_version` (all over every stored version). `--suspect` also lists each suspect row (entity, key columns, reasons). `--config` is required (it names the datasets and builds the providers, offline); the report shows the provider's current version and flags stale rows (`STALE n rows`); a dataset served from the checkout's own database after a schema divergence is marked `(local)`; a row a `renormalise` left unchanged keeps its old stamp, so staleness clears once a run at the current version is logged. Exit 0; exit 2 without `--config`, for an unknown `--dataset`, or when the database cannot be reached.
 - `lensgraph sources renormalise DATASET PROVIDER [--retract] --config YAML [--store PATH]` calls the source store's `renormalise` offline and prints the normaliser version, raw responses read and rows written. `--retract` also deletes fact keys the current normaliser no longer produces and prints `rows retracted: <n>`. The store keeps no catalog config, so `--config` is required. Exit 2 for an unknown dataset or provider.
-- `lensgraph sources expire DATASET PROVIDER [ENTITY ...] [--entities-file F] --config YAML [--store PATH]` calls the source store's `expire` (TTL semantics) and prints the count expired and the unknown entities. `--entities-file` takes one entity per line and adds to the arguments; with no entities at all it exits 2, so nothing expires by accident. Exit 2 too for a date-axis dataset, an unknown dataset or provider, or a DuckDB file another process holds (DuckDB's lock message is shown): close the viewer first.
+- `lensgraph sources expire DATASET PROVIDER [ENTITY ...] [--entities-file F] --config YAML [--store PATH]` calls the source store's `expire` (TTL semantics) and prints the count expired and the unknown entities. `--entities-file` takes one entity per line and adds to the arguments; with no entities at all it exits 2, so nothing expires by accident. Exit 2 too for a date-axis dataset, an unknown dataset or provider, or an unreachable source database.
 - `lensgraph sources upgrade --config YAML [--dry-run]` upgrades the shared source database (the sources DSN from the settings: `LENSGRAPH_PG_URL`, `LENSGRAPH_SOURCES_DB`) to the datasets the `sources:` section names, and prints one line per dataset: `created`, `unchanged` or `added columns <names>` (`--dry-run`: `would create`, `unchanged`, `would add columns <names>`, changing nothing). Exit 2 when the change is not additive (nothing changed), the catalog or config is invalid, or the database is unreachable.
 
 ### `lensgraph glossary`

@@ -185,7 +185,7 @@ def wired():
     return panel_registry(PANEL, build_registry())
 
 
-def _run_panel(wired, candidates, tmp_path, brief: dict[str, Any] | None) -> Any:
+def _run_panel(wired, candidates, store, brief: dict[str, Any] | None) -> Any:
     spec = RunSpec(
         panel=PANEL,
         candidates=candidates,
@@ -195,21 +195,21 @@ def _run_panel(wired, candidates, tmp_path, brief: dict[str, Any] | None) -> Any
             "review": {"profile": "test", "brief": brief},
         },
     )
-    return run(spec, wired, store_root=tmp_path, services=build_services())
+    return run(spec, wired, store=store, services=build_services())
 
 
-def test_reviewer_wired_by_panel(wired, toy_candidates, tmp_path):
+def test_reviewer_wired_by_panel(wired, toy_candidates, store_location):
     assert PANEL.targets() == ["dossier", "review"]
-    result = _run_panel(wired, toy_candidates, tmp_path, BRIEF.model_dump())
+    result = _run_panel(wired, toy_candidates, store_location, BRIEF.model_dump())
     for cand in ("S1", "S2", "S3"):
         review = result.values[NodeKey(name="review", candidate=cand)]
         assert isinstance(review, DossierReview)
 
 
-def test_brief_change_invalidates_review_only(wired, toy_candidates, tmp_path):
+def test_brief_change_invalidates_review_only(wired, toy_candidates, store_location):
     s1 = toy_candidates[:1]
-    _run_panel(wired, s1, tmp_path, BRIEF.model_dump())
-    second = _run_panel(wired, s1, tmp_path, {**BRIEF.model_dump(), "purpose": "Another aim"})
+    _run_panel(wired, s1, store_location, BRIEF.model_dump())
+    second = _run_panel(wired, s1, store_location, {**BRIEF.model_dump(), "purpose": "Another aim"})
     hit = {k.name: r.cache_hit for k, r in second.results.items() if r.status == "ok"}
     assert hit["review"] is False
     assert hit["dossier"] and hit["growth_lens"] and hit["safety_lens"]
@@ -293,7 +293,7 @@ def _bound_reviewer(evidence_registry) -> Any:
     return node
 
 
-def _evidence_run(evidence_registry, tmp_path, candidates, **params) -> Any:
+def _evidence_run(evidence_registry, store, candidates, **params) -> Any:
     spec = RunSpec(
         panel=EVIDENCE_PANEL,
         candidates=candidates,
@@ -304,7 +304,7 @@ def _evidence_run(evidence_registry, tmp_path, candidates, **params) -> Any:
             "growth_result": params,
         },
     )
-    return run(spec, evidence_registry, store_root=tmp_path, services=build_services())
+    return run(spec, evidence_registry, store=store, services=build_services())
 
 
 def test_panel_wires_evidence_as_optional_inputs_of_review(evidence_registry):
@@ -356,16 +356,16 @@ def test_absent_evidence_is_unavailable_and_not_citable(evidence_registry, dossi
     assert "growth_result: NOT AVAILABLE" in user
 
 
-def test_failed_evidence_node_leaves_review_running(evidence_registry, toy_candidates, tmp_path):
-    result = _evidence_run(evidence_registry, tmp_path, toy_candidates[:1], fail=True)
+def test_failed_evidence_node_leaves_review_running(evidence_registry, toy_candidates, tmp_path, store_location):
+    result = _evidence_run(evidence_registry, store_location, toy_candidates[:1], fail=True)
     assert isinstance(result.values[NodeKey(name="review", candidate="S1")], DossierReview)
 
 
-def test_evidence_value_is_in_the_review_memo_key(evidence_registry, toy_candidates, tmp_path):
+def test_evidence_value_is_in_the_review_memo_key(evidence_registry, toy_candidates, tmp_path, store_location):
     s1 = toy_candidates[:1]
-    _evidence_run(evidence_registry, tmp_path, s1, rate=0.2)
-    same = _evidence_run(evidence_registry, tmp_path, s1, rate=0.2)
-    changed = _evidence_run(evidence_registry, tmp_path, s1, rate=0.3)
+    _evidence_run(evidence_registry, store_location, s1, rate=0.2)
+    same = _evidence_run(evidence_registry, store_location, s1, rate=0.2)
+    changed = _evidence_run(evidence_registry, store_location, s1, rate=0.3)
     assert {k.name: r.cache_hit for k, r in same.results.items() if r.status == "ok"}["review"] is True
     hit = {k.name: r.cache_hit for k, r in changed.results.items() if r.status == "ok"}
     assert hit["review"] is False and hit["dossier"] is True

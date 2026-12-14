@@ -24,12 +24,13 @@ import click
 import uvicorn
 import yaml
 from lensgraph.campaign.models import CampaignRecord
-from lensgraph.cli import CliError, execute_campaign, execute_run, load_env, store_root
+from lensgraph.cli import CliError, execute_campaign, execute_run, load_env, store_location
 from lensgraph.cli import main as lensgraph_main
 from lensgraph.glossary import Glossary, GlossaryExport
 from lensgraph.plangraph import PlanGraph
 from lensgraph.records import RunInfo
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
 
 from .glossary import FINANCE_GLOSSARY_DIR
 from .portfolio.config import (
@@ -78,10 +79,10 @@ class FinanceObserver(EventSink):
         self._snapshot("campaigns", record.campaign_id)
 
 
-def _observer(store: Path | None) -> tuple[Path, FinanceObserver]:
-    """The store root (`--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`) and its observer."""
-    root = store_root(store)
-    return root, FinanceObserver(root, Glossary.load(FINANCE_GLOSSARY_DIR).export())
+def _observer(store: Path | None) -> tuple[StoreLocation, FinanceObserver]:
+    """The store (root from `--store`, else `LENSGRAPH_STORE_ROOT`, else `.lensgraph`) and its observer."""
+    location = store_location(store)
+    return location, FinanceObserver(location.root, Glossary.load(FINANCE_GLOSSARY_DIR).export())
 
 
 def _copy_options(command: click.Command, drop: set[str]) -> list[click.Parameter]:
@@ -95,9 +96,9 @@ def main() -> None:
     load_env()
 
 
-def _finish(code: int, root: Path) -> None:
+def _finish(code: int, location: StoreLocation) -> None:
     """Print the `view:` hint, then exit with `code` (0 ok, 3 aborted)."""
-    click.echo(f"view: alpha-nodes serve --store {root}")
+    click.echo(f"view: alpha-nodes serve --store {location.root}")
     raise SystemExit(code)
 
 
@@ -107,12 +108,12 @@ def run_command(
     offline: bool, dump_prompts: Path | None, paths: tuple[Path, ...],
 ) -> None:
     """Run the YAML run config CONFIG with live progress (no static report)."""
-    root, observer = _observer(store)
+    location, observer = _observer(store)
     code = execute_run(
         config, store=store, invalidate=invalidate, no_cache=no_cache, profile=profile, offline=offline,
         dump_prompts=dump_prompts, paths=paths, observer=observer,
     )
-    _finish(code, root)
+    _finish(code, location)
 
 
 @main.command("campaign", params=_copy_options(lensgraph_main.commands["campaign"], {"no_report"}))
@@ -133,7 +134,7 @@ def campaign_command(
             read_holdings(block.holdings_path(config))  # a bad holdings file must not surface after the spend
     except PortfolioConfigError as exc:
         raise CliError(str(exc)) from exc
-    root, observer = _observer(store)
+    location, observer = _observer(store)
     with tempfile.TemporaryDirectory() as tmp:
         run_config = config
         if block is not None:  # lensgraph's config forbids the key, so it gets the file without it
@@ -144,12 +145,12 @@ def campaign_command(
         )
     if code == 0 and block is not None and not no_portfolio and observer.campaign_id is not None:
         click.echo("")
-        _portfolio_or_exit(config, observer.campaign_id, block.spec, block.holdings_path(config), root, offline, rebuild=True)
-    _finish(code, root)
+        _portfolio_or_exit(config, observer.campaign_id, block.spec, block.holdings_path(config), location, offline, rebuild=True)
+    _finish(code, location)
 
 
 def _portfolio_or_exit(
-    config: Path, campaign_id: str, spec: PortfolioSpec, holdings: Path | None, root: Path,
+    config: Path, campaign_id: str, spec: PortfolioSpec, holdings: Path | None, location: StoreLocation,
     offline: bool, *, rebuild: bool,
 ) -> None:
     """Build, store and print a portfolio (summary, then the JSON path last); the one path of both commands.
@@ -163,13 +164,13 @@ def _portfolio_or_exit(
 
     try:
         saved = asyncio.run(
-            build_and_save(config, campaign_id, spec, read_holdings(holdings), store_root=root, offline=offline)
+            build_and_save(config, campaign_id, spec, read_holdings(holdings), store=location, offline=offline)
         )
     except (PortfolioError, PortfolioConfigError) as exc:
         if not rebuild:
             raise CliError(str(exc)) from exc
         click.echo(f"Error: {exc}", err=True)
-        click.echo(f"The campaign is stored. Rebuild the portfolio with: {_rebuild_command(config, campaign_id, root, holdings, offline)}")
+        click.echo(f"The campaign is stored. Rebuild the portfolio with: {_rebuild_command(config, campaign_id, location.root, holdings, offline)}")
         raise SystemExit(2) from exc
     click.echo(render_summary(saved))
     click.echo("")
@@ -205,7 +206,7 @@ def portfolio_command(config: Path, campaign_id: str, holdings: Path | None, sto
     except PortfolioConfigError as exc:
         raise CliError(str(exc)) from exc
     _portfolio_or_exit(
-        config, campaign_id, block.spec, holdings or block.holdings_path(config), store_root(store), offline,
+        config, campaign_id, block.spec, holdings or block.holdings_path(config), store_location(store), offline,
         rebuild=False,
     )
 
@@ -236,15 +237,15 @@ def orders_command(
     from .portfolio.orders import build_orders, render_ticket
     from .portfolio.store import save_ticket
 
-    root = store_root(store)
+    location = store_location(store)
     try:
         block = load_block(config)
         held = read_holdings(holdings or block.holdings_path(config))
-        sources = build.open_sources(config, root, offline=offline)
+        sources = build.open_sources(config, location, offline=offline)
         try:
             ticket = asyncio.run(
                 build_orders(
-                    campaign_id, store_root=root, sources=sources, holdings=held, execution=block.execution,
+                    campaign_id, store=location, sources=sources, holdings=held, execution=block.execution,
                     as_of=as_of.date() if as_of is not None else date.today(), portfolio_id=portfolio_id,
                     account_value=account_value, offline=offline,
                 )
@@ -255,7 +256,7 @@ def orders_command(
         raise CliError(str(exc)) from exc
     click.echo(render_ticket(ticket, block.base_currency))
     click.echo("")
-    click.echo(str(save_ticket(root, ticket)))
+    click.echo(str(save_ticket(location.root, ticket)))
 
 
 @main.group("holdings")
@@ -293,7 +294,7 @@ def holdings_import_command(
     from .portfolio import build
     from .portfolio import holdings_import as hi
 
-    root = store_root(store)
+    location = store_location(store)
     try:
         block = load_block(config)
         target = out or block.holdings_path(config)
@@ -302,7 +303,7 @@ def holdings_import_command(
         previous = read_holdings(target if target.exists() else None)
         aliases_path = target.parent / hi.ALIASES_FILE
         aliases = hi.read_aliases(aliases_path)
-        members = hi.campaign_members(root, campaign_id)
+        members = hi.campaign_members(location, campaign_id)
         registry = hi.default_registry()
         try:
             registry.require_credentials([profile])
@@ -324,7 +325,7 @@ def holdings_import_command(
                 edits[row.name_shown] = None if answer.casefold() == "skip" else answer
         resolved = hi.apply_edits(draft, edits)
         countries = {s: c for s, (_, c) in members.items() if c is not None}
-        sources = build.open_sources(config, root, offline=offline)
+        sources = build.open_sources(config, location, offline=offline)
         try:
             quotes = asyncio.run(
                 hi.fetch_quotes(resolved, countries, sources, block.spec, offline=offline,
@@ -341,7 +342,7 @@ def holdings_import_command(
             raise SystemExit(1)
         held = hi.confirm(checked, {})
         record = hi.save_import(
-            draft=checked, edits=edits, holdings=held, out=target, aliases_path=aliases_path, store_root=root,
+            draft=checked, edits=edits, holdings=held, out=target, aliases_path=aliases_path, store_root=location.root,
             image_hashes=hi.image_hashes(loaded), meta=meta, when=datetime.now(UTC),
         )  # fmt: skip
         value, value_note = hi.account_value_of(checked, held, quotes, block.spec.base_currency)
@@ -386,11 +387,9 @@ def lab_command(config: Path, store: Path | None, out: Path | None, offline: boo
         lab_config = load_lab_config(config)
     except (OSError, yaml.YAMLError, ValidationError) as exc:
         raise CliError(f"{config}: {exc}".replace("\n", " ")) from exc
-    root = store_root(store)
+    location = store_location(store)
     try:
-        source_store = build_source_store(
-            lab_config.sources, root, FileBlobStore(root / "blobs"), offline=offline or None
-        )
+        source_store = build_source_store(lab_config.sources, location, offline=offline or None)
     except ParamsError as exc:
         raise CliError(str(exc)) from exc
     try:
@@ -399,7 +398,7 @@ def lab_command(config: Path, store: Path | None, out: Path | None, offline: boo
         source_store.close()
     click.echo(f"config: {config}")
     click.echo(render_text(report))
-    path = out or root / "lab" / f"{config.stem}-{report.created_at:%Y%m%dT%H%M%SZ}.json"
+    path = out or location.root / "lab" / f"{config.stem}-{report.created_at:%Y%m%dT%H%M%SZ}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report.model_dump_json(indent=2))
     click.echo("")
@@ -424,7 +423,7 @@ def serve_command(store: Path | None, host: str, port: int, no_open: bool, confi
     Read-only, except the two portfolio actions that need `--config`: they call the model and fetch closes,
     as `alpha-nodes holdings import` and `alpha-nodes orders` do.
     """
-    app = create_app(store_root(store), config=config)
+    app = create_app(store_location(store), config=config)
     stop = threading.Event()
     opener = None
     if not no_open:

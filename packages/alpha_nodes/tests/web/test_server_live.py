@@ -86,9 +86,9 @@ async def test_campaign_sse_notices_when_a_run_log_grows(tmp_path: Path) -> None
         await asyncio.wait_for(anext(stream), 2)
 
 
-def test_events_route_streams_a_finished_campaign_and_ends(tmp_path: Path) -> None:
-    store: ToyStore = build_toy_campaign_store(tmp_path, observer=EventSink(tmp_path))
-    client = TestClient(create_app(tmp_path))
+def test_events_route_streams_a_finished_campaign_and_ends(tmp_path: Path, store_location) -> None:
+    store: ToyStore = build_toy_campaign_store(store_location, observer=EventSink(tmp_path))
+    client = TestClient(create_app(store_location))
 
     with client.stream("GET", routes.CAMPAIGN_EVENTS.format(campaign_id=store.campaign_id)) as response:
         body = response.read().decode()
@@ -99,8 +99,8 @@ def test_events_route_streams_a_finished_campaign_and_ends(tmp_path: Path) -> No
     assert notices and all(n.id == store.campaign_id and n.log == "campaign" for n in notices)
 
 
-def test_events_route_404_without_a_log(tmp_path: Path) -> None:
-    client = TestClient(create_app(tmp_path))
+def test_events_route_404_without_a_log(tmp_path: Path, store_location) -> None:
+    client = TestClient(create_app(store_location))
 
     assert client.get(routes.CAMPAIGN_EVENTS.format(campaign_id="nope")).status_code == 404
     assert client.get(routes.RUN_EVENTS.format(run_id="nope")).status_code == 404
@@ -110,12 +110,12 @@ def test_events_route_404_without_a_log(tmp_path: Path) -> None:
     ("url", "finish"),
     [("/api/campaigns/%2E%2E/events", "campaign_finished"), ("/api/runs/%2E%2E/events", "run_finished")],
 )
-def test_events_routes_reject_traversal_ids(tmp_path: Path, url: str, finish: str) -> None:
+def test_events_routes_reject_traversal_ids(tmp_path: Path, url: str, finish: str, store_location) -> None:
     store = tmp_path / "store"
     for sub in ("campaigns", "runs"):
         (store / sub).mkdir(parents=True)
     # What ".." would reach: a finished log, so an unguarded route streams one notice and ends (fails, never hangs).
     (store / "events.jsonl").write_text(json.dumps({"seq": 0, "kind": finish}) + "\n")
-    client = TestClient(create_app(store))
+    client = TestClient(create_app(store_location.model_copy(update={"root": store})))
 
     assert client.get(url).status_code == 404

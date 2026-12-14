@@ -158,10 +158,10 @@ class _ToyLens(LensNode):
         )
 
 
-def test_toy_lens_runs_end_to_end(toy_registry: NodeRegistry, toy_candidates, toy_services, tmp_path):
+def test_toy_lens_runs_end_to_end(toy_registry: NodeRegistry, toy_candidates, toy_services, tmp_path, store_location):
     toy_registry.register(_ToyLens)
     spec = RunSpec(targets=["toy_lens"], candidates=toy_candidates)
-    result = run(spec, toy_registry, store_root=tmp_path, services=toy_services)
+    result = run(spec, toy_registry, store=store_location, services=toy_services)
     s1 = result.values[NodeKey(name="toy_lens", candidate="S1")]
     assert isinstance(s1, LensVerdict) and s1.status == "ok" and s1.coverage == 1.0
     s3 = result.results[NodeKey(name="toy_lens", candidate="S3")]
@@ -309,12 +309,12 @@ def test_min_coverage_bounds():
         _Critical(min_coverage=1.5)
 
 
-def test_critical_inputs_settable_per_run(toy_registry: NodeRegistry, toy_candidates, toy_services, tmp_path):
+def test_critical_inputs_settable_per_run(toy_registry: NodeRegistry, toy_candidates, toy_services, tmp_path, store_location):
     toy_registry.register(_ToyLens)
 
     def memo_key(nodes):
         spec = RunSpec(targets=["toy_lens"], candidates=toy_candidates[:1], nodes=nodes)
-        result = run(spec, toy_registry, store_root=tmp_path, services=toy_services)
+        result = run(spec, toy_registry, store=store_location, services=toy_services)
         return result.results[NodeKey(name="toy_lens", candidate="S1")].memo_key
 
     base = memo_key({})

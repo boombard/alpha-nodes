@@ -32,6 +32,7 @@ from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Connection, Engine, text
 
 from ..db.migrate import upgrade
@@ -74,6 +75,7 @@ from .scheduler import ProviderLimiter, run_items
 
 _ONE_DAY = timedelta(days=1)
 _LIST_COLUMNS = ("repairs", "quality_reasons")  # the `text[]` meta columns
+_NUMERIC_SQL = ("DOUBLE PRECISION", "BIGINT", "BOOLEAN")  # column types whose frame dtype is not object
 _RAW_COLUMNS = [
     "raw_id", "provider", "dataset", "entity", "params", "interval_start", "interval_end",
     "settled_through", "payload_hash", "fetched_at", "library_version", "seq",
@@ -105,6 +107,27 @@ def _cut(interval: DateInterval, sql_type: str) -> tuple[datetime, datetime]:
         if sql_type == "TIMESTAMPTZ"
         else bounds
     )
+
+
+class FactsSummaryRow(BaseModel):
+    """Stored fact rows of one (dataset, provider, normaliser version), for `lensgraph sources status`.
+
+    Args:
+        rows: every stored version of every fact, not just the latest.
+        suspect: how many of those rows have quality `suspect`.
+        rejected: how many have quality `rejected`.
+        routing: which database holds the dataset (`local` after a schema divergence).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    dataset: str
+    provider: str
+    normaliser_version: str
+    rows: int
+    suspect: int
+    rejected: int
+    routing: Literal["shared", "local"]
 
 
 class PostgresSourceStore(SourceStore):
@@ -519,6 +542,51 @@ class PostgresSourceStore(SourceStore):
             ]
         return sorted(found, key=lambda r: r.at) if self._split else found
 
+    def facts_summary(self) -> list[FactsSummaryRow]:
+        """Row counts per (dataset, provider, normaliser version) over every dataset the store serves.
+
+        Ordered by dataset, provider and version. Counts cover all stored versions of all facts.
+        """
+        found: list[FactsSummaryRow] = []
+        for name in sorted(self._datasets):
+            with self._engine_for(name).connect() as con:
+                rows = con.execute(
+                    text(
+                        "SELECT provider, normaliser_version, count(*), "
+                        "count(*) FILTER (WHERE quality = 'suspect'), "
+                        "count(*) FILTER (WHERE quality = 'rejected') "
+                        f"FROM {facts_table(name)} GROUP BY provider, normaliser_version "
+                        "ORDER BY provider, normaliser_version"
+                    )
+                ).all()
+            found += [
+                FactsSummaryRow(
+                    dataset=name, provider=p, normaliser_version=v, rows=n, suspect=s, rejected=r,
+                    routing=self._routes[name],
+                )
+                for p, v, n, s, r in rows
+            ]
+        return found
+
+    def suspect_facts(self, dataset: str, provider: str, limit: int = 20) -> pd.DataFrame:
+        """Up to `limit` stored fact rows of `provider` with quality `suspect` (any version), by entity and key.
+
+        Canonical columns, then the meta columns. Raises `ValueError` for an unknown dataset.
+        """
+        ds = self._dataset(dataset)
+        columns = [*self._layouts[dataset].columns, *FACT_META_COLUMNS]
+        select = ", ".join(quote_ident(c) for c in columns)
+        order = ", ".join(["entity", *(quote_ident(k) for k in ds.key_columns), "version_seq"])
+        with self._engine_for(dataset).connect() as con:
+            rows = con.execute(
+                text(
+                    f"SELECT {select} FROM {facts_table(dataset)} "
+                    f"WHERE provider = :p AND quality = 'suspect' ORDER BY {order} LIMIT :n"
+                ),
+                {"p": provider, "n": limit},
+            ).all()
+        return self._frame(ds, columns, rows)
+
     # -- reading -----------------------------------------------------------------------------
 
     def _where(
@@ -592,6 +660,7 @@ class PostgresSourceStore(SourceStore):
             elif declared is not None and (
                 pd.api.types.pandas_dtype(declared.type).kind == "M"
                 or (frame.empty and sql != "TEXT")
+                or (frame[name].dtype == object and sql in _NUMERIC_SQL)  # an all-NULL column arrives as object
             ):
                 frame[name] = frame[name].astype(pd.api.types.pandas_dtype(declared.type))
         return frame

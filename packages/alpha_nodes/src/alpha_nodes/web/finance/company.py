@@ -11,7 +11,6 @@ import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC
 from functools import cache
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -21,6 +20,7 @@ from lensgraph.plan import NodeResult
 from lensgraph.registry import NodeRegistry
 from lensgraph.sources import SourcesConfig
 from lensgraph.store.base import BlobStore, CampaignReader, RunReader
+from lensgraph.store.location import StoreLocation
 from lensgraph.verdict import Dossier
 
 from ...datasets import DATASETS
@@ -210,7 +210,7 @@ def build_company_view(
     blobs: BlobStore,
     registry: NodeRegistry,
     *,
-    store_root: Path,
+    store: StoreLocation,
     glossary: GlossaryExport | None,
     source: SourceNote,
 ) -> CompanyView:
@@ -220,11 +220,11 @@ def build_company_view(
     winning); the dossier, its review and the verdict strip come from the last run only. A section
     whose nodes did not run says why through `section_status`; a company drawn but not decided has
     the header from its snapshot attrs and `not_fetched` everywhere else. The profile is read from
-    the source store opened read-only (`read_profile`); a store held by a running campaign gives
+    the source store (`read_profile`); a store that cannot be opened gives
     `profile_status` `unavailable` and leaves the snapshot attrs showing. Nothing is fetched.
 
     Args:
-        store_root: the store directory (holding `sources.duckdb`).
+        store: where the source database lives (the profile is read from it).
         glossary: names metrics and statement lines and gives them term ids; None leaves both bare.
         source: where `reader` and `runs` got their data from, passed on as `CompanyView.source`.
 
@@ -295,7 +295,7 @@ def build_company_view(
 
     # header
     profile, profile_status = read_profile(
-        store_root,
+        store,
         SourcesConfig.model_validate(record.config["sources"]) if record.config.get("sources") else None,
         candidate,
         record.started_at.astimezone(UTC).date(),  # the store's as_of cutoff is the end of a UTC day

@@ -2,20 +2,16 @@
 
 See documentation/design/frontend.md, Server and Events log (which source wins). Stores are the
 TASK-95 toy builders (with `EventSink` as observer where a log is needed) and a finance campaign
-replayed with an observer; "log only" stores are copies without `index.duckdb`.
+replayed with an observer; "log only" stores are copies whose run-index database is empty.
 """
 
 import json
 import shutil
-import subprocess
-import sys
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pytest
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
 from alpha_nodes.web import routes
@@ -34,8 +30,10 @@ from alpha_nodes.web.views import CampaignListItem, CampaignView, RunListItem, b
 from alpha_nodes.web.views.models import STALL_AFTER
 from fastapi.testclient import TestClient
 from lensgraph.glossary import Glossary, GlossaryExport
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
+from lensgraph.store.pg_index import PostgresRunIndex
+from pg_fixtures import clone_database, execute_sql, location_for
 
 from ..conftest import ToyStore, build_toy_campaign_store, build_toy_run_store
 from ..m7_replay import CAMPAIGN_ID
@@ -43,9 +41,9 @@ from ..m7_replay import CAMPAIGN_ID
 Clock = Callable[[], datetime]
 
 
-def client_for(root: Path, clock: Clock | None = None) -> TestClient:
-    """A test client over `create_app(root)`, optionally with a fake clock."""
-    return TestClient(create_app(root, clock=clock) if clock else create_app(root))
+def client_for(store: StoreLocation, clock: Clock | None = None) -> TestClient:
+    """A test client over `create_app(store)`, optionally with a fake clock."""
+    return TestClient(create_app(store, clock=clock) if clock else create_app(store))
 
 
 def route(template: str, **ids: str) -> str:
@@ -58,38 +56,33 @@ def without_source(payload: Any) -> Any:
     return {k: v for k, v in payload.items() if k != "source"}
 
 
-def copy_store(src: Path, dst: Path, *, index: bool = True, logs: bool = True) -> Path:
-    """Copy a store directory, leaving out the index and/or the events logs."""
-    skip = [] if index else ["index.duckdb", "index.duckdb.wal"]
-    skip += [] if logs else ["events.jsonl"]
-    shutil.copytree(src, dst, ignore=shutil.ignore_patterns(*skip))
-    return dst
+StoreCopy = Callable[..., StoreLocation]
 
 
-@contextmanager
-def holding(path: Path) -> Iterator[None]:
-    """Another process holds `path` open for writing, as a running campaign holds the index."""
-    holder = subprocess.Popen(
-        [sys.executable, "-c",
-         "import duckdb, sys, time; c = duckdb.connect(sys.argv[1]); print('ready', flush=True); time.sleep(60)",
-         str(path)],
-        stdout=subprocess.PIPE, text=True,
-    )  # fmt: skip
-    try:
-        assert holder.stdout is not None and holder.stdout.readline().strip() == "ready"
-        yield
-    finally:
-        holder.kill()
-        holder.wait()
+@pytest.fixture
+def store_copy(pg_dsn_factory: Callable[[], str]) -> StoreCopy:
+    """`store_copy(src, dst, index=True, logs=True)`: a copy of a store at `dst`, leaving out its index and/or events logs.
+
+    Without the index the copy gets a new, empty run-index database (a "log only" store) over the same source database.
+    """
+
+    def copy(src: StoreLocation, dst: Path, *, index: bool = True, logs: bool = True) -> StoreLocation:
+        skip = [] if logs else ["events.jsonl"]
+        shutil.copytree(src.root, dst, ignore=shutil.ignore_patterns(*skip))
+        if index:
+            return location_for(dst, clone_database(src.index_dsn))
+        return src.model_copy(update={"root": dst, "raw_blobs": dst / "raw", "index_dsn": pg_dsn_factory()})
+
+    return copy
 
 
 @pytest.fixture(scope="module")
-def observed_toy(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
+def observed_toy(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> ToyStore:
     """One store holding a stand-alone toy run and a toy campaign, both with events logs."""
-    root = tmp_path_factory.mktemp("server_toy")
-    run = build_toy_run_store(root, observer=EventSink(root))
-    campaign = build_toy_campaign_store(root, observer=EventSink(root))
-    return ToyStore(root=root, run_id=run.run_id, campaign_id=campaign.campaign_id)
+    location = location_for(tmp_path_factory.mktemp("server_toy"), pg_session_dsn_factory())
+    run = build_toy_run_store(location, observer=EventSink(location.root))
+    campaign = build_toy_campaign_store(location, observer=EventSink(location.root))
+    return ToyStore(location=location, run_id=run.run_id, campaign_id=campaign.campaign_id)
 
 
 @pytest.fixture
@@ -98,8 +91,8 @@ def observed_finance(finance_campaign_store: ToyStore) -> ToyStore:
     return finance_campaign_store
 
 
-def test_campaigns_and_runs_lists(observed_toy: ToyStore, tmp_path: Path) -> None:
-    root = copy_store(observed_toy.root, tmp_path / "s", logs=False)
+def test_campaigns_and_runs_lists(observed_toy: ToyStore, tmp_path: Path, store_copy) -> None:
+    root = store_copy(observed_toy.location, tmp_path / "s", logs=False)
     client = client_for(root)
 
     campaigns = [CampaignListItem.model_validate(c) for c in client.get(routes.CAMPAIGNS).json()]
@@ -112,8 +105,8 @@ def test_campaigns_and_runs_lists(observed_toy: ToyStore, tmp_path: Path) -> Non
     assert len(campaign_runs) >= 2 and set(by_id) == campaign_runs | {observed_toy.run_id}
 
 
-def test_campaign_view_route_from_index(observed_toy: ToyStore, tmp_path: Path) -> None:
-    root = copy_store(observed_toy.root, tmp_path / "s", logs=False)
+def test_campaign_view_route_from_index(observed_toy: ToyStore, tmp_path: Path, store_copy) -> None:
+    root = store_copy(observed_toy.location, tmp_path / "s", logs=False)
     cid = observed_toy.campaign_id or ""
 
     response = client_for(root).get(route(routes.CAMPAIGN, campaign_id=cid))
@@ -121,16 +114,16 @@ def test_campaign_view_route_from_index(observed_toy: ToyStore, tmp_path: Path) 
     assert response.status_code == 200
     view = CampaignView.model_validate(response.json())
     assert view.source.origin == "index" and not view.source.live and view.source.note is None
-    index = DuckDBRunIndex.open_read_only(root / "index.duckdb")
+    index = PostgresRunIndex.open(root.index_dsn)
     try:
-        expected = build_campaign_view(cid, index, index, FileBlobStore(root / "blobs"), source=view.source)
+        expected = build_campaign_view(cid, index, index, FileBlobStore(root.blobs_dir), source=view.source)
     finally:
         index.close()
     assert view == expected
 
 
 def test_views_from_log_equal_views_from_index(
-    observed_toy: ToyStore, observed_finance: ToyStore, tmp_path: Path
+    observed_toy: ToyStore, observed_finance: ToyStore, tmp_path: Path, store_copy
 ) -> None:
     pairs = [
         (observed_toy, [
@@ -145,8 +138,8 @@ def test_views_from_log_equal_views_from_index(
         ]),
     ]
     for n, (store, paths) in enumerate(pairs):
-        from_index = client_for(copy_store(store.root, tmp_path / f"i{n}", logs=False))
-        from_log = client_for(copy_store(store.root, tmp_path / f"l{n}", index=False))
+        from_index = client_for(store_copy(store.location, tmp_path / f"i{n}", logs=False))
+        from_log = client_for(store_copy(store.location, tmp_path / f"l{n}", index=False))
         for path in paths:
             a, b = from_index.get(path), from_log.get(path)
             assert (a.status_code, b.status_code) == (200, 200), path
@@ -154,8 +147,8 @@ def test_views_from_log_equal_views_from_index(
             assert without_source(a.json()) == without_source(b.json()), path
 
 
-def test_lists_include_campaigns_and_runs_known_only_from_logs(observed_toy: ToyStore, tmp_path: Path) -> None:
-    client = client_for(copy_store(observed_toy.root, tmp_path / "s", index=False))
+def test_lists_include_campaigns_and_runs_known_only_from_logs(observed_toy: ToyStore, tmp_path: Path, store_copy) -> None:
+    client = client_for(store_copy(observed_toy.location, tmp_path / "s", index=False))
 
     campaigns = client.get(routes.CAMPAIGNS).json()
     runs = client.get(routes.RUNS).json()
@@ -165,43 +158,22 @@ def test_lists_include_campaigns_and_runs_known_only_from_logs(observed_toy: Toy
     assert any(r["campaign_id"] == observed_toy.campaign_id for r in runs)
 
 
-def test_locked_index_serves_from_log(observed_toy: ToyStore, tmp_path: Path) -> None:
-    cid = observed_toy.campaign_id or ""
-    with_logs = copy_store(observed_toy.root, tmp_path / "with_logs")
-    without_logs = copy_store(observed_toy.root, tmp_path / "without_logs", logs=False)
-
-    with holding(with_logs / "index.duckdb"):
-        ok = client_for(with_logs).get(route(routes.CAMPAIGN, campaign_id=cid))
-        run = client_for(with_logs).get(route(routes.RUN, run_id=observed_toy.run_id or ""))
-    with holding(without_logs / "index.duckdb"):
-        busy = client_for(without_logs).get(route(routes.CAMPAIGN, campaign_id=cid))
-
-    assert ok.status_code == 200 and ok.json()["source"]["origin"] == "log"
-    assert run.status_code == 200 and run.json()["source"]["origin"] == "log"
-    assert busy.status_code == 503
-    assert busy.headers["Retry-After"] == "2" and busy.json() == {"detail": "store busy"}
-
-
 def test_unknown_ids_are_404(observed_toy: ToyStore) -> None:
-    client = client_for(observed_toy.root)
+    client = client_for(observed_toy.location)
 
     assert client.get(route(routes.CAMPAIGN, campaign_id="nope")).status_code == 404
     assert client.get(route(routes.RUN, run_id="nope")).status_code == 404
     assert client.get(route(routes.CAMPAIGN_GLOSSARY, campaign_id="nope")).status_code == 404
 
 
-def _set_running(root: Path) -> None:
+def _set_running(store: StoreLocation) -> None:
     """Make the index say every campaign and run is still running."""
-    con = duckdb.connect(str(root / "index.duckdb"))
-    try:
-        con.execute("UPDATE campaigns SET status = 'running', finished_at = NULL, result_hash = NULL")
-        con.execute("UPDATE runs SET status = 'running', finished_at = NULL")
-    finally:
-        con.close()
+    execute_sql(store.index_dsn, "UPDATE campaigns SET status = 'running', finished_at = NULL, result_hash = NULL")
+    execute_sql(store.index_dsn, "UPDATE runs SET status = 'running', finished_at = NULL")
 
 
-def test_running_campaign_without_log_note(observed_toy: ToyStore, tmp_path: Path) -> None:
-    root = copy_store(observed_toy.root, tmp_path / "s", logs=False)
+def test_running_campaign_without_log_note(observed_toy: ToyStore, tmp_path: Path, store_copy) -> None:
+    root = store_copy(observed_toy.location, tmp_path / "s", logs=False)
     _set_running(root)
     cid = observed_toy.campaign_id or ""
 
@@ -213,20 +185,20 @@ def test_running_campaign_without_log_note(observed_toy: ToyStore, tmp_path: Pat
     assert response.json()["status"] == "running"
 
 
-def log_only_running(store: ToyStore, tmp_path: Path) -> Path:
+def log_only_running(store: ToyStore, tmp_path: Path, store_copy: StoreCopy) -> StoreLocation:
     """A log-only copy whose campaign log lacks its finish event (the campaign is still running)."""
-    root = copy_store(store.root, tmp_path / "running", index=False)
-    path = campaign_log_path(root, store.campaign_id or "")
+    root = store_copy(store.location, tmp_path / "running", index=False)
+    path = campaign_log_path(root.root, store.campaign_id or "")
     lines = path.read_text().splitlines()
     assert json.loads(lines[-1])["kind"] == "campaign_finished"
     path.write_text("\n".join(lines[:-1]) + "\n")
     return root
 
 
-def test_stalled_flag(observed_toy: ToyStore, tmp_path: Path) -> None:
-    root = log_only_running(observed_toy, tmp_path)
+def test_stalled_flag(observed_toy: ToyStore, tmp_path: Path, store_copy: StoreCopy) -> None:
+    root = log_only_running(observed_toy, tmp_path, store_copy)
     cid = observed_toy.campaign_id or ""
-    last = last_activity(campaign_log_path(root, cid))
+    last = last_activity(campaign_log_path(root.root, cid))
     assert last is not None
     url = route(routes.CAMPAIGN, campaign_id=cid)
 
@@ -238,8 +210,8 @@ def test_stalled_flag(observed_toy: ToyStore, tmp_path: Path) -> None:
     assert datetime.fromisoformat(stale["last_activity"]) == last.astimezone(UTC)
 
 
-def test_finished_views_cached(observed_toy: ToyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    root = copy_store(observed_toy.root, tmp_path / "s", logs=False)
+def test_finished_views_cached(observed_toy: ToyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, store_copy) -> None:
+    root = store_copy(observed_toy.location, tmp_path / "s", logs=False)
     calls: list[str] = []
     real = generic_module.build_campaign_view
 
@@ -257,8 +229,10 @@ def test_finished_views_cached(observed_toy: ToyStore, tmp_path: Path, monkeypat
     assert calls == [observed_toy.campaign_id]
 
 
-def test_running_views_not_cached(observed_toy: ToyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    root = log_only_running(observed_toy, tmp_path)
+def test_running_views_not_cached(
+    observed_toy: ToyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, store_copy: StoreCopy
+) -> None:
+    root = log_only_running(observed_toy, tmp_path, store_copy)
     calls: list[str] = []
     real = generic_module.build_campaign_view
 
@@ -277,7 +251,7 @@ def test_running_views_not_cached(observed_toy: ToyStore, tmp_path: Path, monkey
 
 
 def test_table_and_company_routes(observed_finance: ToyStore) -> None:
-    client = client_for(observed_finance.root)
+    client = client_for(observed_finance.location)
 
     table = client.get(route(routes.CAMPAIGN_TABLE, campaign_id=CAMPAIGN_ID))
     company = client.get(route(routes.COMPANY, campaign_id=CAMPAIGN_ID, candidate="BP.L"))
@@ -290,8 +264,8 @@ def test_table_and_company_routes(observed_finance: ToyStore) -> None:
     assert unknown.status_code == 404 and unknown_campaign.status_code == 404
 
 
-def test_glossary_routes(observed_toy: ToyStore, tmp_path: Path) -> None:
-    root = copy_store(observed_toy.root, tmp_path / "s")
+def test_glossary_routes(observed_toy: ToyStore, tmp_path: Path, store_copy) -> None:
+    root = store_copy(observed_toy.location, tmp_path / "s")
     cid = observed_toy.campaign_id or ""
     current = Glossary.load(FINANCE_GLOSSARY_DIR).export()
     snapshot = GlossaryExport(
@@ -301,7 +275,7 @@ def test_glossary_routes(observed_toy: ToyStore, tmp_path: Path) -> None:
 
     now = client.get(routes.GLOSSARY)
     before = client.get(route(routes.CAMPAIGN_GLOSSARY, campaign_id=cid))
-    sidecar = write_glossary_snapshot(root, "campaigns", cid, snapshot, FileBlobStore(root / "blobs"))
+    sidecar = write_glossary_snapshot(root.root, "campaigns", cid, snapshot, FileBlobStore(root.blobs_dir))
     after = client.get(route(routes.CAMPAIGN_GLOSSARY, campaign_id=cid))
     by_hash = client.get(route(routes.GLOSSARY_SNAPSHOT, content_hash="snapshot-hash"))
     missing = client.get(route(routes.GLOSSARY_SNAPSHOT, content_hash="no-such-hash"))
@@ -316,8 +290,8 @@ def test_glossary_routes(observed_toy: ToyStore, tmp_path: Path) -> None:
     assert missing.status_code == 404
 
 
-def test_run_glossary_route(observed_toy: ToyStore, tmp_path: Path) -> None:
-    root = copy_store(observed_toy.root, tmp_path / "s")
+def test_run_glossary_route(observed_toy: ToyStore, tmp_path: Path, store_copy) -> None:
+    root = store_copy(observed_toy.location, tmp_path / "s")
     rid = observed_toy.run_id or ""
     current = Glossary.load(FINANCE_GLOSSARY_DIR).export()
     snapshot = GlossaryExport(
@@ -326,7 +300,7 @@ def test_run_glossary_route(observed_toy: ToyStore, tmp_path: Path) -> None:
     client = client_for(root)
 
     before = client.get(route(routes.RUN_GLOSSARY, run_id=rid))
-    write_glossary_snapshot(root, "runs", rid, snapshot, FileBlobStore(root / "blobs"))
+    write_glossary_snapshot(root.root, "runs", rid, snapshot, FileBlobStore(root.blobs_dir))
     after = client.get(route(routes.RUN_GLOSSARY, run_id=rid))
     unknown = client.get(route(routes.RUN_GLOSSARY, run_id="nope"))
 
@@ -337,10 +311,10 @@ def test_run_glossary_route(observed_toy: ToyStore, tmp_path: Path) -> None:
     assert unknown.status_code == 404
 
 
-def test_root_serves_bundle_or_503(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_root_serves_bundle_or_503(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, store_location: StoreLocation) -> None:
     bundle = tmp_path / "index.html"
     monkeypatch.setattr(app_module, "BUNDLE", bundle)
-    client = client_for(tmp_path / "store")
+    client = client_for(store_location)
 
     missing = client.get("/")
     bundle.write_text("<html>app</html>")

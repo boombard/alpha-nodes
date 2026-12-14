@@ -19,10 +19,11 @@ from alpha_nodes.universe import ListingScreen
 from lensgraph.campaign.models import PopulationSnapshot
 from lensgraph.hashing import memo_key
 from lensgraph.node import NodeContext
-from lensgraph.sources import DuckDBSourceStore, FakeClock, SourceUnavailable
+from lensgraph.sources import FakeClock, PostgresSourceStore, SourceUnavailable
 from lensgraph.sources.models import DateInterval
 from lensgraph.store.memory import InMemoryBlobStore, InMemoryRunIndex
 from lensgraph.types import CandidateRef
+from pg_fixtures import open_source_store
 from pydantic import Field, ValidationError
 
 from .evaluation.conftest import PriceFeed
@@ -298,11 +299,11 @@ def test_memo_salt_without_a_store_has_no_revision() -> None:
 
 
 @pytest.fixture
-def real_store(tmp_path: Path) -> Iterator[DuckDBSourceStore]:
-    """A real `DuckDBSourceStore` serving `prices` from the evaluation tests' fake feed (today 2026-11-30)."""
+def real_store(tmp_path: Path, pg_dsn) -> Iterator[PostgresSourceStore]:
+    """A real `PostgresSourceStore` serving `prices` from the evaluation tests' fake feed (today 2026-11-30)."""
     feed = PriceFeed({"AAA.L": date(2025, 1, 2), "BBB.L": date(2025, 6, 2)}, NOW.date())
-    store = DuckDBSourceStore(
-        tmp_path / "s.duckdb",
+    store = open_source_store(
+        pg_dsn,
         InMemoryBlobStore(),
         {"listings": LISTINGS, "profile": PROFILE, "fx": FX, "prices": PRICES},
         {d: [feed] for d in ("listings", "profile", "fx", "prices")},
@@ -312,7 +313,7 @@ def real_store(tmp_path: Path) -> Iterator[DuckDBSourceStore]:
     store.close()
 
 
-def test_renormalised_prices_are_not_a_same_day_memo_hit(real_store: DuckDBSourceStore) -> None:
+def test_renormalised_prices_are_not_a_same_day_memo_hit(real_store: PostgresSourceStore) -> None:
     """The TASK-191 incident: memoize, renormalise the source facts, same day: the second run misses the cache."""
     node = PeerDistributionNode(screen=screen({"AAA.L": "GB", "BBB.L": "GB"}))
     ctx = NodeContext(run_id="r", candidate=None, as_of=None, services={"sources": real_store})
@@ -331,7 +332,7 @@ def test_renormalised_prices_are_not_a_same_day_memo_hit(real_store: DuckDBSourc
 
 @pytest.mark.parametrize("dataset", ["listings", "fx"])
 def test_screen_dataset_renormalise_or_expire_misses_the_memo(
-    real_store: DuckDBSourceStore, dataset: str
+    real_store: PostgresSourceStore, dataset: str
 ) -> None:
     """A renormalise or expire of a dataset the screen snapshot reads changes the salt on a real store."""
     node = PeerDistributionNode(screen=screen({"AAA.L": "GB"}))

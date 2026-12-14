@@ -1,16 +1,18 @@
-"""Shared M8 web fixtures: finished toy run and campaign stores (index + blobs) on disk.
+"""Shared M8 web fixtures: finished toy run and campaign stores (run-index database + blobs) on disk.
 
 The builders are plain functions so later tasks can rebuild the same stores with an observer
 (e.g. the event sink); the session fixtures build them once without one.
 """
 
 import asyncio
-from pathlib import Path
+from collections.abc import Callable
 
 import pytest
 from alpha_nodes.web.events import EventSink
 from lensgraph.campaign import CampaignConfig
 from lensgraph.observe import Observer
+from lensgraph.store.location import StoreLocation
+from pg_fixtures import location_for
 
 from ..conftest import ToyStore, build_toy_campaign_store, build_toy_run_store  # noqa: F401  (the make_*.py scripts read them here)
 from ..m7_replay import CAMPAIGN_ID, Campaign, ScriptedModel, offline_replay
@@ -28,15 +30,15 @@ ranked in the pool of the four others: the three UK names would otherwise be ran
 """
 
 
-def build_finance_campaign_store(root: Path, *, observer: Observer | None = None) -> ToyStore:
-    """Replay the M7 finance campaign into `root` (see `tests/m7_replay.py`).
+def build_finance_campaign_store(location: StoreLocation, *, observer: Observer | None = None) -> ToyStore:
+    """Replay the M7 finance campaign into `location` (see `tests/m7_replay.py`).
 
     Outcomes: SAP.DE is rejected at the price gate (stage[0]), VOD.L at the
     `metric_gate` pre-gate (stage[1]), HSBA.L at the quality gate (stage[2]: the lens abstains on
     banks) and BP.L is accepted (after review).
     """
     with offline_replay() as (_, clock):
-        campaign = Campaign(root, clock, ScriptedModel())
+        campaign = Campaign(location, clock, ScriptedModel())
         config = campaign.config()
         spec = config.campaign.model_dump(mode="json")
         spec["stages"][0]["gate"] = {
@@ -47,17 +49,17 @@ def build_finance_campaign_store(root: Path, *, observer: Observer | None = None
         raw["nodes"]["peer_distribution"]["min_peers"] = FINANCE_STORE_MIN_PEERS
         result = asyncio.run(campaign.run(CampaignConfig.model_validate(raw), observer=observer))
     assert result.campaign_id == CAMPAIGN_ID
-    return ToyStore(root=root, campaign_id=result.campaign_id)
+    return ToyStore(location=location, campaign_id=result.campaign_id)
 
 
 @pytest.fixture(scope="session")
-def finance_campaign_store(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
+def finance_campaign_store(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> ToyStore:
     """A finished, replayed M7 finance campaign in its own tmp store (offline, scripted model, events log).
 
     The `EventSink` writes event logs beside the index; the tests that read the index ignore them.
     """
-    root = tmp_path_factory.mktemp("finance_campaign")
-    return build_finance_campaign_store(root, observer=EventSink(root))
+    location = location_for(tmp_path_factory.mktemp("finance_campaign"), pg_session_dsn_factory())
+    return build_finance_campaign_store(location, observer=EventSink(location.root))
 
 
 FINANCE_STORE_FIXTURES = {"finance_campaign_store", "observed_finance"}

@@ -5,12 +5,14 @@ and the source store (and a domain's own tables, added by the domain) can live i
 without knowing each other. See documentation/design/core/artifact-store.md, Run index on Postgres.
 """
 
+from functools import cache
 from pathlib import Path
 from typing import Final, Literal
 
 from alembic import command, context
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Connection, Engine, text
 
@@ -55,8 +57,22 @@ def _config(migrations: MigrationSet, connection: Connection) -> Config:
     return cfg
 
 
+@cache
+def _head_revision(script_location: Path) -> str | None:
+    """The head revision of the migration scripts at `script_location` (read once per process)."""
+    cfg = Config()
+    cfg.set_main_option("script_location", str(script_location))
+    return ScriptDirectory.from_config(cfg).get_current_head()
+
+
 def upgrade_set(engine: Engine, migrations: MigrationSet) -> None:
-    """Bring the database to the head revision of `migrations`; a no-op when already there."""
+    """Bring the database to the head revision of `migrations`; a no-op when already there.
+
+    The already-there case is one query and skips Alembic's script loading, so opening a store that
+    is up to date (every run and every campaign batch does) stays cheap.
+    """
+    if current_revision(engine, migrations) == _head_revision(migrations.script_location):
+        return
     with engine.begin() as con:
         command.upgrade(_config(migrations, con), "head")
 

@@ -22,6 +22,8 @@ from lensgraph import RunConfig, arun
 from lensgraph.campaign import CampaignRegistry, acampaign, default_campaign_registry
 from lensgraph.observe import Observer
 from lensgraph.sources import FakeClock
+from lensgraph.store.location import StoreLocation
+from pg_fixtures import location_for
 from pydantic import BaseModel
 from toy.population import ToyPopulation  # pyright: ignore[reportMissingImports]
 from toy.registry import build_registry, build_services  # pyright: ignore[reportMissingImports]
@@ -216,54 +218,59 @@ def make_model() -> Callable[..., Scripted]:
 
 
 @pytest.fixture(scope="session")
-def quota50_cli(tmp_path_factory: pytest.TempPathFactory) -> "CliCampaign":
+def quota50_cli(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> "CliCampaign":
     """One `alpha-nodes campaign` run over the m7 replay with quota 50, shared by every test that reads it."""
     from .m7_replay import run_quota50_cli
 
-    return run_quota50_cli(tmp_path_factory.mktemp("quota50_cli"))
+    return run_quota50_cli(tmp_path_factory.mktemp("quota50_cli"), pg_session_dsn_factory())
 
 
 TOY_RUN_YAML = Path(__file__).parents[2] / "lensgraph" / "tests" / "toy" / "toy_run.yaml"
 
 
 class ToyStore(BaseModel):
-    """A finished toy store: `root` holds `index.duckdb` and `blobs/`; ids name its run/campaign."""
+    """A finished toy store: `location` names its run-index database and its directory (blobs, logs); ids name its run/campaign."""
 
-    root: Path
+    location: StoreLocation
     run_id: str | None = None
     campaign_id: str | None = None
 
+    @property
+    def root(self) -> Path:
+        """The store's directory (`blobs/`, event logs)."""
+        return self.location.root
 
-def build_toy_run_store(root: Path, *, observer: Observer | None = None) -> ToyStore:
-    """Run the lensgraph toy panel (`toy/toy_run.yaml`, scripted model) into `root`."""
+
+def build_toy_run_store(location: StoreLocation, *, observer: Observer | None = None) -> ToyStore:
+    """Run the lensgraph toy panel (`toy/toy_run.yaml`, scripted model) into `location`."""
     config = RunConfig.from_yaml(TOY_RUN_YAML)
     result = asyncio.run(
-        arun(config, build_registry(), store_root=root, services=build_services(), observer=observer)
+        arun(config, build_registry(), store=location, services=build_services(), observer=observer)
     )
-    return ToyStore(root=root, run_id=result.run_id)
+    return ToyStore(location=location, run_id=result.run_id)
 
 
-def build_toy_campaign_store(root: Path, *, observer: Observer | None = None) -> ToyStore:
-    """Run a toy campaign into `root`: a gate stage that rejects `archaeon-1`, then acceptance."""
+def build_toy_campaign_store(location: StoreLocation, *, observer: Observer | None = None) -> ToyStore:
+    """Run a toy campaign into `location`: a gate stage that rejects `archaeon-1`, then acceptance."""
     campaigns: CampaignRegistry = default_campaign_registry()
     campaigns.register_population(ToyPopulation)
     campaigns.register_policy(RejectIds)
     result = asyncio.run(
         acampaign(
             _config(reject_at_gate=["archaeon-1"], total_min=3, batch_size=4),
-            _registry(), campaigns, store_root=root, services=_services(), observer=observer,
+            _registry(), campaigns, store=location, services=_services(), observer=observer,
         )
     )
-    return ToyStore(root=root, campaign_id=result.campaign_id)
+    return ToyStore(location=location, campaign_id=result.campaign_id)
 
 
 @pytest.fixture(scope="session")
-def toy_run_store(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
+def toy_run_store(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> ToyStore:
     """A finished toy run in its own tmp store."""
-    return build_toy_run_store(tmp_path_factory.mktemp("toy_run"))
+    return build_toy_run_store(location_for(tmp_path_factory.mktemp("toy_run"), pg_session_dsn_factory()))
 
 
 @pytest.fixture(scope="session")
-def toy_campaign_store(tmp_path_factory: pytest.TempPathFactory) -> ToyStore:
+def toy_campaign_store(tmp_path_factory: pytest.TempPathFactory, pg_session_dsn_factory: Callable[[], str]) -> ToyStore:
     """A finished toy campaign in its own tmp store."""
-    return build_toy_campaign_store(tmp_path_factory.mktemp("toy_campaign"))
+    return build_toy_campaign_store(location_for(tmp_path_factory.mktemp("toy_campaign"), pg_session_dsn_factory()))
