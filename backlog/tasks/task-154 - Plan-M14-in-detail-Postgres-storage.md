@@ -1,10 +1,10 @@
 ---
 id: TASK-154
 title: 'Plan M14 in detail: Postgres storage'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-09T01:56:52Z'
-updated_date: '2026-12-14T02:36:27Z'
+updated_date: '2026-12-14T09:33:25Z'
 labels:
   - plan
   - sketch
@@ -58,10 +58,10 @@ Design refs: design/core/source-store.md (Source store, Run index, CLI store roo
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -71,3 +71,9 @@ Planned 2026-12-14: decisions with the user recorded in the m-14 milestone file;
 
 Rebased onto boom/task-233 (2026-12-14): step 9 (accounts and portfolio lineage) planned as TASK-248..253 after three user decisions (tables in the run-index DB; broker-side settings on the account; serve --config and --holdings dropped). Amended TASK-235/236/241/243/246/247 for the portfolio write routes, MigrationSet and the new call sites.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed 0a1b6c4^..573f860 on boom/task-154-postgres-storage
+<!-- SECTION:FINAL_SUMMARY:END -->
