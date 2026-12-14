@@ -1,4 +1,4 @@
-"""DatasetFetch / DatasetFetchMany against a real DuckDB source store and fake providers."""
+"""DatasetFetch / DatasetFetchMany against a real source store (DuckDB and Postgres) and fake providers."""
 
 import contextlib
 from collections.abc import Iterator
@@ -9,11 +9,14 @@ from typing import Any, ClassVar
 import pandas as pd
 import pytest
 from lensgraph import RunSpec, arun
+from lensgraph.db.engine import make_engine
 from lensgraph.node import NodeContext
 from lensgraph.sources import DuckDBSourceStore, FakeClock, FetchOutcome, WorkItem
 from lensgraph.sources.node import DatasetFetch, DatasetFetchMany
+from lensgraph.sources.pg_store import PostgresSourceStore
 from lensgraph.store.memory import InMemoryBlobStore
 from lensgraph.types import CandidateRef
+from sqlalchemy import Engine
 from toy.sources_catalog import ASSAYS, STRAIN_INFO, FakeAssayProvider, FakeBulkAssayProvider
 from toy.sources_nodes import LabUpper, build_registry
 
@@ -47,20 +50,35 @@ def clock() -> FakeClock:
     return FakeClock(T0)
 
 
-@pytest.fixture
-def make_store(clock: FakeClock, tmp_path: Path) -> Iterator[Any]:
-    """Factory `make(provider, path=None, offline=False)`; closes every store at teardown."""
-    stores: list[DuckDBSourceStore] = []
+@pytest.fixture(params=["duckdb", "postgres"])
+def make_store(request: pytest.FixtureRequest, clock: FakeClock, tmp_path: Path) -> Iterator[Any]:
+    """Factory `make(provider, path=None, offline=False)` per backend; closes every store at teardown.
 
-    def make(provider: Any, path: Path | None = None, offline: bool = False) -> DuckDBSourceStore:
-        store = DuckDBSourceStore(
-            path or tmp_path / "s.duckdb",
-            InMemoryBlobStore(),
-            {ASSAYS.name: ASSAYS, STRAIN_INFO.name: STRAIN_INFO},
-            {ASSAYS.name: [provider], STRAIN_INFO.name: [provider]},
-            clock=clock,
-            offline=offline,
-        )
+    The same `path` (default one per test) reopens the same data; on Postgres each path is a database.
+    """
+    stores: list[DuckDBSourceStore | PostgresSourceStore] = []
+    engines: dict[str, Engine] = {}
+    datasets = {ASSAYS.name: ASSAYS, STRAIN_INFO.name: STRAIN_INFO}
+    # resolved here, in setup, not inside a test: the duration guard exempts the server start only there
+    new_dsn = request.getfixturevalue("pg_dsn_factory") if request.param == "postgres" else None
+
+    def make(
+        provider: Any, path: Path | None = None, offline: bool = False
+    ) -> DuckDBSourceStore | PostgresSourceStore:
+        path = path or tmp_path / "s.duckdb"
+        providers = {ASSAYS.name: [provider], STRAIN_INFO.name: [provider]}
+        store: DuckDBSourceStore | PostgresSourceStore
+        if request.param == "duckdb":
+            store = DuckDBSourceStore(
+                path, InMemoryBlobStore(), datasets, providers, clock=clock, offline=offline
+            )
+        else:
+            if str(path) not in engines:
+                assert new_dsn is not None
+                engines[str(path)] = make_engine(new_dsn())
+            store = PostgresSourceStore(
+                engines[str(path)], InMemoryBlobStore(), datasets, providers, clock=clock, offline=offline
+            )
         stores.append(store)
         return store
 
@@ -68,6 +86,8 @@ def make_store(clock: FakeClock, tmp_path: Path) -> Iterator[Any]:
     for s in stores:
         with contextlib.suppress(Exception):  # a test may have closed it already
             s.close()
+    for engine in engines.values():
+        engine.dispose()
 
 
 def ctx_for(store: Any, cand: str | None = "S1", as_of: date | None = None, **attrs: Any) -> NodeContext:

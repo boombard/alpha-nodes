@@ -155,7 +155,8 @@ single-writer file lock and has a read-only open; both go with M14.
   read-only open and no `StoreLocked`. A process sees another's facts as soon as that persist commits,
   without reopening. The persist transaction takes a transaction advisory lock on (dataset, entity,
   provider, params), so two processes fetching the same entity never add the same version twice;
-  other entities proceed in parallel.
+  other entities proceed in parallel. `renormalise` takes the same lock per (entity, params) group and
+  `expire` per coverage row it rewrites, so neither races a fetch. The coverage state is read under the lock.
 
 ### Schema hash and divergence
 

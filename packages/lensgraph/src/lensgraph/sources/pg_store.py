@@ -1,11 +1,19 @@
-"""Postgres point-in-time source store (layer 1 cache): open and read side.
+"""Postgres point-in-time source store (layer 1 cache): open, read and write side.
 
 `PostgresSourceStore` implements `SourceStore` (base.py) over one shared Postgres database
 (SQLAlchemy Core, psycopg 3) and a `BlobStore` for the verbatim raw payloads. This module holds the
-schema handling on open and every read; the write side (`ensure`, `get`, `expire`, `renormalise`)
-raises `NotImplementedError` until the next task. See documentation/design/core/source-store.md,
-Storage (Postgres); the fixed tables are Alembic-owned (db/alembic/sources), the per-dataset
-`facts_<dataset>` tables are built here from `frame_schema` (pg_schema.py).
+schema handling on open, every read and the write side (`ensure`, `get`, `expire`, `renormalise`).
+See documentation/design/core/source-store.md, Storage (Postgres); the fixed tables are
+Alembic-owned (db/alembic/sources), the per-dataset `facts_<dataset>` tables are built here from
+`frame_schema` (pg_schema.py).
+
+Writes: one transaction per persisted outcome (raw row, attempts, coverage, facts). Facts are COPYed
+into a `CREATE TEMP TABLE ... ON COMMIT DROP` staging table, then one `INSERT ... SELECT` keeps the
+rows whose key is new or whose values or labels are `IS DISTINCT FROM` the key's latest version;
+`coverage` is an `INSERT ... ON CONFLICT DO UPDATE`. The transaction first takes a transaction
+advisory lock on (dataset, entity, provider, params), so two stores persisting the same entity
+queue up instead of both adding the same version, and reads the coverage state under that lock.
+The fetch orchestration (`ensure`, `_pass`) mirrors `DuckDBSourceStore` and goes when that store does.
 
 Reads match `DuckDBSourceStore`: same signatures, same `as_of` rule and the same frame dtypes. The
 latest version per key is picked with `DISTINCT ON (keys) ... ORDER BY keys, version_seq DESC`. On a
@@ -15,27 +23,42 @@ against 9.1 ms, so it is used (a snapshot dataset has no key and takes `ORDER BY
 """
 
 import json
-from collections.abc import Mapping, Sequence
+import math
+import uuid
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
+import numpy as np
 import pandas as pd
 from sqlalchemy import Connection, Engine, text
 
 from ..store.base import BlobStore
-from .base import Clock, Provider, SourceStore
+from .base import Clock, Provider, SourceStore, SourceUnavailable
 from .clock import SystemClock
-from .coverage import CoverageState
-from .duckdb_store import ExpirationRecord, RenormalisationRecord, _params_key, _PolicyOverride
+from .coverage import CoverageState, apply_outcome, plan_gaps
+from .duckdb_store import (
+    _LABELS,
+    _MAX_PASSES,
+    DuckDBSourceStore,
+    ExpirationRecord,
+    RenormalisationRecord,
+    _NormaliseError,
+    _params_key,
+    _PolicyOverride,
+)
 from .models import (
     FACT_META_COLUMNS,
+    AttemptKind,
     Dataset,
     DateInterval,
     FetchAttempt,
+    FetchOutcome,
     IntervalSet,
     RateLimitPolicy,
     RawResponse,
     SourceSlice,
+    WorkItem,
 )
 from .pg_schema import (
     FactsSchema,
@@ -45,9 +68,10 @@ from .pg_schema import (
     facts_schema,
     quote_ident,
 )
+from .scheduler import ProviderLimiter, run_items
 
 _ONE_DAY = timedelta(days=1)
-_NOT_IMPLEMENTED = "PostgresSourceStore write side: next task (TASK-239)"
+_LIST_COLUMNS = ("repairs", "quality_reasons")  # the `text[]` meta columns
 
 
 def facts_table(dataset: str) -> str:
@@ -76,9 +100,9 @@ def _cut(interval: DateInterval, sql_type: str) -> tuple[datetime, datetime]:
 class PostgresSourceStore(SourceStore):
     """Point-in-time source store over a shared Postgres database and a `BlobStore`.
 
-    Implements the `SourceStore` protocol's read side (documentation/design/core/source-store.md,
-    Storage (Postgres)); writes raise `NotImplementedError`. Opening creates a missing facts table
-    and records its schema hash, and never alters an existing one.
+    Implements the `SourceStore` protocol (documentation/design/core/source-store.md, Storage
+    (Postgres)). Opening creates a missing facts table and records its schema hash, and never alters
+    an existing one. Many stores (processes) may write one database at once.
 
     Args:
         engine: the shared source-store database.
@@ -121,6 +145,10 @@ class PostgresSourceStore(SourceStore):
             if not chain:
                 raise ValueError(f"dataset {name!r} has no providers")
             self._chains[name] = [self._register(p, policy_overrides) for p in chain]
+        self._limiters = {
+            n: ProviderLimiter(n, p.capabilities.rate_limit, self._clock)
+            for n, p in self._providers.items()
+        }
         self._layouts = {n: facts_schema(ds) for n, ds in self._datasets.items()}
         for name in self._datasets:
             self._open_dataset(name)
@@ -209,17 +237,26 @@ class PostgresSourceStore(SourceStore):
         self, dataset: str, entity: str, provider: str, params: Mapping[str, str] = {}
     ) -> IntervalSet:
         """Requested ranges successfully fetched (settled) for this (entity, dataset, provider, params)."""
-        with self._engine.connect() as con:
-            state = con.execute(
-                text(
-                    "SELECT state FROM coverage WHERE dataset = :d AND entity = :e "
-                    "AND provider = :p AND params = :k"
-                ),
-                {"d": dataset, "e": entity, "p": provider, "k": _params_key(params)},
-            ).scalar()
-        return (
-            CoverageState.model_validate(state) if state is not None else CoverageState()
-        ).settled
+        return self._state(None, dataset, entity, provider, _params_key(params)).settled
+
+    def _state(
+        self, con: Connection | None, dataset: str, entity: str, provider: str, params_key: str
+    ) -> CoverageState:
+        """The stored `CoverageState` of a (dataset, entity, provider, params), or an empty one.
+
+        Reads on `con` (a persist transaction, under its advisory lock) or, with None, on its own.
+        """
+        sql = text(
+            "SELECT state FROM coverage WHERE dataset = :d AND entity = :e "
+            "AND provider = :p AND params = :k"
+        )
+        args = {"d": dataset, "e": entity, "p": provider, "k": params_key}
+        if con is None:
+            with self._engine.connect() as own:
+                state = own.execute(sql, args).scalar()
+        else:
+            state = con.execute(sql, args).scalar()
+        return CoverageState() if state is None else CoverageState.model_validate(state)
 
     def attempts(self, dataset: str | None = None, entity: str | None = None) -> list[FetchAttempt]:
         """The fetch-attempt log in the order attempts finished, optionally filtered."""
@@ -493,20 +530,619 @@ class PostgresSourceStore(SourceStore):
             empty=True,
         )
 
-    # -- writing (next task) -------------------------------------------------------------------
+    # -- writing -----------------------------------------------------------------------------
 
-    async def get(self, *args: Any, **kwargs: Any) -> SourceSlice:
-        """Not built yet."""
-        raise NotImplementedError(_NOT_IMPLEMENTED)
+    @staticmethod
+    def _lock(con: Connection, dataset: str, entity: str, provider: str, params_key: str) -> None:
+        """Take the transaction advisory lock of one (dataset, entity, provider, params).
 
-    async def ensure(self, *args: Any, **kwargs: Any) -> None:
-        """Not built yet."""
-        raise NotImplementedError(_NOT_IMPLEMENTED)
+        Held to the end of `con`'s transaction; other entities are not blocked. See
+        documentation/design/core/source-store.md, Storage (Postgres), Concurrency.
+        """
+        con.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+            {"key": f"{dataset}\x1f{entity}\x1f{provider}\x1f{params_key}"},
+        )
+
+    @staticmethod
+    def _stage(
+        con: Connection,
+        ds: Dataset,
+        kind: str,
+        columns: Sequence[str],
+        rows: Iterable[tuple[Any, ...]],
+    ) -> str:
+        """COPY `rows` into this transaction's empty temp staging table of `ds` and return its quoted name.
+
+        The table (`LIKE` the facts table, dropped at commit) is created once per transaction and
+        emptied on every call, so a loop over many groups reuses it. `kind` keeps the fact and key
+        staging tables apart. psycopg's text-format COPY sends `None` as NULL, lists as `text[]`
+        and datetimes with their zone.
+        """
+        name = quote_ident(f"_stage_{kind}_{ds.name}")
+        con.exec_driver_sql(
+            f"CREATE TEMP TABLE IF NOT EXISTS {name} (LIKE {facts_table(ds.name)}) ON COMMIT DROP"
+        )
+        con.exec_driver_sql(f"TRUNCATE {name}")
+        driver = con.connection.driver_connection
+        assert driver is not None
+        listed = ", ".join(quote_ident(c) for c in columns)
+        with driver.cursor() as cursor, cursor.copy(f"COPY {name} ({listed}) FROM STDIN") as copy:
+            for row in rows:
+                copy.write_row(row)
+        return name
+
+    def _append_versions(
+        self,
+        con: Connection,
+        ds: Dataset,
+        provider: str,
+        entity: str,
+        params_key: str,
+        frame: pd.DataFrame,
+        fetch_id: str,
+        normaliser_version: str,
+        now: datetime,
+    ) -> int:
+        """Append a version for each row that is new, or differs in value or labels from its key's latest.
+
+        Bookkeeping columns (`fetch_id`, `first_seen_at`, `normaliser_version`) are not compared.
+        Runs on `con`'s transaction (the caller holds the entity's advisory lock). Returns the
+        number of rows written.
+        """
+        canonical = list(self._layouts[ds.name].columns)
+        missing = [c for c in (*canonical, *_LABELS) if c not in frame.columns]
+        if missing:
+            raise ValueError(f"{provider}.normalise({ds.name}) lacks columns {missing}")
+        if frame.empty:
+            return 0
+        frame = frame.reset_index(drop=True)
+        if ds.key_columns:
+            dupes = pd.DataFrame(frame.loc[frame.duplicated(list(ds.key_columns), keep=False)])
+            if not dupes.empty:
+                keys = sorted(
+                    {
+                        tuple(str(dupes[k].iloc[i]) for k in ds.key_columns)
+                        for i in range(len(dupes))
+                    }
+                )
+                raise ValueError(
+                    f"{provider}.normalise({ds.name}) returned duplicate keys "
+                    f"{list(ds.key_columns)}: {keys[:5]}"
+                )
+        elif len(frame) > 1:
+            raise ValueError(
+                f"{ds.name} is a keyless snapshot: normalise must return one row, got {len(frame)}"
+            )
+        known = pd.Series(pd.Timestamp(now), index=frame.index)
+        if "known_at" in frame.columns:
+            known = pd.to_datetime(frame["known_at"], utc=True).fillna(pd.Timestamp(now))
+        fetch_ids = frame["fetch_id"] if "fetch_id" in frame.columns else [fetch_id] * len(frame)
+        columns: dict[str, Iterable[Any]] = {c: frame[c] for c in canonical}
+        columns |= {
+            "entity": [entity] * len(frame),
+            "provider": [provider] * len(frame),
+            "params": [params_key] * len(frame),
+            "fetch_id": fetch_ids,
+            "first_seen_at": [now] * len(frame),
+            "known_at": known,
+            "normaliser_version": [normaliser_version] * len(frame),
+            "repairs": frame["repairs"],
+            "quality": frame["quality"].astype(str),
+            "quality_reasons": frame["quality_reasons"],
+        }
+        names = list(columns)
+        stage = self._stage(
+            con,
+            ds,
+            "facts",
+            names,
+            zip(*(_cells(columns[n], n in _LIST_COLUMNS) for n in names), strict=True),
+        )
+        table = facts_table(ds.name)
+        keys = ", ".join(quote_ident(k) for k in ds.key_columns)
+        latest = (
+            f"SELECT DISTINCT ON ({keys}) * FROM {table} WHERE {{where}} ORDER BY {keys}, version_seq DESC"
+            if keys
+            else f"SELECT * FROM {table} WHERE {{where}} ORDER BY version_seq DESC LIMIT 1"
+        ).format(where="entity = :entity AND provider = :provider AND params = :params")
+        join = (
+            " AND ".join(
+                f"i.{quote_ident(k)} IS NOT DISTINCT FROM l.{quote_ident(k)}"
+                for k in ds.key_columns
+            )
+            or "true"
+        )
+        compared = [c for c in canonical if c not in ds.key_columns] + list(_LABELS)
+        changed = " OR ".join(
+            f"i.{quote_ident(c)} IS DISTINCT FROM l.{quote_ident(c)}" for c in compared
+        )
+        result = con.execute(
+            text(
+                f"WITH l AS ({latest}) INSERT INTO {table} ({', '.join(quote_ident(n) for n in names)}) "
+                f"SELECT {', '.join('i.' + quote_ident(n) for n in names)} FROM {stage} i "
+                f"LEFT JOIN l ON {join} WHERE l.entity IS NULL OR {changed}"
+            ),
+            {"entity": entity, "provider": provider, "params": params_key},
+        )
+        return result.rowcount
+
+    @staticmethod
+    def _settled_only(
+        ds: Dataset, frame: pd.DataFrame, settled_through: date | None
+    ) -> pd.DataFrame:
+        """Drop rows after `settled_through` (date axis): a live tail is never a fact."""
+        return DuckDBSourceStore._settled_only(ds, frame, settled_through)
+
+    def _persist(self, provider: Provider, ds: Dataset, outcome: FetchOutcome) -> str | None:
+        """Persist one final outcome atomically: raw response, attempt(s), coverage, facts.
+
+        An `ok` outcome whose normalisation (or settled cut, or version append) raises is not
+        a crash: the transaction rolls back (no raw-response row, coverage or facts; the blob
+        may stay), an `error` attempt `normalise: <type>: <message> (payload <hash>)` is
+        logged in a transaction of its own, and that message is returned so `_pass` can raise
+        `SourceUnavailable` once the provider level is done. Returns None otherwise.
+        """
+        item, now = outcome.item, self._clock.now()
+        params_key = _params_key(item.params)
+        payload_hash = ""
+        try:
+            raw: RawResponse | None = None
+            frame: pd.DataFrame | None = None
+            if outcome.kind == "ok":
+                payload_hash = self._raw_blobs.put(outcome.payload)
+                raw = RawResponse(
+                    raw_id=uuid.uuid4().hex,
+                    provider=provider.name,
+                    dataset=ds.name,
+                    entity=item.entity,
+                    interval=item.interval,
+                    params=item.params,
+                    payload_hash=payload_hash,
+                    fetched_at=now,
+                    library_version=provider.library_version,
+                )
+                try:
+                    frame = self._settled_only(
+                        ds, provider.normalise(ds, raw, outcome.payload), outcome.settled_through
+                    )
+                except Exception as exc:
+                    raise _NormaliseError(exc) from exc
+            with self._engine.begin() as con:
+                self._lock(con, ds.name, item.entity, provider.name, params_key)
+                state = self._state(con, ds.name, item.entity, provider.name, params_key)
+                new_state = apply_outcome(ds, state, outcome, now)
+                attempts: list[tuple[AttemptKind, DateInterval | None, str]] = [
+                    (outcome.kind, item.interval, outcome.message)
+                ]
+                interval, through = item.interval, outcome.settled_through
+                if raw and frame is not None:
+                    self._insert_raw(con, raw, through)
+                    version = provider.normaliser_version(ds.name)
+                    try:
+                        self._append_versions(
+                            con,
+                            ds,
+                            provider.name,
+                            item.entity,
+                            params_key,
+                            frame,
+                            raw.raw_id,
+                            version,
+                            now,
+                        )
+                    except Exception as exc:
+                        raise _NormaliseError(exc) from exc
+                    if interval and through and interval.end > through:
+                        tail = DateInterval(
+                            start=max(interval.start, through + _ONE_DAY), end=interval.end
+                        )
+                        attempts.append(("unsettled", tail, "after settled_through"))
+                for kind, span, message in attempts:
+                    self._log_attempt(con, provider.name, ds.name, item, kind, span, now, message)
+                if new_state != state:
+                    self._upsert_coverage(
+                        con, ds.name, item.entity, provider.name, params_key, new_state
+                    )
+        except _NormaliseError as failure:
+            exc = failure.__cause__ or failure
+            message = (
+                f"normalise: {type(exc).__name__}: {exc} (payload {payload_hash or 'unstored'})"
+            )
+            with self._engine.begin() as con:
+                self._log_attempt(
+                    con, provider.name, ds.name, item, "error", item.interval, now, message
+                )
+            return message
+        return None
+
+    @staticmethod
+    def _upsert_coverage(
+        con: Connection,
+        dataset: str,
+        entity: str,
+        provider: str,
+        params_key: str,
+        state: CoverageState,
+    ) -> None:
+        """Insert or replace one coverage row (`ON CONFLICT` on its primary key)."""
+        con.execute(
+            text(
+                "INSERT INTO coverage (dataset, entity, provider, params, state) "
+                "VALUES (:d, :e, :p, :k, CAST(:s AS jsonb)) "
+                "ON CONFLICT (dataset, entity, provider, params) DO UPDATE SET state = EXCLUDED.state"
+            ),
+            {
+                "d": dataset,
+                "e": entity,
+                "p": provider,
+                "k": params_key,
+                "s": state.model_dump_json(),
+            },
+        )
+
+    def _log_tripped_empties(
+        self, provider: Provider, ds: Dataset, held: list[FetchOutcome]
+    ) -> None:
+        """Log the `empty` attempts of a dropped streak (breaker tripped, or the run failed) without caching them (entities stay unknown)."""
+        now = self._clock.now()
+        with self._engine.begin() as con:
+            for outcome in held:
+                self._log_attempt(
+                    con, provider.name, ds.name, outcome.item, "empty", outcome.item.interval, now,
+                    "not cached: empty streak dropped (breaker tripped or run failed)",
+                )  # fmt: skip
+
+    @staticmethod
+    def _insert_raw(con: Connection, raw: RawResponse, settled_through: date | None) -> None:
+        iv = raw.interval
+        con.execute(
+            text(
+                "INSERT INTO raw_responses (raw_id, provider, dataset, entity, params, interval_start, "
+                "interval_end, settled_through, payload_hash, fetched_at, library_version) VALUES "
+                "(:raw_id, :provider, :dataset, :entity, :params, :start, :end, :settled, :hash, "
+                ":fetched, :library)"
+            ),
+            {
+                "raw_id": raw.raw_id, "provider": raw.provider, "dataset": raw.dataset,
+                "entity": raw.entity, "params": _params_key(raw.params),
+                "start": iv.start if iv else None, "end": iv.end if iv else None,
+                "settled": settled_through, "hash": raw.payload_hash, "fetched": raw.fetched_at,
+                "library": raw.library_version,
+            },
+        )  # fmt: skip
+
+    @staticmethod
+    def _log_attempt(
+        con: Connection,
+        provider: str,
+        dataset: str,
+        item: WorkItem,
+        kind: AttemptKind,
+        span: DateInterval | None,
+        at: datetime,
+        message: str,
+    ) -> None:
+        con.execute(
+            text(
+                "INSERT INTO attempts (provider, dataset, entity, params, interval_start, interval_end, "
+                "kind, attempted_at, message) VALUES (:provider, :dataset, :entity, :params, :start, "
+                ":end, :kind, :at, :message)"
+            ),
+            {
+                "provider": provider, "dataset": dataset, "entity": item.entity,
+                "params": _params_key(item.params), "start": span.start if span else None,
+                "end": span.end if span else None, "kind": kind, "at": at, "message": message,
+            },
+        )  # fmt: skip
+
+    # -- fetching ----------------------------------------------------------------------------
+
+    @staticmethod
+    def _items(
+        dataset: str, entity: str, params: Mapping[str, str], gaps: Sequence[DateInterval | None]
+    ):
+        return [
+            WorkItem(dataset=dataset, entity=entity, interval=g, params=dict(params)) for g in gaps
+        ]
+
+    async def ensure(
+        self,
+        dataset: str,
+        entities: Sequence[str],
+        interval: DateInterval | None = None,
+        *,
+        params: Mapping[str, str] = {},
+    ) -> None:
+        """Fill gaps for many entities at once, batched per provider and persisted per outcome.
+
+        Each entity walks the dataset's provider chain: a provider that is `known_empty` or
+        answers `empty` passes the entity on, unless it already holds facts for the requested
+        range (then those are served and nothing is fetched). When an outcome reports
+        `restated_before`, the plan is made once more so the restated history is refetched in
+        this same call.
+
+        Raises:
+            SourceUnavailable: an offline gap, an `error` outcome after retries, or a `normalise`
+                failure (nothing cached; the other entities are persisted).
+            GlobalFailure: from the provider's limiter (incl. the error/empty circuit breakers) or
+                `fetch`; finished items stay persisted. A tripped empty streak is logged, not cached.
+        """
+        ds = self._dataset(dataset)
+        for _ in range(_MAX_PASSES):
+            if not await self._pass(ds, list(dict.fromkeys(entities)), interval, params):
+                return
+
+    async def _pass(
+        self,
+        ds: Dataset,
+        entities: list[str],
+        interval: DateInterval | None,
+        params: Mapping[str, str],
+    ) -> bool:
+        """One planning pass down the provider chain; True when a restatement dropped coverage."""
+        params_key = _params_key(params)
+        restated = False
+        pending = entities
+        for provider in self._chains[ds.name]:
+            if not pending:
+                break
+            work: list[WorkItem] = []
+            passed: list[str] = []
+            for entity in pending:
+                state = self._state(None, ds.name, entity, provider.name, params_key)
+                plan = plan_gaps(ds, state, interval, self._clock.now())
+                if plan.known_empty:
+                    if not self._has_facts(ds, entity, provider.name, params_key, interval):
+                        passed.append(entity)
+                elif plan.snapshot_due:
+                    work += self._items(ds.name, entity, params, [None])
+                else:
+                    work += self._items(ds.name, entity, params, plan.gaps)
+            if work:
+                if self._offline:
+                    gap = work[0]
+                    raise SourceUnavailable(
+                        f"offline: {ds.name} for {gap.entity} is not stored by {provider.name} "
+                        f"(requested {interval})"
+                    )
+
+                normalise_failures: list[tuple[str, str]] = []
+
+                async def persist(
+                    outcome: FetchOutcome,
+                    provider: Provider = provider,
+                    failures: list[tuple[str, str]] = normalise_failures,
+                ) -> None:
+                    if failed := self._persist(provider, ds, outcome):
+                        failures.append((outcome.item.entity, failed))
+
+                async def tripped(held: list[FetchOutcome], provider: Provider = provider) -> None:
+                    self._log_tripped_empties(provider, ds, held)
+
+                outcomes = await run_items(
+                    provider, ds, work, self._limiters[provider.name], persist, tripped
+                )
+                if normalise_failures:
+                    entity, message = normalise_failures[0]
+                    raise SourceUnavailable(
+                        f"{ds.name} for {entity} from {provider.name} failed: {message}"
+                        + (
+                            f" (+{len(normalise_failures) - 1} more)"
+                            if len(normalise_failures) > 1
+                            else ""
+                        )
+                    )
+                for outcome in outcomes:
+                    if outcome.kind == "error":
+                        raise SourceUnavailable(
+                            f"{ds.name} for {outcome.item.entity} from {provider.name} failed: "
+                            f"{outcome.message or 'error'}"
+                        )
+                restated |= any(o.restated_before is not None for o in outcomes)
+                for entity in dict.fromkeys(o.item.entity for o in outcomes if o.kind == "empty"):
+                    if not self._has_facts(ds, entity, provider.name, params_key, interval):
+                        passed.append(entity)
+            pending = passed
+        return restated
+
+    async def get(
+        self,
+        dataset: str,
+        entity: str,
+        interval: DateInterval | None = None,
+        *,
+        as_of: date | None = None,
+        params: Mapping[str, str] = {},
+        include_rejected: bool = False,
+    ) -> SourceSlice:
+        """`ensure` for one entity, then `query`. Raises `SourceUnavailable` when data can't be served."""
+        await self.ensure(dataset, [entity], interval, params=params)
+        return self.query(
+            dataset, entity, interval, as_of=as_of, params=params, include_rejected=include_rejected
+        )
+
+    # -- expire --------------------------------------------------------------------------------
 
     def expire(self, dataset: str, provider: str, entities: Sequence[str]) -> int:
-        """Not built yet."""
-        raise NotImplementedError(_NOT_IMPLEMENTED)
+        """Make the next `get`/`ensure` fetch these snapshot entities of `provider` again.
+
+        Clears `snapshot_at` and `empty_at` on the entity's coverage (every params variant), so
+        `plan_gaps` finds the snapshot due and no cached `empty` answer short-circuits it. Raw
+        responses and fact versions stay: the re-fetch appends versions as usual and `as_of`
+        reads before it still see the old ones. Entities with no coverage row are skipped and
+        listed in the `expirations` log row written by this call. Returns the number expired.
+        Raises `ValueError` for an unknown dataset or provider or a date-axis dataset.
+        """
+        ds = self._dataset(dataset)
+        if provider not in self._providers:
+            raise ValueError(f"unknown provider {provider!r}")
+        if ds.axis != "none":
+            raise ValueError(
+                f"dataset {dataset!r} is not a snapshot dataset: settled date-axis coverage never expires"
+            )
+        unique = list(dict.fromkeys(entities))
+        known: set[str] = set()
+        with self._engine.begin() as con:
+            # sorted: advisory locks are always taken in (entity, params) order, so two overlapping
+            # calls (or a renormalise) cannot wait on each other in a cycle
+            for entity in sorted(unique):
+                rows = con.execute(
+                    text(
+                        "SELECT params FROM coverage WHERE dataset = :d AND entity = :e AND provider = :p "
+                        "ORDER BY params"
+                    ),
+                    {"d": dataset, "e": entity, "p": provider},
+                ).all()
+                if rows:
+                    known.add(entity)
+                for (params_key,) in rows:
+                    self._lock(
+                        con, dataset, entity, provider, params_key
+                    )  # a persist may be rewriting it
+                    state = self._state(con, dataset, entity, provider, params_key)
+                    cleared = state.model_copy(update={"snapshot_at": None, "empty_at": None})
+                    self._upsert_coverage(con, dataset, entity, provider, params_key, cleared)
+            unknown = [e for e in unique if e not in known]
+            expired = len(known)
+            con.execute(
+                text(
+                    "INSERT INTO expirations (dataset, provider, expired_at, expired, unknown) "
+                    "VALUES (:d, :p, :at, :n, CAST(:u AS jsonb))"
+                ),
+                {
+                    "d": dataset,
+                    "p": provider,
+                    "at": self._clock.now(),
+                    "n": expired,
+                    "u": json.dumps(unknown),
+                },
+            )
+        return expired
+
+    # -- renormalise -------------------------------------------------------------------------
 
     def renormalise(self, dataset: str, provider: str, *, retract: bool = False) -> int:
-        """Not built yet."""
-        raise NotImplementedError(_NOT_IMPLEMENTED)
+        """Rebuild facts for (dataset, provider) from stored raw responses; never calls `fetch`.
+
+        Re-runs `provider.normalise` over every raw response, oldest first, keeps per key the
+        row from the newest raw response (so a restated key is not replayed through its stale
+        value), and appends a version wherever that differs in values or labels from the key's
+        latest version, stamped with the provider's current `normaliser_version`. All appends
+        and the `renormalisations` log row are one transaction. Returns the rows written.
+
+        With `retract=True`, every version of a key that is in the facts table for an
+        (entity, params) group but is produced by none of that group's raw responses under the
+        current normaliser (after the settled-only cut) is deleted too: the one exception to
+        append-only facts (documentation/design/core/source-store.md, Source store). A group without stored
+        raw responses is left alone, and keyless snapshot datasets are never retracted. Coverage
+        is untouched. The count of deleted rows is logged as `rows_retracted`.
+        """
+        ds = self._dataset(dataset)
+        try:
+            prov = self._providers[provider]
+        except KeyError:
+            raise ValueError(f"unknown provider {provider!r}") from None
+        started, version = self._clock.now(), prov.normaliser_version(dataset)
+        with self._engine.connect() as con:
+            settled = {
+                raw_id: through
+                for raw_id, through in con.execute(
+                    text(
+                        "SELECT raw_id, settled_through FROM raw_responses WHERE dataset = :d AND provider = :p"
+                    ),
+                    {"d": dataset, "p": provider},
+                ).all()
+            }
+        raws = self.raw_responses(dataset, provider)
+        groups: dict[tuple[str, str], list[pd.DataFrame]] = {}
+        for raw in raws:  # oldest first; normalise everything before writing anything
+            frame = self._settled_only(
+                ds,
+                prov.normalise(ds, raw, self._raw_blobs.get(raw.payload_hash)),
+                settled[raw.raw_id],
+            )
+            groups.setdefault((raw.entity, _params_key(raw.params)), []).append(
+                frame.assign(fetch_id=raw.raw_id)
+            )
+        written = retracted = 0
+        with self._engine.begin() as con:
+            for entity, params_key in sorted(groups):  # sorted: a global lock order (see `expire`)
+                frames = groups[(entity, params_key)]
+                merged = pd.concat(frames, ignore_index=True)
+                merged = (
+                    merged.drop_duplicates(list(ds.key_columns), keep="last")  # newest raw wins
+                    if ds.key_columns
+                    else merged.tail(1)
+                )
+                self._lock(con, dataset, entity, provider, params_key)
+                written += self._append_versions(
+                    con, ds, provider, entity, params_key, merged, "", version, started
+                )
+                if retract and ds.key_columns:
+                    retracted += self._retract_unproduced(
+                        con, ds, provider, entity, params_key, merged
+                    )
+            con.execute(
+                text(
+                    "INSERT INTO renormalisations (dataset, provider, normaliser_version, started_at, "
+                    "finished_at, raw_responses_read, rows_written, rows_retracted) VALUES "
+                    "(:d, :p, :v, :s, :f, :r, :w, :x)"
+                ),
+                {"d": dataset, "p": provider, "v": version, "s": started, "f": self._clock.now(),
+                 "r": len(raws), "w": written, "x": retracted},
+            )  # fmt: skip
+        return written
+
+    def _retract_unproduced(
+        self,
+        con: Connection,
+        ds: Dataset,
+        provider: str,
+        entity: str,
+        params_key: str,
+        produced: pd.DataFrame,
+    ) -> int:
+        """Delete every version of the group's keys that are not in `produced`; returns rows deleted.
+
+        Runs on `con`'s transaction. `produced` is the group's merged normaliser output; its keys
+        are COPYed into a staging table and anti-joined.
+        """
+        keys = list(ds.key_columns)
+        usable = not produced.empty and all(k in produced.columns for k in keys)
+        stage = self._stage(
+            con,
+            ds,
+            "keys",
+            keys,
+            zip(*(_cells(produced[k], False) for k in keys), strict=True) if usable else (),
+        )
+        table = facts_table(ds.name)
+        absent = " AND ".join(
+            f"p.{quote_ident(k)} IS NOT DISTINCT FROM f.{quote_ident(k)}" for k in keys
+        )
+        return con.execute(
+            text(
+                f"DELETE FROM {table} f WHERE f.entity = :entity AND f.provider = :provider "
+                f"AND f.params = :params AND NOT EXISTS (SELECT 1 FROM {stage} p WHERE {absent})"
+            ),
+            {"entity": entity, "provider": provider, "params": params_key},
+        ).rowcount
+
+
+def _cell(value: Any) -> Any:
+    """A pandas value as something psycopg dumps: NaN/NaT/NA as None, Timestamp as datetime, numpy scalar as Python."""
+    if value is None or value is pd.NaT or value is pd.NA:
+        return None
+    if isinstance(value, pd.Timestamp):
+        return value.to_pydatetime()
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    return value
+
+
+def _cells(values: Iterable[Any], labels: bool) -> list[Any]:
+    """A column as COPY cell values; `labels` columns hold lists of strings (copied as `text[]`)."""
+    return [list(v or ()) for v in values] if labels else [_cell(v) for v in values]
