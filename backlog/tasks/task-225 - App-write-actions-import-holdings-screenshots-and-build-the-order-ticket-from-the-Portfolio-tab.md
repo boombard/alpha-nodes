@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-13T03:57:18Z'
-updated_date: '2026-12-14T00:56:10Z'
+updated_date: '2026-12-14T00:56:49Z'
 labels:
   - portfolio
   - ui
@@ -70,4 +70,6 @@ Follow-up to TASK-219 (user, 2026-12-13). Server side of the in-app monthly flow
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_0bfbb63a42d5, worktree task-225
+
+ruling: serve --config <campaign.yaml> enables the write actions (store records no config path); cli.py serve_command + operations.md approved outside Files
 <!-- SECTION:NOTES:END -->
