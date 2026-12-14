@@ -1,10 +1,10 @@
 ---
 id: TASK-224
 title: 'Holdings import: read IG positions screenshots with a guard-railed Haiku call'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13T03:57:17Z'
-updated_date: '2026-12-14T00:53:16Z'
+updated_date: '2026-12-14T00:55:50Z'
 labels:
   - portfolio
   - ai
@@ -75,3 +75,24 @@ Worker: dispatch ctx_3741ec78c6dd, worktree task-224
 
 round 1 sent: rebase onto TASK-221 (docs conflict) + 3 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: `alpha-nodes holdings import IMAGES --config --campaign`: one guard-railed dev-profile (Haiku) call transcribes the IG positions rows (validator rejects a bad or non-positive quantity, a duplicate name, empty row_text, a quantity absent from row_text; bounded retries, no fallback). Matching is deterministic (alias file, normalised exact match, previous holdings; ambiguous or unknown stays unmatched, never guessed); a value cross-check (quantity x latest close, pence-aware, FX via fx_to_base, tolerance 5%) flags value_mismatch / no_quote. The user resolves unmatched rows and confirms; nothing is written without a yes. It saves the holdings YAML (loads with load_holdings), appends aliases, and writes provenance with image hashes only. It prints the account value for `orders --account-value`, or a note when it can't be worked out. lensgraph call_structured accepts image input (generic). Docs: ai-nodes.md, portfolio.md, operations.md (routine: import holdings, run orders, place sells then buys with expiry Day in market hours). Full suite 3024 passed, 2 skipped; ruff and pyright clean.
+
+Rounds: 2 (round 1: 3 quality findings (pence scaling helper, tolerance default constant, account value in a non-base currency), plus a rebase onto TASK-221 with a docs conflict resolved by keeping both sides; round 2 delta checked clean by the coordinator; rebased onto main after TASK-221 landed).
+Verdict: ready for human review; step 3 live check pending with the user.
+
+Open points:
+1. USER LIVE CHECK (step 3) pending: one dev-profile call on a real positions screenshot, run in the task-224 worktree:
+   `uv run alpha-nodes holdings import <shot.png> --config runs/mvp.yaml --campaign campaign-97efddc675fa --out <scratch path>.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`
+   Record misreads in the task notes; never commit the screenshot or its contents.
+2. Prompt at portfolio/prompts/holdings_screenshot.md (plain .md, no variables), not alpha_nodes/prompts/*.md.j2.
+3. CLI adds --value-tolerance (default DEFAULT_VALUE_TOLERANCE 0.05) and --as-of.
+4. cross_check takes keyword base_currency; a currency that is neither the quote's nor the base is flagged no_quote with a note.
+5. save_import takes 9 keyword args (one caller; not bundled into a model).
+6. Exit codes: declined y/N exits 1 "Nothing written"; refused --yes or a failed read exits 2.
+7. Known weakness: the quantity check accepts any number in row_text (e.g. a price); the value cross-check and the user's confirmation cover it.
+8. One flake seen in test_suite_guards::test_model_requests_forbidden_everywhere (pytester under xdist); unrelated to this code per review.
+<!-- SECTION:FINAL_SUMMARY:END -->
