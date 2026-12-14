@@ -17,6 +17,9 @@ dependencies = [
     "python-dotenv",
     "pyyaml",
     "click",
+    "sqlalchemy>=2",
+    "psycopg[binary]>=3.2",
+    "alembic",
 ]
 
 [project.scripts]

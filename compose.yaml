@@ -1,0 +1,22 @@
+# Local Postgres for the run index and the source store (milestone m-14). `docker compose up -d`.
+# The image major must equal lensgraph.db.engine.POSTGRES_MAJOR (a test checks it).
+services:
+  postgres:
+    image: postgres:17.5
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: lensgraph
+      POSTGRES_PASSWORD: lensgraph
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lensgraph"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

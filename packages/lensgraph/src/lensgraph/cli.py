@@ -569,10 +569,15 @@ def _one_line(exc: ValidationError) -> str:
 
 
 def load_env() -> None:
-    """Load `.env` from the working directory into the environment, never overriding a set variable."""
-    path = Path.cwd() / ".env"
-    if path.is_file():
-        load_dotenv(path, override=False)
+    """Load `.env`, then `.env.local`, from the working directory into the environment.
+
+    A variable that is already set is never overridden, so the shell wins, then `.env`, then
+    `.env.local` (the untracked per-machine file).
+    """
+    for name in (".env", ".env.local"):
+        path = Path.cwd() / name
+        if path.is_file():
+            load_dotenv(path, override=False)
 
 
 def _run_ai_classes(config: RunConfig, registry: NodeRegistry) -> dict[str, type[Node]]:

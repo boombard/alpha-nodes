@@ -90,3 +90,35 @@ def test_model_requests_forbidden_everywhere(inner: pytest.Pytester):
     )
     result = inner.runpytest()
     result.assert_outcomes(passed=1)
+
+
+PG_SETUP = """
+import time
+import pytest
+
+@pytest.fixture(scope="session")
+def pg_server():
+    time.sleep(0.4)
+
+@pytest.fixture(scope="session")
+def pg_template(pg_server):
+    time.sleep(0.4)
+
+@pytest.fixture(scope="session")
+def other_slow():
+    time.sleep(0.4)
+
+def test_uses_pg(pg_template):
+    pass
+
+def test_uses_other_slow(other_slow):
+    pass
+"""
+
+
+def test_pg_server_and_template_setup_is_not_charged_to_a_test(inner: pytest.Pytester):
+    inner.makepyfile(PG_SETUP)
+    result = inner.runpytest()
+    # the pg fixtures' 0.8s setup is exempt, but an ordinary slow session fixture still trips the guard
+    result.assert_outcomes(passed=1, failed=1)
+    result.stdout.fnmatch_lines(["*test_uses_other_slow*over the 0.1s quick-run budget*"])

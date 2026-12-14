@@ -52,6 +52,15 @@ Stores that already hold filler bars from before normaliser v3 keep them until c
 
 `quality_value` abstains on `Banks`, `Insurance` and `Investment Funds` only when the profile carries the canonical industry (normaliser v7 and later). Without a renormalise, `quality_value` silently never abstains on older stored profiles.
 
+## Database
+
+The run index and the source store live in Postgres 17 (milestone m-14; design/core/artifact-store.md, Run index on Postgres, and design/core/source-store.md, Storage).
+
+- **Start the server:** `docker compose up -d` from the repo root. It runs `postgres:17.x` on port 5432 with user and password `lensgraph`, a named volume `pgdata`, and creates `lensgraph_sources` and `lensgraph_index` the first time the volume is made. Stop it with `docker compose down` (add `-v` to delete the data).
+- **Settings:** `LENSGRAPH_PG_URL` (default `postgresql+psycopg://lensgraph:lensgraph@localhost:5432`), `LENSGRAPH_SOURCES_DB`, `LENSGRAPH_INDEX_DB`, `LENSGRAPH_RAW_BLOBS`, `LENSGRAPH_SOURCES_DIVERGENCE`. `.env.local` (git-ignored, per machine) only fills variables not already set in the shell or in `.env`; it never overrides either.
+- **Tests do not use the Compose server.** They start their own Postgres from Homebrew, so install it once: `brew install postgresql@17` (keg-only; do not start it as a service). The fixtures fail with this hint if `/opt/homebrew/opt/postgresql@17/bin/pg_ctl` is missing; they never skip. A different path goes in the `postgresql_exec` ini option.
+- **Cost of a test database** (`pg_dsn`, measured 2026-12-14; fixtures in `packages/lensgraph/tests/pg_fixtures.py`): a fresh database is a `CREATE DATABASE ... TEMPLATE lg_template STRATEGY file_copy` copy. Serial (`-n0`): about 0.033 s to create. Under `-n4` (full run): about 0.04-0.05 s setup per test. The default `WAL_LOG` strategy is slower (serial 0.040 s; `-n4` about 0.08-0.10 s), so `file_copy` stays. Dropping is the slow part when a test left a connection open: `DROP ... WITH (FORCE)` then takes about 0.12 s (it polls for the backends to exit; without a connection it takes 0.011 s, with or without `FORCE`). So teardown terminates the database's backends and drops the *previous* test's database; teardown is now about 0.05 s serial and 0.02-0.03 s under `-n4`. With `file_copy` create plus drop is about 0.08 s serial and 0.06-0.08 s under `-n4`, inside the budget; the last database of a session is left for the throwaway server to discard.
+
 ## Running
 
 - **Campaign:** `uv run alpha-nodes campaign runs/m7_universe.yaml --store .lensgraph` (`lensgraph campaign` runs it too, without live progress). Costs real LLM money on the dev profile; the shipped file holds pilot values.
