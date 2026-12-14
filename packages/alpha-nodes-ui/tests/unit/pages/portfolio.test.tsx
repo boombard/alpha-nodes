@@ -3,18 +3,19 @@ import userEvent from "@testing-library/user-event";
 import { App } from "@/App";
 import type { BarSeriesOption } from "echarts/charts";
 import { groupChart, portfolioLines, sectorColors, weightChart } from "@/pages/campaign/Portfolio";
-import { campaignHash, CAMPAIGN_ID, loadCampaignTable, loadCampaignView, loadPortfolio, loadPortfolioEmpty } from "../helpers/fixture";
+import { campaignHash, CAMPAIGN_ID, loadCampaignTable, loadCampaignView, loadOrdersPageEmpty, loadPortfolio, loadPortfolioEmpty } from "../helpers/fixture";
 import { renderThemed } from "../helpers/render";
 
 const VIEW_PATH = `/api/campaigns/${CAMPAIGN_ID}`;
 
-/** Serve the campaign pages and the portfolio route (the fixture, or the empty state). */
+/** Serve the campaign pages, the portfolio route (the fixture, or the empty state) and the (ticketless) orders route. */
 function stubApi(portfolio: unknown = loadPortfolio()) {
   vi.stubGlobal("EventSource", class { onopen = null; onmessage = null; onerror = null; close() {} });
   vi.stubGlobal("fetch", vi.fn(async (path: string) => {
     if (path === VIEW_PATH) return new Response(JSON.stringify(loadCampaignView()));
     if (path === `${VIEW_PATH}/table`) return new Response(JSON.stringify(loadCampaignTable()));
     if (path === `${VIEW_PATH}/portfolio`) return new Response(JSON.stringify(portfolio));
+    if (path === `${VIEW_PATH}/orders`) return new Response(JSON.stringify(loadOrdersPageEmpty()));
     return new Response("{}", { status: 404 });
   }));
 }

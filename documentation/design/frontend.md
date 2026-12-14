@@ -574,6 +574,17 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   button (text lines `side, shares, symbol`, `shares_display`, for manual entry at the broker),
   accepted names not held with reasons, the evidence grid and the notes. `PortfolioEmpty` shows the
   build command with a copy button. `EChart` registers the bar chart type.
+- **As built** (TASK-234): the Portfolio tab's **Orders** section (`pages/campaign/Orders.tsx`, `OrderTicket.tsx`)
+  sits after the summary facts and renders only when a portfolio is stored (with `PortfolioEmpty`, no orders request
+  is made). It fetches `OrderTicketPage` once when the tab mounts (`useJson`; no event-stream subscription, a ticket
+  built with the CLI shows on the next visit). A ticket shows the trading day, account value, cash left, worst-case
+  cash, cost and turnover, a warning for `shortfall`, the placement note, the Orders grid (step order, sorting off;
+  side chip, company link, shares and level each with a copy icon, offset, close, expiry, flags; the level, offset and
+  worst-case-cash headers link to the glossary through `terms`), then "Not traded" and the notes. `levelText` copies
+  the level without unit and thousands separators ("1,234.50 GBp" -> "1234.50"). A ticket whose `portfolio_id` differs
+  from the tab's summary shows an info alert naming both ids. With no ticket the section shows the CLI commands
+  (`page.commands`, each with a copy button named "Copy command: <command>") and no table. `CopyButton`, `CopyIconButton` and `CommandLine` live in
+  `pages/shared/CopyButton.tsx`. `Orders` loads the page and hands it to an inner component that keeps the shown `ticket` in `useState`, seeded from `page.ticket`; TASK-222's confirm replaces the ticket by calling its `setTicket` with the ticket from the POST response (no refetch), and the drop zone, review and confirm are added there.
 - **As built** (TASK-104): `pages/company/` holds `CompanyPage` (live `CompanyView`, the campaign table kept
   live for the order, the campaign view fetched once for `finalStageOf`), `Header` (attrs, profile facts or the
   profile's status text, key metrics, data date, business summary as plain text), `VerdictStrip` (also the shared

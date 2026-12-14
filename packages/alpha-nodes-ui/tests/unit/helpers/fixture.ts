@@ -6,7 +6,9 @@ import campaignTable from "../../../fixtures/campaign-table.json";
 import glossary from "../../../fixtures/glossary.json";
 import portfolio from "../../../fixtures/portfolio.json";
 import portfolioEmpty from "../../../fixtures/portfolio-empty.json";
-import type { PortfolioEmpty, PortfolioView, GlossaryExport, CampaignListItem, CampaignTable, CampaignView, RunListItem, RunView } from "@/generic/types/contracts";
+import ordersPage from "../../../fixtures/orders-page.json";
+import ordersPageEmpty from "../../../fixtures/orders-page-empty.json";
+import type { OrderTicketPage, PortfolioEmpty, PortfolioView, GlossaryExport, CampaignListItem, CampaignTable, CampaignView, RunListItem, RunView } from "@/generic/types/contracts";
 
 /** A fresh deep copy of the generated toy run (`fixtures/run-view.json`), safe for tests to mutate. */
 export function loadToyRun(): RunView {
@@ -58,4 +60,14 @@ export function loadPortfolio(): PortfolioView {
 /** A fresh copy of the empty-portfolio fixture (`fixtures/portfolio-empty.json`). */
 export function loadPortfolioEmpty(): PortfolioEmpty {
   return structuredClone(portfolioEmpty) as unknown as PortfolioEmpty;
+}
+
+/** A fresh copy of the orders-page fixture (`fixtures/orders-page.json`: a ticket with a sell, a buy, a skipped trade and a shortfall). */
+export function loadOrdersPage(): OrderTicketPage {
+  return structuredClone(ordersPage) as unknown as OrderTicketPage;
+}
+
+/** A fresh copy of the no-ticket orders-page fixture (`fixtures/orders-page-empty.json`: CLI commands, import disabled). */
+export function loadOrdersPageEmpty(): OrderTicketPage {
+  return structuredClone(ordersPageEmpty) as unknown as OrderTicketPage;
 }

@@ -1,19 +1,17 @@
 /**
- * Campaign portfolio tab: the latest stored `PortfolioView` (summary, weight charts, holdings,
+ * Campaign portfolio tab: the latest stored `PortfolioView` (summary, the Orders section, weight charts, holdings,
  * trade list, accepted names not held, evidence, notes), or the build command when none is stored.
  * Fetched when the tab mounts (so on navigation and on a browser reload); portfolios have no live
  * update. A holding opens the company page. See documentation/design/frontend.md, App (Portfolio tab).
  */
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { GridColDef } from "@mui/x-data-grid";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { DataTable } from "../../generic/DataTable";
 import { EChart, type EChartOption } from "../../generic/EChart";
 import { Facts } from "../../generic/Facts";
@@ -26,6 +24,8 @@ import type {
   EvidenceRow, NotHeldRow, PortfolioEmpty, PortfolioRow, PortfolioView, Shown, WeightGroup,
 } from "../../generic/types/contracts";
 import { companyHref } from "../../router";
+import { CommandLine, CopyButton } from "../shared/CopyButton";
+import { Orders } from "./Orders";
 
 /** The flag the expected returns set when a prior stood in for a measured IC; shown as a distinct chip. */
 const PRIOR_FLAG = "prior_used";
@@ -34,20 +34,6 @@ const dash = (s: Shown) => s.display ?? "—";
 /** The trades as broker-entry text, one "side, shares, symbol" line per held name that has an order. */
 export function portfolioLines(rows: PortfolioRow[]): string {
   return rows.filter((r) => r.trade).map((r) => `${r.trade!.side}, ${r.trade!.shares_display}, ${r.symbol}`).join("\n");
-}
-
-/** A button that copies `text` to the clipboard and says so. */
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-  };
-  return (
-    <Button size="small" variant="outlined" startIcon={<ContentCopyIcon />} onClick={() => void copy()} aria-label={label}>
-      {copied ? "Copied" : label}
-    </Button>
-  );
 }
 
 /** A flag as a chip; `prior_used` is filled and links to its glossary entry, since it marks returns resting on a prior. */
@@ -238,6 +224,7 @@ function PortfolioBody({ view, campaignId }: { view: PortfolioView; campaignId: 
           ]}
         />
       </Box>
+      <Orders campaignId={campaignId} portfolioId={s.portfolio_id} />
       <Box>
         <Typography variant="h6" component="h2">Weights by name (coloured by sector)</Typography>
         <EChart option={names} height={chartHeight(view.rows.length)} />
@@ -273,10 +260,7 @@ function Empty({ view }: { view: PortfolioEmpty }) {
   return (
     <Stack spacing={1} data-testid="portfolio-empty">
       <Typography>No portfolio has been built for this campaign yet. Build one with:</Typography>
-      <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-        <Box component="code" data-testid="portfolio-command" sx={{ fontFamily: "monospace", bgcolor: "action.hover", px: 1, py: 0.5, borderRadius: 1 }}>{view.command}</Box>
-        <CopyButton text={view.command} label="Copy command" />
-      </Stack>
+      <CommandLine command={view.command} testId="portfolio-command" />
     </Stack>
   );
 }
