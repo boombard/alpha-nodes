@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-13T03:57:18Z'
-updated_date: '2026-12-14T01:12:17Z'
+updated_date: '2026-12-14T01:13:35Z'
 labels:
   - portfolio
   - ui
@@ -74,4 +74,6 @@ Worker: dispatch ctx_0bfbb63a42d5, worktree task-225
 ruling: serve --config <campaign.yaml> enables the write actions (store records no config path); cli.py serve_command + operations.md approved outside Files
 
 round 1 sent: 6 findings + 2 doc notes
+
+user ruling: IG never shows cash with positions; account value is always entered by the user (app input required, CLI message, routine says orders --account-value)
 <!-- SECTION:NOTES:END -->
