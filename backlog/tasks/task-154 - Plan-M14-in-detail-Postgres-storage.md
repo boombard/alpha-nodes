@@ -4,6 +4,7 @@ title: 'Plan M14 in detail: Postgres storage'
 status: To Do
 assignee: []
 created_date: '2026-12-09T01:56:52Z'
+updated_date: '2026-12-14T01:17:32Z'
 labels:
   - plan
   - sketch
@@ -36,6 +37,13 @@ Design refs: design/core/source-store.md (Source store, Run index, CLI store roo
 6. **Remove the lock machinery.** `StoreLocked`, `lock_wait_s`, the read-only open modes and their CLI messages. The web server reads live state from the database (revisits F19 and the events-log-only rule).
 7. **Data migration.** A script that copies `sources.duckdb` and `index.duckdb` into Postgres (DuckDB ATTACH ... TYPE postgres) and preserves memo hits and old campaigns (see the M8 notes on pilots 1 to 7).
 8. **Shared source store, per-worktree run index.** See the milestone's amended direction. Settings for the two connections (source store shared, run index per worktree) and the shared raw-payload blob directory. Safe concurrent blob writes (write to a temp file, then atomic rename). The schema-hash guard: a branch with a changed dataset schema never writes the shared tables, and the design task decides what it does instead. orca-setup.sh creates `wt_<name>` (run index) from the template, and backlog-flow `finish` (in the skills repo: print the instructions for the user, don't edit it) drops it. Retire the `.lensgraph` DuckDB clone added on 2026-12-09 and the "big fetches go to main's store" rule in workflow.md. Settle this split in task 1, because it shapes tasks 2 to 4.
+9. **Accounts and portfolio lineage** (user, 2026-12-14). The portfolio side (portfolios, order tickets, holdings, aliases, import provenance, ticket notices) is JSON/YAML files in the store root, linked only by ids in paths. That forced workarounds in m-17: `serve --config` because the store records no config path (TASK-225), `latest_ticket` ordered by as_of then file mtime (TASK-221), a `notices.jsonl` sidecar with an in-process lock (TASK-225), and a non-atomic confirm (holdings YAML, aliases, provenance, then ticket) that can leave holdings without a ticket (TASK-225). Move this into Postgres as linked tables with foreign keys:
+   - **account**: broker, base currency, `fractional` rules and the cost model (today in each run YAML's `portfolio:` block), plus aliases. Several accounts can exist; the user picks one in the app and the CLI (`--account`), and can update it.
+   - **holdings_snapshot**: belongs to an account, with a date, rows, source (import provenance with image hashes, or manual) and the account value the user entered (IG never shows cash beside positions, so it is always entered).
+   - **portfolio**: belongs to a campaign and records the config/spec it was built with (replaces `serve --config` and the config-path lookups).
+   - **order_ticket**: references the portfolio, the holdings snapshot and the account, with as_of, account value and execution spec; "latest" becomes an ordered query on a created timestamp.
+   - **notice**: a row per ticket event (replaces `notices.jsonl`).
+   The import confirm writes snapshot + aliases + ticket in one transaction. Keep the store functions as the seam (`save_ticket`, `latest_ticket`, `get_portfolio`, `latest_portfolio`, `save_import`, `read_holdings`): callers don't change, and the file layout becomes a migration source (extend step 7 to copy existing portfolio/ticket JSON and holdings YAML). Decide whether `--holdings PATH` and `--config` stay as overrides or go. The app gains an account picker and an account edit view (a UI task).
 
 ## How to do this task (coordinator/Opus, not a worker)
 1. Re-read the milestone file, the design sections listed, and the store code as it now stands (`lensgraph/sources/duckdb_store.py`, `lensgraph/store/duckdb_index.py`, `campaign/loop.py`, `cli.py`, `alpha_nodes/web/server/access.py`, and every `duckdb.connect` call site).
