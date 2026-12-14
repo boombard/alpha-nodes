@@ -1,9 +1,10 @@
 ---
 id: TASK-234
 title: 'Execution 3b: UI order ticket section in the Portfolio tab'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14T01:33:37Z'
+updated_date: '2026-12-14T01:47:01Z'
 labels:
   - portfolio
   - ui
@@ -207,3 +208,9 @@ Plan: TASK-222 planning session, 2026-12-14 (user: keep quantity correction; two
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_8d59121cdc9e, worktree task-234
+<!-- SECTION:NOTES:END -->
