@@ -1,10 +1,10 @@
 ---
 id: TASK-234
 title: 'Execution 3b: UI order ticket section in the Portfolio tab'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-14T01:33:37Z'
-updated_date: '2026-12-14T02:03:29Z'
+updated_date: '2026-12-14T02:41:41Z'
 labels:
   - portfolio
   - ui
@@ -194,19 +194,19 @@ Plan: TASK-222 planning session, 2026-12-14 (user: keep quantity correction; two
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The Portfolio tab shows the latest order ticket under the summary: facts, shortfall warning, orders in placement order with side, symbol, shares, level with unit, offset, close, expiry and flags, then skipped trades and notes
-- [ ] #2 Each order row copies its shares and its plain level; the level, offset and worst-case cash headers link to the glossary
-- [ ] #3 With no ticket the CLI commands are shown (copyable) and no placeholder data; a ticket for an older portfolio is marked stale
-- [ ] #4 pnpm test, typecheck, lint and bundle pass; bundle committed; screenshots in the worker report
+- [x] #1 The Portfolio tab shows the latest order ticket under the summary: facts, shortfall warning, orders in placement order with side, symbol, shares, level with unit, offset, close, expiry and flags, then skipped trades and notes
+- [x] #2 Each order row copies its shares and its plain level; the level, offset and worst-case cash headers link to the glossary
+- [x] #3 With no ticket the CLI commands are shown (copyable) and no placeholder data; a ticket for an older portfolio is marked stale
+- [x] #4 pnpm test, typecheck, lint and bundle pass; bundle committed; screenshots in the worker report
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -230,4 +230,6 @@ Open points:
 2. The worker's screenshots came from committed fixtures via Playwright route interception (the demo server was broken at the time; fixed in TASK-233).
 3. vitest timed out on unrelated tests under heavy machine load with default workers; all pass with --maxWorkers=3.
 4. setTicket is marked `void setTicket` until TASK-222 uses it.
+
+Landed 21e732f..21e732f on main
 <!-- SECTION:FINAL_SUMMARY:END -->
