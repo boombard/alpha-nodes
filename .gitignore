@@ -8,3 +8,4 @@ packages/alpha-nodes-ui/dist/
 scratch/
 .lensgraph-*/
 notebooks/__marimo__/
+.DS_Store
