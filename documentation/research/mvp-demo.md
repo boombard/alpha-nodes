@@ -56,7 +56,7 @@ Funnel per cell (target, available, drawn, rejected at stage 1, rejected at acce
 
 *Caveat: the stored `campaign-764152a4eee0` was overwritten by an accidental rerun (section 7); the figures here come from run 1's log, not the store (the store now shows 130 evaluated / 41 accepted and portfolio 7b32af0a9ba83360); portfolio a031fe0762f8f738 below is run 1's own and is likewise known only from the log and its JSON file.*
 
-`portfolio a031fe0762f8f738` (formation 2026-12-13, `mean_variance`, GBP 50,000, written to `<store>/portfolios/campaign-764152a4eee0/`): 13 names, cash 0%, ex-ante volatility 17.1%, turnover 49.6%, total trade cost GBP 401.59 (worst-case IG flat fees, GB fractional). Six names sit at the 10% cap: PAY.L, MPE.L, COST.L, MOON.L, CCC.L, KLR.L; then JUP.L 8.4, POLR.L 8.2, SEPL.L 8.0, WOSG.L 7.0, HBR.L 4.2, VCT.L 2.6, CMCX.L 1.6. Sectors: IT 20, Industrials 20, Consumer Discretionary 17, Financials 18.2, Consumer Staples 10, Energy 12.2, Materials 2.6 (all under the 25% sector cap).
+`portfolio a031fe0762f8f738` (formation 2026-12-13, `mean_variance`, GBP 50,000, written to `<store>/portfolios/campaign-764152a4eee0/`): 13 names, cash 0%, ex-ante volatility 17.1%, turnover 49.6%, total trade cost GBP 401.59 (worst-case IG flat fees; GB was sized fractional in this run, superseded 2026-12-14: IG UK takes whole shares only, so `runs/mvp.yaml` now sets GB false and a rebuild sizes whole shares). Six names sit at the 10% cap: PAY.L, MPE.L, COST.L, MOON.L, CCC.L, KLR.L; then JUP.L 8.4, POLR.L 8.2, SEPL.L 8.0, WOSG.L 7.0, HBR.L 4.2, VCT.L 2.6, CMCX.L 1.6. Sectors: IT 20, Industrials 20, Consumer Discretionary 17, Financials 18.2, Consumer Staples 10, Energy 12.2, Materials 2.6 (all under the 25% sector cap).
 
 ## 4. App review
 

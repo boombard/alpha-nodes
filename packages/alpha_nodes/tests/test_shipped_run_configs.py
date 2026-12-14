@@ -151,7 +151,7 @@ def test_mvp_cost_block_follows_the_ig_rulings(mvp_doc: dict) -> None:
     cost = block.cost
     assert cost.flat_fee["GB"] == 8.0 and cost.flat_fee["US"] == 10.0  # worst-case ruling 2026-12-13
     assert all(cost.flat_fee[c] == 0.0 for c in ("DE", "NL", "AT"))
-    assert cost.fractional["GB"] is True and not any(cost.fractional[c] for c in ("DE", "NL", "AT", "US"))
+    assert not any(cost.fractional[c] for c in ("GB", "DE", "NL", "AT", "US"))  # IG UK takes whole shares only (user, 2026-12-14)
     assert cost.fx_bps == 70
 
 

@@ -338,8 +338,16 @@ class OrderTicket(_Frozen):
 
     `cash_left_base` is the cash after the trades at their sizing prices; `worst_case_cash_base`
     after every order fills at its limit. `notes` carries the placement order and any shortfall.
+    `account_value` is the account size (in the base currency) the trades were sized for, which
+    `alpha-nodes orders --account-value` may set apart from the stored portfolio's. `ticket_id`
+    (content hash of the inputs), `campaign_id` and `portfolio_id` are set by `build_orders`
+    and are empty on a bare `order_ticket` result.
     """
 
+    ticket_id: str = ""
+    campaign_id: str = ""
+    portfolio_id: str = ""
+    account_value: float
     as_of: date
     orders: list[Order]
     skipped: list[SkippedTrade]

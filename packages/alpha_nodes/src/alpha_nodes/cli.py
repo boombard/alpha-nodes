@@ -1,10 +1,10 @@
-"""The `alpha-nodes` command line (click): run, campaign, portfolio, lab and serve.
+"""The `alpha-nodes` command line (click): run, campaign, portfolio, orders, lab and serve.
 
 `run` and `campaign` are the lensgraph commands (one implementation, `lensgraph.cli.execute_run` /
 `execute_campaign`) with the events observer attached and a glossary snapshot written per run and
 campaign, so the local app can show them live. They write no static report. `campaign` also builds
 the portfolio when its YAML has a `portfolio:` block (the same helper as `portfolio`; lensgraph's own
-`campaign` knows nothing of portfolios), and `portfolio` builds one from a finished campaign. `lab` runs a signal-lab
+`campaign` knows nothing of portfolios), `portfolio` builds one from a finished campaign and `orders` turns a stored one into the trading-day order ticket. `lab` runs a signal-lab
 config and prints its text report (the evaluation package is imported only inside the command, so
 `serve` does not load it). `serve` starts the app over a store. See
 documentation/design/frontend.md, How campaigns get run with events.
@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 import webbrowser
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -206,6 +207,54 @@ def portfolio_command(config: Path, campaign_id: str, holdings: Path | None, sto
         config, campaign_id, block.spec, holdings or block.holdings_path(config), store_root(store), offline,
         rebuild=False,
     )
+
+
+@main.command("orders")
+@click.argument("config", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--campaign", "campaign_id", required=True, help="Id of the finished campaign whose portfolio to trade.")
+@click.option("--portfolio", "portfolio_id", help="Stored portfolio id (default: the campaign's latest).")
+@click.option("--holdings", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Current holdings YAML (overrides the config's `holdings`).")
+@click.option("--account-value", type=click.FloatRange(min=0, min_open=True), help="Account value for this ticket only (default: the portfolio's).")
+@click.option("--as-of", type=click.DateTime(["%Y-%m-%d"]), help="Trading day, YYYY-MM-DD (default: today).")
+@click.option(
+    "--store", type=click.Path(path_type=Path),
+    help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph).",
+)
+@click.option("--offline", is_flag=True, help="Never call a provider; use only what the store holds.")
+def orders_command(
+    config: Path, campaign_id: str, portfolio_id: str | None, holdings: Path | None,
+    account_value: float | None, as_of: Any, store: Path | None, offline: bool,
+) -> None:
+    """Re-size a stored portfolio at the trading day's closes and print the order ticket.
+
+    The portfolio's target weights stay fixed; trades are sized from closes on or before the trading day
+    against your holdings, then limit orders are added (sells first). The ticket is stored and its JSON
+    path printed last. Exit 2 with the message on a portfolio or config error.
+    """
+    from .portfolio import build
+    from .portfolio.orders import build_orders, render_ticket
+    from .portfolio.store import save_ticket
+
+    root = store_root(store)
+    try:
+        block = load_block(config)
+        held = read_holdings(holdings or block.holdings_path(config))
+        sources = build.open_sources(config, root, offline=offline)
+        try:
+            ticket = asyncio.run(
+                build_orders(
+                    campaign_id, store_root=root, sources=sources, holdings=held, execution=block.execution,
+                    as_of=as_of.date() if as_of is not None else date.today(), portfolio_id=portfolio_id,
+                    account_value=account_value, offline=offline,
+                )
+            )
+        finally:
+            sources.close()  # pyright: ignore[reportAttributeAccessIssue]
+    except (PortfolioError, PortfolioConfigError) as exc:
+        raise CliError(str(exc)) from exc
+    click.echo(render_ticket(ticket, block.base_currency))
+    click.echo("")
+    click.echo(str(save_ticket(root, ticket)))
 
 
 @main.command("lab")

@@ -1,32 +1,42 @@
 """Order ticket: turns a `TradeList` into marketable limit orders for hand placement.
 
 Fits after the trade list in the portfolio pipeline (design/finance/portfolio.md, Orders).
-Pure computation: quotes and bars are fetched by the caller.
+`order_ticket` is pure computation (quotes and bars are fetched by the caller); `build_orders` is the
+trading-day step behind `alpha-nodes orders`: it re-sizes a stored portfolio's fixed target weights from
+closes as of the trading day, then adds the limit orders. `render_ticket` prints the result.
 """
 
 from collections.abc import Mapping, Sequence
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from lensgraph.hashing import content_hash
+from lensgraph.sources import SourceStore
 
 from alpha_nodes.kernels.execution import limit_level, limit_offset, mean_daily_range
+from alpha_nodes.portfolio.build import _load_campaign, _quotes  # pyright: ignore[reportPrivateUsage]
 from alpha_nodes.portfolio.models import (
     ExecutionSpec,
     Holding,
     Order,
     OrderTicket,
+    PortfolioError,
     PortfolioSpec,
     Quote,
     Trade,
     TradeList,
 )
-from alpha_nodes.portfolio.trades import cash_left, trade_cost
+from alpha_nodes.portfolio.store import get_portfolio, latest_portfolio
+from alpha_nodes.portfolio.trades import cash_left, trade_cost, trade_list
 from alpha_nodes.units import MINOR_UNITS
 
 NO_RANGE_FLAG = "no range"
 """Flag of an order whose symbol had too few usable bars, so it got the maximum offset."""
-PLACEMENT_NOTE = "Place sells first and wait for their fills before placing the buys."
+PLACEMENT_NOTE = (
+    "Place sells first and wait for their fills before placing the buys; expiry Day (not All Sessions)."
+)
 """Note telling the user the order of placement (sells fund the buys)."""
 LEVEL_DP = 2
 """Decimal places of a limit level in the broker's display unit."""
@@ -108,6 +118,98 @@ def order_ticket(
             f"{-worst:,.2f} {spec.base_currency}"
         )
     return OrderTicket(
-        as_of=as_of, orders=orders, skipped=trades.skipped, trades=trades, cash_left_base=cash,
+        account_value=spec.account_value, as_of=as_of, orders=orders, skipped=trades.skipped, trades=trades, cash_left_base=cash,
         worst_case_cash_base=worst, notes=notes, execution=execution,
     )  # fmt: skip
+
+
+def _ticket_id(
+    portfolio_id: str, holdings: Sequence[Holding], account_value: float, as_of: date, execution: ExecutionSpec
+) -> str:
+    """Content hash of the ticket's inputs: portfolio, holdings, account value, trading day and offset rule."""
+    payload = [
+        portfolio_id, sorted([h.symbol, h.shares] for h in holdings), account_value, as_of.isoformat(),
+        execution.model_dump(mode="json"),
+    ]  # fmt: skip
+    return content_hash(payload)[:16]
+
+
+async def build_orders(
+    campaign_id: str,
+    *,
+    store_root: Path,
+    sources: SourceStore,
+    holdings: Sequence[Holding],
+    execution: ExecutionSpec,
+    as_of: date,
+    portfolio_id: str | None = None,
+    account_value: float | None = None,
+    offline: bool = False,
+) -> OrderTicket:
+    """The order ticket of a stored portfolio for the trading day `as_of`, without saving it.
+
+    The portfolio (`portfolio_id`, default the campaign's latest) keeps its target weights; the trades are
+    sized again by `trade_list` from closes on or before `as_of` against `holdings`, for `account_value`
+    (default the portfolio's own). Execution-day prices size orders and never build the portfolio
+    (design/finance/portfolio.md, Orders). `PortfolioError` when no portfolio is stored or `as_of`
+    precedes its formation date.
+    """
+    if portfolio_id is None:
+        stored = latest_portfolio(store_root, campaign_id)
+        if stored is None:
+            raise PortfolioError(f"no stored portfolio for campaign {campaign_id}: run `alpha-nodes portfolio` first")
+    else:
+        stored = get_portfolio(store_root, campaign_id, portfolio_id)
+    if as_of < stored.formation_date:
+        raise PortfolioError(
+            f"as-of {as_of} is before the portfolio's formation date {stored.formation_date}: "
+            "orders are sized at or after formation"
+        )
+    spec = stored.spec if account_value is None else stored.spec.model_copy(update={"account_value": account_value})
+    scores, _ = _load_campaign(store_root, campaign_id)
+    markets = dict(zip(scores.symbols, scores.markets, strict=True))
+    quotes, notes, bars = await _quotes(
+        sources, [*stored.target.weights, *(h.symbol for h in holdings)], markets, spec, offline, as_of,
+        bar_sessions=execution.range_window,
+    )  # fmt: skip
+    trades = trade_list(stored.target, holdings, quotes, spec)
+    ticket = order_ticket(trades, quotes, bars, spec, execution, as_of, holdings=holdings)
+    return ticket.model_copy(update={
+        "ticket_id": _ticket_id(stored.portfolio_id, holdings, spec.account_value, as_of, execution),
+        "campaign_id": campaign_id, "portfolio_id": stored.portfolio_id, "notes": [*ticket.notes, *notes],
+    })  # fmt: skip
+
+
+def _shares(value: float) -> str:
+    """Share count to up to 4 decimals, trailing zeros trimmed (as the portfolio summary shows them)."""
+    return f"{value:.4f}".rstrip("0").rstrip(".")
+
+
+def render_ticket(ticket: OrderTicket, base_currency: str) -> str:
+    """Text of the ticket: placement note, orders in placement order, skipped trades, cash and other notes.
+
+    Each order row reads side, symbol, shares, order type, limit level with its display unit, expiry and flags.
+    """
+    shortfall = [n for n in ticket.notes if n.startswith("worst case")]
+    other = [n for n in ticket.notes if n != PLACEMENT_NOTE and n not in shortfall]
+    lines = [
+        (
+            f"order ticket {ticket.ticket_id} (campaign {ticket.campaign_id}, portfolio {ticket.portfolio_id}, "
+            f"as of {ticket.as_of}, account {ticket.account_value:,.0f} {base_currency})"
+        ),
+        PLACEMENT_NOTE,
+        "orders:",
+    ]
+    for o in ticket.orders:
+        flags = f"  [{', '.join(o.flags)}]" if o.flags else ""
+        lines.append(
+            f"  {o.side.upper():<4} {o.symbol:<12} {_shares(o.shares):>8}  {o.order_type}  "
+            f"{o.level_display:,.{LEVEL_DP}f} {o.display_unit}  {o.expiry.capitalize()}{flags}"
+        )
+    lines += [f"  skipped {s.symbol}: {s.reason}" for s in ticket.skipped]
+    lines.append(f"cash left: {ticket.cash_left_base:,.2f} {base_currency}")
+    lines.append(f"worst-case cash: {ticket.worst_case_cash_base:,.2f} {base_currency}")
+    lines += [f"  {n}" for n in shortfall]
+    if other:
+        lines += ["notes:", *(f"  {n}" for n in other)]
+    return "\n".join(lines)

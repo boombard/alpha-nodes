@@ -23,7 +23,7 @@ from alpha_nodes.portfolio.models import (
 )
 
 FRACTION_DP = 4
-"""Decimal places of a fractional order's share count (rounded down). An assumption: IG publishes no precision."""
+"""Decimal places of a fractional order's share count (rounded down). An assumption for a broker that allows fractions; IG UK does not (the MVP config sets `fractional` false everywhere)."""
 
 
 class MissingCostEntry(PortfolioError):

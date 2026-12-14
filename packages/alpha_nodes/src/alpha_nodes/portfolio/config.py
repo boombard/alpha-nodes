@@ -2,8 +2,9 @@
 
 `lensgraph`'s campaign config forbids unknown keys and knows nothing of portfolios, so the finance
 CLI reads this block itself and hands lensgraph the file without it (design/finance/portfolio.md,
-Build and storage, Config). The block is a `PortfolioSpec` plus an optional holdings file path; the
-path stays out of the contracts model and out of `portfolio_id`.
+Build and storage, Config). The block is a `PortfolioSpec` plus an optional holdings file path and an
+optional `execution:` sub-block (`ExecutionSpec`, read by `alpha-nodes orders`); both stay out of the
+contracts model and out of `portfolio_id`.
 """
 
 from pathlib import Path
@@ -12,7 +13,7 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
-from alpha_nodes.portfolio.models import Holding, PortfolioSpec
+from alpha_nodes.portfolio.models import ExecutionSpec, Holding, PortfolioSpec
 from alpha_nodes.portfolio.trades import load_holdings
 
 DRAW_NODE = "signal_scores"
@@ -24,14 +25,16 @@ class PortfolioConfigError(ValueError):
 
 
 class PortfolioBlock(PortfolioSpec):
-    """A `portfolio:` block: the spec plus `holdings`, a YAML holdings file path (relative to the config file)."""
+    """A `portfolio:` block: the spec plus `holdings` (a YAML holdings file path, relative to the config file)
+    and `execution` (the order-offset rule; design/finance/portfolio.md, Orders)."""
 
     holdings: Path | None = None
+    execution: ExecutionSpec = ExecutionSpec()
 
     @property
     def spec(self) -> PortfolioSpec:
-        """The block as a plain `PortfolioSpec` (what is stored and hashed), without the path."""
-        return PortfolioSpec.model_validate(self.model_dump(exclude={"holdings"}))
+        """The block as a plain `PortfolioSpec` (what is stored and hashed), without the path and `execution`."""
+        return PortfolioSpec.model_validate(self.model_dump(exclude={"holdings", "execution"}))
 
     def holdings_path(self, config: Path) -> Path | None:
         """The holdings file resolved against the folder of `config`, or None when the block names none."""

@@ -8,7 +8,7 @@ after the formation date, which is the stored scores' `effective_date`. `build_a
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -234,50 +234,72 @@ async def _covariance(
 
 
 async def _quotes(
-    sources: SourceStore, symbols: Sequence[str], scores: SignalScores, spec: PortfolioSpec, offline: bool
-) -> tuple[dict[str, Quote], list[str]]:
-    """Latest close on or before the formation date per symbol, in major units, with its base-currency factor."""
-    formation = scores.effective_date
-    interval = DateInterval(start=formation - timedelta(days=QUOTE_LOOKBACK_DAYS), end=formation)
+    sources: SourceStore,
+    symbols: Sequence[str],
+    listing_country: Mapping[str, str],
+    spec: PortfolioSpec,
+    offline: bool,
+    as_of: date,
+    *,
+    bar_sessions: int = 0,
+) -> tuple[dict[str, Quote], list[str], dict[str, pd.DataFrame]]:
+    """Latest close on or before `as_of` per symbol, in major units, with its base-currency factor.
+
+    The build calls it with the formation date, `alpha-nodes orders` with the trading day (design/finance/portfolio.md,
+    Orders). `listing_country` maps symbol -> listing country; a symbol missing from it gets no quote. A close
+    older than `QUOTE_LOOKBACK_DAYS` before `as_of` is no quote. With `bar_sessions` > 0 the same price query also
+    yields, per quoted symbol, its last `bar_sessions` bars up to `as_of` (columns high, low, close in major units,
+    `suspect` bars NaN) for the order-offset range; the query window then widens to cover them.
+    Returns (quotes, notes, bars).
+    """
+    lookback = max(QUOTE_LOOKBACK_DAYS, 2 * bar_sessions)
+    interval = DateInterval(start=as_of - timedelta(days=lookback), end=as_of)
+    oldest = as_of - timedelta(days=QUOTE_LOOKBACK_DAYS)
     unique = list(dict.fromkeys(symbols))
     failures: dict[str, str] = {}
     if not offline:
         await ensure_each(sources, "prices", unique, interval, failures)
     last: dict[str, tuple[date, float, str]] = {}
+    bars: dict[str, pd.DataFrame] = {}
     notes: list[str] = []
     for symbol in unique:
         frame = sources.query("prices", symbol, interval).frame
-        frame = frame[pd.to_datetime(frame["date"]) <= pd.Timestamp(formation)] if not frame.empty else frame
-        if frame.empty:
-            notes.append(f"no quote for {symbol}: {failures.get(symbol, 'no bars near the formation date')}")
+        frame = frame[pd.to_datetime(frame["date"]) <= pd.Timestamp(as_of)] if not frame.empty else frame
+        if not frame.empty:
+            frame = cast(pd.DataFrame, frame).sort_values(by="date")
+            row = frame.iloc[-1]
+            bar_date = cast(date, pd.Timestamp(cast(Any, row["date"])).date())
+        if frame.empty or bar_date < oldest:
+            notes.append(f"no quote for {symbol}: {failures.get(symbol, 'no bars near the quote date')}")
             continue
-        row = cast(pd.DataFrame, frame).sort_values(by="date").iloc[-1]
         major, divisor = to_major(str(row["currency"]))
-        as_of = cast(date, pd.Timestamp(cast(Any, row["date"])).date())
-        last[symbol] = (as_of, float(row["close"]) / divisor, major)
+        last[symbol] = (bar_date, float(row["close"]) / divisor, major)
+        if bar_sessions:
+            tail = cast(pd.DataFrame, frame.tail(bar_sessions).reset_index(drop=True))
+            ohlc = cast(pd.DataFrame, tail[["high", "low", "close"]].astype(float) / divisor)
+            bars[symbol] = cast(pd.DataFrame, ohlc.where(cast(pd.Series, tail["quality"]).ne("suspect"), axis=0))
+    fx_interval = DateInterval(start=as_of - timedelta(days=21), end=as_of)
     currencies = sorted({c for *_, c in last.values()} - {"USD"} | ({spec.base_currency} - {"USD"} if last else set()))
     if not offline and currencies:
-        await ensure_each(sources, "fx", currencies, DateInterval(start=formation - timedelta(days=21), end=formation), {})
+        await ensure_each(sources, "fx", currencies, fx_interval, {})
     fx = pd.concat(
-        [
-            sources.query("fx", c, DateInterval(start=formation - timedelta(days=21), end=formation)).frame.assign(entity=c)
-            for c in currencies
-        ],
+        [sources.query("fx", c, fx_interval).frame.assign(entity=c) for c in currencies],
         ignore_index=True,
     ) if currencies else pd.DataFrame(columns=["entity", "date", "usd_per_unit"])  # fmt: skip
     quotes: dict[str, Quote] = {}
-    for symbol, (as_of, price, currency) in last.items():
-        factor = fx_factor(fx, currency, spec.base_currency, formation)
-        index = scores.index_of(symbol)
-        if factor is None or index is None:
+    for symbol, (bar_date, price, currency) in last.items():
+        factor = fx_factor(fx, currency, spec.base_currency, as_of)
+        country = listing_country.get(symbol)
+        if factor is None or country is None:
             reason = "no fx rate" if factor is None else "not in the screen"
             notes.append(f"no quote for {symbol}: {reason}")
+            bars.pop(symbol, None)
             continue
         quotes[symbol] = Quote(
             symbol=symbol, price=price, currency=currency, fx_to_base=factor,
-            listing_country=scores.markets[index], as_of=as_of,
+            listing_country=country, as_of=bar_date,
         )  # fmt: skip
-    return quotes, notes
+    return quotes, notes, bars
 
 
 def _portfolio_id(
@@ -365,8 +387,9 @@ async def _build(
     expected = expected_returns(scores, symbols, dispersion)
     notes += _prior_notes(scores, expected)
 
-    quotes, quote_notes = await _quotes(
-        sources, [*symbols, *(h.symbol for h in holdings)], scores, spec, offline
+    quotes, quote_notes, _ = await _quotes(
+        sources, [*symbols, *(h.symbol for h in holdings)], dict(zip(scores.symbols, scores.markets, strict=True)),
+        spec, offline, formation,
     )
     notes += quote_notes
     held_weight = {
