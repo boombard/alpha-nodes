@@ -1,10 +1,10 @@
 ---
 id: TASK-224
 title: 'Holdings import: read IG positions screenshots with a guard-railed Haiku call'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13T03:57:17Z'
-updated_date: '2026-12-13T04:04:33Z'
+updated_date: '2026-12-14T00:42:21Z'
 labels:
   - portfolio
   - ai
@@ -67,3 +67,9 @@ Follow-up to TASK-219 (user, 2026-12-13). Typing the holdings YAML each month is
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_3741ec78c6dd, worktree task-224
+<!-- SECTION:NOTES:END -->
