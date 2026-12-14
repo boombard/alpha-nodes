@@ -4,7 +4,7 @@ title: 'Execution 2: alpha-nodes orders, re-sized at trading-day closes'
 status: In Review
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-13T09:56:01Z'
+updated_date: '2026-12-14T00:37:23Z'
 labels:
   - portfolio
 milestone: m-17
@@ -77,6 +77,8 @@ Produces:
 From TASK-220: order_ticket takes keyword-only holdings=...; pass real holdings or cash_left ignores existing positions. Check GBp pence display of GBP listings in the demo.
 
 Worker: dispatch ctx_325f95363135, worktree task-221
+
+round 2 sent: 1 finding (user: IG has no fractional shares, set GB false). Demo: GB limits in pence, 2 dp, Day OK (MOON 217.00 x101); US level and out-of-hours Day unchecked
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
