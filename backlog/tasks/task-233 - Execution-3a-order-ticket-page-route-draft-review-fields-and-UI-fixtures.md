@@ -1,9 +1,10 @@
 ---
 id: TASK-233
 title: 'Execution 3a: order-ticket page route, draft review fields and UI fixtures'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14T01:33:36Z'
+updated_date: '2026-12-14T01:34:04Z'
 labels:
   - portfolio
   - web
@@ -306,3 +307,9 @@ Plan: TASK-222 planning session, 2026-12-14 (user: keep quantity correction; two
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_99d684977ea4, worktree task-233
+<!-- SECTION:NOTES:END -->
