@@ -4,7 +4,7 @@ title: 'Execution 3: drop-in holdings and order ticket in the Portfolio tab'
 status: To Do
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-13T04:04:34Z'
+updated_date: '2026-12-14T01:13:39Z'
 labels:
   - portfolio
   - ui
@@ -38,3 +38,9 @@ Planned in TASK-219 and widened on 2026-12-13 (user): the in-app monthly flow. I
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+User ruling 2026-12-14: IG never shows cash with positions, so the Portfolio tab always asks for the account value (an input, prefilled only if a screen printed it); confirm without it is refused (TASK-225).
+<!-- SECTION:NOTES:END -->
