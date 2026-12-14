@@ -4,7 +4,7 @@ title: 'Execution 3c: UI drop-in holdings import and review in the Portfolio tab
 status: In Review
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-14T02:34:33Z'
+updated_date: '2026-12-14T02:40:41Z'
 labels:
   - portfolio
   - ui
@@ -299,12 +299,12 @@ round 2 sent (user): units on Close and value at close, lighter row tints; may t
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Worker summary: screenshot import and review flow in the Portfolio tab's Orders section. A drop zone stages 1 to 5 PNG/JPEG screenshots, Read posts them with progress, then a review table (name, symbol picker with typed or picked symbol, quantity edit, IG value, value at close, gap, status with note, skip switch with a not-held warning). The account value input is always shown, prefilled only from the draft's suggestion with its note, never from the portfolio or config. Accept is disabled while a row is unresolved, a quantity is not above 0, or the account value is missing. Accept posts the confirm and the returned ticket replaces the shown one (Orders' setTicket); nothing is written before Accept. 409/404/400/413/422 show their messages (404 resets). With import disabled: "No order ticket yet. Use the command line:" with the note and commands. Every explicit pick is sent as an edit so the alias file learns it. pnpm vitest 221 passed (--maxWorkers=3), typecheck, lint, bundle committed; pytest 3076 passed, 2 skipped; ruff, pyright clean.
 
-Rounds: 2 (round 1: 4 findings (Cancel stuck, same-symbol pick not sent, empty quantity became 0, misleading disabled text); the fix also caught a symbol-picker bug that re-committed the "SYM, Name" label on blur; round 2 delta reported by the worker with tests).
-Verdict: ready for the user's browser review. Screenshots (demo server, headless chromium): /private/tmp/claude-501/-Users-guy-orca-workspaces-alpha-nodes-task-222/4592ba0f-7303-4b74-ac0d-6d341f9127e5/scratchpad/1-dropzone.png, 2-review.png, 3-ticket.png.
+Rounds: 3 (round 3, user rulings after the screenshots: ticket Close shown in the limit's unit (close_display, e.g. 11,836.13 GBp), review value at close carries its currency, flagged rows tinted at alpha 0.12 with the strong colour on the chip only; this round edits TASK-233/234 files (holdings.py view, OrderTicket.tsx) inside this task's commit; round 1: 4 findings (Cancel stuck, same-symbol pick not sent, empty quantity became 0, misleading disabled text); the fix also caught a symbol-picker bug that re-committed the "SYM, Name" label on blur; round 2 delta reported by the worker with tests).
+Verdict: ready for the user's browser review. Screenshots (demo server, headless chromium): /private/tmp/claude-501/-Users-guy-orca-workspaces-alpha-nodes-task-222/4592ba0f-7303-4b74-ac0d-6d341f9127e5/scratchpad/r2-light-1-dropzone.png, r2-light-2-review.png, r2-light-3-ticket.png, r2-dark-2-review.png.
 
 Open points (for the browser review):
-1. Units: in the ticket, the Close column has no unit (BBB.L close 118.36 = GBP) next to a limit of 11,812.45 GBp; in the review table, "Value at close" (11,836.13) has no unit while "IG value" shows GBP. Mixed units next to copy buttons can mislead (TASK-234 Close column, TASK-222 value at close).
-2. Row tints for unmatched / value_mismatch / no_quote are fully saturated red and orange in the light theme (heavy, low contrast for text).
+1. close_display recovers the pence scale from level_display / level rather than from units.MINOR_UNITS (always consistent with the limit; a nit).
+2. pytest 3077 passed, 2 skipped; vitest 222 passed.
 3. Not captured: the reading-progress frame and the import-disabled demo (a vitest test covers the disabled state).
 4. Skip is an MUI Switch; review state resets via key=draft_id.
 5. Demo: `uv run python packages/alpha_nodes/tests/web/serve_orders_demo.py --port 8765 [--with-ticket]` in the task-222 worktree, http://127.0.0.1:8765/#/campaigns/campaign-toy/portfolio.
