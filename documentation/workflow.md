@@ -24,6 +24,14 @@ history, a broad lab universe) fetches into the main checkout's store instead:
 other, so run them one at a time. This rule lasts until M14 gives the source store a
 shared Postgres database (milestone m-14).
 
+**Retiring with M14 (TASK-244).** The `.lensgraph` clone and the big-fetch rule above go once
+M14 lands: every checkout then shares one source-store database, so fetched data survives the
+worktree, and a worktree gets its own run-index database (`wt_<name>`, copied from main's) plus a
+clone of main's run-output blobs and logs. The database is dropped whenever the worktree is
+removed, by any means: setup and every removal hook run `lensgraph db prune`, which drops `wt_`
+databases whose worktree no longer exists (design/core/artifact-store.md, Run index on Postgres;
+design/core/source-store.md, Storage).
+
 The worktree's `.env` symlink is the sanctioned source of API keys for workers: a live
 check the task allows (for example a `dev`-profile smoke run) loads it as is, without
 asking. It is not a credential taken from outside the worktree.
