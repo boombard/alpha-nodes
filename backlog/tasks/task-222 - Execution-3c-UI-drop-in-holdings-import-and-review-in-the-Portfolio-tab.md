@@ -4,7 +4,7 @@ title: 'Execution 3c: UI drop-in holdings import and review in the Portfolio tab
 status: In Review
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-14T02:16:34Z'
+updated_date: '2026-12-14T02:34:33Z'
 labels:
   - portfolio
   - ui
@@ -290,6 +290,8 @@ User ruling 2026-12-14: IG never shows cash with positions, so the Portfolio tab
 Worker: dispatch ctx_75ebf82c3918, worktree task-222
 
 round 1 sent: 4 findings + demo screenshots
+
+round 2 sent (user): units on Close and value at close, lighter row tints; may touch TASK-233/234 files
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
