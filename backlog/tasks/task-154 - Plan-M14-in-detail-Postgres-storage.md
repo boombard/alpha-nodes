@@ -1,10 +1,10 @@
 ---
 id: TASK-154
 title: 'Plan M14 in detail: Postgres storage'
-status: To Do
+status: In Review
 assignee: []
 created_date: '2026-12-09T01:56:52Z'
-updated_date: '2026-12-14T01:17:32Z'
+updated_date: '2026-12-14T01:47:35Z'
 labels:
   - plan
   - sketch
@@ -63,3 +63,9 @@ Design refs: design/core/source-store.md (Source store, Run index, CLI store roo
 - [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Planned 2026-12-14: decisions with the user recorded in the m-14 milestone file; tasks TASK-235..TASK-247 created; doc-1 table and graph updated. Awaiting human approval of the tasks before any starts (TASK-235 design first).
+<!-- SECTION:NOTES:END -->
