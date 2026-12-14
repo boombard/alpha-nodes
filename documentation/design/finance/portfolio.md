@@ -173,6 +173,8 @@ Status: designed in TASK-235 with the user (2026-12-14, TASK-154 step 9; overvie
 TASK-253. It replaces the JSON and YAML files above (portfolios, tickets, holdings, aliases, provenance, notices)
 and the broker-side fields of the run YAML's `portfolio:` block.
 
+TASK-248 added the contracts: `alpha_nodes.portfolio.accounts` (models), `alpha_nodes.portfolio.pg_store.PortfolioStore` and the finance migration; callers still use the files until the later tasks.
+
 - **Where.** Finance tables in each checkout's **run-index database** (design/core/artifact-store.md, Run index on
   Postgres), as an Alembic set owned by `alpha_nodes` (`FINANCE_MIGRATIONS`, version table
   `alembic_version_finance`), with foreign keys to `campaigns`. lensgraph applies it through its generic
@@ -184,7 +186,7 @@ and the broker-side fields of the run YAML's `portfolio:` block.
   (campaign, account, formation date, the campaign's stored config, the `PortfolioResult`), `order_tickets`
   (portfolio, holdings snapshot, account, `as_of`, `created_at`, account value, the `OrderTicket`) and `notices`
   (campaign, kind, time, fields, ordered by `seq`). Restarting a campaign id discards its portfolios, tickets and
-  notices with its other rows (cascade from `campaigns`).
+  notices with its other rows (cascade from `campaigns`). `order_tickets` cascade from `portfolios` (ON DELETE CASCADE), so a ticket goes with its portfolio.
 - **Accounts hold the broker-side settings** (`AccountSettings`): base currency, the cost model (with its fractional
   rules), minimum trade value and the execution rule; the aliases belong to the account too. The run YAML's
   `portfolio:` block keeps the optimiser fields and names `account: <name>`; a YAML that still has a broker-side field

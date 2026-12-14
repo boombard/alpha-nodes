@@ -479,8 +479,11 @@ def _write(
 
 
 def _truncate(pg: Connection, tables: Sequence[str]) -> None:
-    """Empty `tables` (a `--force` re-run replaces what an earlier run copied)."""
-    pg.execute(text(f"TRUNCATE {', '.join(quote_ident(t) for t in tables)}"))
+    """Empty `tables` (a `--force` re-run replaces what an earlier run copied).
+
+    CASCADE also empties finance tables that reference `campaigns` (e.g. `portfolios`).
+    """
+    pg.execute(text(f"TRUNCATE {', '.join(quote_ident(t) for t in tables)} CASCADE"))
 
 
 @click.command()

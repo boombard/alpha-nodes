@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 import yaml
 from alpha_nodes.datasets import FX, PRICES
+from alpha_nodes.portfolio.accounts import Account, AccountSettings
 from alpha_nodes.portfolio.models import (
     CostModel,
     PortfolioSpec,
@@ -18,6 +19,7 @@ from alpha_nodes.portfolio.models import (
     SignalScores,
     SignalSpec,
 )
+from alpha_nodes.portfolio.pg_store import PortfolioStore
 from lensgraph.campaign.models import CampaignResult, PopulationSnapshot
 from lensgraph.config import Settings
 from lensgraph.plan import NodeKey, NodeResult
@@ -306,3 +308,17 @@ def _toy_sources(monkeypatch: pytest.MonkeyPatch, toy_sources: Callable[..., Pos
     return seen
 
 
+
+
+@pytest.fixture
+def portfolio_store(store_location: StoreLocation) -> Iterator[PortfolioStore]:
+    """A `PortfolioStore` on this test's own database (index and finance sets migrated)."""
+    store = PortfolioStore.open(store_location)
+    yield store
+    store.close()
+
+
+@pytest.fixture
+def account(portfolio_store: PortfolioStore, cost_model: CostModel) -> Account:
+    """A toy broker account (toy cost model, default settings otherwise)."""
+    return portfolio_store.create_account("isa", "ig", AccountSettings(cost=cost_model))

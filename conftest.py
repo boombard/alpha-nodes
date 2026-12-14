@@ -15,6 +15,8 @@ from collections.abc import Iterator
 
 import pydantic_ai.models
 import pytest
+from alpha_nodes.db import FINANCE_MIGRATIONS
+from lensgraph.db.migrate import INDEX_MIGRATIONS, SOURCES_MIGRATIONS, MigrationSet
 
 # pytester: the guard tests in test_suite_guards.py run inner sessions.
 # pg_fixtures: the Postgres test server and per-test databases (packages/lensgraph/tests/pg_fixtures.py).
@@ -39,6 +41,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         action="store_true",
         help="Fail over-budget quick-run tests even under xdist (default there: warn only).",
     )
+
+
+@pytest.fixture(scope="session")
+def pg_migration_sets() -> list[MigrationSet]:
+    """The template database's migration sets: the core two plus the finance set (`alpha_nodes.db`)."""
+    return [INDEX_MIGRATIONS, SOURCES_MIGRATIONS, FINANCE_MIGRATIONS]
 
 
 @pytest.fixture(autouse=True, scope="session")
