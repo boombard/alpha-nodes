@@ -4,7 +4,7 @@ title: 'Holdings import: read IG positions screenshots with a guard-railed Haiku
 status: In Progress
 assignee: []
 created_date: '2026-12-13T03:57:17Z'
-updated_date: '2026-12-14T00:42:21Z'
+updated_date: '2026-12-14T00:53:16Z'
 labels:
   - portfolio
   - ai
@@ -72,4 +72,6 @@ Follow-up to TASK-219 (user, 2026-12-13). Typing the holdings YAML each month is
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_3741ec78c6dd, worktree task-224
+
+round 1 sent: rebase onto TASK-221 (docs conflict) + 3 findings
 <!-- SECTION:NOTES:END -->
