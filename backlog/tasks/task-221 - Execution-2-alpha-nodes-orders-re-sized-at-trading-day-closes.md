@@ -4,7 +4,7 @@ title: 'Execution 2: alpha-nodes orders, re-sized at trading-day closes'
 status: In Review
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-14T00:37:23Z'
+updated_date: '2026-12-14T00:39:02Z'
 labels:
   - portfolio
 milestone: m-17
@@ -86,13 +86,12 @@ round 2 sent: 1 finding (user: IG has no fractional shares, set GB false). Demo:
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Worker summary: `alpha-nodes orders` CLI and build_orders: re-sizes the stored portfolio's trades at a trading-day close (--as-of, default today; before formation exits 2), passes real holdings into trade_list and order_ticket, saves tickets in the store (stable ticket_id; execution block not part of portfolio_id), latest_ticket, --account-value override, GBp pence display, prints placement order with the JSON path last. store.get_portfolio added; _quotes also returns bars (query widened to 2*range_window days; >14-day-old close still gives no quote). portfolio.md and operations.md updated. 17 new tests. Full suite 2987 passed, ruff and pyright clean.
 
-Rounds: 1 (review: NO FINDINGS).
-Verdict: ready for human review, but AC #3 needs the user's step 4 demo.
+Rounds: 2 (round 1 review: NO FINDINGS; round 2 from the user's IG demo: IG UK takes no fractional shares, so runs/mvp.yaml sets fractional GB false, with portfolio.md, mvp-demo.md, the FRACTION_DP docstring and test_shipped_run_configs updated; approved outside the Files list).
+Verdict: ready for human review. Demo (2026-12-14): IG takes GB limits in pence, 2 dp, Day (MOON 217.00 x101, SDRT 0.5%); our limit is marketable.
 
 Open points:
-1. USER DEMO (AC #3, step 4) pending: run in the task-221 worktree
+1. Demo still unchecked: the US limit level/decimals and out-of-hours Day acceptance. Command: run in the task-221 worktree
    `uv run alpha-nodes orders runs/mvp.yaml --campaign campaign-97efddc675fa --holdings <toy_holdings.yaml> --store /Users/guy/projects/alpha-nodes/.lensgraph [--as-of YYYY-MM-DD] [--offline]`
-   and check one GB level (pence) and one US level plus accepted decimals against the IG ticket, and that an out-of-hours Day order is accepted for the next session. Record the result in the task notes.
 2. OrderTicket gains campaign_id (save path); ticket_id/campaign_id/portfolio_id default empty on a bare order_ticket().
 3. _quotes signature changed to return (quotes, notes, bars); no-quote note now says "near the quote date".
 4. render_ticket takes base_currency from the config block (nit: could come from the stored spec).
