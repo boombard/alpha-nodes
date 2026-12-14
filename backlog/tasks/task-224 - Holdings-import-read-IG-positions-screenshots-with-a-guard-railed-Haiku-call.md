@@ -1,10 +1,10 @@
 ---
 id: TASK-224
 title: 'Holdings import: read IG positions screenshots with a guard-railed Haiku call'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13T03:57:17Z'
-updated_date: '2026-12-14T01:09:16Z'
+updated_date: '2026-12-14T01:22:22Z'
 labels:
   - portfolio
   - ai
@@ -54,18 +54,18 @@ Follow-up to TASK-219 (user, 2026-12-13). Typing the holdings YAML each month is
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 call_structured accepts images; one dev-profile call transcribes the positions into a schema-checked ScreenshotPositions whose rows quote their source text, with no fallback when retries run out
-- [ ] #2 Names map to symbols only via the alias file or an exact normalised match; ambiguous or unknown names are unmatched; values off the latest close by more than the tolerance are flagged
-- [ ] #3 Nothing is written without the user's confirmation; the confirmed holdings YAML loads with load_holdings and the provenance JSON holds image hashes, not images
+- [x] #1 call_structured accepts images; one dev-profile call transcribes the positions into a schema-checked ScreenshotPositions whose rows quote their source text, with no fallback when retries run out
+- [x] #2 Names map to symbols only via the alias file or an exact normalised match; ambiguous or unknown names are unmatched; values off the latest close by more than the tolerance are flagged
+- [x] #3 Nothing is written without the user's confirmation; the confirmed holdings YAML loads with load_holdings and the provenance JSON holds image hashes, not images
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -98,4 +98,6 @@ Open points:
 7. Known weakness: the quantity check accepts any number in row_text (e.g. a price); the value cross-check and the user's confirmation cover it.
 8. One flake seen in test_suite_guards::test_model_requests_forbidden_everywhere (pytester under xdist); unrelated to this code per review.
 9. Held names outside the campaign members (e.g. Fagron, an ETF) can only be matched through the alias file; the screen shows no cash, so --account-value must be passed by hand.
+
+Landed 509ecec..509ecec on main
 <!-- SECTION:FINAL_SUMMARY:END -->
