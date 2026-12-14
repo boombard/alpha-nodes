@@ -4,7 +4,7 @@ title: 'Execution 3a: order-ticket page route, draft review fields and UI fixtur
 status: In Review
 assignee: []
 created_date: '2026-12-14T01:33:36Z'
-updated_date: '2026-12-14T01:55:40Z'
+updated_date: '2026-12-14T01:59:34Z'
 labels:
   - portfolio
   - web
@@ -321,15 +321,15 @@ round 2 sent: demo server 500s on GET campaign (invalid CampaignConfig), found b
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Worker summary: read-only GET /api/campaigns/{id}/orders -> OrderTicketPage (latest ticket view with base currency from its portfolio, or none; CLI commands; import_enabled/import_note; upload limits; glossary terms); draft view gains campaign members and value_at_close per row; confirm accepts per-row quantity corrections (positive, known non-skipped rows only) recorded in provenance; split_notes shared by render_ticket and build_ticket_view; glossary entries marketable-limit, limit-offset, worst-case-cash; orders fixtures, contracts.ts, routes.ts and bundle regenerated; serve_orders_demo.py (FunctionModel, seeded toy store, no key or network) for the browser reviews of TASK-234 and TASK-222. Full suite 3075 passed, 2 skipped; ruff, pyright, pnpm test/typecheck/bundle clean.
 
-Rounds: 1 (review: one trivial nit, deferred).
+Rounds: 2 (round 1 review: one nit; round 2, found by TASK-234's worker: the demo server answered 500 on GET campaign (invalid stored CampaignConfig); fixed with a valid config via write_campaign(config=...), test_demo_serves_every_get_the_portfolio_tab_loads, curl smoke of 8 API paths all 200; nit fixed).
 Verdict: ready for human review.
 
 Open points:
-1. Nit: make_ui_fixtures._orders_fixtures has a no-op `+ timedelta(0)` (and its import); drop on a later touch.
+1. The demo was smoke-tested with curl, not loaded in a headless browser.
 2. portfolio/conftest.py fixture bodies became plain functions (toy_cost_model, toy_signal_specs, toy_evidence, ...) so the demo and make_ui_fixtures can call them.
 3. import_note reuses require_credentials' message (names ANTHROPIC_API_KEY); tests expecting import_enabled script a registry.
 4. Fixtures use the placeholder config path 'campaign.yaml'; orders-page-empty's campaign_id is rewritten to the fixture campaign.
 5. make_ui_fixtures regenerates every fixture: churn in unrelated fixtures (timestamps, plus fixtures that were stale against the models: levels, draw, score). BUILD_INFO.json and test_web_contracts.py MINIMAL changes are required.
 6. Demo no_quote row comes from a seeded feed that skips one symbol for the app's sources only.
-7. Demo: `uv run python packages/alpha_nodes/tests/web/serve_orders_demo.py --port 8765`, then http://127.0.0.1:8765/#/campaigns/campaign-toy/portfolio (the screenshot PNG path is printed at start).
+7. Demo: `uv run python packages/alpha_nodes/tests/web/serve_orders_demo.py --port 8765 [--with-ticket]`, then http://127.0.0.1:8765/#/campaigns/campaign-toy/portfolio (the screenshot PNG path is printed at start).
 <!-- SECTION:FINAL_SUMMARY:END -->
