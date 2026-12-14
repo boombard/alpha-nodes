@@ -204,13 +204,6 @@ def test_open_unknown_provider_chain_fails(make_store):
         make_store(providers={})
 
 
-def test_write_side_not_implemented(store: PostgresSourceStore):
-    with pytest.raises(NotImplementedError):
-        store.expire("assays", "fake", ["s1"])
-    with pytest.raises(NotImplementedError):
-        store.renormalise("assays", "fake")
-
-
 # -- query -----------------------------------------------------------------------------------
 
 

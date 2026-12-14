@@ -1,6 +1,12 @@
-"""DuckDB point-in-time source store: persistence, versions, fallback, resume, offline, renormalise."""
+"""Point-in-time source store contract, run on `DuckDBSourceStore` and `PostgresSourceStore`.
+
+Persistence, versions, fallback, resume, offline, renormalise, expire. The `backend` fixture
+parametrizes every test; the few that read a backend's internals go through `db_rows`, and
+the DuckDB-only ones (reopen adds a column) use the `duckdb_only` fixture.
+"""
 
 import asyncio
+import re
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -10,6 +16,7 @@ from typing import Any
 
 import pandas as pd
 import pytest
+from lensgraph.db.engine import make_engine
 from lensgraph.sources import (
     FACT_META_COLUMNS,
     Dataset,
@@ -24,13 +31,16 @@ from lensgraph.sources import (
     SourceUnavailable,
     WorkItem,
 )
+from lensgraph.sources.pg_store import PostgresSourceStore
 from lensgraph.store.memory import InMemoryBlobStore
 from lensgraph.types import GlobalFailure
+from sqlalchemy import Engine, text
 from toy import sources_catalog
 from toy.sources_catalog import ASSAYS, STRAIN_INFO, FakeAssayProvider, FakeBulkAssayProvider
 
 T0 = datetime(2026, 3, 10, 12, tzinfo=UTC)
-MakeStore = Callable[..., DuckDBSourceStore]
+AnyStore = DuckDBSourceStore | PostgresSourceStore
+MakeStore = Callable[..., AnyStore]
 
 
 def march(a: int, b: int | None = None) -> DateInterval:
@@ -98,12 +108,46 @@ def blobs() -> InMemoryBlobStore:
     return InMemoryBlobStore()
 
 
+@pytest.fixture(params=["duckdb", "postgres"])
+def backend(request: pytest.FixtureRequest) -> str:
+    """The store implementation under test."""
+    return request.param
+
+
+@pytest.fixture
+def duckdb_only(backend: str) -> None:
+    """Skip a test that exercises DuckDB-only behaviour (reopen migrating a table in place)."""
+    if backend != "duckdb":
+        pytest.skip("DuckDB-only: the Postgres store never alters a facts table (test_pg_source_reads.py)")
+
+
 @pytest.fixture
 def make_store(
-    clock: FakeClock, blobs: InMemoryBlobStore, fake: FakeAssayProvider
+    backend: str,
+    clock: FakeClock,
+    blobs: InMemoryBlobStore,
+    fake: FakeAssayProvider,
+    request: pytest.FixtureRequest,
 ) -> Iterator[MakeStore]:
-    """Factory for stores over the toy datasets; every store it makes is closed at teardown."""
-    stores: list[DuckDBSourceStore] = []
+    """Factory for stores over the toy datasets; every store it makes is closed at teardown.
+
+    `path` names the database: the same path reopens the same data, `":memory:"` is always new.
+    On Postgres each path is a database of its own.
+    """
+    stores: list[AnyStore] = []
+    engines: dict[str, Engine] = {}
+    datasets = {ASSAYS.name: ASSAYS, STRAIN_INFO.name: STRAIN_INFO}
+    # resolved here, in setup, not inside a test: the duration guard exempts the server start only there
+    new_dsn = request.getfixturevalue("pg_dsn_factory") if backend == "postgres" else None
+
+    def engine_for(path: Path | str) -> Engine:
+        key = str(path)
+        if key == ":memory:":
+            key += str(len(engines))
+        if key not in engines:
+            assert new_dsn is not None
+            engines[key] = make_engine(new_dsn())
+        return engines[key]
 
     def make(
         *,
@@ -111,25 +155,61 @@ def make_store(
         info: Sequence[Provider] | None = None,
         path: Path | str = ":memory:",
         **kwargs: Any,
-    ) -> DuckDBSourceStore:
-        store = DuckDBSourceStore(
-            path,
-            blobs,
-            {ASSAYS.name: ASSAYS, STRAIN_INFO.name: STRAIN_INFO},
-            {ASSAYS.name: assays or [fake], STRAIN_INFO.name: info or assays or [fake]},
-            clock=kwargs.pop("clock", clock),
-            **kwargs,
-        )
+    ) -> AnyStore:
+        providers = {ASSAYS.name: assays or [fake], STRAIN_INFO.name: info or assays or [fake]}
+        kwargs["clock"] = kwargs.pop("clock", clock)
+        store: AnyStore
+        if backend == "duckdb":
+            store = DuckDBSourceStore(path, blobs, datasets, providers, **kwargs)
+        else:
+            store = PostgresSourceStore(engine_for(path), blobs, datasets, providers, **kwargs)
         stores.append(store)
         return store
 
     yield make
     for store in stores:
         store.close()
+    for engine in engines.values():
+        engine.dispose()
+
+
+def duck(store: AnyStore) -> DuckDBSourceStore:
+    """The store as a `DuckDBSourceStore`, for the DuckDB-only tests that use its connection."""
+    assert isinstance(store, DuckDBSourceStore)
+    return store
+
+
+def db_rows(store: AnyStore, sql: str, *params: Any) -> list[Any]:
+    """Run `sql` (positional `?` placeholders) against a store's own database; rows or [] for a statement."""
+    if isinstance(store, DuckDBSourceStore):
+        return store._con.execute(sql, list(params)).fetchall()  # pyright: ignore[reportPrivateUsage]
+    counter = iter(range(len(params)))
+    statement = re.sub(r"\?", lambda _: f":p{next(counter)}", sql)
+    with store._engine.begin() as con:  # pyright: ignore[reportPrivateUsage]
+        result = con.execute(text(statement), {f"p{i}": v for i, v in enumerate(params)})
+        return list(result.all()) if result.returns_rows else []
+
+
+_ASSAY_COLUMNS = (
+    "day, od600, entity, provider, params, fetch_id, first_seen_at, known_at, normaliser_version, "
+    "repairs, quality, quality_reasons"
+)
+
+
+def clone_assay_version(store: AnyStore, from_day: int, as_day: int | None = None) -> None:
+    """Insert another stored version of the assays fact on `from_day`, optionally moved to `as_day`."""
+    columns = _ASSAY_COLUMNS if as_day is None else _ASSAY_COLUMNS.replace("day,", "?,", 1)
+    args = [] if as_day is None else [datetime(2026, 3, as_day)]
+    db_rows(
+        store,
+        f'INSERT INTO "facts_assays" ({_ASSAY_COLUMNS}) SELECT {columns} FROM "facts_assays" WHERE day = ?',
+        *args,
+        datetime(2026, 3, from_day),
+    )
 
 
 async def get(
-    store: DuckDBSourceStore, entity: str = "S1", a: int = 1, b: int = 3, **kwargs: Any
+    store: AnyStore, entity: str = "S1", a: int = 1, b: int = 3, **kwargs: Any
 ) -> SourceSlice:
     return await store.get("assays", entity, march(a, b), **kwargs)
 
@@ -138,8 +218,8 @@ def days_of(slice_: SourceSlice) -> list[int]:
     return [d.day for d in slice_.frame["day"]]
 
 
-def version_count(store: DuckDBSourceStore, dataset: str = "assays") -> int:
-    return store._con.execute(f'SELECT count(*) FROM "facts_{dataset}"').fetchone()[0]  # type: ignore[index]
+def version_count(store: AnyStore, dataset: str = "assays") -> int:
+    return db_rows(store, f'SELECT count(*) FROM "facts_{dataset}"')[0][0]
 
 
 async def test_second_get_makes_no_provider_calls(make_store: MakeStore, fake: FakeAssayProvider) -> None:
@@ -438,11 +518,11 @@ async def test_policy_override_replaces_declared_policy(
     assert len(fake.calls) == 1
 
 
-async def test_facts_table_columns_are_typed(make_store: MakeStore) -> None:
+async def test_facts_table_columns_are_typed(make_store: MakeStore, duckdb_only: None) -> None:
     store = make_store()
     await get(store)
     types = dict(
-        store._con.execute(
+        duck(store)._con.execute(  # pyright: ignore[reportPrivateUsage]
             "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'facts_assays'"
         ).fetchall()
     )
@@ -497,10 +577,8 @@ async def test_duplicate_keys_from_normalise_are_an_entity_error(make_store: Mak
     assert version_count(store) == 0 and store.coverage("assays", "S1", "fake").is_empty()
 
 
-def latest_seq(store: DuckDBSourceStore, d: int) -> int:
-    return store._con.execute(
-        "SELECT max(version_seq) FROM facts_assays WHERE day = ?", [datetime(2026, 3, d)]
-    ).fetchone()[0]  # type: ignore[index]
+def latest_seq(store: AnyStore, d: int) -> int:
+    return db_rows(store, "SELECT max(version_seq) FROM facts_assays WHERE day = ?", datetime(2026, 3, d))[0][0]
 
 
 async def test_same_instant_versions_ordered_by_version_seq(make_store: MakeStore) -> None:
@@ -511,9 +589,9 @@ async def test_same_instant_versions_ordered_by_version_seq(make_store: MakeStor
     await get(store, a=1, b=5)  # no clock advance: both versions share first_seen_at
     frame = store.query("assays", "S1", march(2)).frame
     assert frame["od600"].item() > 50
-    seqs = store._con.execute(
-        "SELECT version_seq FROM facts_assays WHERE day = ? ORDER BY version_seq", [datetime(2026, 3, 2)]
-    ).fetchall()
+    seqs = db_rows(
+        store, "SELECT version_seq FROM facts_assays WHERE day = ? ORDER BY version_seq", datetime(2026, 3, 2)
+    )
     assert len(seqs) == 2 and seqs[0][0] < seqs[1][0]
 
 
@@ -710,52 +788,52 @@ def test_history_limit_unknown_dataset_is_a_clear_error(make_store: MakeStore) -
 
 
 async def test_reopen_adds_a_schema_column_the_old_table_lacks(
-    make_store: MakeStore, tmp_path: Path
+    make_store: MakeStore, tmp_path: Path, duckdb_only: None
 ) -> None:
     path = tmp_path / "s.duckdb"
     first = make_store(path=path)
     await first.get("strain_info", "S1")
-    first._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")  # the table as an older schema made it
+    duck(first)._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")  # the table as an older schema made it
     first.close()
     reopened = make_store(path=path)
-    columns = [r[0] for r in reopened._con.execute("DESCRIBE facts_strain_info").fetchall()]
+    columns = [r[0] for r in duck(reopened)._con.execute("DESCRIBE facts_strain_info").fetchall()]
     assert "lab" in columns
-    assert reopened._con.execute("SELECT lab FROM facts_strain_info").fetchall() == [(None,)]
+    assert duck(reopened)._con.execute("SELECT lab FROM facts_strain_info").fetchall() == [(None,)]
 
 
 async def test_renormalise_fills_a_column_added_on_reopen(
-    make_store: MakeStore, tmp_path: Path, clock: FakeClock
+    make_store: MakeStore, tmp_path: Path, clock: FakeClock, duckdb_only: None
 ) -> None:
     path = tmp_path / "s.duckdb"
     first = make_store(path=path)
     await first.get("strain_info", "S1")
-    row = first._con.execute("SELECT lab FROM facts_strain_info").fetchone()
+    row = duck(first)._con.execute("SELECT lab FROM facts_strain_info").fetchone()
     assert row is not None
     expected = row[0]
-    first._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")
+    duck(first)._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")
     first.close()
     clock.advance(86400)
     reopened = make_store(path=path)
-    assert reopened._con.execute("SELECT lab FROM facts_strain_info").fetchone() == (None,)
+    assert duck(reopened)._con.execute("SELECT lab FROM facts_strain_info").fetchone() == (None,)
     assert reopened.renormalise("strain_info", "fake") == 1
-    latest = reopened._con.execute(
+    latest = duck(reopened)._con.execute(
         "SELECT lab FROM facts_strain_info ORDER BY version_seq DESC LIMIT 1"
     ).fetchone()
     assert latest == (expected,)
 
 
 async def test_added_column_check_ignores_a_same_named_table_in_another_schema(
-    make_store: MakeStore, tmp_path: Path
+    make_store: MakeStore, tmp_path: Path, duckdb_only: None
 ) -> None:
     path = tmp_path / "s.duckdb"
     first = make_store(path=path)
     await first.get("strain_info", "S1")
-    first._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")  # pyright: ignore[reportPrivateUsage]
-    first._con.execute("CREATE SCHEMA other")  # pyright: ignore[reportPrivateUsage]
-    first._con.execute("CREATE TABLE other.facts_strain_info (lab VARCHAR)")  # pyright: ignore[reportPrivateUsage]
+    duck(first)._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")  # pyright: ignore[reportPrivateUsage]
+    duck(first)._con.execute("CREATE SCHEMA other")  # pyright: ignore[reportPrivateUsage]
+    duck(first)._con.execute("CREATE TABLE other.facts_strain_info (lab VARCHAR)")  # pyright: ignore[reportPrivateUsage]
     first.close()
     reopened = make_store(path=path)
-    own = reopened._con.execute(  # pyright: ignore[reportPrivateUsage]
+    own = duck(reopened)._con.execute(  # pyright: ignore[reportPrivateUsage]
         "SELECT column_name FROM information_schema.columns"
         " WHERE table_name = 'facts_strain_info' AND table_schema = 'main'"
     ).fetchall()
@@ -859,16 +937,16 @@ class DroppingProvider(FakeAssayProvider):
         return frame
 
 
-def stored_days(store: DuckDBSourceStore, entity: str) -> list[int]:
-    rows = store._con.execute(
-        'SELECT day FROM "facts_assays" WHERE entity = ? ORDER BY day, version_seq', [entity]
-    ).fetchall()
+def stored_days(store: AnyStore, entity: str) -> list[int]:
+    rows = db_rows(
+        store, 'SELECT day FROM "facts_assays" WHERE entity = ? ORDER BY day, version_seq', entity
+    )
     return [r[0].day for r in rows]
 
 
 async def seeded_dropping(
     make_store: MakeStore, clock: FakeClock, **kwargs: Any
-) -> tuple[DuckDBSourceStore, DroppingProvider]:
+) -> tuple[AnyStore, DroppingProvider]:
     """A store holding S1 and S2 for days 1-5, then a normaliser that drops day 3 and a new version."""
     provider = DroppingProvider()
     store = make_store(assays=[provider], **kwargs)
@@ -896,10 +974,7 @@ async def test_renormalise_retract_deletes_every_version(
     provider.drop_days = {day(2)}
     provider.normaliser_version_value = "2"
     assert store.renormalise("assays", "fake") == 0
-    store._con.execute(  # a second stored version of day 2 (as a restatement would leave)
-        'INSERT INTO "facts_assays" SELECT * REPLACE (nextval(\'fact_version_seq\') AS version_seq) '
-        'FROM "facts_assays" WHERE day = DATE \'2026-03-02\''
-    )
+    clone_assay_version(store, 2)  # a second stored version of day 2 (as a restatement would leave)
     assert stored_days(store, "S1").count(2) == 2
     store.renormalise("assays", "fake", retract=True)
     assert stored_days(store, "S1") == [1, 3]
@@ -925,7 +1000,7 @@ async def test_renormalise_retract_logs_count(make_store: MakeStore, clock: Fake
 
 async def test_renormalise_retract_keeps_group_without_raw(make_store: MakeStore, clock: FakeClock) -> None:
     store, _ = await seeded_dropping(make_store, clock)
-    store._con.execute("DELETE FROM raw_responses WHERE entity = 'S2'")
+    db_rows(store, "DELETE FROM raw_responses WHERE entity = 'S2'")
     store.renormalise("assays", "fake", retract=True)
     assert stored_days(store, "S1") == [1, 2, 4, 5]
     assert stored_days(store, "S2") == [1, 2, 3, 4, 5]
@@ -975,10 +1050,7 @@ async def test_renormalise_retract_respects_settled_cut(
     store = make_store(assays=[provider])
     await get(store, "S1", 1, 5)
     assert stored_days(store, "S1") == [1, 2, 3]
-    store._con.execute(  # a stray fact past the settled day (the normaliser would cut it)
-        'INSERT INTO "facts_assays" SELECT * REPLACE (nextval(\'fact_version_seq\') AS version_seq, '
-        "DATE '2026-03-05' AS day) FROM \"facts_assays\" WHERE day = DATE '2026-03-03'"
-    )
+    clone_assay_version(store, 3, as_day=5)  # a stray fact past the settled day (the normaliser would cut it)
     store.renormalise("assays", "fake", retract=True)
     assert stored_days(store, "S1") == [1, 2, 3]
 
