@@ -4,7 +4,7 @@ title: 'Plan M14 in detail: Postgres storage'
 status: In Review
 assignee: []
 created_date: '2026-12-09T01:56:52Z'
-updated_date: '2026-12-14T01:47:35Z'
+updated_date: '2026-12-14T02:36:27Z'
 labels:
   - plan
   - sketch
@@ -68,4 +68,6 @@ Design refs: design/core/source-store.md (Source store, Run index, CLI store roo
 
 <!-- SECTION:NOTES:BEGIN -->
 Planned 2026-12-14: decisions with the user recorded in the m-14 milestone file; tasks TASK-235..TASK-247 created; doc-1 table and graph updated. Awaiting human approval of the tasks before any starts (TASK-235 design first).
+
+Rebased onto boom/task-233 (2026-12-14): step 9 (accounts and portfolio lineage) planned as TASK-248..253 after three user decisions (tables in the run-index DB; broker-side settings on the account; serve --config and --holdings dropped). Amended TASK-235/236/241/243/246/247 for the portfolio write routes, MigrationSet and the new call sites.
 <!-- SECTION:NOTES:END -->
