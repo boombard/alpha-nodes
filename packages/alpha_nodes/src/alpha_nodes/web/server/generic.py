@@ -16,6 +16,7 @@ from lensgraph.glossary import GlossaryExport
 
 from .. import routes
 from ..events import EventLogCampaignReader, campaign_log_path, run_log_path
+from ..events.sink import notices_log_path
 from ..views import (
     CampaignListItem,
     CampaignView,
@@ -118,7 +119,10 @@ def generic_router(access: StoreAccess, glossary: Callable[[], GlossaryExport]) 
                 links = EventLogCampaignReader(root).campaign_runs(campaign_id)
             except KeyError:  # the log has no start event yet
                 links = []
-            return [campaign_log_path(root, campaign_id), *(run_log_path(root, ln.run_id) for ln in links)]
+            return [
+                campaign_log_path(root, campaign_id), notices_log_path(root, campaign_id),
+                *(run_log_path(root, ln.run_id) for ln in links),
+            ]
 
         return event_stream("campaign", campaign_id, paths)
 

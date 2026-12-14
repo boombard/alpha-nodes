@@ -350,22 +350,29 @@ def read_aliases(path: Path) -> dict[str, str]:
     return {str(k): str(v) for k, v in doc.items()}
 
 
+NO_ACCOUNT_VALUE_NOTE = "IG screens don't show cash: enter the account value"
+"""Why no account value is suggested when the screens print neither (IG's positions screen prints none)."""
+
+
 def account_value_of(
     draft: HoldingsDraft, holdings: Sequence[Holding], quotes: Mapping[str, Quote], base_currency: str
 ) -> tuple[float | None, str | None]:
     """(account value in `base_currency`, note): the printed value, else cash + holdings at the closes.
 
     The value is None, with a note saying why, when the screen's cash currency is set and is not the
-    base currency (the printed account value shares it) or when a held symbol has no close.
+    base currency (the printed account value shares it), when the screens print neither cash nor an account
+    value (the holdings alone would silently count cash as 0) or when a held symbol has no close.
     """
     if draft.cash_currency and draft.cash_currency != base_currency:
         return None, f"cash and account value are in {draft.cash_currency}, not the base currency {base_currency}"
     if draft.account_value is not None:
         return draft.account_value, None
+    if draft.cash is None:
+        return None, NO_ACCOUNT_VALUE_NOTE
     missing = sorted(h.symbol for h in holdings if h.symbol not in quotes)
     if missing:
         return None, "no close for " + ", ".join(missing)
-    total = (draft.cash or 0.0) + sum(h.shares * quotes[h.symbol].price * quotes[h.symbol].fx_to_base for h in holdings)
+    total = draft.cash + sum(h.shares * quotes[h.symbol].price * quotes[h.symbol].fx_to_base for h in holdings)
     return total, None
 
 

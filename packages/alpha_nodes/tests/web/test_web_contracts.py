@@ -27,6 +27,9 @@ from alpha_nodes.web.finance.models import (
     CompanyView,
     DataSection,
     FinancialsSection,
+    HoldingsConfirmRequest,
+    HoldingsDraftView,
+    OrderTicketView,
     PortfolioEmpty,
     PortfolioSummary,
     PortfolioView,
@@ -112,6 +115,16 @@ MINIMAL: dict[type[BaseModel], Callable[[], BaseModel]] = {
         evaluated=0, accepted=[], llm_cost_usd=None, source=SOURCE),
     CampaignTable: lambda: CampaignTable(campaign_id="c1", columns=[], rows=[], source=SOURCE),
     CompanyView: _company_view,
+    HoldingsDraftView: lambda: HoldingsDraftView(
+        draft_id="d1", campaign_id="c1", rows=[], cash=Shown(raw=None, display=None), cash_currency=None,
+        account_value=Shown(raw=None, display=None), suggested_account_value=Shown(raw=None, display=None),
+        account_value_note=None, base_currency="GBP", all_ok=True, expires_at=NOW),
+    HoldingsConfirmRequest: lambda: HoldingsConfirmRequest(draft_id="d1", edits={"Odd Name": None}, account_value=1.0),
+    OrderTicketView: lambda: OrderTicketView(
+        ticket_id="t", campaign_id="c1", portfolio_id="p", as_of=date(2026, 1, 1), base_currency="GBP",
+        account_value=Shown(raw=1.0, display="1.00 GBP"), placement="sells first", orders=[], skipped=[],
+        cash_left=Shown(raw=1.0, display="1.00 GBP"), worst_case_cash=Shown(raw=1.0, display="1.00 GBP"),
+        total_cost=Shown(raw=0.0, display="0.00 GBP"), turnover=Shown(raw=0.0, display="0.0%"), notes=[]),
     PortfolioEmpty: lambda: PortfolioEmpty(campaign_id="c1", command="alpha-nodes portfolio <config> --campaign c1"),
     PortfolioView: lambda: PortfolioView(
         campaign_id="c1", rows=[], not_held=[], evidence=[], notes=[], terms={},

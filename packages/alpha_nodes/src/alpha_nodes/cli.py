@@ -351,7 +351,10 @@ def holdings_import_command(
     if value is not None:
         click.echo(f"Account value: {value:,.2f} {block.spec.base_currency} (for `alpha-nodes orders --account-value {value:.2f}`)")
     else:
-        click.echo(f"Account value not worked out ({value_note}); pass --account-value to `alpha-nodes orders` yourself.")
+        if value_note == hi.NO_ACCOUNT_VALUE_NOTE:
+            click.echo("Account value not shown on the screens: pass --account-value to `alpha-nodes orders`")
+        else:
+            click.echo(f"Account value not worked out ({value_note}); pass --account-value to `alpha-nodes orders` yourself.")
     click.echo(str(record))
 
 
@@ -411,9 +414,17 @@ def lab_command(config: Path, store: Path | None, out: Path | None, offline: boo
 @click.option("--host", default=DEFAULT_HOST, show_default=True, help="Interface to bind.")
 @click.option("--port", default=DEFAULT_PORT, show_default=True, type=int, help="Port to listen on.")
 @click.option("--no-open", is_flag=True, help="Do not open the browser.")
-def serve_command(store: Path | None, host: str, port: int, no_open: bool) -> None:
-    """Serve the local app over the store (read-only) and open it in the browser once it is up."""
-    app = create_app(store_root(store))
+@click.option(
+    "--config", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="Campaign YAML with a `portfolio:` block; enables the Portfolio tab's write actions (import holdings screenshots, build the order ticket).",
+)
+def serve_command(store: Path | None, host: str, port: int, no_open: bool, config: Path | None) -> None:
+    """Serve the local app over the store and open it in the browser once it is up.
+
+    Read-only, except the two portfolio actions that need `--config`: they call the model and fetch closes,
+    as `alpha-nodes holdings import` and `alpha-nodes orders` do.
+    """
+    app = create_app(store_root(store), config=config)
     stop = threading.Event()
     opener = None
     if not no_open:

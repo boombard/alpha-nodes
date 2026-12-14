@@ -116,7 +116,7 @@ def test_serve_builds_app_and_respects_no_open(tmp_path: Path, monkeypatch: pyte
 
 def test_serve_store_root_from_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     created: list[Path] = []
-    monkeypatch.setattr("alpha_nodes.cli.create_app", lambda root: created.append(root) or "app")
+    monkeypatch.setattr("alpha_nodes.cli.create_app", lambda root, **_: created.append(root) or "app")
     monkeypatch.setattr("uvicorn.run", lambda app, **kw: None)
     monkeypatch.setenv("LENSGRAPH_STORE_ROOT", str(tmp_path / "env"))
     assert CliRunner().invoke(main, ["serve", "--no-open"]).exit_code == 0
@@ -255,3 +255,15 @@ def test_cli_lab_offline_on_fake_store(tmp_path: Path) -> None:
     assert "-- GB / rev_1m --" in result.stdout
     assert result.stdout.rstrip().splitlines()[-1] == str(out)
     assert LabReport.model_validate_json(out.read_text()).spec == spec
+
+
+def test_serve_passes_config_to_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`serve --config` hands the campaign YAML to `create_app` (the holdings actions' only source of it)."""
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr("alpha_nodes.cli.create_app", lambda root, **kw: seen.update(root=root, **kw))
+    monkeypatch.setattr("uvicorn.run", lambda *a, **k: None)
+    config = tmp_path / "campaign.yaml"
+    config.write_text("{}")
+    result = CliRunner().invoke(main, ["serve", "--store", str(tmp_path), "--config", str(config), "--no-open"])
+    assert result.exit_code == 0, result.output
+    assert seen == {"root": tmp_path, "config": config}

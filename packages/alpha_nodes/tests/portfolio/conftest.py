@@ -18,7 +18,7 @@ from alpha_nodes.portfolio.models import (
     SignalScores,
     SignalSpec,
 )
-from lensgraph.campaign.models import CampaignResult
+from lensgraph.campaign.models import CampaignResult, PopulationSnapshot
 from lensgraph.plan import NodeKey, NodeResult
 from lensgraph.sources import DuckDBSourceStore, FakeClock
 from lensgraph.store.duckdb_index import DuckDBRunIndex
@@ -180,11 +180,15 @@ def make_campaign(tmp_path: Path) -> Callable[..., Path]:
     `scores` is stored as the draw run's `signal_scores` output unless `draw` is False.
     """
 
-    def make(scores: SignalScores, accepted: list[str] = ACCEPTED, *, draw: bool = True) -> Path:
+    def make(scores: SignalScores, accepted: list[str] = ACCEPTED, *, draw: bool = True, names: list[str] | None = None) -> Path:
         blobs = FileBlobStore(tmp_path / "blobs")
+        snapshot_hash = "snap"
+        if names is not None:  # a real snapshot whose members carry a name and listing country (holdings import)
+            members = [CandidateRef(id=s, attrs={"name": n, "listing_country": m}) for s, n, m in zip(SYMBOLS, names, MARKETS, strict=True)]
+            snapshot_hash = blobs.put(PopulationSnapshot(members=sorted(members, key=lambda c: c.id)))
         index = DuckDBRunIndex(tmp_path / "index.duckdb")
         try:
-            index.start_campaign(CAMPAIGN, {}, "snap")
+            index.start_campaign(CAMPAIGN, {}, snapshot_hash)
             if draw:
                 index.start_run("run-draw", {})
                 index.record_node(
@@ -194,7 +198,7 @@ def make_campaign(tmp_path: Path) -> Callable[..., Path]:
                 index.finish_run("run-draw", "ok")
                 index.record_campaign_run(CAMPAIGN, "run-draw", 0, "draw")
             result = CampaignResult(
-                campaign_id=CAMPAIGN, snapshot_hash="snap", stop_reason="quotas_met",
+                campaign_id=CAMPAIGN, snapshot_hash=snapshot_hash, stop_reason="quotas_met",
                 accepted=[CandidateRef(id=s) for s in accepted], strata=[], shortfall=[], draws=[],
                 decisions=[], run_ids=[], evaluated=len(accepted), llm_cost_usd=0.0,
             )  # fmt: skip

@@ -1,10 +1,12 @@
-"""The finance routes: the campaign table and the company page; see documentation/design/frontend.md, Server.
+"""The finance routes: the campaign table, the company page, the portfolio and the holdings write actions; see documentation/design/frontend.md, Server.
 
 `finance_router` is mounted beside the generic router by `alpha_nodes.web.server.app`. Finished
 views are cached like the generic ones.
 """
 
 from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
 
 from fastapi import APIRouter
 from lensgraph.glossary import GlossaryExport
@@ -16,16 +18,22 @@ from ..server.generic import served
 from ..server.glossary import glossary_for
 from ..views import field_terms
 from .company import build_company_view
+from .holdings import holdings_router
 from .models import CampaignTable, CompanyView, PortfolioEmpty, PortfolioView
 from .portfolio import build_portfolio_view
 from .table import build_campaign_table
 
 
 def finance_router(
-    access: StoreAccess, registry: NodeRegistry, glossary: Callable[[], GlossaryExport]
+    access: StoreAccess, registry: NodeRegistry, glossary: Callable[[], GlossaryExport],
+    *, config: Path | None = None, clock: Callable[[], datetime],
 ) -> APIRouter:
-    """Routes for `CampaignTable`, `CompanyView` and `PortfolioView`, built over the campaign's glossary snapshot (else the current one)."""
+    """Routes for `CampaignTable`, `CompanyView` and `PortfolioView`, built over the campaign's glossary snapshot (else the current one).
+
+    Also mounts the two holdings write actions (`holdings.holdings_router`) over the campaign YAML `config`.
+    """
     router = APIRouter()
+    router.include_router(holdings_router(access, config, clock))
     root = access.store_root
 
     @router.get(routes.CAMPAIGN_TABLE)

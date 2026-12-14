@@ -1,6 +1,7 @@
 """The API path table: one constant per route; the server mounts them, the UI client reuses them.
 
-See documentation/design/frontend.md, Server. All GET, JSON unless noted; `{...}` are path
+See documentation/design/frontend.md, Server. All GET, JSON unless noted (the two `HOLDINGS_*` routes are POST,
+the server's only write actions); `{...}` are path
 parameters. Generic: finance routes are named here too, as plain strings, so the table is the one
 place paths live.
 """
@@ -10,6 +11,10 @@ CAMPAIGNS = "/api/campaigns"  # list[CampaignListItem]
 CAMPAIGN = "/api/campaigns/{campaign_id}"  # CampaignView
 CAMPAIGN_TABLE = "/api/campaigns/{campaign_id}/table"  # CampaignTable
 PORTFOLIO = "/api/campaigns/{campaign_id}/portfolio"  # PortfolioView | PortfolioEmpty
+HOLDINGS_IMPORT = "/api/campaigns/{campaign_id}/holdings/import"
+"""POST multipart (`images`: 1 to 5 PNG or JPEG files) -> HoldingsDraftView."""
+HOLDINGS_CONFIRM = "/api/campaigns/{campaign_id}/holdings/confirm"
+"""POST JSON HoldingsConfirmRequest -> OrderTicketView (writes the holdings file and stores the ticket)."""
 COMPANY = "/api/campaigns/{campaign_id}/companies/{candidate}"  # CompanyView
 CAMPAIGN_EVENTS = "/api/campaigns/{campaign_id}/events"  # SSE of ChangeNotice
 RUNS = "/api/runs"  # list[RunListItem]

@@ -9,6 +9,8 @@ export const CAMPAIGNS = "/api/campaigns";
 export const CAMPAIGN = "/api/campaigns/{campaign_id}";
 export const CAMPAIGN_TABLE = "/api/campaigns/{campaign_id}/table";
 export const PORTFOLIO = "/api/campaigns/{campaign_id}/portfolio";
+export const HOLDINGS_IMPORT = "/api/campaigns/{campaign_id}/holdings/import";
+export const HOLDINGS_CONFIRM = "/api/campaigns/{campaign_id}/holdings/confirm";
 export const COMPANY = "/api/campaigns/{campaign_id}/companies/{candidate}";
 export const CAMPAIGN_EVENTS = "/api/campaigns/{campaign_id}/events";
 export const RUNS = "/api/runs";
@@ -21,6 +23,6 @@ export const RUN_GLOSSARY = "/api/runs/{run_id}/glossary";
 
 /** Every route constant by name, in the shape of `fixtures/routes.json`. */
 export const ROUTES: Record<string, string> = {
-  API, CAMPAIGNS, CAMPAIGN, CAMPAIGN_TABLE, PORTFOLIO, COMPANY, CAMPAIGN_EVENTS, RUNS, RUN, RUN_EVENTS,
+  API, CAMPAIGNS, CAMPAIGN, CAMPAIGN_TABLE, PORTFOLIO, HOLDINGS_IMPORT, HOLDINGS_CONFIRM, COMPANY, CAMPAIGN_EVENTS, RUNS, RUN, RUN_EVENTS,
   GLOSSARY, GLOSSARY_SNAPSHOT, CAMPAIGN_GLOSSARY, RUN_GLOSSARY,
 };

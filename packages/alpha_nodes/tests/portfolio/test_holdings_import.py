@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 import yaml
 from alpha_nodes.portfolio.holdings_import import (
+    NO_ACCOUNT_VALUE_NOTE,
     HoldingsDraft,
     HoldingsImportError,
     ScreenPosition,
@@ -235,6 +236,13 @@ def test_account_value_none_with_note_when_currency_not_base() -> None:
     draft = HoldingsDraft(rows=[], cash=100.0, account_value=5000.0, cash_currency="USD")
     value, note = account_value_of(draft, [], {}, "GBP")
     assert value is None and "USD" in (note or "") and "GBP" in (note or "")
+
+
+def test_account_value_none_when_screens_show_no_cash_or_value() -> None:
+    """No cash and no printed value: the holdings total would silently count cash as 0, so no value is worked out."""
+    held = [Holding(symbol="AAPL", shares=10)]
+    value, note = account_value_of(HoldingsDraft(rows=[]), held, {"AAPL": quote("AAPL", price=100.0, fx=0.8, currency="USD")}, "GBP")
+    assert value is None and note == NO_ACCOUNT_VALUE_NOTE
 
 
 def test_account_value_none_with_note_when_close_missing() -> None:

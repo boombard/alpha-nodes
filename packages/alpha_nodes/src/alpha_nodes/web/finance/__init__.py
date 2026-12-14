@@ -13,7 +13,16 @@ from pydantic import BaseModel
 
 from .. import schema
 from .company import build_company_view
-from .models import CampaignTable, CompanyView, PortfolioEmpty, PortfolioView
+from .holdings import build_ticket_view
+from .models import (
+    CampaignTable,
+    CompanyView,
+    HoldingsConfirmRequest,
+    HoldingsDraftView,
+    OrderTicketView,
+    PortfolioEmpty,
+    PortfolioView,
+)
 from .portfolio import build_portfolio_view
 from .profile import read_profile
 from .sections import company_run, merged_results, scoped_results, section_status, stage_needing
@@ -25,6 +34,7 @@ __all__ = [
     "build_campaign_table",
     "build_company_view",
     "build_portfolio_view",
+    "build_ticket_view",
     "company_run",
     "contract_schema",
     "main",
@@ -38,6 +48,7 @@ __all__ = [
 
 CONTRACT_MODELS: tuple[type[BaseModel], ...] = (
     *schema.GENERIC_MODELS, CampaignTable, CompanyView, PortfolioView, PortfolioEmpty,
+    HoldingsDraftView, HoldingsConfirmRequest, OrderTicketView,
 )
 
 

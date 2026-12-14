@@ -348,3 +348,122 @@ class PortfolioEmpty(_ViewModel):
     kind: Literal["empty"] = "empty"
     campaign_id: str
     command: str
+
+
+# --- write actions: holdings import and the order ticket (design/frontend.md, Server and Views) ---------------------
+
+RowStatus = Literal["ok", "unmatched", "value_mismatch", "no_quote"]
+MatchedBy = Literal["alias", "name", "previous", "manual"]
+
+
+class DraftRowView(_ViewModel):
+    """One position row read from a screenshot, with its matched symbol and check result.
+
+    Args:
+        name_shown: the name as printed; the key of the user's edit for this row.
+        value: the printed value of the row (in `currency`); `close` the latest close per share and `gap` the
+            relative gap between the printed value and quantity x close (set when the row was checked).
+        status: `ok`, `unmatched` (no or several candidate symbols), `value_mismatch` or `no_quote`; `note` says why.
+    """
+
+    name_shown: str
+    quantity: float
+    value: Shown
+    currency: str | None
+    row_text: str
+    symbol: str | None
+    status: RowStatus
+    matched_by: MatchedBy | None
+    note: str | None
+    close: Shown
+    gap: Shown
+
+
+class HoldingsDraftView(_ViewModel):
+    """What the user reviews after dropping screenshots, served by `routes.HOLDINGS_IMPORT`; nothing is saved yet.
+
+    Args:
+        draft_id: the handle to send back to `routes.HOLDINGS_CONFIRM`; drafts live in the server's memory for one hour.
+        cash, account_value: as printed on the screens; `suggested_account_value` is the printed value, else printed cash
+            plus the holdings at the latest closes (in `base_currency`); None, with `account_value_note` saying why, when the
+            screens print neither (IG's never do), so the user always enters the account value.
+        all_ok: every row is matched and passed the value check.
+        expires_at: when the server forgets the draft.
+    """
+
+    draft_id: str
+    campaign_id: str
+    rows: list[DraftRowView]
+    cash: Shown
+    cash_currency: str | None
+    account_value: Shown
+    suggested_account_value: Shown
+    account_value_note: str | None
+    base_currency: str
+    all_ok: bool
+    expires_at: datetime
+
+
+class HoldingsConfirmRequest(_ViewModel):
+    """The body of `routes.HOLDINGS_CONFIRM`.
+
+    Args:
+        edits: `name_shown` -> symbol to map a row, or None to skip it (drop it from the holdings).
+        account_value: base-currency account value to size the ticket for; default the suggested one, else the portfolio's.
+    """
+
+    draft_id: str
+    edits: dict[str, str | None] = Field(default_factory=dict)
+    account_value: float | None = Field(default=None, gt=0)
+
+
+class OrderRowView(_ViewModel):
+    """One limit order of the ticket, in placement order (`step` counts from 1, sells first).
+
+    `level_display` is what to type into the broker ticket, in `display_unit` (e.g. `GBp`); `offset_bps` is its
+    distance from `close`, the price the trade was sized at.
+    """
+
+    step: int
+    symbol: str
+    side: Literal["buy", "sell"]
+    shares: float
+    shares_display: str
+    level_display: Shown
+    display_unit: str
+    expiry: str
+    offset_bps: Shown
+    close: Shown
+    flags: list[str]
+
+
+class SkippedOrderView(_ViewModel):
+    """A trade not made, with the reason."""
+
+    symbol: str
+    reason: str
+
+
+class OrderTicketView(_ViewModel):
+    """The monthly order ticket as the app shows it (design/finance/portfolio.md, Orders).
+
+    Args:
+        placement: how to place the orders (the placement note: sells first).
+        cash_left, worst_case_cash: base currency, after the trades at their sizing prices / after every order fills at its limit.
+        notes: the ticket's other notes verbatim (shortfall, fetch notes).
+    """
+
+    ticket_id: str
+    campaign_id: str
+    portfolio_id: str
+    as_of: date
+    base_currency: str
+    account_value: Shown
+    placement: str
+    orders: list[OrderRowView]
+    skipped: list[SkippedOrderView]
+    cash_left: Shown
+    worst_case_cash: Shown
+    total_cost: Shown
+    turnover: Shown
+    notes: list[str]

@@ -313,6 +313,15 @@ alongside raw values for sorting.
     node a node stage computes is therefore attributed to that earlier stage, not to the first lens stage.
     Gate decisions read a partial dossier, so an early reject still has a stance from the lenses
     that ran; lenses that did not run are listed as "not run (stage k)".
+- **`HoldingsDraftView`, `DraftRowView`, `HoldingsConfirmRequest`, `OrderTicketView`** (finance, TASK-225), the
+  bodies of the two write routes (Server, Write actions). A draft row carries the printed name, quantity and value,
+  the matched symbol with `status` (`ok`, `unmatched`, `value_mismatch`, `no_quote`), `matched_by`, `note`, the
+  latest `close` and the `gap`; the draft carries the printed cash and account value, a
+  `suggested_account_value` (the printed account value, else printed cash plus the holdings at the closes; None with a note when the screens print neither, as IG's never do) and `expires_at`.
+  `OrderTicketView` lists the orders in placement order (`step`, symbol, side, shares, the limit level with its
+  display unit, expiry, offset, sizing close, flags), skipped trades, cash left, worst-case cash, total cost,
+  turnover and the ticket's other notes. `build_ticket_view(ticket, base_currency)` makes it (the ticket does not
+  record its base currency; the default is `PortfolioSpec`'s) and serves the latest-ticket GET of TASK-222.
 - **`PortfolioView`** (finance, TASK-212), per campaign at `GET /api/campaigns/{campaign_id}/portfolio`:
   the latest stored `PortfolioResult` (design/finance/portfolio.md) formatted for the app, read from
   `<store>/portfolios/<campaign>/` and the campaign's snapshot attrs only, so the server never
@@ -329,7 +338,7 @@ alongside raw values for sorting.
   (`kind: "empty"`, `command`: the CLI line that builds one), not a 404; an unknown campaign is a 404.
   Not cached: the CLI builds a portfolio after the campaign finished, so the campaign's finish time
   cannot key it. Refresh story (for the page, TASK-213): the page fetches on navigation and on an
-  explicit reload; there is no change notice or live update for portfolios. A campaign whose store
+  explicit reload; there is no live update for portfolios (a new order ticket only grows the campaign stream's `seq`, see Server, Write actions). A campaign whose store
   is held by a running process answers 503 (nothing is cached to fall back to). The page is the campaign's Portfolio tab (App).
 - **`RunView`** (generic, moved from lensgraph): a copy of `lensgraph.view.models` in
   `alpha_nodes.web.views.models` (lensgraph's stays until removal) with two additions:
@@ -426,7 +435,7 @@ alongside raw values for sorting.
 
 ### Server
 
-FastAPI + uvicorn (new `alpha_nodes` dependencies). Read-only JSON routes, roughly: campaigns list,
+FastAPI + uvicorn (new `alpha_nodes` dependencies). Read-only JSON routes (but for the two portfolio write actions below), roughly: campaigns list,
 campaign view, campaign table, company view, run list and run view, glossary (current and by
 hash), SSE change-notice streams for a running campaign or run; plus the static bundle at `/`. Generic and
 finance routes are separate routers. Binds to 127.0.0.1 by default. The builder fixes exact paths.
@@ -444,6 +453,35 @@ finance routes are separate routers. Binds to 127.0.0.1 by default. The builder 
   campaign table and company routes take their glossary terms from the campaign's (run's) snapshot, else the
   current glossary. `GLOSSARY_SNAPSHOT` finds a snapshot by `content_hash` among the sidecars; the server loads
   the current glossary once at start.
+
+- **Write actions (TASK-225), a scoped exception to the read-only server.** Only two POST routes write or call
+  out; every other route stays read-only and never fetches. They exist at the user's request (the monthly flow:
+  drop IG positions screenshots, review the parsed holdings, confirm, get the order ticket) and hold no logic of
+  their own: they call the CLI's functions (`holdings_import.read_positions`, `match_positions`, `cross_check`,
+  `confirm`, `save_import`; `orders.build_orders`, `store.save_ticket`).
+  1. `POST /api/campaigns/{id}/holdings/import` (multipart `images`, 1 to 5 PNG or JPEG files of at most 10 MB;
+     400 for a wrong count or type, 413 for a size) returns a `HoldingsDraftView` with a `draft_id`; nothing is
+     written. Drafts live in the server's memory for 1 hour, images never (only their hashes).
+  2. `POST /api/campaigns/{id}/holdings/confirm` (`HoldingsConfirmRequest`: `draft_id`, per-row symbol edits or
+     skips, account value) builds the ticket from the confirmed holdings first (a failure writes nothing), then
+     writes the holdings YAML, aliases and provenance as the CLI does, stores the ticket and returns an
+     `OrderTicketView`. An unknown or expired draft is a 404; rows still without a symbol a 400.
+  The store lock: the actions open the source store for writing only while they run. `StoreLocked` (a campaign
+  or CLI run holds it) is a 409 "store busy, try when the run finishes"; they never wait and never fall back to
+  stale data. `--offline` is not exposed. Credentials: `serve` still starts without an API key; the import
+  checks the `dev` profile per request and answers 400 naming the variable. Config: the holdings path, the
+  `execution:` rule and the `sources:` come from the campaign YAML, which the store does not record, so
+  `alpha-nodes serve --config <campaign yaml>` (`create_app(store, config=...)`) supplies it; without it both
+  routes answer 400 naming that option. The trading day is the server clock's UTC date. A new ticket appends a
+  line to `<store>/campaigns/<id>/notices.jsonl`, which the campaign's event stream watches beside the events
+  log, so its `ChangeNotice.seq` grows and an open page refetches. A stream that already ended on a finished
+  campaign sees nothing: the confirming tab uses the response. `StoreLocked` is mapped to 409 inside these two routes only (the
+  GET routes convert it themselves on their read paths, `StoreAccess`: `StoreBusy`, 503). Account value: IG's positions screen prints no cash or account
+  value, so then no value is suggested (`suggested_account_value` None, a note) and confirm answers 400 unless the
+  request sends one; the ticket is never sized on holdings alone or on the portfolio's own value. Narrow race: the
+  ticket is built before anything is written, but a `StoreLocked` in `save_import` or `save_ticket` (after the ticket was built) answers 409 and may leave the
+  holdings written with no ticket; the draft is kept, so confirm again (or run `alpha-nodes orders`). Uploads are checked by
+  their PNG or JPEG signature, not only the declared type.
 
 ### App
 

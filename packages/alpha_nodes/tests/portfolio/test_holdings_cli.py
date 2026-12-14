@@ -95,7 +95,8 @@ def test_import_confirmed_writes_yaml_aliases_and_provenance(
     assert yaml.safe_load((out.parent / "holdings_aliases.yaml").read_text()) == {"Odd Name Ltd": "BBB.L"}
     record = next((store / "holdings").glob("*.json"))
     assert json.loads(record.read_text())["image_sha256"] and IMAGE.hex() not in record.read_text()
-    assert "Account value:" in result.output and result.output.strip().splitlines()[-1] == str(record)
+    assert "Account value not shown on the screens: pass --account-value to `alpha-nodes orders`" in result.output  # no silent cash of 0
+    assert result.output.strip().splitlines()[-1] == str(record)
 
 
 def test_nothing_written_without_confirmation(
