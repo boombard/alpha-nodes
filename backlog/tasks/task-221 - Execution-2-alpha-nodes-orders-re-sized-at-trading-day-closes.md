@@ -4,7 +4,7 @@ title: 'Execution 2: alpha-nodes orders, re-sized at trading-day closes'
 status: In Review
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-14T00:45:20Z'
+updated_date: '2026-12-14T00:47:05Z'
 labels:
   - portfolio
 milestone: m-17
@@ -81,6 +81,8 @@ Worker: dispatch ctx_325f95363135, worktree task-221
 round 2 sent: 1 finding (user: IG has no fractional shares, set GB false). Demo: GB limits in pence, 2 dp, Day OK (MOON 217.00 x101); US level and out-of-hours Day unchecked
 
 Demo 2026-12-14 (user, US after hours): IG preview EBAY BUY 14 limit 107.36 USD Day accepted: USD limit 2 dp, whole shares, consideration GBP 1,172.06 = USD 1,503.04, FX fee 0.7% (matches fx_bps 70), commission 0, 'likely to execute immediately'. Out-of-hours Day order accepted at preview; next-session handling not shown by the preview. AC #3 demo done.
+
+round 3 sent: IG Day (not All Sessions) expiry in the routine and docs
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
