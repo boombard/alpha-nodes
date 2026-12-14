@@ -1,10 +1,10 @@
 ---
 id: TASK-220
 title: 'Execution 1: order models, limit-offset kernel and order ticket'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13T03:48:10Z'
-updated_date: '2026-12-14T00:45:35Z'
+updated_date: '2026-12-14T00:51:38Z'
 labels:
   - portfolio
 milestone: m-17
@@ -70,18 +70,18 @@ Consumes: `Trade`, `TradeList`, `Quote`, `PortfolioSpec`, `SkippedTrade` and the
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 ExecutionSpec, Order and OrderTicket exist; order_ticket turns a TradeList into Day marketable-limit orders, sells before buys, buy levels rounded up above the close and sell levels rounded down below it
-- [ ] #2 The limit offset is the clipped range-scaled kernel in kernels/execution.py with its own tests; too few bars gives the max offset and the no range flag
-- [ ] #3 GBp listings show their level in pence; worst-case cash and a shortfall note are reported; portfolio.md has an Orders section with the M13 fill assumption
+- [x] #1 ExecutionSpec, Order and OrderTicket exist; order_ticket turns a TradeList into Day marketable-limit orders, sells before buys, buy levels rounded up above the close and sell levels rounded down below it
+- [x] #2 The limit offset is the clipped range-scaled kernel in kernels/execution.py with its own tests; too few bars gives the max offset and the no range flag
+- [x] #3 GBp listings show their level in pence; worst-case cash and a shortfall note are reported; portfolio.md has an Orders section with the M13 fill assumption
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -112,4 +112,6 @@ Open points (deferred rulings):
 5. contracts.ts / BUILD_INFO.json untouched: no TS mirror needed yet; TASK-222 (UI) mirrors the models.
 6. TASK-125 append of the M13 fill assumption: done by the coordinator as a note (workers can't edit backlog/).
 7. The notebook's demo ticket has no shortfall, so the shortfall note is covered by a unit test only.
+
+Landed 149b99f..149b99f on main
 <!-- SECTION:FINAL_SUMMARY:END -->
