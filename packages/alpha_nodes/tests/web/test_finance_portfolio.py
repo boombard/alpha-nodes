@@ -1,11 +1,12 @@
 """`PortfolioView`: the latest stored portfolio of a campaign as the app shows it (design/frontend.md, Views)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
+from alpha_nodes.portfolio.accounts import AccountSettings
 from alpha_nodes.portfolio.models import (
     DROPPED_NOTE,
     NO_COMPOSITE_WHY,
@@ -19,7 +20,7 @@ from alpha_nodes.portfolio.models import (
     Trade,
     TradeList,
 )
-from alpha_nodes.portfolio.store import save_portfolio
+from alpha_nodes.portfolio.pg_store import PortfolioStore
 from alpha_nodes.web import routes
 from alpha_nodes.web.finance import CONTRACT_MODELS, contract_schema, schema_hash
 from alpha_nodes.web.finance.models import PortfolioEmpty, PortfolioView
@@ -32,6 +33,8 @@ from lensgraph.store.files import FileBlobStore
 from lensgraph.store.pg_index import PostgresRunIndex
 from lensgraph.types import CandidateRef
 
+Saver = Callable[[PortfolioResult], None]
+"""The `save` fixture: store a portfolio of the campaign."""
 CAMPAIGN = "pf-campaign"
 FORMATION = date(2026, 11, 30)
 ATTRS = {
@@ -113,11 +116,20 @@ def store(tmp_path: Path, store_location) -> Path:
 
 
 @pytest.fixture
+def save(store: Path, store_location) -> Iterator[Saver]:
+    """`save(result)`: store the portfolio of the campaign under a test account (the campaign exists once `store` does)."""
+    portfolios = PortfolioStore.open(store_location)
+    account = portfolios.create_account("pf", "ig", AccountSettings(cost=_result().spec.cost))
+    yield lambda result: portfolios.save_portfolio(result, account.account_id, {})
+    portfolios.close()
+
+
+@pytest.fixture
 def build(store: Path, store_location) -> Callable[[], PortfolioView | PortfolioEmpty]:
     def run() -> PortfolioView | PortfolioEmpty:
         index = PostgresRunIndex.open(store_location.index_dsn)
         try:
-            return build_portfolio_view(CAMPAIGN, store, index)
+            return build_portfolio_view(CAMPAIGN, store_location, index)
         finally:
             index.close()
 
@@ -130,8 +142,8 @@ def _view(build: Callable[[], PortfolioView | PortfolioEmpty]) -> PortfolioView:
     return view
 
 
-def test_portfolio_view_rows_and_summary(store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
-    save_portfolio(store, _result())
+def test_portfolio_view_rows_and_summary(save: Saver, store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
+    save(_result())
     view = _view(build)
     assert [r.symbol for r in view.rows] == ["AAA.L", "BBB"]  # held only, largest weight first
     a, b = view.rows
@@ -154,9 +166,9 @@ def test_portfolio_view_rows_and_summary(store: Path, build: Callable[[], Portfo
     assert s.binding == ["max_weight:AAA.L"] and s.portfolio_id == "p1"
 
 
-def test_trade_list_includes_full_exits_in_stored_order(store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
+def test_trade_list_includes_full_exits_in_stored_order(save: Saver, store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
     """A holding with no target weight has no `rows` entry, but its sell must still be in the trade list."""
-    save_portfolio(store, _result())
+    save(_result())
     view = _view(build)
     assert [(t.symbol, t.trade.side, t.exit) for t in view.trades] == [
         ("OLD.L", "sell", True), ("AAA.L", "buy", False), ("BBB", "buy", False),
@@ -167,8 +179,8 @@ def test_trade_list_includes_full_exits_in_stored_order(store: Path, build: Call
     assert "OLD.L" not in {r.symbol for r in view.rows}
 
 
-def test_not_held_accepted_names_listed_with_reason(store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
-    save_portfolio(store, _result())
+def test_not_held_accepted_names_listed_with_reason(save: Saver, store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
+    save(_result())
     reasons = {n.symbol: n.reason for n in _view(build).not_held}
     assert set(reasons) == {"CCC.L", "DDD", "EEE"}
     assert reasons["CCC.L"] == "not chosen by the optimiser"
@@ -176,8 +188,8 @@ def test_not_held_accepted_names_listed_with_reason(store: Path, build: Callable
     assert reasons["EEE"].startswith("no returns") and NO_RETURNS_GAPS_WHY in reasons["EEE"]
 
 
-def test_evidence_rows_show_prior_status(store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
-    save_portfolio(store, _result())
+def test_evidence_rows_show_prior_status(save: Saver, store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
+    save(_result())
     view = _view(build)
     by = {(e.signal_id, e.market): e for e in view.evidence}
     assert by[("mom_12_1", "GB")].status == "measured" and by[("mom_12_1", "GB")].ic.raw == 0.04
@@ -194,27 +206,27 @@ def test_empty_state_has_build_command(build: Callable[[], PortfolioView | Portf
     assert empty.command == f"alpha-nodes portfolio <config> --campaign {CAMPAIGN}"
 
 
-def test_latest_portfolio_wins(store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
-    save_portfolio(store, _result("old", 1))
-    save_portfolio(store, _result("new", 2))
+def test_latest_portfolio_wins(save: Saver, store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
+    save(_result("old", 1))
+    save(_result("new", 2))
     assert _view(build).summary.portfolio_id == "new"
 
 
-def test_column_terms_exist_in_glossary(store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
-    save_portfolio(store, _result())
+def test_column_terms_exist_in_glossary(save: Saver, store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
+    save(_result())
     ids = {e.id for e in Glossary.load(FINANCE_GLOSSARY_DIR).export().entries}
     terms = _view(build).terms
     assert terms and set(terms.values()) <= ids
     assert terms["prior"] == "information-coefficient-prior"
 
 
-def test_route_returns_view_and_empty(store: Path, store_location) -> None:
+def test_route_returns_view_and_empty(save: Saver, store: Path, store_location) -> None:
     client = TestClient(create_app(store_location))
     url = routes.PORTFOLIO.format(campaign_id=CAMPAIGN)
     empty = client.get(url)
     assert empty.status_code == 200 and empty.json()["kind"] == "empty"
     PortfolioEmpty.model_validate(empty.json())
-    save_portfolio(store, _result())
+    save(_result())
     full = client.get(url)  # a portfolio built after the first request shows at once (no stale cache)
     assert full.status_code == 200 and full.json()["kind"] == "portfolio"
     assert PortfolioView.model_validate(full.json()).summary.portfolio_id == "p1"
@@ -230,9 +242,9 @@ def test_view_contract_schema_hash_updated() -> None:
     assert schema_hash() in generated.splitlines()[0] and "export interface PortfolioView" in generated
 
 
-def test_server_never_fetches_for_portfolio(store: Path, store_location) -> None:
+def test_server_never_fetches_for_portfolio(save: Saver, store: Path, store_location) -> None:
     """Serving a portfolio opens no source store: no raw-blob directory appears and the stored files are untouched."""
-    save_portfolio(store, _result())
+    save(_result())
     before = sorted((p.name, p.stat().st_mtime_ns) for p in store.rglob("*") if p.is_file())
     TestClient(create_app(store_location)).get(routes.PORTFOLIO.format(campaign_id=CAMPAIGN))
     after = sorted((p.name, p.stat().st_mtime_ns) for p in store.rglob("*") if p.is_file())

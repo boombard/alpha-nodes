@@ -1,16 +1,17 @@
-"""The portfolio order actions: import holdings screenshots, confirm them into the holdings file and an order ticket, read the latest ticket.
+"""The portfolio order actions: import holdings screenshots, confirm them into the account's holdings and an order ticket, read the latest ticket.
 
 See documentation/design/frontend.md, Server (the scoped write-action exception). These two POST routes are the
 only ones that write or call out: they call the same functions as `alpha-nodes holdings import` and
 `alpha-nodes orders` (`alpha_nodes.portfolio.holdings_import`, `alpha_nodes.portfolio.orders`) and hold no
 logic of their own beyond the in-memory draft store. A third route, the read-only GET of `routes.ORDERS` (`build_orders_page`), serves the latest stored ticket
-and the CLI route to the Portfolio tab; it only reads JSON files. The holdings file, execution rule and sources come from the
+and the CLI route to the Portfolio tab; it only reads the store. The account (and so the execution rule) comes from the
 campaign YAML that `alpha-nodes serve --config` names; without it both routes answer 400.
 """
 
 import asyncio
 import secrets
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Lock
@@ -20,6 +21,7 @@ from fastapi import APIRouter, HTTPException, UploadFile
 from lensgraph.ai import AICallFailed
 from lensgraph.llm import MissingCredentialsError
 from lensgraph.store.base import StoreLocked
+from lensgraph.store.location import StoreLocation
 from pydantic import BaseModel, ConfigDict
 
 from ...portfolio import holdings_import as hi
@@ -27,14 +29,12 @@ from ...portfolio.accounts import Account
 from ...portfolio.config import (
     PortfolioBlock,
     PortfolioConfigError,
+    account_of,
     compose_spec,
-    holdings_path_for,
     load_block,
-    read_holdings,
-    resolve_account,
 )
 from ...portfolio.models import Holding, Order, OrderTicket, PortfolioError, Quote
-from ...portfolio.store import get_portfolio, latest_ticket, save_ticket
+from ...portfolio.pg_store import PortfolioStore
 from .. import routes
 from ..events.sink import append_notice, notices_log_path
 from ..server.access import StoreAccess, UnknownId, check_id
@@ -236,14 +236,25 @@ def cli_commands(campaign_id: str, config: Path | None) -> list[str]:
     ]
 
 
-def build_orders_page(campaign_id: str, store_root: Path, config: Path | None) -> OrderTicketPage:
+@contextmanager
+def _stored(location: StoreLocation) -> Iterator[PortfolioStore]:
+    """A `PortfolioStore` over `location` for one request (the app's stopgap until TASK-251 reworks the routes)."""
+    store = PortfolioStore.open(location)
+    try:
+        yield store
+    finally:
+        store.close()
+
+
+def build_orders_page(campaign_id: str, location: StoreLocation, config: Path | None) -> OrderTicketPage:
     """The orders section's page: the latest ticket view (base currency from its own portfolio), the CLI route
-    and whether the import can run. Reads files only; `PortfolioError` when the ticket's portfolio is gone."""
-    stored = latest_ticket(store_root, campaign_id)
-    view = None
-    if stored is not None:
-        base = get_portfolio(store_root, campaign_id, stored.portfolio_id).spec.base_currency
-        view = build_ticket_view(stored, base)
+    and whether the import can run. Reads the store only; `PortfolioError` when the ticket's portfolio is gone."""
+    with _stored(location) as store:
+        stored = store.latest_ticket(campaign_id)
+        view = None
+        if stored is not None:
+            base = store.get_portfolio(campaign_id, stored.portfolio_id).spec.base_currency
+            view = build_ticket_view(stored, base)
     note = import_unavailable(config)
     return OrderTicketPage(
         campaign_id=campaign_id, ticket=view, commands=cli_commands(campaign_id, config), import_enabled=note is None,
@@ -293,7 +304,8 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
             raise UnknownId(campaign_id)
         try:
             block = load_block(config)
-            return config, block, resolve_account(block, location)
+            with _stored(location) as store:
+                return config, block, account_of(store, block.account)
         except PortfolioConfigError as exc:
             raise _bad(400, str(exc)) from exc
 
@@ -306,7 +318,7 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         if campaign_id not in access.campaign_ids():
             raise UnknownId(campaign_id)
         try:
-            return build_orders_page(campaign_id, root, config)
+            return build_orders_page(campaign_id, location, config)
         except PortfolioError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -317,7 +329,6 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         )
 
         path, block, account = need_config(campaign_id)
-        target = holdings_path_for(path, block)
         loaded = await _read_images(images or [])
         registry = hi.default_registry()
         try:
@@ -325,8 +336,10 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         except (MissingCredentialsError, KeyError, ValueError) as exc:
             raise _bad(400, str(exc.args[0]) if isinstance(exc, KeyError) else str(exc)) from exc
         try:
-            previous = read_holdings(target if target.exists() else None)
-            aliases = hi.read_aliases(target.parent / hi.ALIASES_FILE)
+            with _stored(location) as store:
+                latest = store.latest_holdings(account.account_id)
+                previous = latest.holdings if latest is not None else []
+                aliases = hi.read_aliases(store, account)
             members = hi.campaign_members(location, campaign_id)
         except StoreLocked as exc:
             raise locked() from exc
@@ -354,14 +367,10 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
 
     @router.post(routes.HOLDINGS_CONFIRM)
     def confirm_holdings(campaign_id: str, body: HoldingsConfirmRequest) -> OrderTicketView:
-        from ...portfolio import (
-            build,  # in the handler: `serve` must not load evaluation code at start (as in the CLI)
-        )
-        from ...portfolio.orders import build_orders
+        from ...portfolio.orders import build_orders_for
 
-        path, block, account = need_config(campaign_id)
+        _, _, account = need_config(campaign_id)
         entry = drafts.take(campaign_id, body.draft_id)
-        target = holdings_path_for(path, block)
         now = clock()
         try:
             held = hi.confirm(entry.draft, body.edits, body.quantities)
@@ -372,29 +381,18 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         if account_value is None:  # never size the ticket on a guess or the portfolio's own value
             raise _bad(400, f"send an account value: {note}")
         # The ticket is built first, from the confirmed holdings in memory: if it fails, nothing is written.
+        snapshot = hi.import_snapshot(
+            account, draft=entry.draft, edits=body.edits, holdings=held, as_of=now.date(), image_hashes=entry.image_hashes,
+            meta=entry.meta, when=now, account_value=account_value, quantities=body.quantities,
+        )  # fmt: skip
         try:
-            sources = build.open_sources(path, location, offline=False)
-            try:
-                ticket = asyncio.run(
-                    build_orders(
-                        campaign_id, store=location, sources=sources, holdings=held, execution=account.settings.execution,
-                        as_of=now.date(), account_value=account_value,
-                    )
-                )  # fmt: skip
-            finally:
-                sources.close()  # pyright: ignore[reportAttributeAccessIssue]
+            with _stored(location) as store:
+                ticket = asyncio.run(build_orders_for(store, location, campaign_id, account, snapshot, as_of=now.date()))
+                store.confirm_import(snapshot, hi.learned_aliases(body.edits), ticket)  # holdings, aliases, ticket: all or none
         except StoreLocked as exc:
             raise locked() from exc
         except (PortfolioError, PortfolioConfigError) as exc:
             raise _bad(400, str(exc)) from exc
-        try:
-            hi.save_import(
-                draft=entry.draft, edits=body.edits, holdings=held, out=target, aliases_path=target.parent / hi.ALIASES_FILE,
-                store_root=root, image_hashes=entry.image_hashes, meta=entry.meta, when=now, quantities=body.quantities,
-            )  # fmt: skip
-            save_ticket(root, ticket)
-        except StoreLocked as exc:  # after the holdings are written: the draft is kept, rerun the confirm
-            raise locked() from exc
         append_notice(notices_log_path(root, campaign_id), "ticket_saved", now, ticket_id=ticket.ticket_id)
         drafts.drop(body.draft_id)
         return build_ticket_view(ticket, account.settings.base_currency)

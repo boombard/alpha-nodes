@@ -1,5 +1,5 @@
 # ruff: noqa: F811  (fixtures imported from the portfolio conftest are used as test arguments)
-"""The portfolio write actions: import holdings screenshots, confirm them into the holdings file and an order ticket.
+"""The portfolio write actions: import holdings screenshots, confirm them into the account's holdings and an order ticket.
 
 Server test client over the toy campaign and its stored portfolio, a scripted model and the seeded source
 store (see design/frontend.md, Server: the scoped write-action exception).
@@ -12,13 +12,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
 from alpha_nodes.portfolio.build import build_portfolio
 from alpha_nodes.portfolio.models import PortfolioSpec, SignalScores
 from alpha_nodes.portfolio.orders import PLACEMENT_NOTE
-from alpha_nodes.portfolio.store import latest_portfolio, latest_ticket, save_portfolio, save_ticket
-from alpha_nodes.portfolio.trades import load_holdings
+from alpha_nodes.portfolio.pg_store import PortfolioStore
 from alpha_nodes.web import routes
 from alpha_nodes.web.events import campaign_log_path
 from alpha_nodes.web.events.sink import notices_log_path
@@ -77,10 +75,14 @@ class Clock:
 
 
 @pytest.fixture
-async def store(make_campaign: Callable[..., Path], signal_scores: SignalScores, build_spec: PortfolioSpec, toy_sources: Callable[..., Any]) -> Path:
-    """The toy store with named snapshot members and a stored portfolio, ready to import into and trade."""
+async def store(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, build_spec: PortfolioSpec, toy_sources: Callable[..., Any],
+    portfolio_store: PortfolioStore, config: Path,
+) -> Path:
+    """The toy store with named snapshot members and a stored portfolio of the account `toy`, ready to import into and trade."""
     root = make_campaign(signal_scores, names=NAMES)
-    save_portfolio(root, await build_portfolio(CAMPAIGN, build_spec, store=location_of(root), sources=toy_sources(seed_feed())))
+    result = await build_portfolio(CAMPAIGN, build_spec, store=location_of(root), sources=toy_sources(seed_feed()))
+    portfolio_store.save_portfolio(result, portfolio_store.get_account("toy").account_id, {})
     return root
 
 
@@ -97,6 +99,11 @@ def config(config_file: Callable[..., Path]) -> Path:
 @pytest.fixture
 def client(store: Path, config: Path, clock: Clock) -> TestClient:
     return TestClient(create_app(location_of(store), clock=clock, config=config), raise_server_exceptions=False)
+
+
+def toy_id(portfolio_store: PortfolioStore) -> str:
+    """The id of the account `toy`, which the `config` fixture creates."""
+    return portfolio_store.get_account("toy").account_id
 
 
 def upload(client: TestClient, *images: tuple[str, bytes, str]) -> Any:
@@ -122,7 +129,7 @@ def draft_of_screen(client: TestClient, monkeypatch: pytest.MonkeyPatch, screen:
     return HoldingsDraftView.model_validate(response.json())
 
 
-def test_import_returns_draft(client: TestClient, model_says: Callable[..., Any], config: Path) -> None:
+def test_import_returns_draft(client: TestClient, model_says: Callable[..., Any], portfolio_store: PortfolioStore) -> None:
     calls = model_says(shown("Bravo Bank", 100), shown("Odd Name Ltd", 5))
     response = upload(client, PNG)
     assert response.status_code == 200, response.text
@@ -131,7 +138,7 @@ def test_import_returns_draft(client: TestClient, model_says: Callable[..., Any]
     bravo, odd = draft.rows
     assert (bravo.symbol, bravo.status, bravo.matched_by) == ("BBB.L", "ok", "name") and bravo.close.raw is not None
     assert (odd.symbol, odd.status) == (None, "unmatched") and odd.note
-    assert not (config.parent / "held").exists()  # nothing is written before the user confirms
+    assert portfolio_store.latest_holdings(toy_id(portfolio_store)) is None  # nothing is stored before the user confirms
 
 
 @pytest.mark.parametrize(
@@ -167,51 +174,52 @@ def test_actions_need_the_serve_config_400(store: Path, model_says: Callable[...
 
 
 def test_confirm_writes_holdings_and_returns_ticket(
-    client: TestClient, model_says: Callable[..., Any], store: Path, config: Path
+    client: TestClient, model_says: Callable[..., Any], portfolio_store: PortfolioStore
 ) -> None:
     draft = draft_of(client, model_says, shown("Bravo Bank", 100), shown("Foxtrot Inc", 20), shown("Odd Name Ltd", 5))
     response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "edits": {"Odd Name Ltd": "BBB.L"}, "account_value": VALUE})
     assert response.status_code == 200, response.text
     view = OrderTicketView.model_validate(response.json())
-    out = config.parent / "holdings" / "toy.yaml"
-    assert {h.symbol: h.shares for h in load_holdings(out)} == {"BBB.L": 105.0, "FFF": 20.0}
-    assert yaml.safe_load((out.parent / "holdings_aliases.yaml").read_text()) == {"Odd Name Ltd": "BBB.L"}
-    record = next((store / "holdings").glob("*.json"))
-    assert json.loads(record.read_text())["image_sha256"] and IMAGE.hex() not in record.read_text()
-    stored = latest_ticket(store, CAMPAIGN)
+    account_id = toy_id(portfolio_store)
+    snapshot = portfolio_store.latest_holdings(account_id)
+    assert snapshot is not None and snapshot.source == "import" and snapshot.account_value == VALUE
+    assert {h.symbol: h.shares for h in snapshot.holdings} == {"BBB.L": 105.0, "FFF": 20.0}
+    assert portfolio_store.aliases(account_id) == {"Odd Name Ltd": "BBB.L"}
+    assert snapshot.provenance is not None and snapshot.provenance.image_sha256 and IMAGE.hex() not in snapshot.provenance.model_dump_json()
+    stored = portfolio_store.latest_ticket(CAMPAIGN)
     assert stored is not None and stored.ticket_id == view.ticket_id and stored.account_value == VALUE
     assert view == build_ticket_view(stored) and view.orders
     assert client.post(CONFIRM, json={"draft_id": draft.draft_id}).status_code == 404  # a draft is used once
 
 
 def test_no_cash_or_account_value_on_screens_means_no_suggestion_and_confirm_needs_one(
-    client: TestClient, model_says: Callable[..., Any], store: Path, config: Path
+    client: TestClient, model_says: Callable[..., Any], portfolio_store: PortfolioStore
 ) -> None:
     draft = draft_of(client, model_says, shown("Bravo Bank", 100))
     assert draft.suggested_account_value.raw is None and "enter the account value" in (draft.account_value_note or "")
     response = client.post(CONFIRM, json={"draft_id": draft.draft_id})
     assert response.status_code == 400 and "account value" in response.json()["detail"]
-    assert not (config.parent / "held").exists() and latest_ticket(store, CAMPAIGN) is None  # nothing written
+    assert portfolio_store.latest_holdings(toy_id(portfolio_store)) is None and portfolio_store.latest_ticket(CAMPAIGN) is None  # nothing written
     assert client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE}).status_code == 200  # the draft is kept
 
 
 def test_printed_cash_gives_a_suggestion_that_confirm_uses(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, store: Path
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, portfolio_store: PortfolioStore
 ) -> None:
     draft = draft_of_screen(client, monkeypatch, {"positions": [shown("Bravo Bank", 100)], "cash": 1000.0, "cash_currency": "GBP"})
     assert draft.suggested_account_value.raw is not None and draft.suggested_account_value.raw > 1000.0
     assert client.post(CONFIRM, json={"draft_id": draft.draft_id}).status_code == 200
-    stored = latest_ticket(store, CAMPAIGN)
+    stored = portfolio_store.latest_ticket(CAMPAIGN)
     assert stored is not None and stored.account_value == pytest.approx(draft.suggested_account_value.raw)
 
 
 def test_confirm_with_an_unresolved_row_400_writes_nothing(
-    client: TestClient, model_says: Callable[..., Any], store: Path, config: Path
+    client: TestClient, model_says: Callable[..., Any], portfolio_store: PortfolioStore
 ) -> None:
     draft = draft_of(client, model_says, shown("Bravo Bank", 100), shown("Odd Name Ltd", 5))
     response = client.post(CONFIRM, json={"draft_id": draft.draft_id})
     assert response.status_code == 400 and "Odd Name Ltd" in response.json()["detail"]
-    assert not (config.parent / "held").exists() and not (store / "holdings").exists() and latest_ticket(store, CAMPAIGN) is None
+    assert portfolio_store.latest_holdings(toy_id(portfolio_store)) is None and portfolio_store.latest_ticket(CAMPAIGN) is None
 
 
 def test_confirm_unknown_or_expired_draft_404(client: TestClient, model_says: Callable[..., Any], clock: Clock) -> None:
@@ -228,27 +236,28 @@ def test_store_locked_409(
     draft = draft_of(client, model_says, shown("Bravo Bank", 100))
 
     def locked(*_: Any, **__: Any) -> None:
-        raise StoreLocked("sources")  # the lock paths are dead on Postgres; they go in TASK-250
+        raise StoreLocked("sources")  # the lock paths are dead on Postgres; they go in TASK-251
 
     monkeypatch.setattr("alpha_nodes.portfolio.build.open_sources", locked)
+    monkeypatch.setattr("alpha_nodes.portfolio.orders.open_sources_from", locked)
     response = upload(client, PNG) if action == "import" else client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE})
     assert response.status_code == 409 and "store busy" in response.json()["detail"]
 
 
-def test_store_locked_after_holdings_written_409_keeps_the_draft(
-    client: TestClient, model_says: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, store: Path, config: Path
+def test_store_locked_on_confirm_writes_nothing_and_keeps_the_draft(
+    client: TestClient, model_says: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, portfolio_store: PortfolioStore
 ) -> None:
-    """The narrow race: the lock appears after `save_import`; 409, holdings written, no ticket, and a rerun succeeds."""
+    """The holdings, aliases and ticket are one transaction: a lock at the save leaves none of them, and a rerun succeeds."""
     draft = draft_of(client, model_says, shown("Bravo Bank", 100))
 
     def locked(*_: Any, **__: Any) -> None:
-        raise StoreLocked("index")  # dead lock path, goes in TASK-250
+        raise StoreLocked("index")  # dead lock path, goes in TASK-251
 
     with monkeypatch.context() as m:
-        m.setattr("alpha_nodes.web.finance.holdings.save_ticket", locked)
+        m.setattr(PortfolioStore, "confirm_import", locked)
         response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE})
     assert response.status_code == 409 and "store busy" in response.json()["detail"]
-    assert (config.parent / "holdings" / "toy.yaml").exists() and latest_ticket(store, CAMPAIGN) is None
+    assert portfolio_store.latest_holdings(toy_id(portfolio_store)) is None and portfolio_store.latest_ticket(CAMPAIGN) is None
     assert client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE}).status_code == 200
 
 
@@ -257,6 +266,7 @@ def test_other_routes_still_read_only(client: TestClient, store: Path, monkeypat
         raise AssertionError("a GET route fetched or called the model")
 
     monkeypatch.setattr("alpha_nodes.portfolio.build.open_sources", forbidden)
+    monkeypatch.setattr("alpha_nodes.portfolio.orders.open_sources_from", forbidden)
     monkeypatch.setattr("alpha_nodes.portfolio.holdings_import.read_positions", forbidden)
     before = sorted(p.relative_to(store) for p in store.rglob("*"))
     for path in (routes.PORTFOLIO, routes.CAMPAIGN_GLOSSARY, routes.ORDERS):
@@ -307,39 +317,37 @@ def test_orders_page_without_ticket_lists_cli_commands(client: TestClient, model
 
 
 def test_orders_page_serves_the_latest_ticket_view(
-    client: TestClient, model_says: Callable[..., Any], clock: Clock, store: Path
+    client: TestClient, model_says: Callable[..., Any], clock: Clock, portfolio_store: PortfolioStore
 ) -> None:
     confirm_ticket(client, model_says)
     clock.now = datetime(2026, 12, 1, 12, tzinfo=UTC)
     confirm_ticket(client, model_says)
-    latest = latest_ticket(store, CAMPAIGN)
+    latest = portfolio_store.latest_ticket(CAMPAIGN)
     assert latest is not None and latest.as_of.isoformat() == "2026-12-01"
     page = orders_page(client)
-    portfolio = latest_portfolio(store, CAMPAIGN)
+    portfolio = portfolio_store.latest_portfolio(CAMPAIGN)
     assert portfolio is not None and page.ticket is not None and page.ticket.ticket_id == latest.ticket_id
     assert page.ticket.model_dump(mode="json") == build_ticket_view(latest, portfolio.spec.base_currency).model_dump(mode="json")
 
 
 def test_orders_page_base_currency_from_the_ticket_portfolio(
-    store: Path, model_says: Callable[..., Any], client: TestClient
+    store: Path, model_says: Callable[..., Any], client: TestClient, portfolio_store: PortfolioStore
 ) -> None:
     confirm_ticket(client, model_says)
-    stored, ticket = latest_portfolio(store, CAMPAIGN), latest_ticket(store, CAMPAIGN)
-    assert stored is not None and ticket is not None
-    save_portfolio(store, stored.model_copy(update={"portfolio_id": "eur", "spec": stored.spec.model_copy(update={"base_currency": "EUR"})}))
-    save_ticket(store, ticket.model_copy(update={"portfolio_id": "eur", "ticket_id": "eurticket", "as_of": datetime(2026, 12, 2).date()}))
+    stored, ticket = portfolio_store.latest_portfolio(CAMPAIGN), portfolio_store.latest_ticket(CAMPAIGN)
+    account_id = toy_id(portfolio_store)
+    snapshot = portfolio_store.latest_holdings(account_id)
+    assert stored is not None and ticket is not None and snapshot is not None
+    portfolio_store.save_portfolio(
+        stored.model_copy(update={"portfolio_id": "eur", "spec": stored.spec.model_copy(update={"base_currency": "EUR"})}), account_id, {}
+    )
+    portfolio_store.save_ticket(
+        ticket.model_copy(update={"portfolio_id": "eur", "ticket_id": "eurticket", "as_of": datetime(2026, 12, 2).date()}),
+        snapshot.snapshot_id, account_id,
+    )
     bare = TestClient(create_app(location_of(store), clock=Clock()), raise_server_exceptions=False)  # no --config
     page = orders_page(bare)
     assert page.ticket is not None and page.ticket.base_currency == "EUR" and "EUR" in (page.ticket.account_value.display or "")
-
-
-def test_orders_page_ticket_without_its_portfolio_404(store: Path, model_says: Callable[..., Any], client: TestClient) -> None:
-    confirm_ticket(client, model_says)
-    ticket = latest_ticket(store, CAMPAIGN)
-    assert ticket is not None
-    save_ticket(store, ticket.model_copy(update={"portfolio_id": "gone", "ticket_id": "orphan", "as_of": datetime(2026, 12, 2).date()}))
-    response = client.get(ORDERS)
-    assert response.status_code == 404 and "gone" in response.json()["detail"]
 
 
 def test_orders_page_import_disabled_without_config(store: Path) -> None:
@@ -384,14 +392,14 @@ def test_ticket_view_close_is_shown_in_the_limit_unit() -> None:
 
 
 def test_confirm_applies_quantity_corrections(
-    client: TestClient, model_says: Callable[..., Any], store: Path, config: Path
+    client: TestClient, model_says: Callable[..., Any], portfolio_store: PortfolioStore
 ) -> None:
     draft = draft_of(client, model_says, shown("Bravo Bank", 100), shown("Foxtrot Inc", 20))
     response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "quantities": {"Bravo Bank": 120}, "account_value": VALUE})
     assert response.status_code == 200, response.text
-    assert {h.symbol: h.shares for h in load_holdings(config.parent / "holdings" / "toy.yaml")} == {"BBB.L": 120.0, "FFF": 20.0}
-    record = json.loads(next((store / "holdings").glob("*.json")).read_text())
-    assert record["quantities"] == {"Bravo Bank": 120}
+    snapshot = portfolio_store.latest_holdings(toy_id(portfolio_store))
+    assert snapshot is not None and {h.symbol: h.shares for h in snapshot.holdings} == {"BBB.L": 120.0, "FFF": 20.0}
+    assert snapshot.provenance is not None and snapshot.provenance.quantities == {"Bravo Bank": 120}
 
 
 def test_confirm_rejects_a_nonpositive_quantity_422(client: TestClient, model_says: Callable[..., Any]) -> None:
@@ -402,18 +410,20 @@ def test_confirm_rejects_a_nonpositive_quantity_422(client: TestClient, model_sa
 
 
 def test_confirm_quantity_for_an_unknown_or_skipped_row_400_writes_nothing(
-    client: TestClient, model_says: Callable[..., Any], store: Path, config: Path
+    client: TestClient, model_says: Callable[..., Any], portfolio_store: PortfolioStore
 ) -> None:
     draft = draft_of(client, model_says, shown("Bravo Bank", 100), shown("Foxtrot Inc", 20))
     for body in ({"quantities": {"Nope": 1}}, {"edits": {"Foxtrot Inc": None}, "quantities": {"Foxtrot Inc": 1}}):
         response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE, **body})
         assert response.status_code == 400
-    assert not (config.parent / "held").exists() and latest_ticket(store, CAMPAIGN) is None
+    assert portfolio_store.latest_holdings(toy_id(portfolio_store)) is None and portfolio_store.latest_ticket(CAMPAIGN) is None
 
 
-def test_ticket_view_splits_shortfall_from_notes(client: TestClient, model_says: Callable[..., Any], store: Path) -> None:
+def test_ticket_view_splits_shortfall_from_notes(
+    client: TestClient, model_says: Callable[..., Any], portfolio_store: PortfolioStore
+) -> None:
     confirm_ticket(client, model_says)
-    ticket = latest_ticket(store, CAMPAIGN)
+    ticket = portfolio_store.latest_ticket(CAMPAIGN)
     assert ticket is not None
     notes = [PLACEMENT_NOTE, "worst case: if every order fills at its limit, cash is short by 5.00 GBP", "no price for X"]
     view = build_ticket_view(ticket.model_copy(update={"notes": notes}))

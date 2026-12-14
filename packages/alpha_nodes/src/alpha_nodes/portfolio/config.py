@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from lensgraph.store.location import StoreLocation
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from alpha_nodes.portfolio.accounts import Account
@@ -80,30 +79,14 @@ def compose_spec(block: PortfolioBlock, account: Account) -> PortfolioSpec:
     )  # fmt: skip
 
 
-def holdings_path_for(config: Path, block: PortfolioBlock) -> Path:
-    """Stopgap holdings file of the block's account, beside the config: `holdings/<account>.yaml`.
-
-    The in-app import writes here until holdings live in the database (design/finance/portfolio.md, Accounts).
-    """
-    return config.parent / "holdings" / f"{block.account}.yaml"
-
-
-def resolve_account(block: PortfolioBlock, location: StoreLocation) -> Account:
-    """The account `block` names, from the run-index database; `PortfolioConfigError` when there is none."""
-    store = PortfolioStore.open(location)
+def account_of(store: PortfolioStore, name_or_id: str) -> Account:
+    """The account of that name or id; `PortfolioConfigError` naming `account create` when there is none."""
     try:
-        return store.get_account(block.account)
+        return store.get_account(name_or_id)
     except KeyError as exc:
         raise PortfolioConfigError(
-            f"no account {block.account!r}: create it with `alpha-nodes account create {block.account} --broker B --from-config <config>`"
+            f"no account {name_or_id!r}: create it with `alpha-nodes account create {name_or_id} --broker B --from-config <config>`"
         ) from exc
-    finally:
-        store.close()
-
-
-def resolve_spec(block: PortfolioBlock, location: StoreLocation) -> PortfolioSpec:
-    """`compose_spec` of `block` and its stored account: the one lookup every caller shares."""
-    return compose_spec(block, resolve_account(block, location))
 
 
 def read_document(config: Path) -> dict[str, Any]:
@@ -153,13 +136,8 @@ def load_block(config: Path) -> PortfolioBlock:
     return block
 
 
-def read_holdings(path: Path | None) -> list[Holding]:
-    """The holdings in `path` (none when None); a missing file, bad YAML or invalid row is a `PortfolioConfigError`.
-
-    Called before a campaign spends anything, and by `alpha-nodes portfolio`.
-    """
-    if path is None:
-        return []
+def read_holdings(path: Path) -> list[Holding]:
+    """The holdings in the YAML `path` (`alpha-nodes holdings load`); a missing file, bad YAML or invalid row is a `PortfolioConfigError`."""
     try:
         return load_holdings(path)
     except OSError as exc:

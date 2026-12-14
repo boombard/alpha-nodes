@@ -1,19 +1,21 @@
 """Toy fixtures for the portfolio contracts: 8 symbols over 2 regions and 3 sectors."""
 
+import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
 import pytest
 import yaml
 from alpha_nodes.datasets import FX, PRICES
-from alpha_nodes.portfolio.accounts import Account, AccountSettings
+from alpha_nodes.portfolio.accounts import Account, AccountSettings, HoldingsSnapshot
 from alpha_nodes.portfolio.models import (
     CostModel,
     ExecutionSpec,
+    Holding,
     PortfolioSpec,
     Quote,
     SignalEvidence,
@@ -323,17 +325,30 @@ def _store_databases(store_env: StoreLocation) -> StoreLocation:
 
 @pytest.fixture(autouse=True)
 def _toy_sources(monkeypatch: pytest.MonkeyPatch, toy_sources: Callable[..., PostgresSourceStore]) -> list[bool]:
-    """Replace the CLI's source-store opener with the seeded toy store; the list records each `offline` flag."""
+    """Replace the openers of the source store (from a campaign file, and from a stored campaign config) with the seeded toy store; the list records each `offline` flag."""
     seen: list[bool] = []
 
     def opener(config: Path, store: StoreLocation, *, offline: bool) -> PostgresSourceStore:
         seen.append(offline)
         return toy_sources(seed_feed())
 
+    def opener_from(raw: Any, store: StoreLocation, *, offline: bool) -> PostgresSourceStore:
+        seen.append(offline)
+        return toy_sources(seed_feed())
+
     monkeypatch.setattr("alpha_nodes.portfolio.build.open_sources", opener)
+    monkeypatch.setattr("alpha_nodes.portfolio.orders.open_sources_from", opener_from)
     return seen
 
-
+def toy_snapshot(
+    account: Account, holdings: list[Holding], *, as_of: date = FORMATION, account_value: float | None = None,
+    created_at: datetime | None = None, snapshot_id: str | None = None, source: Literal["manual", "import"] = "manual",
+) -> HoldingsSnapshot:
+    """A holdings snapshot of `account` (manual unless `source` says otherwise), with a fresh id unless given."""
+    return HoldingsSnapshot(
+        snapshot_id=snapshot_id or uuid.uuid4().hex, account_id=account.account_id, as_of=as_of,
+        created_at=created_at or datetime.now(UTC), holdings=holdings, account_value=account_value, source=source,
+    )  # fmt: skip
 
 
 @pytest.fixture

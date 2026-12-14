@@ -30,6 +30,7 @@ from alpha_nodes.evaluation.panel import ensure_each
 from alpha_nodes.geography import countries
 from alpha_nodes.kernels.portfolio import ledoit_wolf, return_dispersion, unit_score
 from alpha_nodes.money import fx_factor
+from alpha_nodes.portfolio.accounts import Account
 from alpha_nodes.portfolio.config import DRAW_NODE, PortfolioConfigError, read_document
 from alpha_nodes.portfolio.models import (
     DROPPED_NOTE,
@@ -46,9 +47,9 @@ from alpha_nodes.portfolio.models import (
     SignalScores,
 )
 from alpha_nodes.portfolio.optimise import UNKNOWN_REGION
+from alpha_nodes.portfolio.pg_store import PortfolioStore
 from alpha_nodes.portfolio.policies import Listing, policy_for
 from alpha_nodes.portfolio.returns import load_levels, load_returns
-from alpha_nodes.portfolio.store import save_portfolio
 from alpha_nodes.portfolio.trades import trade_list
 from alpha_nodes.units import to_major
 
@@ -189,6 +190,20 @@ def _load_campaign(store: StoreLocation, campaign_id: str) -> tuple[SignalScores
     if not isinstance(result, CampaignResult):
         raise PortfolioError(f"the stored result of campaign {campaign_id} is not a CampaignResult")
     return scores, [c.id for c in result.accepted]
+
+
+def campaign_config(store: StoreLocation, campaign_id: str) -> dict[str, Any]:
+    """The config the campaign was started with, from the run index; `PortfolioError` for an unknown campaign."""
+    try:
+        index = PostgresRunIndex.open(store.index_dsn)
+    except SQLAlchemyError as exc:
+        raise PortfolioError(f"cannot open the run index: {exc}") from exc
+    try:
+        return dict(index.campaign_record(campaign_id).config)
+    except KeyError:
+        raise PortfolioError(f"unknown campaign {campaign_id!r} in {store.root}") from None
+    finally:
+        index.close()
 
 
 def _guard_evidence(scores: SignalScores) -> None:
@@ -335,12 +350,11 @@ def _prior_notes(scores: SignalScores, expected: ExpectedReturns) -> list[str]:
 
 
 class SavedPortfolio(BaseModel):
-    """A built and stored portfolio: the result, its JSON path and the sector of each of its names."""
+    """A built and stored portfolio: the result and the sector of each of its names."""
 
     model_config = ConfigDict(frozen=True)
 
     result: PortfolioResult
-    path: Path
     sectors: dict[str, str | None]
 
 
@@ -439,34 +453,49 @@ async def _build(
     return result, sectors
 
 
-def open_sources(config: Path, store: StoreLocation, *, offline: bool) -> SourceStore:
-    """The source store the campaign file's `sources:` section describes, over `store`.
+def open_sources_from(raw: Mapping[str, Any] | None, store: StoreLocation, *, offline: bool) -> SourceStore:
+    """The source store a `sources:` section (a campaign file's, or the one stored with the campaign) describes.
 
-    The one place the CLI opens it, so tests substitute a seeded store here. The caller closes it.
+    The one place the finance code opens sources, so tests substitute a seeded store. The caller closes it.
     """
-    doc = read_document(config)
-    if doc.get("sources") is None:
-        raise PortfolioConfigError(f"{config} has no `sources:` section")
-    cfg = SourcesConfig.model_validate(doc["sources"])
-    return build_source_store(cfg, store, offline=offline or None)
+    if raw is None:
+        raise PortfolioConfigError("the campaign config has no `sources:` section")
+    return build_source_store(SourcesConfig.model_validate(raw), store, offline=offline or None)
+
+
+def open_sources(config: Path, store: StoreLocation, *, offline: bool) -> SourceStore:
+    """The source store the campaign file's `sources:` section describes, over `store`; see `open_sources_from`."""
+    try:
+        return open_sources_from(read_document(config).get("sources"), store, offline=offline)
+    except PortfolioConfigError as exc:
+        raise PortfolioConfigError(f"{config} has no `sources:` section") from exc
 
 
 async def build_and_save(
     config: Path,
     campaign_id: str,
     spec: PortfolioSpec,
-    holdings: Sequence[Holding],
+    account: Account,
+    portfolio_store: PortfolioStore,
     *,
     store: StoreLocation,
     offline: bool,
 ) -> SavedPortfolio:
-    """Build and store a portfolio from a campaign file: the one path of `alpha-nodes portfolio` and the auto-build."""
+    """Build and store a portfolio from a campaign file: the one path of `alpha-nodes portfolio` and the auto-build.
+
+    The account's latest holdings snapshot (none: a fresh account) is the starting position. The result is saved
+    with the account id and the campaign's stored config (design/finance/portfolio.md, Build and storage).
+    """
+    snapshot = portfolio_store.latest_holdings(account.account_id)
     sources = open_sources(config, store, offline=offline)
     try:
-        result, sectors = await _build(campaign_id, spec, store, sources, holdings, offline)
+        result, sectors = await _build(
+            campaign_id, spec, store, sources, snapshot.holdings if snapshot else [], offline
+        )
     finally:
         sources.close()  # pyright: ignore[reportAttributeAccessIssue]
-    return SavedPortfolio(result=result, path=save_portfolio(store.root, result), sectors=sectors)
+    portfolio_store.save_portfolio(result, account.account_id, campaign_config(store, campaign_id))
+    return SavedPortfolio(result=result, sectors=sectors)
 
 
 def render_summary(saved: SavedPortfolio) -> str:

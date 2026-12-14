@@ -1,6 +1,6 @@
 """`PortfolioStore`: accounts, holdings, portfolios, order tickets and notices in the run-index database.
 
-The Postgres replacement for the JSON files of `portfolio.store`, the holdings YAML and alias file, the
+The Postgres replacement for the former JSON portfolio and ticket files, the holdings YAML and alias file, the
 import provenance JSON and the notices log (design/finance/portfolio.md, Accounts and storage). SQLAlchemy
 Core with hand-written SQL, no ORM, like `lensgraph.store.pg_index`. Same-id saves are upserts, so
 rebuilding from the same inputs rewrites the same row (`portfolio_id` and `ticket_id` are content hashes).

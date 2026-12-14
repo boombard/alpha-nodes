@@ -117,6 +117,7 @@ def _portfolio_fixtures(store, campaign_id: str):
     """`PortfolioEmpty` first, then (after saving a hand-built portfolio of BP.L, with an exit of OLD.L, into the store) the `PortfolioView`."""
     from datetime import date
 
+    from alpha_nodes.portfolio.accounts import AccountSettings
     from alpha_nodes.portfolio.models import (
         CostModel,
         ExpectedReturns,
@@ -127,21 +128,23 @@ def _portfolio_fixtures(store, campaign_id: str):
         Trade,
         TradeList,
     )
-    from alpha_nodes.portfolio.store import save_portfolio
+    from alpha_nodes.portfolio.pg_store import PortfolioStore
     from alpha_nodes.web.finance.portfolio import build_portfolio_view
     from lensgraph.store.pg_index import PostgresRunIndex
 
     def build():
         index = PostgresRunIndex.open(store.index_dsn)
         try:
-            return build_portfolio_view(campaign_id, store.root, index)
+            return build_portfolio_view(campaign_id, store, index)
         finally:
             index.close()
 
     empty = build()
     formation = date(2026, 11, 30)
     cost = CostModel(buy_bps={"GB": 50.0}, sell_bps={"GB": 10.0}, flat_fee={"GB": 5.0}, source="prior:fixture")
-    save_portfolio(store.root, PortfolioResult(
+    portfolios = PortfolioStore.open(store)
+    account = portfolios.create_account("fixture", "ig", AccountSettings(cost=cost))
+    portfolios.save_portfolio(PortfolioResult(
         portfolio_id="fixture", campaign_id=campaign_id, created_at=datetime(2026, 12, 1, 9, tzinfo=UTC),
         formation_date=formation, spec=PortfolioSpec(cost=cost), scores_effective_date=formation,
         expected=ExpectedReturns(
@@ -166,11 +169,12 @@ def _portfolio_fixtures(store, campaign_id: str):
                            window_end=date(2025, 12, 31), source="prior:fixture"),
         ],
         notes=["Survivorship: fixture note.", "prior used: earnings_yield in GB (prior:fixture)"],
-    ))  # fmt: skip
+    ), account.account_id, {})  # fmt: skip
+    portfolios.close()
     return empty, build()
 
 
-def _orders_fixtures(root: Path, campaign_id: str):
+def _orders_fixtures(location, campaign_id: str):
     """(`OrderTicketPage` with a hand-built ticket, `OrderTicketPage` without one, `HoldingsDraftView`) over the saved fixture portfolio."""
     from datetime import date
     from unittest import mock
@@ -178,6 +182,7 @@ def _orders_fixtures(root: Path, campaign_id: str):
     from alpha_nodes.portfolio.holdings_import import DraftRow, HoldingsDraft
     from alpha_nodes.portfolio.models import (
         ExecutionSpec,
+        Holding,
         Order,
         OrderTicket,
         SkippedTrade,
@@ -185,7 +190,7 @@ def _orders_fixtures(root: Path, campaign_id: str):
         TradeList,
     )
     from alpha_nodes.portfolio.orders import PLACEMENT_NOTE
-    from alpha_nodes.portfolio.store import save_ticket
+    from alpha_nodes.portfolio.pg_store import PortfolioStore
     from alpha_nodes.web.finance.holdings import (
         Draft,
         build_draft_view,
@@ -215,13 +220,20 @@ def _orders_fixtures(root: Path, campaign_id: str):
         notes=[PLACEMENT_NOTE, "worst case: if every order fills at its limit, cash is short by 35.50 GBP", "no close for XYZ within 14 days"],
         execution=ExecutionSpec(),
     )  # fmt: skip
-    save_ticket(root, ticket)
+    portfolios = PortfolioStore.open(location)
+    try:
+        account = portfolios.get_account("fixture")  # created with the fixture portfolio
+        snapshot = toy.toy_snapshot(account, [Holding(symbol="BP.L", shares=500)], as_of=as_of, account_value=50_000.0)
+        portfolios.save_holdings(snapshot)
+        portfolios.save_ticket(ticket, snapshot.snapshot_id, account.account_id)
+    finally:
+        portfolios.close()
     registry = ProfileRegistry({"dev": LLMProfile(name="dev", model="test")}, model_overrides={"dev": object()})  # no key needed
     with tempfile.TemporaryDirectory() as tmp:
         config = toy.write_config(Path(tmp) / "campaign.yaml", toy.toy_build_spec(toy.PortfolioSpec(cost=toy.toy_cost_model())))
         with mock.patch("alpha_nodes.portfolio.holdings_import.default_registry", lambda: registry):
-            page = build_orders_page(campaign_id, root, config)
-            empty = build_orders_page("no-ticket-yet", root, None)
+            page = build_orders_page(campaign_id, location, config)
+            empty = build_orders_page("no-ticket-yet", location, None)
     page = page.model_copy(update={"commands": cli_commands(campaign_id, Path("campaign.yaml"))})  # not the temp path
     empty = empty.model_copy(update={"campaign_id": campaign_id, "commands": cli_commands(campaign_id, None)})
     rows = [
@@ -278,7 +290,7 @@ def main(out: Path = OUT) -> None:
         campaign_view, campaign_table, campaigns = _campaign_fixtures(finance.location, finance.campaign_id)
         companies = _company_fixtures(finance.location, finance.campaign_id)
         portfolio_empty, portfolio = _portfolio_fixtures(finance.location, finance.campaign_id)
-        orders_page, orders_empty, holdings_draft = _orders_fixtures(finance.root, finance.campaign_id)
+        orders_page, orders_empty, holdings_draft = _orders_fixtures(finance.location, finance.campaign_id)
         runs = [*_run_items(toy.location, None), *_run_items(finance.location, finance.campaign_id)]
 
     def write(name: str, text: str) -> None:

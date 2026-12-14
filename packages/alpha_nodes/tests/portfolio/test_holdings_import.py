@@ -4,11 +4,10 @@ import hashlib
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
+from alpha_nodes.portfolio.accounts import Account
 from alpha_nodes.portfolio.holdings_import import (
     NO_ACCOUNT_VALUE_NOTE,
     HoldingsDraft,
@@ -20,11 +19,12 @@ from alpha_nodes.portfolio.holdings_import import (
     confirm,
     cross_check,
     match_positions,
+    read_aliases,
     read_positions,
     save_import,
 )
 from alpha_nodes.portfolio.models import Holding, Quote
-from alpha_nodes.portfolio.trades import load_holdings
+from alpha_nodes.portfolio.pg_store import PortfolioStore
 from lensgraph.ai import AICallFailed
 from lensgraph.llm import LLMProfile, ProfileRegistry
 from pydantic_ai.messages import ModelResponse, ToolCallPart
@@ -173,18 +173,10 @@ def test_unmatched_rows_stay_unmatched_through_cross_check() -> None:
     assert cross_check(draft, {}, 0.05).rows[0].status == "unmatched"
 
 
-def test_confirm_applies_manual_mapping_and_appends_alias(tmp_path: Path) -> None:
+def test_confirm_applies_manual_mapping() -> None:
     draft = match_positions(screen_of("Barclays PLC", "Odd Name Ltd", "Skipped Co"), NAMES, [], {})
-    edits = {"Odd Name Ltd": "ODD.L", "Skipped Co": None}
-    held = confirm(draft, edits)
+    held = confirm(draft, {"Odd Name Ltd": "ODD.L", "Skipped Co": None})
     assert [(h.symbol, h.shares) for h in held] == [("BARC.L", 10), ("ODD.L", 10)]
-    aliases = tmp_path / "holdings_aliases.yaml"
-    aliases.write_text(yaml.safe_dump({"Old Name": "OLD"}))
-    save_import(
-        draft=draft, edits=edits, holdings=held, out=tmp_path / "holdings.yaml", aliases_path=aliases,
-        store_root=tmp_path, image_hashes=[], meta={}, when=datetime(2026, 12, 14, tzinfo=UTC),
-    )  # fmt: skip
-    assert yaml.safe_load(aliases.read_text()) == {"Old Name": "OLD", "Odd Name Ltd": "ODD.L"}
 
 
 def test_confirm_refuses_unresolved_rows() -> None:
@@ -198,28 +190,41 @@ def test_confirm_sums_rows_of_one_symbol() -> None:
     assert confirm(draft, {}) == [Holding(symbol="BARC.L", shares=20)]
 
 
-def test_saved_yaml_loads_with_load_holdings(tmp_path: Path) -> None:
-    held = [Holding(symbol="BARC.L", shares=10), Holding(symbol="AAPL", shares=2.5)]
-    out = tmp_path / "sub" / "holdings.yaml"
-    save_import(
-        draft=HoldingsDraft(rows=[]), edits={}, holdings=held, out=out, aliases_path=tmp_path / "a.yaml",
-        store_root=tmp_path, image_hashes=[], meta={}, when=datetime(2026, 12, 14, tzinfo=UTC),
-    )  # fmt: skip
-    assert load_holdings(out) == held
+WHEN = datetime(2026, 12, 14, 9, 30, tzinfo=UTC)
 
 
-def test_provenance_has_image_hash_not_image(tmp_path: Path) -> None:
+def test_holdings_import_saves_snapshot_with_provenance(portfolio_store: PortfolioStore, account: Account) -> None:
+    """The import becomes the account's latest `import` snapshot; provenance has the image hash, never the image."""
     digest = hashlib.sha256(PNG).hexdigest()
-    path = save_import(
-        draft=HoldingsDraft(rows=[]), edits={}, holdings=[Holding(symbol="AAPL", shares=1)], out=tmp_path / "h.yaml",
-        aliases_path=tmp_path / "a.yaml", store_root=tmp_path, image_hashes=[digest],
-        meta={"model": "m", "input_tokens": 5, "rejections": []}, when=datetime(2026, 12, 14, 9, 30, tzinfo=UTC),
+    draft = match_positions(screen_of("Barclays PLC"), NAMES, [], {})
+    held = confirm(draft, {}, {"Barclays PLC": 3.0})
+    saved = save_import(
+        portfolio_store, account, draft=draft, edits={}, holdings=held, as_of=date(2026, 12, 14), image_hashes=[digest],
+        meta={"model": "m", "input_tokens": 5, "rejections": []}, when=WHEN, account_value=1234.5,
+        quantities={"Barclays PLC": 3.0},
     )  # fmt: skip
-    assert path.parent == tmp_path / "holdings" and path.name.startswith("20261214T093000")
-    text = path.read_text()
-    doc = json.loads(text)
-    assert doc["image_sha256"] == [digest] and doc["meta"]["model"] == "m"
-    assert PNG.hex() not in text and "synthetic" not in text
+    latest = portfolio_store.latest_holdings(account.account_id)
+    assert latest is not None and latest == saved and latest.source == "import" and latest.account_value == 1234.5
+    assert [(h.symbol, h.shares) for h in latest.holdings] == [("BARC.L", 3.0)]
+    prov = latest.provenance
+    assert prov is not None and prov.image_sha256 == [digest] and prov.meta["model"] == "m"
+    assert prov.quantities == {"Barclays PLC": 3.0} and prov.confirmed == held and prov.draft == draft
+    assert PNG.hex() not in prov.model_dump_json() and "synthetic" not in prov.model_dump_json()
+
+
+def test_holdings_import_appends_manual_aliases_to_account(portfolio_store: PortfolioStore, account: Account) -> None:
+    """Typed mappings join the account's aliases (skipped rows add none) and the next import matches by them."""
+    portfolio_store.set_aliases(account.account_id, {"Old Name": "OLD"})
+    draft = match_positions(screen_of("Barclays PLC", "Odd Name Ltd", "Skipped Co"), NAMES, [], {})
+    edits = {"Odd Name Ltd": "ODD.L", "Skipped Co": None}
+    save_import(
+        portfolio_store, account, draft=draft, edits=edits, holdings=confirm(draft, edits), as_of=date(2026, 12, 14),
+        image_hashes=[], meta={}, when=WHEN,
+    )  # fmt: skip
+    aliases = read_aliases(portfolio_store, account)
+    assert aliases == {"Old Name": "OLD", "Odd Name Ltd": "ODD.L"}
+    again = match_positions(screen_of("Odd Name Ltd"), NAMES, [], aliases)
+    assert [(r.symbol, r.matched_by) for r in again.rows] == [("ODD.L", "alias")]
 
 
 def test_account_value_from_cash_and_closes() -> None:
@@ -290,13 +295,3 @@ def test_confirm_rejects_quantity_for_unknown_or_skipped_rows() -> None:
         confirm(draft, {"Odd Name Ltd": None}, {"Nope": 1.0})
     with pytest.raises(HoldingsImportError, match="skipped"):
         confirm(draft, {"Odd Name Ltd": None}, {"Odd Name Ltd": 1.0})
-
-
-def test_provenance_records_quantities(tmp_path: Path) -> None:
-    draft = match_positions(screen_of("Barclays PLC"), NAMES, [], {})
-    path = save_import(
-        draft=draft, edits={}, holdings=confirm(draft, {}, {"Barclays PLC": 3.0}), out=tmp_path / "h.yaml",
-        aliases_path=tmp_path / "a.yaml", store_root=tmp_path, image_hashes=[], meta={}, when=datetime(2026, 12, 14, tzinfo=UTC),
-        quantities={"Barclays PLC": 3.0},
-    )  # fmt: skip
-    assert json.loads(path.read_text())["quantities"] == {"Barclays PLC": 3.0}

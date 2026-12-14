@@ -1,10 +1,10 @@
-"""The `alpha-nodes` command line (click): run, campaign, portfolio, orders, holdings import, lab and serve.
+"""The `alpha-nodes` command line (click): run, campaign, portfolio, orders, holdings import/load, account, lab and serve.
 
 `run` and `campaign` are the lensgraph commands (one implementation, `lensgraph.cli.execute_run` /
 `execute_campaign`) with the events observer attached and a glossary snapshot written per run and
 campaign, so the local app can show them live. They write no static report. `campaign` also builds
 the portfolio when its YAML has a `portfolio:` block (the same helper as `portfolio`; lensgraph's own
-`campaign` knows nothing of portfolios), `portfolio` builds one from a finished campaign and `orders` turns a stored one into the trading-day order ticket and `holdings import` reads broker screenshots into the holdings file (one guard-railed model call, then user confirmation). `lab` runs a signal-lab
+`campaign` knows nothing of portfolios), `portfolio` builds one from a finished campaign and `orders` turns a stored one into the trading-day order ticket and `holdings import` reads broker screenshots into the account's holdings (one guard-railed model call, then user confirmation) and `holdings load` records a holdings YAML. `lab` runs a signal-lab
 config and prints its text report (the evaluation package is imported only inside the command, so
 `serve` does not load it). `serve` starts the app over a store. See
 documentation/design/frontend.md, How campaigns get run with events.
@@ -17,7 +17,7 @@ import threading
 import time
 import webbrowser
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -37,19 +37,20 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.exc import IntegrityError
 
 from .glossary import FINANCE_GLOSSARY_DIR
-from .portfolio.accounts import AccountSettings
+from .portfolio.accounts import AccountSettings, HoldingsSnapshot
 from .portfolio.config import (
+    PortfolioBlock,
     PortfolioConfigError,
+    account_of,
     check_draw,
+    compose_spec,
     load_block,
     parse_block,
     read_document,
     read_holdings,
-    resolve_account,
-    resolve_spec,
 )
 from .portfolio.holdings_import import DEFAULT_VALUE_TOLERANCE
-from .portfolio.models import CostModel, ExecutionSpec, PortfolioError, PortfolioSpec
+from .portfolio.models import CostModel, ExecutionSpec, PortfolioError
 from .portfolio.pg_store import PortfolioStore
 from .web.events.sink import EventSink
 from .web.server.app import create_app
@@ -115,6 +116,34 @@ def _observer(store: Path | None) -> tuple[StoreLocation, FinanceObserver]:
     return location, FinanceObserver(location.root, Glossary.load(FINANCE_GLOSSARY_DIR).export())
 
 
+STORE_OPTION = click.option(
+    "--store", type=click.Path(path_type=Path), help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph)."
+)
+
+
+@contextmanager
+def _open_store(location: StoreLocation) -> Iterator[PortfolioStore]:
+    """The `PortfolioStore` of `location`, closed afterwards; an unknown account (`KeyError`) becomes a `CliError`."""
+    opened = PortfolioStore.open(location)
+    try:
+        yield opened
+    except KeyError as exc:
+        raise CliError(f"no account {exc.args[0]!r}: see `alpha-nodes account list`") from exc
+    finally:
+        opened.close()
+
+
+def _portfolio_store(store: Path | None) -> AbstractContextManager[PortfolioStore]:
+    """`_open_store` of the `--store` root (default: LENSGRAPH_STORE_ROOT, else .lensgraph)."""
+    return _open_store(store_location(store))
+
+
+ACCOUNT_OPTION = click.option(
+    "--account", "account_name",
+    help="Name of the account to use (default: the `portfolio:` block's `account:`).",
+)
+
+
 def _copy_options(command: click.Command, drop: set[str]) -> list[click.Parameter]:
     """The lensgraph command's parameters minus `drop`, so both CLIs take the same arguments."""
     return [p for p in command.params if p.name not in drop]
@@ -148,22 +177,25 @@ def run_command(
 
 @main.command("campaign", params=_copy_options(lensgraph_main.commands["campaign"], {"no_report"}))
 @click.option("--no-portfolio", is_flag=True, help="Do not build the portfolio even if the config has a `portfolio:` block.")
+@ACCOUNT_OPTION
 def campaign_command(
     config: Path, store: Path | None, profile: str | None, offline: bool, paths: tuple[Path, ...],
-    no_portfolio: bool,
+    no_portfolio: bool, account_name: str | None,
 ) -> None:
     """Run the YAML campaign CONFIG with live progress (no static report).
 
-    A `portfolio:` block in CONFIG builds and stores the portfolio once the campaign finishes.
+    A `portfolio:` block in CONFIG builds and stores the portfolio once the campaign finishes, from the
+    account's latest holdings snapshot.
     """
     location, observer = _observer(store)
-    spec: PortfolioSpec | None = None
+    block: PortfolioBlock | None = None
     try:
         doc = read_document(config)
         block = parse_block(doc)
         if block is not None:
             check_draw(doc)  # before any fetch or LLM call
-            spec = resolve_spec(block, location)  # a missing account must not surface after the spend
+            with _open_store(location) as opened:
+                account_of(opened, account_name or block.account)  # a missing account must not surface after the spend
     except PortfolioConfigError as exc:
         raise CliError(str(exc)) from exc
     with tempfile.TemporaryDirectory() as tmp:
@@ -174,19 +206,20 @@ def campaign_command(
         code = execute_campaign(
             run_config, store=store, profile=profile, offline=offline, paths=paths, observer=observer,
         )
-    if code == 0 and spec is not None and not no_portfolio and observer.campaign_id is not None:
+    if code == 0 and block is not None and not no_portfolio and observer.campaign_id is not None:
         click.echo("")
-        _portfolio_or_exit(config, observer.campaign_id, spec, None, location, offline, rebuild=True)
+        _portfolio_or_exit(config, observer.campaign_id, block, account_name, location, offline, rebuild=True)
     _finish(code, location)
 
 
 def _portfolio_or_exit(
-    config: Path, campaign_id: str, spec: PortfolioSpec, holdings: Path | None, location: StoreLocation,
+    config: Path, campaign_id: str, block: PortfolioBlock, account_name: str | None, location: StoreLocation,
     offline: bool, *, rebuild: bool,
 ) -> None:
-    """Build, store and print a portfolio (summary, then the JSON path last); the one path of both commands.
+    """Build, store and print a portfolio (summary, then the stored ids last); the one path of both commands.
 
-    A `PortfolioError` prints the message (plus, after a campaign, the exact rebuild command) and exits 2.
+    The account is `account_name`, else the block's. A `PortfolioError` prints the message (plus, after a
+    campaign, the exact rebuild command) and exits 2.
     """
     from .portfolio.build import (  # imported here: `serve` and `run` need no evaluation code
         build_and_save,
@@ -194,25 +227,29 @@ def _portfolio_or_exit(
     )
 
     try:
-        saved = asyncio.run(
-            build_and_save(config, campaign_id, spec, read_holdings(holdings), store=location, offline=offline)
-        )
+        with _open_store(location) as opened:
+            account = account_of(opened, account_name or block.account)
+            saved = asyncio.run(
+                build_and_save(
+                    config, campaign_id, compose_spec(block, account), account, opened, store=location, offline=offline
+                )
+            )
     except (PortfolioError, PortfolioConfigError) as exc:
         if not rebuild:
             raise CliError(str(exc)) from exc
         click.echo(f"Error: {exc}", err=True)
-        click.echo(f"The campaign is stored. Rebuild the portfolio with: {_rebuild_command(config, campaign_id, location.root, holdings, offline)}")
+        click.echo(f"The campaign is stored. Rebuild the portfolio with: {_rebuild_command(config, campaign_id, location.root, account_name, offline)}")
         raise SystemExit(2) from exc
     click.echo(render_summary(saved))
     click.echo("")
-    click.echo(str(saved.path))
+    click.echo(f"Stored portfolio {saved.result.portfolio_id} (campaign {campaign_id}, account {account.name})")
 
 
-def _rebuild_command(config: Path, campaign_id: str, root: Path, holdings: Path | None, offline: bool) -> str:
+def _rebuild_command(config: Path, campaign_id: str, root: Path, account_name: str | None, offline: bool) -> str:
     """The `alpha-nodes portfolio ...` command line that repeats an auto-build."""
     parts = ["alpha-nodes", "portfolio", str(config), "--campaign", campaign_id, "--store", str(root)]
-    if holdings is not None:
-        parts += ["--holdings", str(holdings)]
+    if account_name is not None:
+        parts += ["--account", account_name]
     if offline:
         parts.append("--offline")
     return " ".join(parts)
@@ -221,101 +258,113 @@ def _rebuild_command(config: Path, campaign_id: str, root: Path, holdings: Path 
 @main.command("portfolio")
 @click.argument("config", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--campaign", "campaign_id", required=True, help="Id of the finished campaign to build from.")
-@click.option("--holdings", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Holdings YAML.")
-@click.option(
-    "--store", type=click.Path(path_type=Path),
-    help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph).",
-)
+@ACCOUNT_OPTION
+@STORE_OPTION
 @click.option("--offline", is_flag=True, help="Never call a provider; use only what the store holds.")
-def portfolio_command(config: Path, campaign_id: str, holdings: Path | None, store: Path | None, offline: bool) -> None:
+def portfolio_command(config: Path, campaign_id: str, account_name: str | None, store: Path | None, offline: bool) -> None:
     """Build and store the portfolio of a finished campaign from CONFIG's `portfolio:` block.
 
-    Prints the summary and, last, the JSON path. Exit 2 with the message on a portfolio error.
+    Starts from the account's latest holdings snapshot (none: a fresh account). Prints the summary and, last,
+    the stored portfolio id. Exit 2 with the message on a portfolio error.
     """
     location = store_location(store)
     try:
-        spec = resolve_spec(load_block(config), location)
+        block = load_block(config)
     except PortfolioConfigError as exc:
         raise CliError(str(exc)) from exc
-    _portfolio_or_exit(config, campaign_id, spec, holdings, location, offline, rebuild=False)
+    _portfolio_or_exit(config, campaign_id, block, account_name, location, offline, rebuild=False)
 
 
 @main.command("orders")
 @click.argument("config", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--campaign", "campaign_id", required=True, help="Id of the finished campaign whose portfolio to trade.")
 @click.option("--portfolio", "portfolio_id", help="Stored portfolio id (default: the campaign's latest).")
-@click.option("--holdings", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Current holdings YAML.")
-@click.option("--account-value", type=click.FloatRange(min=0, min_open=True), help="Account value for this ticket only (default: the portfolio's).")
+@ACCOUNT_OPTION
+@click.option("--account-value", type=click.FloatRange(min=0, min_open=True), help="Account value for this ticket (default: the one recorded on the holdings snapshot).")
 @click.option("--as-of", type=click.DateTime(["%Y-%m-%d"]), help="Trading day, YYYY-MM-DD (default: today).")
-@click.option(
-    "--store", type=click.Path(path_type=Path),
-    help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph).",
-)
+@STORE_OPTION
 @click.option("--offline", is_flag=True, help="Never call a provider; use only what the store holds.")
 def orders_command(
-    config: Path, campaign_id: str, portfolio_id: str | None, holdings: Path | None,
+    config: Path, campaign_id: str, portfolio_id: str | None, account_name: str | None,
     account_value: float | None, as_of: Any, store: Path | None, offline: bool,
 ) -> None:
     """Re-size a stored portfolio at the trading day's closes and print the order ticket.
 
     The portfolio's target weights stay fixed; trades are sized from closes on or before the trading day
-    against your holdings, then limit orders are added (sells first). The ticket is stored and its JSON
-    path printed last. Exit 2 with the message on a portfolio or config error.
+    against the account's latest holdings snapshot (`holdings import` or `holdings load`), then limit orders are
+    added (sells first). The ticket is stored and its id printed last. Exit 2 with the message on a portfolio or config error.
     """
-    from .portfolio import build
     from .portfolio.orders import build_orders, render_ticket
-    from .portfolio.store import save_ticket
 
     location = store_location(store)
     try:
-        account = resolve_account(load_block(config), location)
-        held = read_holdings(holdings)
-        sources = build.open_sources(config, location, offline=offline)
-        try:
-            ticket = asyncio.run(
+        with _open_store(location) as opened:
+            account = account_of(opened, account_name or load_block(config).account)
+            ticket, snapshot = asyncio.run(
                 build_orders(
-                    campaign_id, store=location, sources=sources, holdings=held, execution=account.settings.execution,
-                    as_of=as_of.date() if as_of is not None else date.today(), portfolio_id=portfolio_id,
-                    account_value=account_value, offline=offline,
+                    opened, location, campaign_id, account=account.account_id, portfolio_id=portfolio_id,
+                    account_value=account_value, as_of=as_of.date() if as_of is not None else date.today(), offline=offline,
                 )
-            )
-        finally:
-            sources.close()  # pyright: ignore[reportAttributeAccessIssue]
+            )  # fmt: skip
+            opened.save_ticket(ticket, snapshot.snapshot_id, account.account_id)
     except (PortfolioError, PortfolioConfigError) as exc:
         raise CliError(str(exc)) from exc
     click.echo(render_ticket(ticket, account.settings.base_currency))
     click.echo("")
-    click.echo(str(save_ticket(location.root, ticket)))
+    click.echo(f"Stored ticket {ticket.ticket_id} (portfolio {ticket.portfolio_id}, account {account.name}, holdings as of {snapshot.as_of})")
 
 
 @main.group("holdings")
 def holdings_group() -> None:
-    """Maintain the holdings file."""
+    """Record an account's holdings: `import` from broker screenshots or `load` from a YAML."""
+
+
+@holdings_group.command("load")
+@click.argument("path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--account", "account_name", required=True, help="Name of the account the holdings belong to.")
+@click.option("--as-of", type=click.DateTime(["%Y-%m-%d"]), help="Date of the holdings, YYYY-MM-DD (default: today).")
+@click.option("--account-value", type=click.FloatRange(min=0, min_open=True), help="Account value to record with the snapshot (used by `orders` unless it is given there).")
+@STORE_OPTION
+def holdings_load_command(path: Path, account_name: str, as_of: Any, account_value: float | None, store: Path | None) -> None:
+    """Record the holdings YAML PATH (a list of `{symbol, shares}`) as the account's latest `manual` snapshot."""
+    import uuid
+
+    try:
+        held = read_holdings(path)
+        with _portfolio_store(store) as opened:
+            account = opened.get_account(account_name)
+            snapshot = HoldingsSnapshot(
+                snapshot_id=uuid.uuid4().hex, account_id=account.account_id, created_at=datetime.now(UTC),
+                as_of=as_of.date() if as_of is not None else date.today(), holdings=held, account_value=account_value,
+                source="manual",
+            )  # fmt: skip
+            opened.save_holdings(snapshot)
+    except (PortfolioConfigError, ValidationError) as exc:
+        raise CliError(str(exc).replace("\n", " ")) from exc
+    click.echo(f"Recorded {len(held)} holdings for account {account.name} as of {snapshot.as_of} (snapshot {snapshot.snapshot_id}, manual)")
 
 
 @holdings_group.command("import")
 @click.argument("images", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--config", "config", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Campaign YAML with a `portfolio:` block.")
 @click.option("--campaign", "campaign_id", required=True, help="Id of the finished campaign whose screen members the names are matched to.")
-@click.option("--out", required=True, type=click.Path(dir_okay=False, path_type=Path), help="Holdings YAML to write.")
+@ACCOUNT_OPTION
 @click.option("--profile", default="dev", show_default=True, help="LLM profile of the screenshot read.")
-@click.option(
-    "--store", type=click.Path(path_type=Path),
-    help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph).",
-)
+@STORE_OPTION
 @click.option("--offline", is_flag=True, help="Never call a price provider; use only what the store holds.")
 @click.option("--yes", is_flag=True, help="Save without asking; refused while any row is not ok.")
 @click.option("--value-tolerance", type=click.FloatRange(min=0), default=DEFAULT_VALUE_TOLERANCE, show_default=True, help="Allowed gap between a printed value and quantity x latest close.")
 @click.option("--as-of", type=click.DateTime(["%Y-%m-%d"]), help="Date of the closes, YYYY-MM-DD (default: today).")
 def holdings_import_command(
-    images: tuple[Path, ...], config: Path, campaign_id: str, out: Path, profile: str, store: Path | None,
-    offline: bool, yes: bool, value_tolerance: float, as_of: Any,
+    images: tuple[Path, ...], config: Path, campaign_id: str, account_name: str | None, profile: str,
+    store: Path | None, offline: bool, yes: bool, value_tolerance: float, as_of: Any,
 ) -> None:
-    """Read IMAGES (screenshots of the broker's positions screen) into the holdings YAML.
+    """Read IMAGES (screenshots of the broker's positions screen) into the account's holdings.
 
     One guard-railed model call transcribes the rows; matching to symbols and the value cross-check are
     deterministic. You are asked for each unmatched name (a symbol, or `skip`) and then to confirm; nothing
-    is written without a yes. Prints the account value to pass to `alpha-nodes orders --account-value`.
+    is stored without a yes. The confirmed rows become the account's latest `import` snapshot, with the account
+    value when it can be worked out; the names you typed are remembered as the account's aliases.
     """
     from lensgraph.ai import AICallFailed
     from lensgraph.llm import MissingCredentialsError
@@ -324,88 +373,68 @@ def holdings_import_command(
     from .portfolio import holdings_import as hi
 
     location = store_location(store)
+    day = as_of.date() if as_of is not None else date.today()
     try:
-        spec = resolve_spec(load_block(config), location)
-        target = out
-        previous = read_holdings(target if target.exists() else None)
-        aliases_path = target.parent / hi.ALIASES_FILE
-        aliases = hi.read_aliases(aliases_path)
-        members = hi.campaign_members(location, campaign_id)
-        registry = hi.default_registry()
-        try:
-            registry.require_credentials([profile])
-        except (MissingCredentialsError, KeyError, ValueError) as exc:
-            raise CliError(str(exc.args[0]) if isinstance(exc, KeyError) else str(exc)) from exc
-        loaded = hi.load_images(list(images))
-        try:
-            screen, meta = asyncio.run(hi.read_positions(loaded, registry=registry, profile=profile))
-        except AICallFailed as exc:
-            raise CliError(f"the screenshot read failed, nothing written: {exc}") from exc
-        draft = hi.match_positions(screen, {s: n for s, (n, _) in members.items()}, previous, aliases)
-        edits: dict[str, str | None] = {}
-        if yes and not draft.all_ok:
-            click.echo(hi.render_draft(draft))
-            raise CliError("--yes refused: some rows are not ok; nothing written. Run without --yes to resolve them")
-        for row in draft.rows:
-            if row.status == "unmatched":
-                answer = click.prompt(f"Symbol for {row.name_shown!r} ({row.note}); `skip` to leave it out", type=str).strip()
-                edits[row.name_shown] = None if answer.casefold() == "skip" else answer
-        resolved = hi.apply_edits(draft, edits)
-        countries = {s: c for s, (_, c) in members.items() if c is not None}
-        sources = build.open_sources(config, location, offline=offline)
-        try:
-            quotes = asyncio.run(
-                hi.fetch_quotes(resolved, countries, sources, spec, offline=offline,
-                                as_of=as_of.date() if as_of is not None else date.today())
+        with _open_store(location) as opened:
+            account = account_of(opened, account_name or load_block(config).account)
+            spec = compose_spec(load_block(config), account)
+            latest = opened.latest_holdings(account.account_id)
+            previous = latest.holdings if latest is not None else []
+            aliases = hi.read_aliases(opened, account)
+            members = hi.campaign_members(location, campaign_id)
+            registry = hi.default_registry()
+            try:
+                registry.require_credentials([profile])
+            except (MissingCredentialsError, KeyError, ValueError) as exc:
+                raise CliError(str(exc.args[0]) if isinstance(exc, KeyError) else str(exc)) from exc
+            loaded = hi.load_images(list(images))
+            try:
+                screen, meta = asyncio.run(hi.read_positions(loaded, registry=registry, profile=profile))
+            except AICallFailed as exc:
+                raise CliError(f"the screenshot read failed, nothing written: {exc}") from exc
+            draft = hi.match_positions(screen, {s: n for s, (n, _) in members.items()}, previous, aliases)
+            edits: dict[str, str | None] = {}
+            if yes and not draft.all_ok:
+                click.echo(hi.render_draft(draft))
+                raise CliError("--yes refused: some rows are not ok; nothing written. Run without --yes to resolve them")
+            for row in draft.rows:
+                if row.status == "unmatched":
+                    answer = click.prompt(f"Symbol for {row.name_shown!r} ({row.note}); `skip` to leave it out", type=str).strip()
+                    edits[row.name_shown] = None if answer.casefold() == "skip" else answer
+            resolved = hi.apply_edits(draft, edits)
+            countries = {s: c for s, (_, c) in members.items() if c is not None}
+            sources = build.open_sources(config, location, offline=offline)
+            try:
+                quotes = asyncio.run(hi.fetch_quotes(resolved, countries, sources, spec, offline=offline, as_of=day))
+            finally:
+                sources.close()  # pyright: ignore[reportAttributeAccessIssue]
+            checked = hi.cross_check(resolved, quotes, value_tolerance, base_currency=spec.base_currency)
+            click.echo(hi.render_draft(checked))
+            if yes and not checked.all_ok:
+                raise CliError("--yes refused: some rows are not ok; nothing written. Run without --yes to review them")
+            if not yes and not click.confirm(f"Save {len(checked.rows)} holdings to account {account.name}?", default=False):
+                click.echo("Nothing written.")
+                raise SystemExit(1)
+            held = hi.confirm(checked, {})
+            value, value_note = hi.account_value_of(checked, held, quotes, spec.base_currency)
+            snapshot = hi.save_import(
+                opened, account, draft=checked, edits=edits, holdings=held, as_of=day, image_hashes=hi.image_hashes(loaded),
+                meta=meta, when=datetime.now(UTC), account_value=value,
             )  # fmt: skip
-        finally:
-            sources.close()  # pyright: ignore[reportAttributeAccessIssue]
-        checked = hi.cross_check(resolved, quotes, value_tolerance, base_currency=spec.base_currency)
-        click.echo(hi.render_draft(checked))
-        if yes and not checked.all_ok:
-            raise CliError("--yes refused: some rows are not ok; nothing written. Run without --yes to review them")
-        if not yes and not click.confirm(f"Write {len(checked.rows)} holdings to {target}?", default=False):
-            click.echo("Nothing written.")
-            raise SystemExit(1)
-        held = hi.confirm(checked, {})
-        record = hi.save_import(
-            draft=checked, edits=edits, holdings=held, out=target, aliases_path=aliases_path, store_root=location.root,
-            image_hashes=hi.image_hashes(loaded), meta=meta, when=datetime.now(UTC),
-        )  # fmt: skip
-        value, value_note = hi.account_value_of(checked, held, quotes, spec.base_currency)
     except (PortfolioError, PortfolioConfigError, hi.HoldingsImportError) as exc:
         raise CliError(str(exc)) from exc
-    click.echo(f"Wrote {len(held)} holdings to {target}")
+    click.echo(f"Saved {len(held)} holdings for account {account.name} (snapshot {snapshot.snapshot_id})")
     if value is not None:
-        click.echo(f"Account value: {value:,.2f} {spec.base_currency} (for `alpha-nodes orders --account-value {value:.2f}`)")
+        click.echo(f"Account value: {value:,.2f} {spec.base_currency} (recorded; `alpha-nodes orders` uses it unless you pass --account-value)")
+    elif value_note == hi.NO_ACCOUNT_VALUE_NOTE:
+        click.echo("Account value not shown on the screens: pass --account-value to `alpha-nodes orders`")
     else:
-        if value_note == hi.NO_ACCOUNT_VALUE_NOTE:
-            click.echo("Account value not shown on the screens: pass --account-value to `alpha-nodes orders`")
-        else:
-            click.echo(f"Account value not worked out ({value_note}); pass --account-value to `alpha-nodes orders` yourself.")
-    click.echo(str(record))
+        click.echo(f"Account value not worked out ({value_note}); pass --account-value to `alpha-nodes orders` yourself.")
 
 
 @main.group("account")
 def account_group() -> None:
     """Manage broker accounts: the broker-side settings a `portfolio:` block's `account:` names."""
-
-
-STORE_OPTION = click.option(
-    "--store", type=click.Path(path_type=Path), help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph)."
-)
-
-
-@contextmanager
-def _portfolio_store(store: Path | None) -> Iterator[PortfolioStore]:
-    """The `PortfolioStore` of `--store`, closed afterwards; an unknown account (`KeyError`) becomes a `CliError`."""
-    opened = PortfolioStore.open(store_location(store))
-    try:
-        yield opened
-    except KeyError as exc:
-        raise CliError(f"no account {exc.args[0]!r}: see `alpha-nodes account list`") from exc
-    finally:
-        opened.close()
 
 
 def _read_model[M: BaseModel](model: type[M], path: Path, key: str | None = None) -> M:
@@ -425,7 +454,7 @@ def _old_block_notes(config: Path) -> list[str]:
     if raw.account_value is not None:
         notes.append("note: account_value is not an account setting; pass --account-value to `alpha-nodes orders`")
     if raw.holdings is not None:
-        notes.append("note: holdings is not an account setting; pass --holdings to `alpha-nodes orders` or `portfolio`")
+        notes.append("note: holdings is not an account setting; record holdings with `alpha-nodes holdings load PATH --account NAME`")
     return notes
 
 

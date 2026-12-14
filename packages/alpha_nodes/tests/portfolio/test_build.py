@@ -1,26 +1,29 @@
-"""Tests of `build_portfolio` and the portfolio store on a toy store: a fake finished campaign, seeded prices and fx.
+"""Tests of `build_portfolio` and `build_and_save` on a toy store: a fake finished campaign, seeded prices and fx.
 
 The fixtures here (`toy_sources`, `make_campaign`, `build_spec`) are reused by the CLI tests.
 """
 
 from collections.abc import Callable
-from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from alpha_nodes.geography import countries
-from alpha_nodes.portfolio.build import build_portfolio
+from alpha_nodes.portfolio.build import build_and_save, build_portfolio
+from alpha_nodes.portfolio.config import compose_spec, load_block
 from alpha_nodes.portfolio.models import (
     EvidenceAfterFormation,
+    Holding,
     PortfolioError,
     PortfolioResult,
     PortfolioSpec,
     SignalScores,
 )
-from alpha_nodes.portfolio.store import latest_portfolio, list_portfolios, save_portfolio
+from alpha_nodes.portfolio.pg_store import PortfolioStore
 from lensgraph.sources import PostgresSourceStore
+from lensgraph.store.location import StoreLocation
+from pg_fixtures import fetch_rows
 
-from .conftest import CAMPAIGN, FORMATION, SYMBOLS, location_of, seed_feed
+from .conftest import CAMPAIGN, FORMATION, SYMBOLS, location_of, seed_feed, toy_snapshot
 
 
 async def build(root: Path, spec: PortfolioSpec, sources: PostgresSourceStore, **kw: object) -> PortfolioResult:
@@ -109,26 +112,38 @@ async def test_same_inputs_same_portfolio_id(
     b = await build(root, build_spec, toy_sources(seed_feed()))
     c = await build(root, build_spec.model_copy(update={"risk_aversion": 2.0}), toy_sources(seed_feed()))
     assert a.portfolio_id == b.portfolio_id != c.portfolio_id
-    assert save_portfolio(root, a) == save_portfolio(root, b)
-    assert len(list_portfolios(root, CAMPAIGN)) == 1
 
 
-async def test_saved_json_roundtrip_and_latest(
-    make_campaign: Callable[..., Path], toy_sources: Callable[..., PostgresSourceStore],
-    signal_scores: SignalScores, build_spec: PortfolioSpec,
+async def test_build_records_account_and_campaign_config(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
+    portfolio_store: PortfolioStore, _store_databases: StoreLocation,
 ) -> None:
+    """`build_and_save` stores the portfolio with the account's id and the campaign's config from the index."""
     root = make_campaign(signal_scores)
-    assert latest_portfolio(root, CAMPAIGN) is None
-    first = await build(root, build_spec, toy_sources(seed_feed()))
-    path = save_portfolio(root, first)
-    assert path == root / "portfolios" / CAMPAIGN / f"{first.portfolio_id}.json"
-    assert list_portfolios(root, CAMPAIGN) == [first]
-    second = (await build(root, build_spec.model_copy(update={"risk_aversion": 3.0}), toy_sources(seed_feed()))).model_copy(
-        update={"created_at": first.created_at + timedelta(seconds=5)}
-    )
-    save_portfolio(root, second)
-    assert latest_portfolio(root, CAMPAIGN) == second
-    assert [r.portfolio_id for r in list_portfolios(root, CAMPAIGN)] == [first.portfolio_id, second.portfolio_id]
+    config = config_file()
+    account = portfolio_store.get_account("toy")
+    spec = compose_spec(load_block(config), account)
+    saved = await build_and_save(config, CAMPAIGN, spec, account, portfolio_store, store=location_of(root), offline=False)
+    assert portfolio_store.latest_portfolio(CAMPAIGN) == saved.result
+    rows = fetch_rows(_store_databases.index_dsn, "SELECT account_id, campaign_config FROM portfolios")
+    assert rows == [(account.account_id, {})]  # the toy campaign was stored with an empty config
+
+
+async def test_build_and_save_starts_from_the_latest_snapshot(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
+    portfolio_store: PortfolioStore,
+) -> None:
+    """The account's latest holdings are the starting position: the id differs from a fresh account's."""
+    root = make_campaign(signal_scores)
+    config = config_file(policy="top_n_equal", max_names=2)
+    account = portfolio_store.get_account("toy")
+    spec = compose_spec(load_block(config), account)
+    fresh = await build_and_save(config, CAMPAIGN, spec, account, portfolio_store, store=location_of(root), offline=False)
+    portfolio_store.save_holdings(toy_snapshot(account, [Holding(symbol="BBB.L", shares=100)]))
+    held = await build_and_save(config, CAMPAIGN, spec, account, portfolio_store, store=location_of(root), offline=False)
+    assert fresh.result.portfolio_id != held.result.portfolio_id
+    assert {t.symbol for t in held.result.trades.trades if t.side == "sell"} == {"BBB.L"}
+    assert {r.portfolio_id for r in portfolio_store.list_portfolios(CAMPAIGN)} == {fresh.result.portfolio_id, held.result.portfolio_id}
 
 
 async def test_build_reads_nothing_after_formation_date(

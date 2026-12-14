@@ -59,10 +59,9 @@ def build_demo_app(
     `new_dsn()` returns a fresh migrated database for each seeded source store.
     """
     from alpha_nodes.portfolio.build import build_portfolio
-    from alpha_nodes.portfolio.models import ExecutionSpec, Holding
+    from alpha_nodes.portfolio.models import Holding
     from alpha_nodes.portfolio.orders import build_orders
     from alpha_nodes.portfolio.pg_store import PortfolioStore
-    from alpha_nodes.portfolio.store import save_portfolio, save_ticket
     from alpha_nodes.web.server.app import create_app
     from lensgraph.campaign.config import CampaignConfig
     from lensgraph.llm import LLMProfile, ProfileRegistry
@@ -79,11 +78,8 @@ def build_demo_app(
     spec = toy.toy_build_spec(toy.PortfolioSpec(cost=toy.toy_cost_model()))
     scores = toy.toy_signal_scores(toy.toy_signal_specs(), toy.toy_evidence())
     toy.write_config(cfg, spec)
-    accounts = PortfolioStore.open(location)
-    try:
-        accounts.create_account("toy", "ig", toy.toy_account_settings(spec))  # the account the config's block names
-    finally:
-        accounts.close()
+    portfolios = PortfolioStore.open(location)
+    account = portfolios.create_account("toy", "ig", toy.toy_account_settings(spec))  # the account the config's block names
     doc = {k: v for k, v in yaml.safe_load(cfg.read_text()).items() if k != "portfolio"}
     stored = CampaignConfig.model_validate(doc).model_dump(mode="json")  # the campaign view validates the stored config
     toy.write_campaign(store, scores, names=cli.NAMES, config=stored, location=location)
@@ -95,15 +91,18 @@ def build_demo_app(
 
     built = sources()
     try:
-        save_portfolio(store, asyncio.run(build_portfolio(toy.CAMPAIGN, spec, store=location, sources=built)))
+        portfolios.save_portfolio(
+            asyncio.run(build_portfolio(toy.CAMPAIGN, spec, store=location, sources=built)), account.account_id, {}
+        )
         if with_ticket:
-            ticket = asyncio.run(build_orders(
-                toy.CAMPAIGN, store=location, sources=built, holdings=[Holding(symbol="FFF", shares=10)],
-                execution=ExecutionSpec(), as_of=NOW.date(), account_value=50_000.0,
-            ))  # fmt: skip
-            save_ticket(store, ticket)
+            snapshot = toy.toy_snapshot(account, [Holding(symbol="FFF", shares=10)], as_of=NOW.date(), account_value=50_000.0)
+            portfolios.save_holdings(snapshot)
+            patch("alpha_nodes.portfolio.orders.open_sources_from", lambda raw, loc, *, offline: built)
+            ticket, _ = asyncio.run(build_orders(portfolios, location, toy.CAMPAIGN, account="toy", as_of=NOW.date()))
+            portfolios.save_ticket(ticket, snapshot.snapshot_id, account.account_id)
     finally:
         built.close()
+        portfolios.close()
 
     async def answer(messages: list[Any], info: AgentInfo) -> ModelResponse:
         await asyncio.sleep(delay_s)
@@ -118,6 +117,7 @@ def build_demo_app(
 
     patch("alpha_nodes.portfolio.holdings_import.default_registry", lambda: registry)
     patch("alpha_nodes.portfolio.build.open_sources", opener)
+    patch("alpha_nodes.portfolio.orders.open_sources_from", lambda raw, loc, *, offline: opener(cfg, loc, offline=offline))
     app = create_app(location, config=cfg if config else None, clock=lambda: NOW)
     return app, toy.CAMPAIGN, png
 

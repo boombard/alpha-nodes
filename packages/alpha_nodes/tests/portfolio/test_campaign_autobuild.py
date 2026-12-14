@@ -8,12 +8,12 @@ import click
 import pytest
 import yaml
 from alpha_nodes.cli import FinanceObserver, main
-from alpha_nodes.portfolio.models import SignalScores
-from alpha_nodes.portfolio.store import latest_portfolio
+from alpha_nodes.portfolio.models import Holding, SignalScores
+from alpha_nodes.portfolio.pg_store import PortfolioStore
 from click.testing import CliRunner
 from lensgraph.store.pg_index import PostgresRunIndex
 
-from .conftest import CAMPAIGN, location_of
+from .conftest import CAMPAIGN, location_of, toy_snapshot
 
 
 @pytest.fixture
@@ -41,37 +41,37 @@ def run(root: Path, config: Path, *extra: str) -> Any:
 
 def test_campaign_command_builds_portfolio_when_block_present(
     make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
-    fake_campaign: list[dict[str, Any]],
+    fake_campaign: list[dict[str, Any]], portfolio_store: PortfolioStore,
 ) -> None:
     root = make_campaign(signal_scores)
     result = run(root, config_file())
     assert result.exit_code == 0, result.output
-    stored = latest_portfolio(root, CAMPAIGN)
+    stored = portfolio_store.latest_portfolio(CAMPAIGN)
     assert stored is not None
     out = result.stdout
-    assert out.index("campaign output") < out.index("names:") < out.index(f"{stored.portfolio_id}.json")
+    assert out.index("campaign output") < out.index("names:") < out.index(f"Stored portfolio {stored.portfolio_id}")
     assert "portfolio" not in fake_campaign[0]  # lensgraph got the file without the block
 
 
 def test_campaign_command_no_portfolio_flag_skips(
     make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
-    fake_campaign: list[dict[str, Any]],
+    fake_campaign: list[dict[str, Any]], portfolio_store: PortfolioStore,
 ) -> None:
     root = make_campaign(signal_scores)
     result = run(root, config_file(), "--no-portfolio")
     assert result.exit_code == 0, result.output
-    assert latest_portfolio(root, CAMPAIGN) is None and "names:" not in result.stdout
+    assert portfolio_store.latest_portfolio(CAMPAIGN) is None and "names:" not in result.stdout
     assert "portfolio" not in fake_campaign[0]
 
 
 def test_campaign_without_portfolio_block_builds_nothing(
     make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
-    fake_campaign: list[dict[str, Any]],
+    fake_campaign: list[dict[str, Any]], portfolio_store: PortfolioStore,
 ) -> None:
     root = make_campaign(signal_scores)
     result = run(root, config_file(portfolio=False))
     assert result.exit_code == 0, result.output
-    assert latest_portfolio(root, CAMPAIGN) is None and "names:" not in result.stdout
+    assert portfolio_store.latest_portfolio(CAMPAIGN) is None and "names:" not in result.stdout
 
 
 def test_portfolio_block_without_draw_rejected_before_run(
@@ -127,3 +127,15 @@ def test_lensgraph_gets_the_same_campaign_without_the_block(
     assert "portfolio" in original
     expected = CampaignConfig.model_validate({k: v for k, v in original.items() if k != "portfolio"})
     assert CampaignConfig.model_validate(fake_campaign[0]) == expected
+
+
+def test_auto_build_uses_the_accounts_latest_snapshot(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
+    fake_campaign: list[dict[str, Any]], portfolio_store: PortfolioStore,
+) -> None:
+    root = make_campaign(signal_scores)
+    config = config_file(policy="top_n_equal", max_names=2)
+    portfolio_store.save_holdings(toy_snapshot(portfolio_store.get_account("toy"), [Holding(symbol="BBB.L", shares=100)]))
+    assert run(root, config).exit_code == 0
+    stored = portfolio_store.latest_portfolio(CAMPAIGN)
+    assert stored is not None and {t.symbol for t in stored.trades.trades if t.side == "sell"} == {"BBB.L"}

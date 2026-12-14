@@ -489,23 +489,24 @@ finance routes are separate routers. Binds to 127.0.0.1 by default. The builder 
 
 - **Write actions (TASK-225), a scoped exception to the read-only server.** Only two POST routes write or call
   out; every other route stays read-only and never fetches. The orders GET (`routes.ORDERS`, `OrderTicketPage`) is
-  one of those: it reads the latest ticket and its portfolio's base currency from JSON files, with no fetch, no model call
-  and no write; a ticket whose portfolio file is gone is a 404 naming the portfolio, the base currency never defaults. They exist at the user's request (the monthly flow:
+  one of those: it reads the latest ticket and its portfolio's base currency from the store, with no fetch, no model call
+  and no write; a ticket whose portfolio row is gone is a 404 naming the portfolio, the base currency never defaults. They exist at the user's request (the monthly flow:
   drop IG positions screenshots, review the parsed holdings, confirm, get the order ticket) and hold no logic of
   their own: they call the CLI's functions (`holdings_import.read_positions`, `match_positions`, `cross_check`,
-  `confirm`, `save_import`; `orders.build_orders`, `store.save_ticket`).
+  `confirm`, `save_import`; `orders.build_orders_for`, `PortfolioStore.confirm_import`).
   1. `POST /api/campaigns/{id}/holdings/import` (multipart `images`, 1 to 5 PNG or JPEG files of at most 10 MB;
      400 for a wrong count or type, 413 for a size) returns a `HoldingsDraftView` with a `draft_id`; nothing is
      written. Drafts live in the server's memory for 1 hour, images never (only their hashes).
   2. `POST /api/campaigns/{id}/holdings/confirm` (`HoldingsConfirmRequest`: `draft_id`, per-row symbol edits or
      skips, quantity corrections, account value) builds the ticket from the confirmed holdings first (a failure writes nothing), then
-     writes the holdings YAML, aliases and provenance as the CLI does, stores the ticket and returns an
+     stores the account's holdings snapshot (with provenance), the new aliases and the ticket in one transaction
+     (`PortfolioStore.confirm_import`; the CLI's `holdings import` stores the snapshot the same way) and returns an
      `OrderTicketView`. An unknown or expired draft is a 404; rows still without a symbol a 400.
   The store lock: the actions open the source store for writing only while they run. `StoreLocked` (a campaign
   or CLI run holds it) is a 409 "store busy, try when the run finishes"; they never wait and never fall back to
   stale data. `--offline` is not exposed. Credentials: `serve` still starts without an API key; the import
   checks the `dev` profile per request and answers 400 naming the variable. Config: the account (whose `execution` rule
-  applies; holdings go to `holdings/<account>.yaml` beside the config) and the `sources:` come from the campaign YAML, which the store does not record, so
+  applies; holdings go to its `holdings_snapshots`) and the `sources:` come from the campaign YAML, which the store does not record, so
   `alpha-nodes serve --config <campaign yaml>` (`create_app(store, config=...)`) supplies it; without it both
   routes answer 400 naming that option. The trading day is the server clock's UTC date. A new ticket appends a
   line to `<store>/campaigns/<id>/notices.jsonl`, which the campaign's event stream watches beside the events
@@ -513,9 +514,9 @@ finance routes are separate routers. Binds to 127.0.0.1 by default. The builder 
   campaign sees nothing: the confirming tab uses the response. `StoreLocked` is mapped to 409 inside these two routes only (the
   GET routes convert it themselves on their read paths, `StoreAccess`: `StoreBusy`, 503). Account value: IG's positions screen prints no cash or account
   value, so then no value is suggested (`suggested_account_value` None, a note) and confirm answers 400 unless the
-  request sends one; the ticket is never sized on holdings alone or on the portfolio's own value. Narrow race: the
-  ticket is built before anything is written, but a `StoreLocked` in `save_import` or `save_ticket` (after the ticket was built) answers 409 and may leave the
-  holdings written with no ticket; the draft is kept, so confirm again (or run `alpha-nodes orders`). Uploads are checked by
+  request sends one; the ticket is never sized on holdings alone or on the portfolio's own value. The confirm is atomic: the
+  ticket is built first, then snapshot, aliases and ticket are saved in one transaction, so a failure (a `StoreLocked` answers 409) writes nothing and the
+  draft is kept; confirm again (or run `alpha-nodes orders`). Uploads are checked by
   their PNG or JPEG signature, not only the declared type.
 
 ### App

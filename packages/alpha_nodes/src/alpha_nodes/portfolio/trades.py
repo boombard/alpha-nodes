@@ -31,7 +31,7 @@ class MissingCostEntry(PortfolioError):
 
 
 def load_holdings(path: Path) -> list[Holding]:
-    """Read a YAML list of `{symbol, shares}` mappings into holdings."""
+    """Read a YAML list of `{symbol, shares}` mappings into holdings: the reader behind `alpha-nodes holdings load`."""
     return [Holding.model_validate(row) for row in yaml.safe_load(path.read_text()) or []]
 
 

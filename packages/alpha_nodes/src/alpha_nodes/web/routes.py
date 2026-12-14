@@ -15,7 +15,7 @@ ORDERS = "/api/campaigns/{campaign_id}/orders"  # OrderTicketPage (read-only: th
 HOLDINGS_IMPORT = "/api/campaigns/{campaign_id}/holdings/import"
 """POST multipart (`images`: 1 to 5 PNG or JPEG files) -> HoldingsDraftView."""
 HOLDINGS_CONFIRM = "/api/campaigns/{campaign_id}/holdings/confirm"
-"""POST JSON HoldingsConfirmRequest -> OrderTicketView (writes the holdings file and stores the ticket)."""
+"""POST JSON HoldingsConfirmRequest -> OrderTicketView (stores the holdings snapshot and the ticket)."""
 COMPANY = "/api/campaigns/{campaign_id}/companies/{candidate}"  # CompanyView
 CAMPAIGN_EVENTS = "/api/campaigns/{campaign_id}/events"  # SSE of ChangeNotice
 RUNS = "/api/runs"  # list[RunListItem]

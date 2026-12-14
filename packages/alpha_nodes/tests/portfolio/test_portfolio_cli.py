@@ -4,42 +4,42 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import pytest
-import yaml
 from alpha_nodes.cli import main
-from alpha_nodes.portfolio.models import SignalScores
-from alpha_nodes.portfolio.store import latest_portfolio
+from alpha_nodes.portfolio.models import Holding, SignalScores
+from alpha_nodes.portfolio.pg_store import PortfolioStore
 from click.testing import CliRunner
 
-from .conftest import CAMPAIGN
+from .conftest import CAMPAIGN, toy_snapshot
 
 
 def run(root: Path, config: Path, *extra: str) -> Any:
     return CliRunner().invoke(main, ["portfolio", str(config), "--campaign", CAMPAIGN, "--store", str(root), *extra])
 
 
-def test_cli_prints_summary_and_path(
-    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path]
+def test_cli_prints_summary_and_stored_id(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
+    portfolio_store: PortfolioStore,
 ) -> None:
     root = make_campaign(signal_scores)
     result = run(root, config_file())
     assert result.exit_code == 0, result.output
     lines = result.stdout.splitlines()
-    stored = latest_portfolio(root, CAMPAIGN)
+    stored = portfolio_store.latest_portfolio(CAMPAIGN)
     assert stored is not None
-    assert lines[-1] == str(root / "portfolios" / CAMPAIGN / f"{stored.portfolio_id}.json")
+    assert lines[-1] == f"Stored portfolio {stored.portfolio_id} (campaign {CAMPAIGN}, account toy)"
     for needle in ("names:", "ex-ante volatility", "trades:", "total cost:", "notes:", "Energy", "Survivorship"):
         assert needle in result.stdout
 
 
 def test_cli_portfolio_error_exit_2(
-    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path]
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
+    portfolio_store: PortfolioStore,
 ) -> None:
     root = make_campaign(signal_scores, draw=False)
     result = run(root, config_file())
     assert result.exit_code == 2
     assert "no draw run" in result.output
-    assert latest_portfolio(root, CAMPAIGN) is None
+    assert portfolio_store.latest_portfolio(CAMPAIGN) is None
 
 
 def test_cli_config_without_block_exit_2(
@@ -49,19 +49,20 @@ def test_cli_config_without_block_exit_2(
     assert result.exit_code == 2 and "no `portfolio:` block" in result.output
 
 
-def test_holdings_flag_changes_the_portfolio_id(
-    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path], tmp_path: Path
+def test_latest_snapshot_changes_the_portfolio_id(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
+    portfolio_store: PortfolioStore,
 ) -> None:
-    """`--holdings` feeds the trade list: the sells follow the file, and its contents change the id."""
+    """The account's latest snapshot feeds the trade list: the sells follow it, and its contents change the id."""
     root = make_campaign(signal_scores)
     config = config_file(policy="top_n_equal", max_names=2)
+    account = portfolio_store.get_account("toy")
 
     def sells(symbol: str) -> tuple[set[str], str]:
-        held = tmp_path / f"{symbol}.yaml"
-        held.write_text(yaml.safe_dump([{"symbol": symbol, "shares": 100}]))
-        result = run(root, config, "--holdings", str(held))
+        portfolio_store.save_holdings(toy_snapshot(account, [Holding(symbol=symbol, shares=100)]))
+        result = run(root, config)
         assert result.exit_code == 0, result.output
-        stored = latest_portfolio(root, CAMPAIGN)
+        stored = portfolio_store.latest_portfolio(CAMPAIGN)
         assert stored is not None
         return {t.symbol for t in stored.trades.trades if t.side == "sell"}, stored.portfolio_id
 
@@ -70,16 +71,11 @@ def test_holdings_flag_changes_the_portfolio_id(
     assert b_id != c_id
 
 
-@pytest.mark.parametrize("content", ["- [unclosed", "- {symbol: A}", "just a string"])
-def test_bad_holdings_file_exit_2(
-    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path], tmp_path: Path, content: str
+def test_holdings_flag_is_gone(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path], tmp_path: Path
 ) -> None:
-    """A malformed or invalid holdings file is a one-line exit 2, not a traceback."""
-    held = tmp_path / "held.yaml"
-    held.write_text(content)
-    result = run(make_campaign(signal_scores), config_file(), "--holdings", str(held))
-    assert result.exit_code == 2 and "holdings" in result.output
-    assert result.exception is None or isinstance(result.exception, SystemExit)
+    result = run(make_campaign(signal_scores), config_file(), "--holdings", str(tmp_path / "held.yaml"))
+    assert result.exit_code == 2 and "No such option" in result.output
 
 
 def test_unknown_account_exit_2_names_the_create_command(

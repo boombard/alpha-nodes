@@ -3,7 +3,7 @@
 Fits after the trade list in the portfolio pipeline (design/finance/portfolio.md, Orders).
 `order_ticket` is pure computation (quotes and bars are fetched by the caller); `build_orders` is the
 trading-day step behind `alpha-nodes orders`: it re-sizes a stored portfolio's fixed target weights from
-closes as of the trading day, then adds the limit orders. `render_ticket` prints the result.
+closes as of the trading day against the account's latest holdings snapshot, then adds the limit orders. `render_ticket` prints the result.
 """
 
 from collections.abc import Mapping, Sequence
@@ -12,11 +12,16 @@ from datetime import date
 import numpy as np
 import pandas as pd
 from lensgraph.hashing import content_hash
-from lensgraph.sources import SourceStore
 from lensgraph.store.location import StoreLocation
 
 from alpha_nodes.kernels.execution import limit_level, limit_offset, mean_daily_range
-from alpha_nodes.portfolio.build import _load_campaign, _quotes  # pyright: ignore[reportPrivateUsage]
+from alpha_nodes.portfolio.accounts import Account, HoldingsSnapshot
+from alpha_nodes.portfolio.build import (  # pyright: ignore[reportPrivateUsage]
+    _load_campaign,
+    _quotes,
+    campaign_config,
+    open_sources_from,
+)
 from alpha_nodes.portfolio.models import (
     ExecutionSpec,
     Holding,
@@ -28,7 +33,7 @@ from alpha_nodes.portfolio.models import (
     Trade,
     TradeList,
 )
-from alpha_nodes.portfolio.store import get_portfolio, latest_portfolio
+from alpha_nodes.portfolio.pg_store import PortfolioStore
 from alpha_nodes.portfolio.trades import cash_left, trade_cost, trade_list
 from alpha_nodes.units import MINOR_UNITS
 
@@ -134,44 +139,102 @@ def _ticket_id(
     return content_hash(payload)[:16]
 
 
+NO_HOLDINGS = "account {account!r} has no holdings: run `alpha-nodes holdings import` (screenshots) or `alpha-nodes holdings load` (a YAML) first"
+"""`PortfolioError` text when an account has no snapshot to size orders against."""
+
+
+def _account(store: PortfolioStore, name: str | None) -> Account:
+    """The account named `name`, else the only account; `PortfolioError` when it is unknown or ambiguous."""
+    if name is None:
+        accounts = store.list_accounts()
+        if len(accounts) != 1:
+            raise PortfolioError("name the account with --account: " + (", ".join(a.name for a in accounts) or "there are none"))
+        return accounts[0]
+    try:
+        return store.get_account(name)
+    except KeyError:
+        raise PortfolioError(f"no account {name!r}: see `alpha-nodes account list`") from None
+
+
+def _snapshot(store: PortfolioStore, account: Account) -> HoldingsSnapshot:
+    """The account's latest holdings snapshot; `PortfolioError` naming the commands that record one when none exists."""
+    snapshot = store.latest_holdings(account.account_id)
+    if snapshot is None:
+        raise PortfolioError(NO_HOLDINGS.format(account=account.name))
+    return snapshot
+
+
 async def build_orders(
+    store: PortfolioStore,
+    location: StoreLocation,
     campaign_id: str,
     *,
-    store: StoreLocation,
-    sources: SourceStore,
-    holdings: Sequence[Holding],
-    execution: ExecutionSpec,
-    as_of: date,
+    account: str | None = None,
     portfolio_id: str | None = None,
     account_value: float | None = None,
+    as_of: date | None = None,
+    offline: bool = False,
+) -> tuple[OrderTicket, HoldingsSnapshot]:
+    """The order ticket of a stored portfolio for the trading day `as_of` (default today), without saving it.
+
+    Holdings are the account's latest snapshot, returned with the ticket (`PortfolioError` naming `holdings
+    import` and `holdings load` when there is none). The account value is `account_value`, else the snapshot's,
+    else a `PortfolioError`: never the portfolio's own value. The sources come from the campaign's stored config.
+    See `build_orders_for` for the rest (design/finance/portfolio.md, Orders).
+    """
+    acct = _account(store, account)
+    snapshot = _snapshot(store, acct)
+    ticket = await build_orders_for(
+        store, location, campaign_id, acct, snapshot, portfolio_id=portfolio_id, account_value=account_value,
+        as_of=as_of, offline=offline,
+    )  # fmt: skip
+    return ticket, snapshot
+
+
+async def build_orders_for(
+    store: PortfolioStore,
+    location: StoreLocation,
+    campaign_id: str,
+    account: Account,
+    snapshot: HoldingsSnapshot,
+    *,
+    portfolio_id: str | None = None,
+    account_value: float | None = None,
+    as_of: date | None = None,
     offline: bool = False,
 ) -> OrderTicket:
-    """The order ticket of a stored portfolio for the trading day `as_of`, without saving it.
+    """`build_orders` against a given `snapshot` (not yet saved: the app's import confirm sizes the ticket first).
 
     The portfolio (`portfolio_id`, default the campaign's latest) keeps its target weights; the trades are
-    sized again by `trade_list` from closes on or before `as_of` against `holdings`, for `account_value`
-    (default the portfolio's own). Execution-day prices size orders and never build the portfolio
-    (design/finance/portfolio.md, Orders). `PortfolioError` when no portfolio is stored or `as_of`
-    precedes its formation date.
+    sized again by `trade_list` from closes on or before `as_of` against the snapshot's holdings. Execution-day
+    prices size orders and never build the portfolio. `PortfolioError` when no portfolio is stored, `as_of`
+    precedes its formation date or no account value is known.
     """
-    if portfolio_id is None:
-        stored = latest_portfolio(store.root, campaign_id)
-        if stored is None:
-            raise PortfolioError(f"no stored portfolio for campaign {campaign_id}: run `alpha-nodes portfolio` first")
-    else:
-        stored = get_portfolio(store.root, campaign_id, portfolio_id)
+    holdings = snapshot.holdings
+    as_of = as_of or date.today()
+    stored = store.latest_portfolio(campaign_id) if portfolio_id is None else store.get_portfolio(campaign_id, portfolio_id)
+    if stored is None:
+        raise PortfolioError(f"no stored portfolio for campaign {campaign_id}: run `alpha-nodes portfolio` first")
     if as_of < stored.formation_date:
         raise PortfolioError(
             f"as-of {as_of} is before the portfolio's formation date {stored.formation_date}: "
             "orders are sized at or after formation"
         )
-    spec = stored.spec if account_value is None else stored.spec.model_copy(update={"account_value": account_value})
-    scores, _ = _load_campaign(store, campaign_id)
+    value = account_value if account_value is not None else snapshot.account_value
+    if value is None:
+        raise PortfolioError("no account value: pass --account-value (the holdings snapshot recorded none)")
+    execution = account.settings.execution
+    spec = stored.spec.model_copy(update={"account_value": value})
+    scores, _ = _load_campaign(location, campaign_id)
     markets = dict(zip(scores.symbols, scores.markets, strict=True))
-    quotes, notes, bars = await _quotes(
-        sources, [*stored.target.weights, *(h.symbol for h in holdings)], markets, spec, offline, as_of,
-        bar_sessions=execution.range_window,
-    )  # fmt: skip
+    sources = open_sources_from(campaign_config(location, campaign_id).get("sources"), location, offline=offline)
+    try:
+        quotes, notes, bars = await _quotes(
+            sources, [*stored.target.weights, *(h.symbol for h in holdings)], markets, spec, offline, as_of,
+            bar_sessions=execution.range_window,
+        )  # fmt: skip
+    finally:
+        sources.close()  # pyright: ignore[reportAttributeAccessIssue]
     trades = trade_list(stored.target, holdings, quotes, spec)
     ticket = order_ticket(trades, quotes, bars, spec, execution, as_of, holdings=holdings)
     return ticket.model_copy(update={

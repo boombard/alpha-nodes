@@ -64,8 +64,8 @@ def finance_router(
     @router.get(routes.PORTFOLIO)
     def portfolio(campaign_id: str) -> PortfolioView | PortfolioEmpty:
         # Not cached: the CLI builds a portfolio after the campaign finished, so the campaign's
-        # finish time cannot key it. The read is a small JSON file.
+        # finish time cannot key it. The read is one small query.
         with access.campaign(campaign_id) as (reader, _, _, _):
-            return build_portfolio_view(campaign_id, root, reader)
+            return build_portfolio_view(campaign_id, access.location, reader)
 
     return router

@@ -1,20 +1,20 @@
 """The finance portfolio view: the latest stored `PortfolioResult` of a campaign, formatted for the app.
 
 See documentation/design/frontend.md, Views (`PortfolioView`). Read-only: it reads the stored
-portfolio JSON and the campaign's snapshot attrs (names, sectors, listing countries) and never
+portfolio (`PortfolioStore`) and the campaign's snapshot attrs (names, sectors, listing countries) and never
 touches the source store, so the server cannot fetch.
 """
 
 import re
 from collections.abc import Mapping
-from pathlib import Path
 
 from lensgraph.campaign.models import CampaignResult, PopulationSnapshot
 from lensgraph.store.base import CampaignReader
 from lensgraph.store.files import FileBlobStore
+from lensgraph.store.location import StoreLocation
 
 from ...portfolio.models import DROPPED_NOTE, NO_COMPOSITE_WHY, PortfolioResult, Trade
-from ...portfolio.store import latest_portfolio
+from ...portfolio.pg_store import PortfolioStore
 from .models import (
     ContributionView,
     EvidenceRow,
@@ -99,7 +99,7 @@ def _not_held(result: PortfolioResult, accepted: list[str], held: set[str], name
     return rows
 
 
-def build_portfolio_view(campaign_id: str, store_root: Path, campaigns: CampaignReader) -> PortfolioView | PortfolioEmpty:
+def build_portfolio_view(campaign_id: str, location: StoreLocation, campaigns: CampaignReader) -> PortfolioView | PortfolioEmpty:
     """The campaign's latest stored portfolio as a `PortfolioView`, or `PortfolioEmpty` when none is stored.
 
     Names, sectors and listing countries come from the campaign's snapshot attrs; the accepted
@@ -107,7 +107,12 @@ def build_portfolio_view(campaign_id: str, store_root: Path, campaigns: Campaign
     for an unknown campaign.
     """
     record = campaigns.campaign_record(campaign_id)
-    result = latest_portfolio(store_root, campaign_id)
+    store_root = location.root
+    portfolios = PortfolioStore.open(location)
+    try:
+        result = portfolios.latest_portfolio(campaign_id)
+    finally:
+        portfolios.close()
     if result is None:
         return PortfolioEmpty(campaign_id=campaign_id, command=BUILD_COMMAND.format(campaign_id=campaign_id))
     blobs = FileBlobStore(store_root / "blobs")

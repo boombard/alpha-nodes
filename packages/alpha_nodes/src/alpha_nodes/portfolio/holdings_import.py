@@ -2,22 +2,21 @@
 
 Fits before the portfolio pipeline (design/finance/portfolio.md, Holdings import). One guard-railed
 model call (`read_positions`) transcribes what the screens print; everything after it is deterministic:
-`match_positions` maps names to symbols (alias file, then exact normalised name), `cross_check` compares each
-row's printed value with quantity x latest close, `confirm` applies the user's edits, and `save_import` writes
-the holdings YAML, the alias file and a provenance record. The model's numbers size trades but never scores,
+`match_positions` maps names to symbols (the account's aliases, then exact normalised name), `cross_check` compares each
+row's printed value with quantity x latest close, `confirm` applies the user's edits, and `save_import` stores
+the snapshot (with its provenance) and the learned aliases on the account. The model's numbers size trades but never scores,
 and nothing is written until the user confirms (the AI-numbers rule, design/overview.md).
 """
 
 import hashlib
-import json
 import mimetypes
 import re
+import uuid
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
-import yaml
 from lensgraph.ai import call_structured
 from lensgraph.campaign.models import PopulationSnapshot
 from lensgraph.hashing import content_hash
@@ -30,15 +29,17 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from pydantic_ai import ModelRetry
 from sqlalchemy.exc import SQLAlchemyError
 
-from alpha_nodes.portfolio.models import Holding, PortfolioError, PortfolioSpec, Quote
+from alpha_nodes.portfolio.models import Holding, OrderTicket, PortfolioError, PortfolioSpec, Quote
 from alpha_nodes.units import to_major
+
+if TYPE_CHECKING:  # accounts imports `HoldingsDraft` from here
+    from alpha_nodes.portfolio.accounts import Account, HoldingsSnapshot
+    from alpha_nodes.portfolio.pg_store import PortfolioStore
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "holdings_screenshot.md"
 """The system prompt of the screenshot read (neutral: no investor or source names)."""
 DEFAULT_VALUE_TOLERANCE = 0.05
 """Allowed gap between a row's printed value and quantity x latest close: live values against a stale close."""
-ALIASES_FILE = "holdings_aliases.yaml"
-"""Name of the alias file (`name_shown: symbol`) kept next to the holdings file."""
 LEGAL_SUFFIXES = frozenset({"plc", "inc", "corp", "corporation", "ltd", "ag", "se", "nv", "sa", "co", "group"})
 """Trailing words dropped when normalising a name (also a trailing `class A` / `class B`)."""
 CURRENCY_TAG = re.compile(r"\s*\(\s*[a-z]{3}\s*\)\s*$")
@@ -231,7 +232,7 @@ def match_positions(
 ) -> HoldingsDraft:
     """Map each `name_shown` to a symbol; a name with zero or several candidates is `unmatched`, never guessed.
 
-    In order: the alias file (`aliases`: name_shown -> symbol), then an exact match after `normalise_name`
+    In order: the account's aliases (`aliases`: name_shown -> symbol), then an exact match after `normalise_name`
     against `names` (symbol -> name of the campaign's screen members) and the symbols of the `previous` holdings.
     """
     by_name: dict[str, list[str]] = {}
@@ -363,17 +364,9 @@ def confirm(
     return [Holding(symbol=s, shares=n) for s, n in shares.items()]
 
 
-def read_aliases(path: Path) -> dict[str, str]:
-    """The alias file (`name_shown: symbol`), empty when absent; `HoldingsImportError` when malformed."""
-    if not path.exists():
-        return {}
-    try:
-        doc = yaml.safe_load(path.read_text()) or {}
-    except (OSError, yaml.YAMLError) as exc:
-        raise HoldingsImportError(f"cannot read aliases {path}: {exc}".replace("\n", " ")) from exc
-    if not isinstance(doc, dict):
-        raise HoldingsImportError(f"{path} is not a name: symbol mapping")
-    return {str(k): str(v) for k, v in doc.items()}
+def read_aliases(store: "PortfolioStore", account: "Account") -> dict[str, str]:
+    """The account's learned name-shown -> symbol mappings (what the alias file used to hold)."""
+    return store.aliases(account.account_id)
 
 
 NO_ACCOUNT_VALUE_NOTE = "IG screens don't show cash: enter the account value"
@@ -402,31 +395,53 @@ def account_value_of(
     return total, None
 
 
-def save_import(
-    *, draft: HoldingsDraft, edits: Mapping[str, str | None], holdings: Sequence[Holding], out: Path,
-    aliases_path: Path, store_root: Path, image_hashes: Sequence[str], meta: Mapping[str, Any], when: datetime,
-    quantities: Mapping[str, float] = {},
-) -> Path:
-    """Write the confirmed holdings YAML to `out`, append new manual mappings to the alias file, and return the provenance path.
+def import_snapshot(
+    account: "Account", *, draft: HoldingsDraft, edits: Mapping[str, str | None], holdings: Sequence[Holding],
+    as_of: date, image_hashes: Sequence[str], meta: Mapping[str, Any], when: datetime,
+    account_value: float | None = None, quantities: Mapping[str, float] = {},
+) -> "HoldingsSnapshot":
+    """The account's new snapshot (source `import`) for confirmed holdings, not yet stored.
 
-    The provenance JSON `<store>/holdings/<UTC time>.json` holds the draft, the edits, the confirmed rows,
-    the quantity corrections, the image SHA-256s (never the images) and the model call's `meta`. Call only after the user said yes.
+    It carries the provenance: the draft, the edits, the quantity corrections, the confirmed rows, the image
+    SHA-256s (never the images) and the model call's `meta`.
     """
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(yaml.safe_dump([{"symbol": h.symbol, "shares": h.shares} for h in holdings], sort_keys=False))
-    learned = {n: s for n, s in edits.items() if s is not None}
-    if learned:
-        aliases_path.parent.mkdir(parents=True, exist_ok=True)
-        aliases_path.write_text(yaml.safe_dump({**read_aliases(aliases_path), **learned}, sort_keys=False, allow_unicode=True))
-    record = {
-        "created_at": when.isoformat(), "out": str(out), "draft": draft.model_dump(mode="json"), "edits": dict(edits),
-        "quantities": dict(quantities),
-        "confirmed": [h.model_dump(mode="json") for h in holdings], "image_sha256": list(image_hashes), "meta": dict(meta),
-    }  # fmt: skip
-    path = store_root / "holdings" / f"{when.strftime('%Y%m%dT%H%M%S')}Z.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record, indent=2))
-    return path
+    from alpha_nodes.portfolio.accounts import HoldingsSnapshot, ImportProvenance
+
+    return HoldingsSnapshot(
+        snapshot_id=uuid.uuid4().hex, account_id=account.account_id, as_of=as_of, created_at=when,
+        holdings=list(holdings), account_value=account_value, source="import",
+        provenance=ImportProvenance(
+            draft=draft, edits=dict(edits), quantities=dict(quantities), confirmed=list(holdings),
+            image_sha256=list(image_hashes), meta=dict(meta),
+        ),
+    )  # fmt: skip
+
+
+def learned_aliases(edits: Mapping[str, str | None]) -> dict[str, str]:
+    """The name-shown -> symbol mappings the user typed (skipped rows excluded): what the account learns."""
+    return {name: symbol for name, symbol in edits.items() if symbol is not None}
+
+
+def save_import(
+    store: "PortfolioStore", account: "Account", *, draft: HoldingsDraft, edits: Mapping[str, str | None],
+    holdings: Sequence[Holding], as_of: date, image_hashes: Sequence[str], meta: Mapping[str, Any], when: datetime,
+    account_value: float | None = None, quantities: Mapping[str, float] = {}, ticket: OrderTicket | None = None,
+) -> "HoldingsSnapshot":
+    """Store the confirmed holdings as the account's new snapshot (`import_snapshot`) and return it.
+
+    The mappings the user typed become the account's aliases. With a `ticket` the snapshot, aliases, ticket and
+    `ticket_saved` notice are saved in one transaction (`PortfolioStore.confirm_import`), else only snapshot and
+    aliases (`save_holdings`). Call only after the user said yes (design/finance/portfolio.md, Holdings import).
+    """
+    snapshot = import_snapshot(
+        account, draft=draft, edits=edits, holdings=holdings, as_of=as_of, image_hashes=image_hashes, meta=meta,
+        when=when, account_value=account_value, quantities=quantities,
+    )  # fmt: skip
+    if ticket is None:
+        store.save_holdings(snapshot, learned_aliases(edits))
+    else:
+        store.confirm_import(snapshot, learned_aliases(edits), ticket)
+    return snapshot
 
 
 # --- campaign and quote inputs ---------------------------------------------------------------------
