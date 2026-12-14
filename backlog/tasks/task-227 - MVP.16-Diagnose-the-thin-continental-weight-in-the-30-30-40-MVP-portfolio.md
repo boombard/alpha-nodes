@@ -1,10 +1,10 @@
 ---
 id: TASK-227
 title: MVP.16 Diagnose the thin continental weight in the 30/30/40 MVP portfolio
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13T09:36:06Z'
-updated_date: '2026-12-13T09:54:34Z'
+updated_date: '2026-12-14T00:41:49Z'
 labels:
   - finance
   - portfolio
@@ -67,20 +67,20 @@ Follow-up to the MVP demo rerun 2 (TASK-214, documentation/research/mvp-demo.md 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Per-name table for the 19 target names plus HAVAS.AS with composite, per-signal contributions, mu, volatility, target weight and order outcome, each sourced from stored results
-- [ ] #2 Portfolio-only variants (a)-(f) on campaign-97efddc675fa recorded with names, weights, splits, binding constraints, vol and trade cost; no LLM spend
-- [ ] #3 Each near-zero Western Europe name (ASML.AS, CRBN.AS, DB1.DE) and HAVAS.AS is attributed to a cause with evidence
-- [ ] #4 documentation/research/mvp-continental-weight.md gives a recommendation and follow-up titles, and is linked from the research README and mvp-demo.md section 6
-- [ ] #5 No library code, shipped config or design doc changes; the main checkout's store is untouched
+- [x] #1 Per-name table for the 19 target names plus HAVAS.AS with composite, per-signal contributions, mu, volatility, target weight and order outcome, each sourced from stored results
+- [x] #2 Portfolio-only variants (a)-(f) on campaign-97efddc675fa recorded with names, weights, splits, binding constraints, vol and trade cost; no LLM spend
+- [x] #3 Each near-zero Western Europe name (ASML.AS, CRBN.AS, DB1.DE) and HAVAS.AS is attributed to a cause with evidence
+- [x] #4 documentation/research/mvp-continental-weight.md gives a recommendation and follow-up titles, and is linked from the research README and mvp-demo.md section 6
+- [x] #5 No library code, shipped config or design doc changes; the main checkout's store is untouched
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -105,4 +105,6 @@ Open points (deferred rulings):
 3. Scratch harness and variant configs not committed (section 7 lists the one-line changes).
 4. The cost estimate of USD 0.10-0.15 for a wider campaign rests on 0.0037 per evaluated candidate (mvp-demo section 2).
 5. The note's 6 follow-up titles are not yet backlog tasks: the user decides which to create (and whether to switch to max_weight 0.07).
+
+Landed 972638a..972638a on main
 <!-- SECTION:FINAL_SUMMARY:END -->
