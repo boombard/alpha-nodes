@@ -218,7 +218,7 @@ def _orders_fixtures(root: Path, campaign_id: str):
     save_ticket(root, ticket)
     registry = ProfileRegistry({"dev": LLMProfile(name="dev", model="test")}, model_overrides={"dev": object()})  # no key needed
     with tempfile.TemporaryDirectory() as tmp:
-        config = toy.write_config(Path(tmp) / "campaign.yaml", toy.toy_build_spec(toy.PortfolioSpec(cost=toy.toy_cost_model())), holdings="held/holdings.yaml")
+        config = toy.write_config(Path(tmp) / "campaign.yaml", toy.toy_build_spec(toy.PortfolioSpec(cost=toy.toy_cost_model())))
         with mock.patch("alpha_nodes.portfolio.holdings_import.default_registry", lambda: registry):
             page = build_orders_page(campaign_id, root, config)
             empty = build_orders_page("no-ticket-yet", root, None)

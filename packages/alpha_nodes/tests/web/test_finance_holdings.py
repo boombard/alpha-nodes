@@ -50,6 +50,7 @@ from ..portfolio.conftest import (  # noqa: F401  (fixtures)
     location_of,
     make_campaign,
     portfolio_spec,
+    portfolio_store,
     seed_feed,
     signal_scores,
     signal_specs,
@@ -90,7 +91,7 @@ def clock() -> Clock:
 
 @pytest.fixture
 def config(config_file: Callable[..., Path]) -> Path:
-    return config_file(holdings="held/holdings.yaml")
+    return config_file()
 
 
 @pytest.fixture
@@ -172,7 +173,7 @@ def test_confirm_writes_holdings_and_returns_ticket(
     response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "edits": {"Odd Name Ltd": "BBB.L"}, "account_value": VALUE})
     assert response.status_code == 200, response.text
     view = OrderTicketView.model_validate(response.json())
-    out = config.parent / "held" / "holdings.yaml"
+    out = config.parent / "holdings" / "toy.yaml"
     assert {h.symbol: h.shares for h in load_holdings(out)} == {"BBB.L": 105.0, "FFF": 20.0}
     assert yaml.safe_load((out.parent / "holdings_aliases.yaml").read_text()) == {"Odd Name Ltd": "BBB.L"}
     record = next((store / "holdings").glob("*.json"))
@@ -247,7 +248,7 @@ def test_store_locked_after_holdings_written_409_keeps_the_draft(
         m.setattr("alpha_nodes.web.finance.holdings.save_ticket", locked)
         response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE})
     assert response.status_code == 409 and "store busy" in response.json()["detail"]
-    assert (config.parent / "held" / "holdings.yaml").exists() and latest_ticket(store, CAMPAIGN) is None
+    assert (config.parent / "holdings" / "toy.yaml").exists() and latest_ticket(store, CAMPAIGN) is None
     assert client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE}).status_code == 200
 
 
@@ -388,7 +389,7 @@ def test_confirm_applies_quantity_corrections(
     draft = draft_of(client, model_says, shown("Bravo Bank", 100), shown("Foxtrot Inc", 20))
     response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "quantities": {"Bravo Bank": 120}, "account_value": VALUE})
     assert response.status_code == 200, response.text
-    assert {h.symbol: h.shares for h in load_holdings(config.parent / "held" / "holdings.yaml")} == {"BBB.L": 120.0, "FFF": 20.0}
+    assert {h.symbol: h.shares for h in load_holdings(config.parent / "holdings" / "toy.yaml")} == {"BBB.L": 120.0, "FFF": 20.0}
     record = json.loads(next((store / "holdings").glob("*.json")).read_text())
     assert record["quantities"] == {"Bravo Bank": 120}
 

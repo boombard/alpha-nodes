@@ -121,6 +121,11 @@ class PortfolioStore:
             )
             return {r.name_shown: r.symbol for r in rows}
 
+    def set_aliases(self, account_id: str, aliases: Mapping[str, str]) -> None:
+        """Add or overwrite the account's name-shown -> symbol mappings (`alpha-nodes account alias`)."""
+        with self._engine.begin() as con:
+            self._upsert_aliases(con, account_id, aliases)
+
     @staticmethod
     def _upsert_aliases(con: Connection, account_id: str, aliases: Mapping[str, str]) -> None:
         for name_shown, symbol in aliases.items():

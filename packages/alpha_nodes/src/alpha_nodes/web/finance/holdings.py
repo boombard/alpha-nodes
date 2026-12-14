@@ -23,7 +23,16 @@ from lensgraph.store.base import StoreLocked
 from pydantic import BaseModel, ConfigDict
 
 from ...portfolio import holdings_import as hi
-from ...portfolio.config import PortfolioBlock, PortfolioConfigError, load_block, read_holdings
+from ...portfolio.accounts import Account
+from ...portfolio.config import (
+    PortfolioBlock,
+    PortfolioConfigError,
+    compose_spec,
+    holdings_path_for,
+    load_block,
+    read_holdings,
+    resolve_account,
+)
 from ...portfolio.models import Holding, Order, OrderTicket, PortfolioError, Quote
 from ...portfolio.store import get_portfolio, latest_ticket, save_ticket
 from .. import routes
@@ -208,11 +217,9 @@ def import_unavailable(config: Path | None) -> str | None:
     if config is None:
         return NEEDS_CONFIG
     try:
-        block = load_block(config)
+        load_block(config)
     except PortfolioConfigError as exc:
         return str(exc)
-    if block.holdings_path(config) is None:
-        return f"{config} has no `holdings:` path in its `portfolio:` block"
     try:
         hi.default_registry().require_credentials([PROFILE])
     except (MissingCredentialsError, KeyError, ValueError) as exc:
@@ -276,23 +283,19 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
     root = location.root
     drafts = DraftStore(clock)
 
-    def need_config(campaign_id: str) -> tuple[Path, PortfolioBlock]:
-        """The config path and its `portfolio:` block for a known campaign; 400 without a config, `UnknownId` for no campaign."""
+    def need_config(campaign_id: str) -> tuple[Path, PortfolioBlock, Account]:
+        """The config path, its `portfolio:` block and the block's account for a known campaign; 400 without a
+        config or account, `UnknownId` for no campaign."""
         if config is None:
             raise _bad(400, NEEDS_CONFIG)
         check_id(campaign_id)
         if campaign_id not in access.campaign_ids():
             raise UnknownId(campaign_id)
         try:
-            return config, load_block(config)
+            block = load_block(config)
+            return config, block, resolve_account(block, location)
         except PortfolioConfigError as exc:
             raise _bad(400, str(exc)) from exc
-
-    def holdings_file(path: Path, block: PortfolioBlock) -> Path:
-        target = block.holdings_path(path)
-        if target is None:
-            raise _bad(400, f"{path} has no `holdings:` path in its `portfolio:` block")
-        return target
 
     def locked() -> HTTPException:
         return _bad(409, STORE_BUSY)
@@ -313,9 +316,9 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
             build,  # in the handler: `serve` must not load evaluation code at start (as in the CLI)
         )
 
-        path, block = need_config(campaign_id)
+        path, block, account = need_config(campaign_id)
+        target = holdings_path_for(path, block)
         loaded = await _read_images(images or [])
-        target = holdings_file(path, block)
         registry = hi.default_registry()
         try:
             registry.require_credentials([PROFILE])
@@ -338,16 +341,16 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         try:
             sources = build.open_sources(path, location, offline=False)
             try:
-                quotes = await hi.fetch_quotes(draft, countries, sources, block, offline=False, as_of=clock().date())
+                quotes = await hi.fetch_quotes(draft, countries, sources, compose_spec(block, account), offline=False, as_of=clock().date())
             finally:
                 sources.close()  # pyright: ignore[reportAttributeAccessIssue]
         except StoreLocked as exc:
             raise locked() from exc
         except (PortfolioError, PortfolioConfigError) as exc:
             raise _bad(400, str(exc)) from exc
-        checked = hi.cross_check(draft, quotes, base_currency=block.base_currency)
+        checked = hi.cross_check(draft, quotes, base_currency=account.settings.base_currency)
         draft_id, entry = drafts.add(campaign_id, checked, quotes, hi.image_hashes(loaded), meta)
-        return build_draft_view(draft_id, entry, block.base_currency, {s: n for s, (n, _) in members.items()})
+        return build_draft_view(draft_id, entry, account.settings.base_currency, {s: n for s, (n, _) in members.items()})
 
     @router.post(routes.HOLDINGS_CONFIRM)
     def confirm_holdings(campaign_id: str, body: HoldingsConfirmRequest) -> OrderTicketView:
@@ -356,15 +359,15 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         )
         from ...portfolio.orders import build_orders
 
-        path, block = need_config(campaign_id)
+        path, block, account = need_config(campaign_id)
         entry = drafts.take(campaign_id, body.draft_id)
-        target = holdings_file(path, block)
+        target = holdings_path_for(path, block)
         now = clock()
         try:
             held = hi.confirm(entry.draft, body.edits, body.quantities)
         except hi.HoldingsImportError as exc:
             raise _bad(400, str(exc)) from exc
-        suggested, note = suggested_account_value(hi.apply_edits(entry.draft, body.edits, body.quantities), entry.quotes, block.base_currency)
+        suggested, note = suggested_account_value(hi.apply_edits(entry.draft, body.edits, body.quantities), entry.quotes, account.settings.base_currency)
         account_value = body.account_value if body.account_value is not None else suggested
         if account_value is None:  # never size the ticket on a guess or the portfolio's own value
             raise _bad(400, f"send an account value: {note}")
@@ -374,7 +377,7 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
             try:
                 ticket = asyncio.run(
                     build_orders(
-                        campaign_id, store=location, sources=sources, holdings=held, execution=block.execution,
+                        campaign_id, store=location, sources=sources, holdings=held, execution=account.settings.execution,
                         as_of=now.date(), account_value=account_value,
                     )
                 )  # fmt: skip
@@ -394,6 +397,6 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
             raise locked() from exc
         append_notice(notices_log_path(root, campaign_id), "ticket_saved", now, ticket_id=ticket.ticket_id)
         drafts.drop(body.draft_id)
-        return build_ticket_view(ticket, block.base_currency)
+        return build_ticket_view(ticket, account.settings.base_currency)
 
     return router

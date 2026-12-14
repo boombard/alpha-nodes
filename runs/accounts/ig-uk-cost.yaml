@@ -1,0 +1,7 @@
+# IG UK share dealing cost model for `alpha-nodes account create ig-uk --cost-file` (moved from runs/mvp.yaml's portfolio block, TASK-249)
+source: documentation/research/ig-dealing-costs.md (IG worst-case flat fees, user ruling 2026-12-13)
+buy_bps: {GB: 60, DE: 15, NL: 15, AT: 15, US: 10}
+sell_bps: {GB: 10, DE: 15, NL: 15, AT: 15, US: 10}
+flat_fee: {GB: 8.0, DE: 0.0, NL: 0.0, AT: 0.0, US: 10.0}
+fx_bps: 70
+fractional: {GB: false, DE: false, NL: false, AT: false, US: false}

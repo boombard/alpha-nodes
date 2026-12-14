@@ -49,37 +49,42 @@ def test_cli_config_without_block_exit_2(
     assert result.exit_code == 2 and "no `portfolio:` block" in result.output
 
 
-def test_holdings_path_from_block_and_cli_override(
+def test_holdings_flag_changes_the_portfolio_id(
     make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path], tmp_path: Path
 ) -> None:
-    """The block's path is relative to the config; `--holdings` wins; neither changes the spec, the contents change the id."""
+    """`--holdings` feeds the trade list: the sells follow the file, and its contents change the id."""
     root = make_campaign(signal_scores)
-    config = config_file(holdings="held.yaml", policy="top_n_equal", max_names=2)
-    (config.parent / "held.yaml").write_text(yaml.safe_dump([{"symbol": "BBB.L", "shares": 100}]))
-    other = tmp_path / "other.yaml"
-    other.write_text(yaml.safe_dump([{"symbol": "CCC.L", "shares": 50}]))
+    config = config_file(policy="top_n_equal", max_names=2)
 
-    def sells(*extra: str) -> tuple[set[str], str]:
-        result = run(root, config, *extra)
+    def sells(symbol: str) -> tuple[set[str], str]:
+        held = tmp_path / f"{symbol}.yaml"
+        held.write_text(yaml.safe_dump([{"symbol": symbol, "shares": 100}]))
+        result = run(root, config, "--holdings", str(held))
         assert result.exit_code == 0, result.output
         stored = latest_portfolio(root, CAMPAIGN)
         assert stored is not None
         return {t.symbol for t in stored.trades.trades if t.side == "sell"}, stored.portfolio_id
 
-    from_block, id_block = sells()
-    from_cli, id_cli = sells("--holdings", str(other))
-    assert from_block == {"BBB.L"} and from_cli == {"CCC.L"}
-    assert id_block != id_cli
+    (b_sells, b_id), (c_sells, c_id) = sells("BBB.L"), sells("CCC.L")
+    assert b_sells == {"BBB.L"} and c_sells == {"CCC.L"}
+    assert b_id != c_id
 
 
-@pytest.mark.parametrize("content", [None, "- [unclosed", "- {symbol: A}", "just a string"])
+@pytest.mark.parametrize("content", ["- [unclosed", "- {symbol: A}", "just a string"])
 def test_bad_holdings_file_exit_2(
-    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path], content: str | None
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path], tmp_path: Path, content: str
 ) -> None:
-    """A missing, malformed or invalid holdings file is a one-line exit 2, not a traceback."""
-    config = config_file(holdings="held.yaml")
-    if content is not None:
-        (config.parent / "held.yaml").write_text(content)
-    result = run(make_campaign(signal_scores), config)
+    """A malformed or invalid holdings file is a one-line exit 2, not a traceback."""
+    held = tmp_path / "held.yaml"
+    held.write_text(content)
+    result = run(make_campaign(signal_scores), config_file(), "--holdings", str(held))
     assert result.exit_code == 2 and "holdings" in result.output
     assert result.exception is None or isinstance(result.exception, SystemExit)
+
+
+def test_unknown_account_exit_2_names_the_create_command(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path]
+) -> None:
+    config = config_file(account="nobody")
+    result = run(make_campaign(signal_scores), config)
+    assert result.exit_code == 2 and "alpha-nodes account create" in result.output

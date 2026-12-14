@@ -13,6 +13,7 @@ from alpha_nodes.datasets import FX, PRICES
 from alpha_nodes.portfolio.accounts import Account, AccountSettings
 from alpha_nodes.portfolio.models import (
     CostModel,
+    ExecutionSpec,
     PortfolioSpec,
     Quote,
     SignalEvidence,
@@ -259,8 +260,24 @@ def make_campaign(tmp_path: Path, _store_databases: StoreLocation) -> Callable[.
     return make
 
 
-def write_config(path: Path, build_spec: PortfolioSpec, *, draw: str | None = "signal_scores", portfolio: bool = True, **block: Any) -> Path:
-    """Write a campaign YAML at `path` (drawing by signal_scores unless `draw` is None) with a `portfolio:` block."""
+BROKER_SIDE = {"base_currency", "cost", "min_trade_value", "account_value"}
+"""`PortfolioSpec` fields that are not block fields: the account holds them (account value comes from holdings)."""
+
+
+def toy_account_settings(spec: PortfolioSpec, execution: dict[str, Any] | None = None) -> AccountSettings:
+    """The account settings equal to `spec`'s broker-side fields (plus an optional `execution` override)."""
+    return AccountSettings(
+        base_currency=spec.base_currency, min_trade_value=spec.min_trade_value, cost=spec.cost,
+        execution=ExecutionSpec(**(execution or {})),
+    )  # fmt: skip
+
+
+def write_config(
+    path: Path, build_spec: PortfolioSpec, *, draw: str | None = "signal_scores", portfolio: bool = True,
+    account: str = "toy", **block: Any,
+) -> Path:
+    """Write a campaign YAML at `path` (drawing by signal_scores unless `draw` is None) with a `portfolio:` block
+    naming `account` and holding `build_spec`'s optimiser fields (`block` overrides them)."""
     spec: dict[str, Any] = {  # a valid CampaignSpec, so lensgraph's own loader accepts the file
         "population": {"name": "toy_population"}, "strata": "kind", "quotas": {"total_min": 3},
         "stages": [{"lenses": ["growth_lens"]}], "acceptance": {"name": "reject_ids"},
@@ -270,17 +287,26 @@ def write_config(path: Path, build_spec: PortfolioSpec, *, draw: str | None = "s
         spec["draw"] = {"node": draw}
     doc: dict[str, Any] = {"registry": "toy.registry:build_registry", "sources": {"catalog": "x:y", "providers": {"prices": ["seeded"], "fx": ["seeded"]}}, "campaign": spec}
     if portfolio:
-        doc["portfolio"] = {**build_spec.model_dump(mode="json"), **block}
+        fields = build_spec.model_dump(mode="json", exclude=BROKER_SIDE)
+        doc["portfolio"] = {"account": account, **fields, **block}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump(doc))
     return path
 
 
 @pytest.fixture
-def config_file(tmp_path: Path, build_spec: PortfolioSpec) -> Callable[..., Path]:
-    """Write a campaign YAML (drawing by signal_scores unless `draw` is None) with a `portfolio:` block."""
+def config_file(tmp_path: Path, build_spec: PortfolioSpec, portfolio_store: PortfolioStore) -> Callable[..., Path]:
+    """Write a campaign YAML (drawing by signal_scores unless `draw` is None) with a `portfolio:` block.
 
-    def write(*, draw: str | None = "signal_scores", portfolio: bool = True, **block: Any) -> Path:
+    The block names the account `toy`, created in the test's database with `build_spec`'s broker-side
+    fields; `execution=` sets the account's execution rule, other keywords override block fields.
+    """
+
+    def write(*, draw: str | None = "signal_scores", portfolio: bool = True, execution: dict[str, Any] | None = None, **block: Any) -> Path:
+        try:
+            portfolio_store.get_account("toy")
+        except KeyError:
+            portfolio_store.create_account("toy", "ig", toy_account_settings(build_spec, execution))
         return write_config(tmp_path / "cfg" / "campaign.yaml", build_spec, draw=draw, portfolio=portfolio, **block)
 
     return write

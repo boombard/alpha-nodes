@@ -10,8 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from alpha_nodes.portfolio.build import QUOTE_LOOKBACK_DAYS, _portfolio_id, _quotes, build_portfolio
-from alpha_nodes.portfolio.config import PortfolioBlock
+from alpha_nodes.portfolio.build import QUOTE_LOOKBACK_DAYS, _quotes, build_portfolio
 from alpha_nodes.portfolio.models import (
     ExecutionSpec,
     Holding,
@@ -140,19 +139,6 @@ async def test_ticket_saved_and_latest(stored: tuple[Path, PortfolioResult], toy
     assert path == root / "portfolios" / CAMPAIGN / "orders" / f"{late.ticket_id}.json"
     assert OrderTicket.model_validate_json(path.read_text()) == late
     assert latest_ticket(root, CAMPAIGN) == late
-
-
-def test_execution_block_not_in_portfolio_id(build_spec: PortfolioSpec, signal_scores: SignalScores) -> None:
-    """An `execution:` sub-block stays out of the stored spec, so the portfolio id is unchanged."""
-    plain = PortfolioBlock.model_validate(build_spec.model_dump(mode="json"))
-    with_execution = PortfolioBlock.model_validate(
-        {**build_spec.model_dump(mode="json"), "execution": {"range_mult": 0.9, "range_window": 10}}
-    )
-    assert with_execution.execution == ExecutionSpec(range_mult=0.9, range_window=10)
-    assert with_execution.spec == plain.spec == build_spec
-    assert _portfolio_id(CAMPAIGN, with_execution.spec, signal_scores, []) == _portfolio_id(
-        CAMPAIGN, plain.spec, signal_scores, []
-    )
 
 
 async def test_build_quotes_unchanged(toy_sources: Sources, build_spec: PortfolioSpec) -> None:

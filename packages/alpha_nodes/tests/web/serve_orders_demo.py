@@ -3,7 +3,7 @@
     uv run python packages/alpha_nodes/tests/web/serve_orders_demo.py --port 8765 [--dir D] [--delay 2]
         [--no-config] [--with-ticket]
 
-Builds the toy store, its stored portfolio and a campaign YAML with a `holdings:` path in a temp dir, writes a
+Builds the toy store, its stored portfolio and a campaign YAML naming a `toy` account (created in the demo database) in a temp dir, writes a
 synthetic PNG there, and serves the real app (`create_app`) on 127.0.0.1 with the screenshot read replaced by a
 `FunctionModel` that answers four scripted rows (`ok`, an unmatched non-member, `value_mismatch`, `no_quote`) after
 `--delay` seconds, and the source store replaced by the seeded toy one. No network, no real model call, no account
@@ -61,6 +61,7 @@ def build_demo_app(
     from alpha_nodes.portfolio.build import build_portfolio
     from alpha_nodes.portfolio.models import ExecutionSpec, Holding
     from alpha_nodes.portfolio.orders import build_orders
+    from alpha_nodes.portfolio.pg_store import PortfolioStore
     from alpha_nodes.portfolio.store import save_portfolio, save_ticket
     from alpha_nodes.web.server.app import create_app
     from lensgraph.campaign.config import CampaignConfig
@@ -77,7 +78,12 @@ def build_demo_app(
     location = location.model_copy(update={"root": store, "raw_blobs": store / "raw"})
     spec = toy.toy_build_spec(toy.PortfolioSpec(cost=toy.toy_cost_model()))
     scores = toy.toy_signal_scores(toy.toy_signal_specs(), toy.toy_evidence())
-    toy.write_config(cfg, spec, holdings="held/holdings.yaml")
+    toy.write_config(cfg, spec)
+    accounts = PortfolioStore.open(location)
+    try:
+        accounts.create_account("toy", "ig", toy.toy_account_settings(spec))  # the account the config's block names
+    finally:
+        accounts.close()
     doc = {k: v for k, v in yaml.safe_load(cfg.read_text()).items() if k != "portfolio"}
     stored = CampaignConfig.model_validate(doc).model_dump(mode="json")  # the campaign view validates the stored config
     toy.write_campaign(store, scores, names=cli.NAMES, config=stored, location=location)

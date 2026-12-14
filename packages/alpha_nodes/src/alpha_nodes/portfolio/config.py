@@ -2,18 +2,20 @@
 
 `lensgraph`'s campaign config forbids unknown keys and knows nothing of portfolios, so the finance
 CLI reads this block itself and hands lensgraph the file without it (design/finance/portfolio.md,
-Build and storage, Config). The block is a `PortfolioSpec` plus an optional holdings file path and an
-optional `execution:` sub-block (`ExecutionSpec`, read by `alpha-nodes orders`); both stay out of the
-contracts model and out of `portfolio_id`.
+Build and storage, Config). The block names an account and holds the optimiser fields; the account holds
+the broker-side settings (design/finance/portfolio.md, Accounts), joined by `compose_spec`.
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
-from pydantic import ValidationError
+from lensgraph.store.location import StoreLocation
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from alpha_nodes.portfolio.models import ExecutionSpec, Holding, PortfolioSpec
+from alpha_nodes.portfolio.accounts import Account
+from alpha_nodes.portfolio.models import Holding, PortfolioSpec
+from alpha_nodes.portfolio.pg_store import PortfolioStore
 from alpha_nodes.portfolio.trades import load_holdings
 
 DRAW_NODE = "signal_scores"
@@ -24,23 +26,84 @@ class PortfolioConfigError(ValueError):
     """The campaign file's `portfolio:` block is invalid or its campaign cannot feed it."""
 
 
-class PortfolioBlock(PortfolioSpec):
-    """A `portfolio:` block: the spec plus `holdings` (a YAML holdings file path, relative to the config file)
-    and `execution` (the order-offset rule; design/finance/portfolio.md, Orders)."""
+BROKER_FIELDS = ("base_currency", "cost", "min_trade_value", "execution", "holdings")
+"""Keys the old `portfolio:` block held that now belong to the account (design/finance/portfolio.md, Accounts)."""
 
-    holdings: Path | None = None
-    execution: ExecutionSpec = ExecutionSpec()
+UPGRADE_HINT = "run `alpha-nodes account create --from-config <this file> NAME --broker B`, then write `account: NAME`"
 
-    @property
-    def spec(self) -> PortfolioSpec:
-        """The block as a plain `PortfolioSpec` (what is stored and hashed), without the path and `execution`."""
-        return PortfolioSpec.model_validate(self.model_dump(exclude={"holdings", "execution"}))
 
-    def holdings_path(self, config: Path) -> Path | None:
-        """The holdings file resolved against the folder of `config`, or None when the block names none."""
-        if self.holdings is None:
-            return None
-        return self.holdings if self.holdings.is_absolute() else config.parent / self.holdings
+class PortfolioBlock(BaseModel):
+    """A `portfolio:` block: the account's name plus the optimiser fields of `PortfolioSpec`.
+
+    Broker-side settings (currency, costs, minimum trade, order placement) live on the account, not here
+    (design/finance/portfolio.md, Config). Field names and defaults mirror `PortfolioSpec`; a test pins that.
+    `compose_spec` joins the block with an `Account` into the full spec.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    account: str
+    """Name or id of the account (`alpha-nodes account create`) whose broker-side settings the portfolio uses."""
+    policy: Literal["mean_variance", "top_n_equal"] = "mean_variance"
+    max_weight: float = 0.10
+    max_names: int = 20
+    sector_cap: float | None = 0.25
+    region_cap: float | None = Field(default=None, gt=0)
+    region_level: Literal["un_region", "un_subregion"] = "un_region"
+    region_caps: dict[str, float] | None = None
+    risk_aversion: float = 1.0
+    cov_frequency: Literal["weekly", "daily"] = "weekly"
+    cov_window: int = 104
+    dispersion_windows: int = 12
+    dispersion_window_sessions: int = 21
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_broker_fields(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            stale = [k for k in BROKER_FIELDS if k in data]
+            if stale:
+                raise ValueError(f"{', '.join(stale)} now belong to the account: {UPGRADE_HINT}")
+        return data
+
+
+def compose_spec(block: PortfolioBlock, account: Account) -> PortfolioSpec:
+    """The full `PortfolioSpec`: the block's optimiser fields plus the account's settings.
+
+    `account_value` stays at the spec default (tickets use the holdings snapshot's value), so `portfolio_id`,
+    a hash of the whole spec, changes when the account's copied settings do.
+    """
+    s = account.settings
+    return PortfolioSpec(
+        **block.model_dump(exclude={"account"}),
+        base_currency=s.base_currency, min_trade_value=s.min_trade_value, cost=s.cost,
+    )  # fmt: skip
+
+
+def holdings_path_for(config: Path, block: PortfolioBlock) -> Path:
+    """Stopgap holdings file of the block's account, beside the config: `holdings/<account>.yaml`.
+
+    The in-app import writes here until holdings live in the database (design/finance/portfolio.md, Accounts).
+    """
+    return config.parent / "holdings" / f"{block.account}.yaml"
+
+
+def resolve_account(block: PortfolioBlock, location: StoreLocation) -> Account:
+    """The account `block` names, from the run-index database; `PortfolioConfigError` when there is none."""
+    store = PortfolioStore.open(location)
+    try:
+        return store.get_account(block.account)
+    except KeyError as exc:
+        raise PortfolioConfigError(
+            f"no account {block.account!r}: create it with `alpha-nodes account create {block.account} --broker B --from-config <config>`"
+        ) from exc
+    finally:
+        store.close()
+
+
+def resolve_spec(block: PortfolioBlock, location: StoreLocation) -> PortfolioSpec:
+    """`compose_spec` of `block` and its stored account: the one lookup every caller shares."""
+    return compose_spec(block, resolve_account(block, location))
 
 
 def read_document(config: Path) -> dict[str, Any]:
@@ -64,7 +127,7 @@ def parse_block(doc: dict[str, Any]) -> PortfolioBlock | None:
     try:
         return PortfolioBlock.model_validate(raw)
     except ValidationError as exc:
-        parts = [f"portfolio.{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()]
+        parts = [f"{'.'.join(('portfolio', *map(str, e['loc'])))}: {e['msg']}" for e in exc.errors()]
         raise PortfolioConfigError("invalid config: " + "; ".join(parts)) from exc
 
 

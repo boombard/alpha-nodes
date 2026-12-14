@@ -334,7 +334,7 @@ alongside raw values for sorting.
   the tab's: the client compares `portfolio_id`); `commands` the CLI route (`holdings import`, then `orders`, with
   `--account`); `account` the account the page is for (`?account=<id>`, default the portfolio's account; M14, TASK-251);
   `import_enabled` and `import_note` whether the in-app import can run and the first reason it cannot (no stored
-  portfolio, a missing `dev` credential; before M14 also no `serve --config`, a config error or no `holdings:` path);
+  portfolio, a missing `dev` credential; before M14 also no `serve --config`, a config error or an unknown account);
   `max_images` and `max_image_mb` the upload limits; `terms` the glossary ids of the ticket headers.
 - **`PortfolioView`** (finance, TASK-212), per campaign at `GET /api/campaigns/{campaign_id}/portfolio`:
   the latest stored `PortfolioResult` (design/finance/portfolio.md) formatted for the app, read from
@@ -504,8 +504,8 @@ finance routes are separate routers. Binds to 127.0.0.1 by default. The builder 
   The store lock: the actions open the source store for writing only while they run. `StoreLocked` (a campaign
   or CLI run holds it) is a 409 "store busy, try when the run finishes"; they never wait and never fall back to
   stale data. `--offline` is not exposed. Credentials: `serve` still starts without an API key; the import
-  checks the `dev` profile per request and answers 400 naming the variable. Config: the holdings path, the
-  `execution:` rule and the `sources:` come from the campaign YAML, which the store does not record, so
+  checks the `dev` profile per request and answers 400 naming the variable. Config: the account (whose `execution` rule
+  applies; holdings go to `holdings/<account>.yaml` beside the config) and the `sources:` come from the campaign YAML, which the store does not record, so
   `alpha-nodes serve --config <campaign yaml>` (`create_app(store, config=...)`) supplies it; without it both
   routes answer 400 naming that option. The trading day is the server clock's UTC date. A new ticket appends a
   line to `<store>/campaigns/<id>/notices.jsonl`, which the campaign's event stream watches beside the events

@@ -105,16 +105,12 @@ def test_auto_build_error_keeps_campaign_and_prints_rebuild_command(
         index.close()
 
 
-@pytest.mark.parametrize("content", [None, "- [unclosed", "- {symbol: A}"])
-def test_bad_holdings_file_rejected_before_run(
+def test_unknown_account_rejected_before_run(
     make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
-    fake_campaign: list[dict[str, Any]], content: str | None,
+    fake_campaign: list[dict[str, Any]],
 ) -> None:
-    config = config_file(holdings="held.yaml")
-    if content is not None:
-        (config.parent / "held.yaml").write_text(content)
-    result = run(make_campaign(signal_scores), config)
-    assert result.exit_code == 2 and "holdings" in result.output
+    result = run(make_campaign(signal_scores), config_file(account="nobody"))
+    assert result.exit_code == 2 and "alpha-nodes account create" in result.output
     assert fake_campaign == []  # execute_campaign never ran
 
 

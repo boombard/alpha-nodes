@@ -158,17 +158,22 @@ def test_mvp_config_is_a_ranked_nested_quota_campaign(mvp_doc: dict, tmp_path: P
     assert all(e.window_end < date.today() for e in scores.evidence)  # walk-forward guard at formation
 
 
-def test_mvp_cost_block_follows_the_ig_rulings(mvp_doc: dict) -> None:
+def test_mvp_block_names_the_ig_account_and_its_regions(mvp_doc: dict) -> None:
     from alpha_nodes.portfolio.config import parse_block
 
     block = parse_block(mvp_doc)
-    assert block is not None
+    assert block is not None and block.account == "ig-uk"
     assert block.region_level == "un_subregion"
     assert block.region_caps == {"Northern Europe": 0.3, "Western Europe": 0.3, "Northern America": 0.4}  # 30/30/40 (user 2026-12-13)
     quota_regions = set(mvp_doc["campaign"]["quotas"]["levels"][0]["per_value"])
     assert set(block.region_caps or {}) == quota_regions  # one cap per quota region, no more, no fewer
     assert sum((block.region_caps or {}).values()) == pytest.approx(1.0)  # caps summing to 1 force the split
-    cost = block.cost
+
+
+def test_ig_cost_file_follows_the_ig_rulings() -> None:
+    from alpha_nodes.portfolio.models import CostModel
+
+    cost = CostModel.model_validate(yaml.safe_load((RUNS / "accounts" / "ig-uk-cost.yaml").read_text()))
     assert cost.flat_fee["GB"] == 8.0 and cost.flat_fee["US"] == 10.0  # worst-case ruling 2026-12-13
     assert all(cost.flat_fee[c] == 0.0 for c in ("DE", "NL", "AT"))
     assert not any(cost.fractional[c] for c in ("GB", "DE", "NL", "AT", "US"))  # IG UK takes whole shares only (user, 2026-12-14)
