@@ -1,8 +1,10 @@
 """Tests for run configuration: RunConfig YAML loading, load_object and Settings."""
 
+import os
 from pathlib import Path
 
 import pytest
+from lensgraph.cli import load_env
 from lensgraph.config import RunConfig, Settings, load_object, load_sources_config
 from pydantic import ValidationError
 
@@ -80,3 +82,36 @@ def test_load_sources_config_without_section_names_the_file(tmp_path):
     path.write_text("registry: x:y\n")
     with pytest.raises(ValueError, match="nosources.yaml.*sources"):
         load_sources_config(path)
+
+
+def test_settings_pg_defaults(monkeypatch):
+    for var in ("PG_URL", "SOURCES_DB", "INDEX_DB", "RAW_BLOBS", "SOURCES_DIVERGENCE"):
+        monkeypatch.delenv(f"LENSGRAPH_{var}", raising=False)
+    settings = Settings()
+    assert settings.pg_url == "postgresql+psycopg://lensgraph:lensgraph@localhost:5432"
+    assert (settings.sources_db, settings.index_db) == ("lensgraph_sources", "lensgraph_index")
+    assert settings.raw_blobs is None and settings.sources_divergence == "fail"
+
+
+def test_settings_pg_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("LENSGRAPH_INDEX_DB", "wt_x")
+    monkeypatch.setenv("LENSGRAPH_RAW_BLOBS", str(tmp_path))
+    monkeypatch.setenv("LENSGRAPH_SOURCES_DIVERGENCE", "local_copy")
+    settings = Settings()
+    assert settings.index_db == "wt_x" and settings.raw_blobs == tmp_path
+    assert settings.sources_divergence == "local_copy"
+
+
+def test_load_env_reads_env_local_after_env(monkeypatch, tmp_path):
+    (tmp_path / ".env").write_text("LG_A=from_env\nLG_B=from_env\nLG_PRESET=from_env\n")
+    (tmp_path / ".env.local").write_text("LG_B=from_local\nLG_C=from_local\nLG_PRESET=from_local\n")
+    monkeypatch.chdir(tmp_path)
+    for var in ("LG_A", "LG_B", "LG_C"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("LG_PRESET", "shell")
+    load_env()
+    # `.env` wins over `.env.local` (loaded first, never overriding); a set variable wins over both.
+    assert os.environ["LG_A"] == "from_env"
+    assert os.environ["LG_B"] == "from_env"
+    assert os.environ["LG_C"] == "from_local"
+    assert os.environ["LG_PRESET"] == "shell"

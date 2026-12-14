@@ -6,7 +6,7 @@ See documentation/design/core/run-config.md, Run configuration.
 import importlib
 import inspect
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict
@@ -21,13 +21,24 @@ class Settings(BaseSettings):
     """Process-wide settings read from `LENSGRAPH_*` environment variables.
 
     Args:
-        store_root: where blobs and the run index live.
+        store_root: where blobs and logs live (`StoreLocation.root`).
         local_model: model string for the `local` LLM profile (`LENSGRAPH_LOCAL_MODEL`).
+        pg_url: Postgres server address without a database (psycopg DSN style).
+        sources_db: database holding the source store.
+        index_db: database holding the run index (a worktree points this at its own `wt_<name>`).
+        raw_blobs: where raw provider responses are kept; None means `<store_root>/raw`.
+        sources_divergence: what to do when the source store's schema has drifted from this
+            checkout's (see design/core/source-store.md, Storage).
     """
 
     model_config = SettingsConfigDict(env_prefix="LENSGRAPH_", extra="ignore")
     store_root: Path = Path(".lensgraph")
     local_model: str | None = None
+    pg_url: str = "postgresql+psycopg://lensgraph:lensgraph@localhost:5432"
+    sources_db: str = "lensgraph_sources"
+    index_db: str = "lensgraph_index"
+    raw_blobs: Path | None = None
+    sources_divergence: Literal["fail", "local_copy"] = "fail"
 
 
 class RunWiring(BaseModel):

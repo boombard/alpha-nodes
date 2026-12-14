@@ -10,3 +10,4 @@ scratch/
 notebooks/__marimo__/
 .DS_Store
 runs/holdings/
+.env.local

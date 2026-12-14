@@ -6,17 +6,25 @@
   timings are inflated by contention, so the guard only warns there, unless `--strict-durations`.
   Setup of a module- or session-scoped fixture counts toward the first test that uses it, so
   expensive shared fixtures belong in e2e modules, or that first test needs `slow_ok`.
+  The exception is the Postgres server and template (`pg_server`, `pg_template`): their setup time
+  is not charged to any test (see `EXEMPT_SETUP_FIXTURES`).
 """
 
+import time
 from collections.abc import Iterator
 
 import pydantic_ai.models
 import pytest
 
-pytest_plugins = ["pytester"]  # the guard tests in test_suite_guards.py run inner sessions
+# pytester: the guard tests in test_suite_guards.py run inner sessions.
+# pg_fixtures: the Postgres test server and per-test databases (packages/lensgraph/tests/pg_fixtures.py).
+pytest_plugins = ["pytester", "pg_fixtures"]
 
 DEFAULT_BUDGET_SECONDS = 2.0
+EXEMPT_SETUP_FIXTURES = frozenset({"pg_server", "pg_template"})
+"""Session fixtures whose setup (starting Postgres, migrating the template) the duration guard ignores."""
 _SETUP_KEY = pytest.StashKey[float]()
+_EXEMPT_KEY = pytest.StashKey[float]()
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -41,6 +49,18 @@ def _forbid_real_model_requests() -> Iterator[None]:
         yield
 
 
+@pytest.hookimpl(hookwrapper=True)
+def pytest_fixture_setup(fixturedef: pytest.FixtureDef[object], request: pytest.FixtureRequest):
+    """Time the exempt fixtures' setup so `pytest_runtest_makereport` can subtract it."""
+    if fixturedef.argname not in EXEMPT_SETUP_FIXTURES:
+        yield
+        return
+    start = time.perf_counter()
+    yield
+    stash = request.config.stash
+    stash[_EXEMPT_KEY] = stash.get(_EXEMPT_KEY, 0.0) + time.perf_counter() - start
+
+
 def _is_exempt(item: pytest.Item) -> bool:
     return item.get_closest_marker("e2e") is not None or item.get_closest_marker("slow_ok") is not None
 
@@ -51,7 +71,9 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):
     outcome = yield
     report: pytest.TestReport = outcome.get_result()
     if report.when == "setup":
-        item.stash[_SETUP_KEY] = report.duration
+        exempt = item.config.stash.get(_EXEMPT_KEY, 0.0)
+        item.config.stash[_EXEMPT_KEY] = 0.0
+        item.stash[_SETUP_KEY] = max(report.duration - exempt, 0.0)
         return
     if report.when != "call":
         return

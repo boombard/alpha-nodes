@@ -20,6 +20,7 @@ dev = [
     "hypothesis",
     "pytest-asyncio",
     "pytest-xdist",
+    "pytest-postgresql",
     "ruff",
     "pyright",
     "ta-lib==0.8.3.post1",
@@ -53,6 +54,7 @@ markers = [
     "slow_ok(reason): a quick-run test allowed to exceed `quick_test_budget`; the reason is required.",
 ]
 quick_test_budget = "2.0"
+postgresql_exec = "/opt/homebrew/opt/postgresql@17/bin/pg_ctl"
 pythonpath = ["packages/lensgraph/tests", "packages/alpha_nodes/tests"]
 
 [tool.ruff]

@@ -48,6 +48,7 @@ from .sources import (
     build_source_store,
 )
 from .store.base import CampaignReader, RunReader, StoreLocked
+from .store.location import StoreLocation
 from .types import Absent, CandidateRef, GlobalFailure
 from .units import (
     BARS,
@@ -141,6 +142,7 @@ __all__ = [
     "SourceStore",
     "SourceUnavailable",
     "SourcesConfig",
+    "StoreLocation",
     "StoreLocked",
     "SystemClock",
     "TransformNode",
