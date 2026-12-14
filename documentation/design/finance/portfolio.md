@@ -60,6 +60,21 @@ Policies sit behind one protocol, `PortfolioPolicy.target_weights(PolicyInputs) 
 - Turnover = sum of |trade value| / (2 x account value). `cash_left(...)` reports the base-currency cash after the trades and their costs. A held symbol with no quote counts as zero value, which understates holdings (and so overstates cash), not cash itself.
 - `load_holdings(path)` reads a YAML list of `{symbol, shares}`.
 
+## Orders
+
+`order_ticket(trades, quotes, bars, spec, execution, as_of) -> OrderTicket` (`alpha_nodes.portfolio.orders`) turns the trade list into the orders the user types into the IG UK share dealing ticket (decisions, user, 2026-12-13). `Order` sits on top of a `Trade` and never replaces it: `Trade.price` stays the close the trade was sized at. Quantity is always shares (`Trade.shares`, fractional for fractional countries); value mode is not used.
+
+- **One order type: a marketable limit, expiry Day.** A buy limit sits a little above the last close, a sell limit a little below. It fills like a market order in a normal session but protects against an opening gap or a bad quote, and an unfilled order lapses at the end of the day. No stops (a stop-loss is a trading rule, not execution) and no resting limits, IOC or GTC.
+- **Offset** = clip(`range_mult` x mean daily range, `min_offset_bps`, `max_offset_bps`), the daily range being (high - low) / close over the last `range_window` sessions before the sizing date (`ExecutionSpec` defaults 20, 0.5, 20, 200; kernels in `kernels/execution.py`). Volatility is a normal input here. A name with fewer than `range_window // 2` usable bars (missing or `suspect`, which the caller sets to NaN) gets `max_offset_bps` and the flag `no range`.
+- **Level**: buy = close x (1 + offset) rounded up, sell = close x (1 - offset) rounded down, to 2 decimals of the display unit. Float noise is absorbed as in `trades._floor`. No exchange tick-size tables.
+- **Display unit**: a currency with a minor unit (`units.MINOR_UNITS`) is entered in it, so a GBP listing shows its level in pence (`GBp`, level x 100) and others in major units. This is an assumption, checked in TASK-221's demo. `Order.level` is always in major units for the cash maths.
+- **Worst-case cash**: `worst_case_cash_base` is the base-currency cash left if every sell fills at its limit and every buy at its limit, costs included (same cost function as the trade list). When negative the ticket carries a note naming the shortfall; there is no automatic trimming in v1.
+- **Placement order**: orders are sorted sells first, then buys in trade-list order, and a note says to wait for the sell fills before placing the buys.
+- **Backtest (M13) fill assumption**: with marketable limits the backtest assumes the fill is at the execution-day close plus cost, with no non-fill model.
+- **Deferred**: the evidence pass on limit versus market cost (TASK-223).
+
+A short explainer with a worked example is [notebooks/execution_guide.py](../../../notebooks/execution_guide.py) (`uv run --group notebooks marimo edit notebooks/execution_guide.py`); a change to the rules above updates it.
+
 ## Deferred to M13
 
 The backtest loop, the regression blend (`R b = IC`), the own-volatility scaling arm, parametric and score-tilt policies, and the market-state overlay. No Black-Litterman, CVaR or robust risk (portfolio-optimisation-methods.md 2).

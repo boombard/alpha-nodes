@@ -75,7 +75,7 @@ def _cost_rates(quote: Quote, side: str, spec: PortfolioSpec) -> tuple[float, fl
     return flat, bps / 1e4
 
 
-def _trade_cost(quote: Quote, side: str, value: float, spec: PortfolioSpec) -> float:
+def trade_cost(quote: Quote, side: str, value: float, spec: PortfolioSpec) -> float:
     """Flat fee + side and market bps + FX bps when the listing currency is not the base currency."""
     flat, rate = _cost_rates(quote, side, spec)
     return flat + value * rate
@@ -184,7 +184,7 @@ def _make_trade(
     value = shares * _unit_value(quote)
     return Trade(
         symbol=quote.symbol, side=side, shares=shares, price=quote.price, currency=quote.currency,
-        value_base=value, cost_base=_trade_cost(quote, side, value, spec),
+        value_base=value, cost_base=trade_cost(quote, side, value, spec),
     )  # fmt: skip
 
 

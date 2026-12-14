@@ -291,6 +291,65 @@ class TradeList(_Frozen):
     turnover: float
 
 
+class ExecutionSpec(_Frozen):
+    """How trades become orders: the marketable-limit offset rule (design/finance/portfolio.md, Orders).
+
+    The offset is `range_mult` x the mean daily range over `range_window` sessions, clipped to
+    [`min_offset_bps`, `max_offset_bps`]. `expiry` is Day only in v1.
+    """
+
+    range_window: int = Field(default=20, ge=2)
+    range_mult: float = 0.5
+    min_offset_bps: float = Field(default=20, gt=0)
+    max_offset_bps: float = 200
+    expiry: Literal["day"] = "day"
+
+    @model_validator(mode="after")
+    def _bounds_ordered(self) -> Self:
+        if self.min_offset_bps > self.max_offset_bps:
+            raise ValueError("min_offset_bps must not exceed max_offset_bps")
+        return self
+
+
+class Order(_Frozen):
+    """A marketable limit order placed by hand on top of one `Trade` (design/finance/portfolio.md, Orders).
+
+    `level` is in major units of the listing currency; `level_display` and `display_unit` (e.g.
+    `GBp`, `USD`) are what the user types into the broker ticket. `close` is the price the trade was
+    sized at, `offset_bps` the distance of the level from it. `flags` holds e.g. `no range`.
+    """
+
+    symbol: str
+    side: Literal["buy", "sell"]
+    order_type: Literal["limit"]
+    shares: float
+    level: float
+    level_display: float
+    display_unit: str
+    expiry: Literal["day"]
+    offset_bps: float
+    close: float
+    as_of: date
+    flags: list[str]
+
+
+class OrderTicket(_Frozen):
+    """The monthly order ticket: orders (sells first), the trades behind them and the cash outlook.
+
+    `cash_left_base` is the cash after the trades at their sizing prices; `worst_case_cash_base`
+    after every order fills at its limit. `notes` carries the placement order and any shortfall.
+    """
+
+    as_of: date
+    orders: list[Order]
+    skipped: list[SkippedTrade]
+    trades: TradeList
+    cash_left_base: float
+    worst_case_cash_base: float
+    notes: list[str]
+    execution: ExecutionSpec
+
+
 class PortfolioResult(_Frozen):
     """The stored outcome of one portfolio run, with its spec, evidence and notes.
 
