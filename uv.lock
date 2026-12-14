@@ -68,6 +68,7 @@ default-groups = ["dev", "notebooks", "portfolio"]
 [package.dev-dependencies]
 dev = [
     { name = "alpha-nodes" },
+    { name = "duckdb" },
     { name = "httpx" },
     { name = "hypothesis" },
     { name = "lensgraph" },
@@ -94,6 +95,7 @@ portfolio = [
 [package.metadata.requires-dev]
 dev = [
     { name = "alpha-nodes", editable = "packages/alpha_nodes" },
+    { name = "duckdb" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "hypothesis" },
     { name = "lensgraph", editable = "packages/lensgraph" },

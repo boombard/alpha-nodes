@@ -49,6 +49,20 @@ Reopening a store file created before normaliser v8 adds the missing `primary_li
 
 Stores that already hold filler bars from before normaliser v3 keep them until cleaned: `lensgraph sources renormalise prices yfinance --retract --config runs/m9_lab.yaml`. The shared store was cleaned this way (TASK-139).
 
+### Migrating the DuckDB store to Postgres
+
+One-off, for a checkout whose stores are still `index.duckdb` and `sources.duckdb` under the store root (default `.lensgraph`). It copies every row of both files into the Postgres databases and hard-links the raw payload blobs into the raw blob directory, so older campaigns, memo hits and the signal-lab data open unchanged. Run-output blobs and the DuckDB files stay where they are.
+
+1. Stop every campaign, run and the web app (a running writer would leave rows behind).
+2. Back up: `cp -R .lensgraph .lensgraph.bak`. Start Postgres (`docker compose up -d`) and set `LENSGRAPH_PG_URL`, `LENSGRAPH_STORE_ROOT` and `LENSGRAPH_RAW_BLOBS` as for normal use.
+3. Check the plan: `uv run python scripts/migrate_duckdb_to_postgres.py --config runs/m9_lab.yaml --dry-run` (any YAML with a `sources:` section; it names the datasets). It prints rows to copy per table and touches nothing. `--duckdb-root DIR` names a store root other than the settings' one.
+4. Run it without `--dry-run`. It refuses a target database that already holds rows; `--force` truncates the migrated tables first and copies again.
+5. Read the report: per table, rows read equal rows written, and the script ends with no `WARNING` lines. It compares `revision` and one `query` per dataset against DuckDB, so a warning means the copy differs: do not switch over. The exit code is 1 when there are warnings.
+
+`seq` of `llm_calls`, `plan_nodes` and `plan_edges` is numbered per run from DuckDB's row order; `fact_version_seq` and `log_seq` are set past the largest stored value. Naive DuckDB timestamps are read as UTC. Only datasets named in the config are migrated; other `facts_*` tables are reported as warnings.
+
+`memo.created_at` was written in machine-local time (DuckDB `now()::TIMESTAMP`), so reading it as UTC leaves it off by the local offset; it is informational only. The index and the sources are copied in separate transactions and the blobs are linked afterwards, so if the run fails after the index commit, re-run with `--force`. `--force` also deletes any Postgres rows written since the switch, so use it only on a database that has not been in use.
+
 ### `quality_value` abstention needs renormalised profiles
 
 `quality_value` abstains on `Banks`, `Insurance` and `Investment Funds` only when the profile carries the canonical industry (normaliser v7 and later). Without a renormalise, `quality_value` silently never abstains on older stored profiles.
