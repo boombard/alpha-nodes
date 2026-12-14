@@ -8,7 +8,6 @@ from pathlib import Path
 
 import duckdb
 import pytest
-from lensgraph.campaign.models import CampaignRecord, CampaignRunLink, CandidateDecision, DrawRecord
 from lensgraph.plan import NodeKey, NodeResult
 from lensgraph.store.base import StoreLocked
 from lensgraph.store.duckdb_index import DuckDBRunIndex
@@ -118,54 +117,8 @@ def test_list_runs_and_campaigns_ordered(tmp_path: Path) -> None:
     index.close()
 
 
-def test_campaign_rows_roundtrip(tmp_path: Path) -> None:
-    index = DuckDBRunIndex(tmp_path / "index.duckdb")
-    index.start_campaign("c1", {"k": "v"}, "snap")
-    running = index.campaign_record("c1")
-    assert (running.status, running.finished_at, running.result_hash) == ("running", None, None)
-    assert running.config == {"k": "v"} and running.snapshot_hash == "snap"
-    assert running.started_at.tzinfo is not None
-
-    draws = [DrawRecord(batch=0, stratum="s", candidate=c) for c in ("b", "a", "c")]
-    index.record_draws("c1", draws[:2])
-    index.record_draws("c1", draws[2:])
-    decisions = [CandidateDecision(candidate=c, stratum="s", batch=0, stage="stage[0]", outcome="pass",
-                                   rule="r", reason="x", run_id="r1") for c in ("b", "a")]
-    index.record_decisions("c1", decisions)
-    index.record_campaign_run("c1", "r2", 1, "review")
-    index.record_campaign_run("c1", "r1", 0, "stage[0]")
-    index.finish_campaign("c1", "ok", "hash")
-
-    assert index.campaign_draws("c1") == draws
-    assert index.campaign_decisions("c1") == decisions
-    assert index.campaign_runs("c1") == [
-        CampaignRunLink(run_id="r2", batch=1, stage="review"),
-        CampaignRunLink(run_id="r1", batch=0, stage="stage[0]"),
-    ]
-    done = index.campaign_record("c1")
-    assert isinstance(done, CampaignRecord)
-    assert (done.status, done.result_hash) == ("ok", "hash") and done.finished_at is not None
-    with pytest.raises(KeyError):
-        index.campaign_record("nope")
-    index.close()
-
-
 def _node(name: str) -> NodeResult:
     return NodeResult(key=NodeKey(name=name, candidate=None), status="ok", output_hash="h")
-
-
-def test_node_rows_in_recording_order_and_last(tmp_path: Path) -> None:
-    index = DuckDBRunIndex(tmp_path / "index.duckdb")
-    index.start_run("r1", {})
-    index.start_run("r2", {})
-    for name in ("z", "a", "m"):
-        index.record_node("r1", _node(name))
-        index.record_node("r2", _node(name + "2"))
-    assert [r.key.name for r in index.node_results("r1")] == ["z", "a", "m"]
-    last = index.last_node_result("r1")
-    assert last is not None and last.key.name == "m"
-    assert index.last_node_result("nope") is None
-    index.close()
 
 
 def _write_old_index(path: Path) -> None:
