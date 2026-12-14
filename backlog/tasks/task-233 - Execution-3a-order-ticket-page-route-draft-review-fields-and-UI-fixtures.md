@@ -1,10 +1,10 @@
 ---
 id: TASK-233
 title: 'Execution 3a: order-ticket page route, draft review fields and UI fixtures'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-14T01:33:36Z'
-updated_date: '2026-12-14T01:59:34Z'
+updated_date: '2026-12-14T02:41:27Z'
 labels:
   - portfolio
   - web
@@ -293,19 +293,19 @@ Plan: TASK-222 planning session, 2026-12-14 (user: keep quantity correction; two
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 GET `/api/campaigns/{id}/orders` serves `OrderTicketPage`: the latest ticket view (base currency from its portfolio) or none, the CLI commands, and whether the import can run with the reason; it reads files only
-- [ ] #2 The draft view carries the campaign members and each row's value at the latest close; confirm accepts per-row quantity corrections and records them in the provenance
-- [ ] #3 Shortfall notes are split from the other ticket notes by one helper shared with the CLI printout; glossary entries exist for marketable limit, limit offset and worst-case cash
-- [ ] #4 The UI fixtures, contracts, route mirror and bundle are regenerated; `serve_orders_demo.py` serves a FunctionModel-backed app that imports and confirms
+- [x] #1 GET `/api/campaigns/{id}/orders` serves `OrderTicketPage`: the latest ticket view (base currency from its portfolio) or none, the CLI commands, and whether the import can run with the reason; it reads files only
+- [x] #2 The draft view carries the campaign members and each row's value at the latest close; confirm accepts per-row quantity corrections and records them in the provenance
+- [x] #3 Shortfall notes are split from the other ticket notes by one helper shared with the CLI printout; glossary entries exist for marketable limit, limit offset and worst-case cash
+- [x] #4 The UI fixtures, contracts, route mirror and bundle are regenerated; `serve_orders_demo.py` serves a FunctionModel-backed app that imports and confirms
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -332,4 +332,6 @@ Open points:
 5. make_ui_fixtures regenerates every fixture: churn in unrelated fixtures (timestamps, plus fixtures that were stale against the models: levels, draw, score). BUILD_INFO.json and test_web_contracts.py MINIMAL changes are required.
 6. Demo no_quote row comes from a seeded feed that skips one symbol for the app's sources only.
 7. Demo: `uv run python packages/alpha_nodes/tests/web/serve_orders_demo.py --port 8765 [--with-ticket]`, then http://127.0.0.1:8765/#/campaigns/campaign-toy/portfolio (the screenshot PNG path is printed at start).
+
+Landed 2177415..2177415 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
