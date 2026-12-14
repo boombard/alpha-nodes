@@ -12,6 +12,7 @@ from lensgraph.charts import LineChart
 from lensgraph.verdict import DossierReview
 from pydantic import Field, PositiveFloat
 
+from ...portfolio.models import CostModel, ExecutionSpec
 from ..views.models import CandidateView, CitedView, SourceNote, _ViewModel
 
 SectionState = Literal["ok", "not_fetched", "failed", "unavailable"]
@@ -504,19 +505,58 @@ class OrderTicketView(_ViewModel):
     notes: list[str]
 
 
+class AccountView(_ViewModel):
+    """A broker account as `routes.ACCOUNTS` and `routes.ACCOUNT` serve it (design/frontend.md, Write actions).
+
+    Args:
+        account_id: the stable id; the `?account=` parameter and `routes.ACCOUNT` take it (a name also works for `?account=`).
+        min_trade_value: the smallest trade, in `base_currency`.
+        cost: the account's trading costs (`CostModel`).
+        execution: the order-placement rule (`ExecutionSpec`).
+    """
+
+    account_id: str
+    name: str
+    broker: str
+    base_currency: str
+    min_trade_value: float
+    cost: CostModel
+    execution: ExecutionSpec
+    created_at: datetime
+    updated_at: datetime
+
+
+class AccountUpdate(_ViewModel):
+    """The body of `PUT routes.ACCOUNT`: the account's editable fields, all of them (a replace, not a patch).
+
+    The nested `cost` and `execution` are validated by their own models; a bad one is a 422 and nothing is written.
+    """
+
+    name: str = Field(min_length=1)
+    broker: str = Field(min_length=1)
+    base_currency: str = Field(min_length=1)
+    min_trade_value: float = Field(ge=0)
+    cost: CostModel
+    execution: ExecutionSpec
+
+
 class OrderTicketPage(_ViewModel):
     """The Portfolio tab's orders section, served by `routes.ORDERS` (read-only).
 
     Args:
         ticket: the campaign's latest stored ticket, or None; it may belong to an older portfolio than the tab's.
-        commands: the CLI route to the same result (`holdings import`, then `orders`).
-        import_enabled, import_note: whether the in-app screenshot import can run; when not, `import_note` says why.
+        account: the account the import and confirm will use (`?account=`, default the portfolio's), or None when
+            the store has no account to default to.
+        commands: the CLI route to the same result (`holdings import`, then `orders`; `<config>` is the campaign YAML).
+        import_enabled, import_note: whether the in-app screenshot import can run (a stored portfolio and the `dev`
+            credential); when not, `import_note` says why.
         max_images, max_image_mb: the upload limits the server enforces (the client checks the same numbers).
         terms: ticket column key (`level`, `offset`, `worst_case_cash`) -> glossary term id.
     """
 
     campaign_id: str
     ticket: OrderTicketView | None
+    account: AccountView | None
     commands: list[str]
     import_enabled: bool
     import_note: str | None

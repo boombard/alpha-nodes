@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
 import pytest
+from alpha_nodes.portfolio.models import CostModel, ExecutionSpec
 from alpha_nodes.web import routes
 from alpha_nodes.web.events.models import (
     CampaignEvent,
@@ -22,6 +23,8 @@ from alpha_nodes.web.events.models import (
 )
 from alpha_nodes.web.finance import CONTRACT_MODELS, contract_schema, schema_hash
 from alpha_nodes.web.finance.models import (
+    AccountUpdate,
+    AccountView,
     CampaignTable,
     CompanyHeader,
     CompanyView,
@@ -75,6 +78,7 @@ OK = SectionStatus(state="ok")
 INFO = RunInfo(run_id="r1", status="ok", started_at=NOW, finished_at=NOW)
 RECORD = CampaignRecord(campaign_id="c1", config={}, snapshot_hash="s", started_at=NOW,
                         finished_at=None, status="running", result_hash=None)
+COST = CostModel(buy_bps={"GB": 50.0}, sell_bps={"GB": 5.0}, flat_fee={"GB": 3.0}, source="test")
 DRAW = DrawRecord(batch=0, stratum="s", candidate="a")
 DECISION = CandidateDecision(candidate="a", stratum="s", batch=0, stage="stage[0]", outcome="reject",
                              rule="r", reason="x", run_id="r1")
@@ -128,8 +132,13 @@ MINIMAL: dict[type[BaseModel], Callable[[], BaseModel]] = {
         cash_left=Shown(raw=1.0, display="1.00 GBP"), worst_case_cash=Shown(raw=1.0, display="1.00 GBP"),
         total_cost=Shown(raw=0.0, display="0.00 GBP"), turnover=Shown(raw=0.0, display="0.0%"), shortfall=[], notes=[]),
     OrderTicketPage: lambda: OrderTicketPage(
-        campaign_id="c1", ticket=None, commands=[], import_enabled=True, import_note=None, max_images=5, max_image_mb=10, terms={}),
+        campaign_id="c1", ticket=None, account=None, commands=[], import_enabled=True, import_note=None, max_images=5, max_image_mb=10, terms={}),
     SymbolOption: lambda: SymbolOption(symbol="A", name="Alpha"),
+    AccountView: lambda: AccountView(
+        account_id="a1", name="toy", broker="ig", base_currency="GBP", min_trade_value=500.0, cost=COST,
+        execution=ExecutionSpec(), created_at=NOW, updated_at=NOW),
+    AccountUpdate: lambda: AccountUpdate(
+        name="toy", broker="ig", base_currency="GBP", min_trade_value=500.0, cost=COST, execution=ExecutionSpec()),
     PortfolioEmpty: lambda: PortfolioEmpty(campaign_id="c1", command="alpha-nodes portfolio <config> --campaign c1"),
     PortfolioView: lambda: PortfolioView(
         campaign_id="c1", rows=[], trades=[], not_held=[], evidence=[], notes=[], terms={},

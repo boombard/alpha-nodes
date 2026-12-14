@@ -224,6 +224,15 @@ class PortfolioStore:
         results = self.list_portfolios(campaign_id)
         return results[-1] if results else None
 
+    def latest_portfolio_account_id(self, campaign_id: str) -> str | None:
+        """The account the campaign's newest portfolio (the one `latest_portfolio` returns) was built for, or None when none is stored."""
+        with self._engine.connect() as con:
+            row = con.execute(
+                text("SELECT account_id FROM portfolios WHERE campaign_id = :c ORDER BY created_at DESC, portfolio_id DESC LIMIT 1"),
+                {"c": campaign_id},
+            ).one_or_none()
+        return None if row is None else row.account_id
+
     def get_portfolio(self, campaign_id: str, portfolio_id: str) -> PortfolioResult:
         """The stored portfolio of that id; `PortfolioError` when there is none."""
         with self._engine.connect() as con:
@@ -259,15 +268,19 @@ class PortfolioStore:
         with self._engine.begin() as con:
             self._save_ticket(con, ticket, snapshot_id, account_id)
 
-    def latest_ticket(self, campaign_id: str) -> OrderTicket | None:
-        """The campaign's most recently saved ticket (`created_at`), or None when none is stored."""
+    def latest_ticket(self, campaign_id: str, account_id: str | None = None) -> OrderTicket | None:
+        """The campaign's most recently saved ticket (`created_at`), or None when none is stored.
+
+        With `account_id`, only tickets saved for that account count.
+        """
         with self._engine.connect() as con:
             row = con.execute(
                 text(
                     "SELECT t.ticket FROM order_tickets t JOIN portfolios p USING (portfolio_id)"
-                    " WHERE p.campaign_id = :c ORDER BY t.created_at DESC, t.ticket_id DESC LIMIT 1"
+                    " WHERE p.campaign_id = :c AND (CAST(:a AS TEXT) IS NULL OR t.account_id = :a)"
+                    " ORDER BY t.created_at DESC, t.ticket_id DESC LIMIT 1"
                 ),
-                {"c": campaign_id},
+                {"c": campaign_id, "a": account_id},
             ).one_or_none()
         return None if row is None else OrderTicket.model_validate(row.ticket)
 

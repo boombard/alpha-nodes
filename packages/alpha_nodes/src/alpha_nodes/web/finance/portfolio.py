@@ -7,6 +7,7 @@ touches the source store, so the server cannot fetch.
 
 import re
 from collections.abc import Mapping
+from threading import Lock
 
 from lensgraph.campaign.models import CampaignResult, PopulationSnapshot
 from lensgraph.store.base import CampaignReader
@@ -28,6 +29,39 @@ from .models import (
     TradeRow,
     WeightGroup,
 )
+
+
+class PortfolioAccess:
+    """The app's one `PortfolioStore`, opened on first use and shared by the finance routes and the event stream.
+
+    Opening applies the index and finance migrations, so it waits for the first request that needs it instead of
+    `create_app`. The store's engine is thread-safe; `close` disposes it (see design/frontend.md, Server).
+    """
+
+    def __init__(self, location: StoreLocation) -> None:
+        self._location = location
+        self._store: PortfolioStore | None = None
+        self._lock = Lock()
+
+    @property
+    def store(self) -> PortfolioStore:
+        """The shared store, opened now if it is not yet."""
+        with self._lock:
+            if self._store is None:
+                self._store = PortfolioStore.open(self._location)
+            return self._store
+
+    def notice_count(self, campaign_id: str) -> int:
+        """How many change notices the campaign has: the event stream's DB source (a count, not a `seq`; see `sse.change_notices`)."""
+        return len(self.store.notices(campaign_id))
+
+    def close(self) -> None:
+        """Dispose the store if it was opened."""
+        with self._lock:
+            if self._store is not None:
+                self._store.close()
+                self._store = None
+
 
 TERMS = {
     "weight": "target-weight",
@@ -99,20 +133,25 @@ def _not_held(result: PortfolioResult, accepted: list[str], held: set[str], name
     return rows
 
 
-def build_portfolio_view(campaign_id: str, location: StoreLocation, campaigns: CampaignReader) -> PortfolioView | PortfolioEmpty:
+def build_portfolio_view(
+    campaign_id: str, location: StoreLocation, campaigns: CampaignReader, portfolios: PortfolioStore | None = None
+) -> PortfolioView | PortfolioEmpty:
     """The campaign's latest stored portfolio as a `PortfolioView`, or `PortfolioEmpty` when none is stored.
 
     Names, sectors and listing countries come from the campaign's snapshot attrs; the accepted
     names from its stored result (to list those the portfolio does not hold). Raises `KeyError`
-    for an unknown campaign.
+    for an unknown campaign. `portfolios` is the app's shared store; without it the view opens (and closes) its own.
     """
     record = campaigns.campaign_record(campaign_id)
     store_root = location.root
-    portfolios = PortfolioStore.open(location)
-    try:
+    if portfolios is not None:
         result = portfolios.latest_portfolio(campaign_id)
-    finally:
-        portfolios.close()
+    else:
+        own = PortfolioStore.open(location)
+        try:
+            result = own.latest_portfolio(campaign_id)
+        finally:
+            own.close()
     if result is None:
         return PortfolioEmpty(campaign_id=campaign_id, command=BUILD_COMMAND.format(campaign_id=campaign_id))
     blobs = FileBlobStore(store_root / "blobs")

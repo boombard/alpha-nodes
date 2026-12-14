@@ -1,4 +1,4 @@
-"""Assembles the server (read-only but for the two holdings actions): generic and finance routers, error mapping, the static bundle.
+"""Assembles the server (read-only but for the two holdings actions and the account update): generic and finance routers, error mapping, the static bundle.
 
 See documentation/design/frontend.md, Server. The one module allowed to import both the generic
 server modules and the finance router. Binding (host, port) is the caller's choice.
@@ -17,6 +17,7 @@ from lensgraph.store.location import StoreLocation
 
 from ...glossary import FINANCE_GLOSSARY_DIR
 from ...registry import build_registry
+from ..finance.portfolio import PortfolioAccess
 from ..finance.routes import finance_router
 from .access import StoreAccess, UnknownId
 from .generic import generic_router
@@ -30,16 +31,18 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def create_app(store: StoreLocation, *, clock: Callable[[], datetime] | None = None, config: Path | None = None) -> FastAPI:
-    """The server over `store`; every route is a GET except the two holdings actions.
+def create_app(location: StoreLocation, *, clock: Callable[[], datetime] | None = None) -> FastAPI:
+    """The server over `location`; every route is a GET except the two holdings actions and the account PUT.
+
+    Everything the write actions need is in the store: the campaign's config in the run index, the portfolio,
+    accounts and holdings in the finance tables.
 
     Args:
         clock: current UTC time for the stalled check, the draft expiry and the ticket's trading day; tests pass a fake one.
-        config: the campaign YAML (`alpha-nodes serve --config`) the holdings actions read the `portfolio:` block
-            and sources from; without it they answer 400 and the server writes nothing.
     """
     now = clock or _utc_now
-    access = StoreAccess(store, clock=now)
+    access = StoreAccess(location, clock=now)
+    portfolios = PortfolioAccess(location)
 
     @cache
     def current_glossary() -> GlossaryExport:
@@ -49,10 +52,11 @@ def create_app(store: StoreLocation, *, clock: Callable[[], datetime] | None = N
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         access.close()  # the pooled run-index connections
+        portfolios.close()
 
     app = FastAPI(title="alpha-nodes", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-    app.include_router(generic_router(access, current_glossary))
-    app.include_router(finance_router(access, build_registry(), current_glossary, config=config, clock=now))
+    app.include_router(generic_router(access, current_glossary, portfolios.notice_count))
+    app.include_router(finance_router(access, build_registry(), current_glossary, portfolios, clock=now))
 
     @app.exception_handler(UnknownId)
     def not_found(_: Request, exc: UnknownId) -> JSONResponse:

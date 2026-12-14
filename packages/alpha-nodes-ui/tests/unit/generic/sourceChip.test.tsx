@@ -18,7 +18,7 @@ test("stalled shows the last activity and wins over live", () => {
 });
 
 test("otherwise the note text is shown, and nothing when there is none", () => {
-  renderThemed(<SourceChip source={note({ origin: "none", note: "store busy" })} />);
-  expect(screen.getByText("store busy")).toBeInTheDocument();
+  renderThemed(<SourceChip source={note({ origin: "index", note: "an explanatory note" })} />);
+  expect(screen.getByText("an explanatory note")).toBeInTheDocument();
   expect(sourceText(note({}))).toBeNull();
 });

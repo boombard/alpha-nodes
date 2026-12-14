@@ -5,6 +5,7 @@ Server test client over the toy campaign and its stored portfolio, a scripted mo
 store (see design/frontend.md, Server: the scoped write-action exception).
 """
 
+import inspect
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -19,22 +20,26 @@ from alpha_nodes.portfolio.orders import PLACEMENT_NOTE
 from alpha_nodes.portfolio.pg_store import PortfolioStore
 from alpha_nodes.web import routes
 from alpha_nodes.web.events import campaign_log_path
-from alpha_nodes.web.events.sink import notices_log_path
 from alpha_nodes.web.finance.holdings import (
     MAX_IMAGE_BYTES,
     MAX_IMAGES,
-    NEEDS_CONFIG,
+    NO_PORTFOLIO,
     ORDERS_TERMS,
     build_ticket_view,
 )
-from alpha_nodes.web.finance.models import HoldingsDraftView, OrderTicketPage, OrderTicketView
+from alpha_nodes.web.finance.models import (
+    AccountView,
+    HoldingsDraftView,
+    OrderTicketPage,
+    OrderTicketView,
+)
 from alpha_nodes.web.server.app import create_app
 from fastapi.testclient import TestClient
-from lensgraph import StoreLocked
 from lensgraph.glossary import Glossary
 from lensgraph.llm import LLMProfile, ProfileRegistry
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from sqlalchemy import create_engine, text
 
 from ..portfolio.conftest import (  # noqa: F401  (fixtures)
     CAMPAIGN,
@@ -86,6 +91,12 @@ async def store(
     return root
 
 
+@pytest.fixture(autouse=True)
+def _stored_config_sources(monkeypatch: pytest.MonkeyPatch, _toy_sources: list[bool], toy_sources: Callable[..., Any]) -> None:
+    """The import opens its sources from the campaign's stored config: serve the seeded toy store there too."""
+    monkeypatch.setattr("alpha_nodes.portfolio.build.open_sources_from", lambda raw, loc, *, offline: toy_sources(seed_feed()))
+
+
 @pytest.fixture
 def clock() -> Clock:
     return Clock()
@@ -98,7 +109,8 @@ def config(config_file: Callable[..., Path]) -> Path:
 
 @pytest.fixture
 def client(store: Path, config: Path, clock: Clock) -> TestClient:
-    return TestClient(create_app(location_of(store), clock=clock, config=config), raise_server_exceptions=False)
+    """The app over the store; `config` only creates the account `toy` (the app reads no campaign YAML)."""
+    return TestClient(create_app(location_of(store), clock=clock), raise_server_exceptions=False)
 
 
 def toy_id(portfolio_store: PortfolioStore) -> str:
@@ -166,14 +178,19 @@ def test_import_missing_key_400(client: TestClient, monkeypatch: pytest.MonkeyPa
     assert response.status_code == 400 and "ANTHROPIC_API_KEY" in response.json()["detail"]
 
 
-def test_actions_need_the_serve_config_400(store: Path, model_says: Callable[..., Any]) -> None:
-    bare = TestClient(create_app(location_of(store), clock=Clock()), raise_server_exceptions=False)
-    model_says()
-    for response in (upload(bare, PNG), bare.post(CONFIRM, json={"draft_id": "x"})):
-        assert response.status_code == 400 and "--config" in response.json()["detail"]
+def test_orders_page_without_config_option(client: TestClient, model_says: Callable[..., Any]) -> None:
+    """The app takes no campaign YAML: not in `create_app`, not in `serve`; the page and the import work from the store."""
+    from alpha_nodes.cli import main
+
+    assert "config" not in inspect.signature(create_app).parameters
+    serve = next(c for c in main.commands.values() if c.name == "serve")
+    assert "--config" not in {o for p in serve.params for o in p.opts}
+    model_says()  # the scripted registry needs no API key
+    page = orders_page(client)
+    assert page.import_enabled and page.import_note is None and page.account is not None and page.account.name == "toy"
 
 
-def test_confirm_writes_holdings_and_returns_ticket(
+def test_confirm_writes_snapshot_aliases_ticket_and_notice_atomically(
     client: TestClient, model_says: Callable[..., Any], portfolio_store: PortfolioStore
 ) -> None:
     draft = draft_of(client, model_says, shown("Bravo Bank", 100), shown("Foxtrot Inc", 20), shown("Odd Name Ltd", 5))
@@ -189,6 +206,8 @@ def test_confirm_writes_holdings_and_returns_ticket(
     stored = portfolio_store.latest_ticket(CAMPAIGN)
     assert stored is not None and stored.ticket_id == view.ticket_id and stored.account_value == VALUE
     assert view == build_ticket_view(stored) and view.orders
+    (notice,) = portfolio_store.notices(CAMPAIGN)
+    assert notice.kind == "ticket_saved" and notice.fields == {"ticket_id": view.ticket_id}
     assert client.post(CONFIRM, json={"draft_id": draft.draft_id}).status_code == 404  # a draft is used once
 
 
@@ -229,36 +248,37 @@ def test_confirm_unknown_or_expired_draft_404(client: TestClient, model_says: Ca
     assert client.post(CONFIRM, json={"draft_id": draft.draft_id}).status_code == 404
 
 
-@pytest.mark.parametrize("action", ["import", "confirm"])
-def test_store_locked_409(
-    client: TestClient, model_says: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, action: str
-) -> None:
-    draft = draft_of(client, model_says, shown("Bravo Bank", 100))
-
-    def locked(*_: Any, **__: Any) -> None:
-        raise StoreLocked("sources")  # the lock paths are dead on Postgres; they go in TASK-251
-
-    monkeypatch.setattr("alpha_nodes.portfolio.build.open_sources", locked)
-    monkeypatch.setattr("alpha_nodes.portfolio.orders.open_sources_from", locked)
-    response = upload(client, PNG) if action == "import" else client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE})
-    assert response.status_code == 409 and "store busy" in response.json()["detail"]
-
-
-def test_store_locked_on_confirm_writes_nothing_and_keeps_the_draft(
+def test_confirm_failure_writes_nothing(
     client: TestClient, model_says: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, portfolio_store: PortfolioStore
 ) -> None:
-    """The holdings, aliases and ticket are one transaction: a lock at the save leaves none of them, and a rerun succeeds."""
-    draft = draft_of(client, model_says, shown("Bravo Bank", 100))
+    """A failure while saving the ticket (the last write of the transaction) rolls back the snapshot, aliases and notice; no 409; the draft stays."""
+    draft = draft_of(client, model_says, shown("Bravo Bank", 100), shown("Odd Name Ltd", 5))
+    body = {"draft_id": draft.draft_id, "edits": {"Odd Name Ltd": "FFF"}, "account_value": VALUE}
 
-    def locked(*_: Any, **__: Any) -> None:
-        raise StoreLocked("index")  # dead lock path, goes in TASK-251
+    def broken(*_: Any, **__: Any) -> None:
+        raise RuntimeError("disk full")
 
     with monkeypatch.context() as m:
-        m.setattr(PortfolioStore, "confirm_import", locked)
-        response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE})
-    assert response.status_code == 409 and "store busy" in response.json()["detail"]
-    assert portfolio_store.latest_holdings(toy_id(portfolio_store)) is None and portfolio_store.latest_ticket(CAMPAIGN) is None
-    assert client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE}).status_code == 200
+        m.setattr(PortfolioStore, "_save_ticket", staticmethod(broken))
+        response = client.post(CONFIRM, json=body)
+    assert response.status_code == 500
+    account_id = toy_id(portfolio_store)
+    assert portfolio_store.latest_holdings(account_id) is None and portfolio_store.latest_ticket(CAMPAIGN) is None
+    assert portfolio_store.aliases(account_id) == {} and portfolio_store.notices(CAMPAIGN) == []
+    assert client.post(CONFIRM, json=body).status_code == 200  # the draft was kept: a rerun succeeds
+
+
+TABLES = ("accounts", "account_aliases", "holdings_snapshots", "portfolios", "order_tickets", "notices")
+
+
+def row_counts(store: Path) -> dict[str, int]:
+    """Rows of every finance table in the test's index database."""
+    engine = create_engine(location_of(store).index_dsn)
+    try:
+        with engine.connect() as con:
+            return {t: con.execute(text(f"SELECT count(*) FROM {t}")).scalar_one() for t in TABLES}
+    finally:
+        engine.dispose()
 
 
 def test_other_routes_still_read_only(client: TestClient, store: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -266,19 +286,25 @@ def test_other_routes_still_read_only(client: TestClient, store: Path, monkeypat
         raise AssertionError("a GET route fetched or called the model")
 
     monkeypatch.setattr("alpha_nodes.portfolio.build.open_sources", forbidden)
+    monkeypatch.setattr("alpha_nodes.portfolio.build.open_sources_from", forbidden)
     monkeypatch.setattr("alpha_nodes.portfolio.orders.open_sources_from", forbidden)
     monkeypatch.setattr("alpha_nodes.portfolio.holdings_import.read_positions", forbidden)
-    before = sorted(p.relative_to(store) for p in store.rglob("*"))
+    files = sorted(p.relative_to(store) for p in store.rglob("*"))
+    before = row_counts(store)
     for path in (routes.PORTFOLIO, routes.CAMPAIGN_GLOSSARY, routes.ORDERS):
         assert client.get(path.format(campaign_id=CAMPAIGN)).status_code == 200
-    assert sorted(p.relative_to(store) for p in store.rglob("*")) == before
+    assert client.get(routes.ACCOUNTS).status_code == 200
+    assert sorted(p.relative_to(store) for p in store.rglob("*")) == files and row_counts(store) == before
     paths = create_app(location_of(store)).openapi()["paths"]  # the schema route is off, the schema itself is still built
-    writes = {path: {m.upper() for m in ops} for path, ops in paths.items() if set(ops) - {"get", "head"}}
-    assert writes == {IMPORT.replace(CAMPAIGN, "{campaign_id}"): {"POST"}, CONFIRM.replace(CAMPAIGN, "{campaign_id}"): {"POST"}}
+    writes = {path: {m.upper() for m in set(ops) - {"get", "head"}} for path, ops in paths.items() if set(ops) - {"get", "head"}}
+    assert writes == {
+        IMPORT.replace(CAMPAIGN, "{campaign_id}"): {"POST"}, CONFIRM.replace(CAMPAIGN, "{campaign_id}"): {"POST"},
+        routes.ACCOUNT: {"PUT"},
+    }
 
 
-def test_ticket_change_notice_emitted(client: TestClient, model_says: Callable[..., Any], store: Path) -> None:
-    """The campaign's real events route (not a hand-made path list) reports the new ticket."""
+def test_notice_row_triggers_change_notice(client: TestClient, model_says: Callable[..., Any], store: Path, portfolio_store: PortfolioStore) -> None:
+    """The campaign's real events route (not a hand-made path list) reports a new `notices` row, as `notices.jsonl` did."""
     log = campaign_log_path(store, CAMPAIGN)
     log.parent.mkdir(parents=True, exist_ok=True)
     log.write_text(json.dumps({"seq": 0, "kind": "campaign_finished"}) + "\n")  # a finished log: the stream ends after one frame
@@ -291,7 +317,103 @@ def test_ticket_change_notice_emitted(client: TestClient, model_says: Callable[.
     before = seq()
     draft = draft_of(client, model_says, shown("Bravo Bank", 100))
     assert client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE}).status_code == 200
-    assert notices_log_path(store, CAMPAIGN).exists() and seq() == before + 1
+    assert seq() == before + 1
+    portfolio_store.append_notice(CAMPAIGN, "ticket_saved", NOW)
+    assert seq() == before + 2
+
+
+def account_body(account: AccountView, **changes: Any) -> dict[str, Any]:
+    """A `PUT` body equal to `account`'s editable fields, with `changes` applied."""
+    body = account.model_dump(mode="json", include={"name", "broker", "base_currency", "min_trade_value", "cost", "execution"})
+    return {**body, **changes}
+
+
+def test_account_routes_get_and_put(client: TestClient, portfolio_store: PortfolioStore) -> None:
+    listed = [AccountView.model_validate(a) for a in client.get(routes.ACCOUNTS).json()]
+    stored = portfolio_store.get_account("toy")
+    assert [a.account_id for a in listed] == [stored.account_id]
+    path = routes.ACCOUNT.format(account_id=stored.account_id)
+    view = AccountView.model_validate(client.get(path).json())
+    assert (view.name, view.broker, view.base_currency, view.cost) == ("toy", "ig", "GBP", stored.settings.cost)
+    cost = view.cost.model_copy(update={"fx_bps": 25.0}).model_dump(mode="json")
+    response = client.put(path, json=account_body(view, name="isa", min_trade_value=750.0, cost=cost, execution={"range_mult": 0.8}))
+    assert response.status_code == 200, response.text
+    updated = AccountView.model_validate(response.json())
+    assert (updated.name, updated.min_trade_value, updated.cost.fx_bps, updated.execution.range_mult) == ("isa", 750.0, 25.0, 0.8)
+    assert updated.updated_at > view.updated_at and updated.created_at == view.created_at
+    saved = portfolio_store.get_account(stored.account_id)
+    assert saved.name == "isa" and saved.settings.min_trade_value == 750.0 and saved.settings.cost.fx_bps == 25.0
+    assert client.get(routes.ACCOUNT.format(account_id="nope")).status_code == 404
+    assert client.put(routes.ACCOUNT.format(account_id="nope"), json=account_body(view)).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"cost": {"buy_bps": {"GB": "lots"}, "sell_bps": {}, "flat_fee": {}}},  # no `source`, a text bps
+        {"execution": {"min_offset_bps": 300.0}},  # above the default max
+        {"min_trade_value": -1.0},
+        {"name": ""},
+    ],
+    ids=["cost", "execution", "min-trade", "name"],
+)
+def test_put_account_rejects_invalid_cost_model(client: TestClient, portfolio_store: PortfolioStore, change: dict[str, Any]) -> None:
+    stored = portfolio_store.get_account("toy")
+    view = AccountView.model_validate(client.get(routes.ACCOUNT.format(account_id=stored.account_id)).json())
+    response = client.put(routes.ACCOUNT.format(account_id=stored.account_id), json=account_body(view, **change))
+    assert response.status_code == 422
+    assert portfolio_store.get_account(stored.account_id) == stored  # nothing written
+
+
+def test_put_account_name_taken_409(client: TestClient, portfolio_store: PortfolioStore) -> None:
+    stored = portfolio_store.get_account("toy")
+    other = portfolio_store.create_account("other", "ig", stored.settings)
+    view = AccountView.model_validate(client.get(routes.ACCOUNT.format(account_id=other.account_id)).json())
+    assert client.put(routes.ACCOUNT.format(account_id=other.account_id), json=account_body(view, name="toy")).status_code == 409
+
+
+def test_account_defaults_to_the_portfolios_and_the_query_picks_another(
+    client: TestClient, model_says: Callable[..., Any], portfolio_store: PortfolioStore
+) -> None:
+    toy = portfolio_store.get_account("toy")
+    other = portfolio_store.create_account("other", "ig", toy.settings)
+    assert portfolio_store.latest_portfolio_account_id(CAMPAIGN) == toy.account_id
+    default = orders_page(client).account
+    assert default is not None and default.name == "toy"  # two accounts: the portfolio's wins
+    page = client.get(ORDERS, params={"account": other.account_id}).json()
+    assert page["account"]["name"] == "other"
+    assert client.get(ORDERS, params={"account": "nope"}).status_code == 404
+    model_says(shown("Bravo Bank", 100))
+    response = upload(client, PNG)  # no ?account=: the portfolio's account
+    assert response.status_code == 200, response.text
+    draft = HoldingsDraftView.model_validate(response.json())
+    assert client.post(CONFIRM, params={"account": other.account_id}, json={"draft_id": draft.draft_id, "account_value": VALUE}).status_code == 400
+    assert client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE}).status_code == 200
+    assert portfolio_store.latest_holdings(toy.account_id) is not None and portfolio_store.latest_holdings(other.account_id) is None
+
+
+def test_orders_page_shows_only_the_accounts_own_ticket(
+    client: TestClient, model_says: Callable[..., Any], portfolio_store: PortfolioStore
+) -> None:
+    toy = portfolio_store.get_account("toy")
+    other = portfolio_store.create_account("other", "ig", toy.settings)
+    ticket = confirm_ticket(client, model_says)  # saved for the portfolio's account, toy
+    shown_ticket = orders_page(client).ticket
+    assert shown_ticket is not None and shown_ticket.ticket_id == ticket.ticket_id
+    mine = client.get(ORDERS, params={"account": toy.account_id}).json()
+    assert mine["ticket"]["ticket_id"] == ticket.ticket_id
+    theirs = client.get(ORDERS, params={"account": other.account_id}).json()
+    assert theirs["ticket"] is None and theirs["account"]["name"] == "other"  # the page's no-ticket state
+
+
+def test_default_account_without_a_portfolio_is_the_only_one(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config: Path, portfolio_store: PortfolioStore
+) -> None:
+    root = make_campaign(signal_scores, names=NAMES)  # no portfolio built
+    bare = TestClient(create_app(location_of(root), clock=Clock()), raise_server_exceptions=False)
+    assert orders_page(bare).account is not None  # `toy` is the only account
+    portfolio_store.create_account("other", "ig", portfolio_store.get_account("toy").settings)
+    assert orders_page(bare).account is None  # two accounts, no portfolio: no default
 
 
 def confirm_ticket(client: TestClient, model_says: Callable[..., Any], clock: Clock | None = None) -> OrderTicketView:
@@ -308,11 +430,11 @@ def orders_page(client: TestClient) -> OrderTicketPage:
     return OrderTicketPage.model_validate(response.json())
 
 
-def test_orders_page_without_ticket_lists_cli_commands(client: TestClient, model_says: Callable[..., Any], config: Path) -> None:
+def test_orders_page_without_ticket_lists_cli_commands(client: TestClient, model_says: Callable[..., Any]) -> None:
     model_says()  # the scripted registry needs no API key
     page = orders_page(client)
     assert page.ticket is None and page.import_enabled and page.import_note is None
-    assert len(page.commands) == 2 and all(CAMPAIGN in c and str(config) in c for c in page.commands)
+    assert len(page.commands) == 2 and all(CAMPAIGN in c and "<config>" in c for c in page.commands)
     assert (page.max_images, page.max_image_mb) == (5, 10) and page.terms == ORDERS_TERMS
 
 
@@ -345,15 +467,16 @@ def test_orders_page_base_currency_from_the_ticket_portfolio(
         ticket.model_copy(update={"portfolio_id": "eur", "ticket_id": "eurticket", "as_of": datetime(2026, 12, 2).date()}),
         snapshot.snapshot_id, account_id,
     )
-    bare = TestClient(create_app(location_of(store), clock=Clock()), raise_server_exceptions=False)  # no --config
-    page = orders_page(bare)
+    page = orders_page(client)
     assert page.ticket is not None and page.ticket.base_currency == "EUR" and "EUR" in (page.ticket.account_value.display or "")
 
 
-def test_orders_page_import_disabled_without_config(store: Path) -> None:
-    page = orders_page(TestClient(create_app(location_of(store), clock=Clock()), raise_server_exceptions=False))
-    assert not page.import_enabled and page.import_note == NEEDS_CONFIG
-    assert all("<config>" in c for c in page.commands)
+def test_orders_page_import_disabled_without_a_stored_portfolio(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config: Path
+) -> None:
+    root = make_campaign(signal_scores, names=NAMES)  # a campaign, no portfolio built
+    page = orders_page(TestClient(create_app(location_of(root), clock=Clock()), raise_server_exceptions=False))
+    assert not page.import_enabled and page.import_note == NO_PORTFOLIO
 
 
 def test_orders_page_import_disabled_without_key(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

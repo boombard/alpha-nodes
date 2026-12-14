@@ -40,12 +40,12 @@ def test_demo_imports_four_statuses_and_confirms(demo: tuple[TestClient, str, Pa
     assert sides == sorted(sides, key=lambda s: s != "sell")  # sells first
 
 
-def test_demo_without_config_disables_the_import(
+def test_demo_without_a_portfolio_disables_the_import(
     store_location: StoreLocation, monkeypatch: pytest.MonkeyPatch, pg_dsn_factory: Callable[[], str]
 ) -> None:
-    app, campaign, _ = build_demo_app(store_location, monkeypatch.setattr, pg_dsn_factory, config=False, with_ticket=True)
+    app, campaign, _ = build_demo_app(store_location, monkeypatch.setattr, pg_dsn_factory, portfolio=False)
     page = OrderTicketPage.model_validate(TestClient(app).get(routes.ORDERS.format(campaign_id=campaign)).json())
-    assert not page.import_enabled and page.ticket is not None
+    assert not page.import_enabled and page.ticket is None
 
 
 def test_demo_serves_every_get_the_portfolio_tab_loads(demo: tuple[TestClient, str, Path]) -> None:

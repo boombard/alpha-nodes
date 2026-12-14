@@ -267,13 +267,12 @@ def test_cli_lab_offline_on_fake_store(tmp_path: Path) -> None:
     assert LabReport.model_validate_json(out.read_text()).spec == spec
 
 
-def test_serve_passes_config_to_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """`serve --config` hands the campaign YAML to `create_app` (the holdings actions' only source of it)."""
+def test_serve_takes_no_config_option(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`serve` builds the app over the store alone: the campaign's config is stored in the index (TASK-251)."""
     seen: dict[str, Any] = {}
     monkeypatch.setattr("alpha_nodes.cli.create_app", lambda store, **kw: seen.update(root=store.root, **kw))
     monkeypatch.setattr("uvicorn.run", lambda *a, **k: None)
-    config = tmp_path / "campaign.yaml"
-    config.write_text("{}")
-    result = CliRunner().invoke(main, ["serve", "--store", str(tmp_path), "--config", str(config), "--no-open"])
+    result = CliRunner().invoke(main, ["serve", "--store", str(tmp_path), "--no-open"])
     assert result.exit_code == 0, result.output
-    assert seen == {"root": tmp_path, "config": config}
+    assert seen == {"root": tmp_path}
+    assert CliRunner().invoke(main, ["serve", "--store", str(tmp_path), "--config", "x.yaml", "--no-open"]).exit_code == 2

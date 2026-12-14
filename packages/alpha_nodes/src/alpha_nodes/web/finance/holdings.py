@@ -1,44 +1,37 @@
 """The portfolio order actions: import holdings screenshots, confirm them into the account's holdings and an order ticket, read the latest ticket.
 
-See documentation/design/frontend.md, Server (the scoped write-action exception). These two POST routes are the
-only ones that write or call out: they call the same functions as `alpha-nodes holdings import` and
-`alpha-nodes orders` (`alpha_nodes.portfolio.holdings_import`, `alpha_nodes.portfolio.orders`) and hold no
-logic of their own beyond the in-memory draft store. A third route, the read-only GET of `routes.ORDERS` (`build_orders_page`), serves the latest stored ticket
-and the CLI route to the Portfolio tab; it only reads the store. The account (and so the execution rule) comes from the
-campaign YAML that `alpha-nodes serve --config` names; without it both routes answer 400.
+See documentation/design/frontend.md, Server (the scoped write-action exception). The two POST routes are, with
+the account PUT (`routes.py`), the only ones that write or call out: they call the same functions as
+`alpha-nodes holdings import` and `alpha-nodes orders` (`alpha_nodes.portfolio.holdings_import`,
+`alpha_nodes.portfolio.orders`) and hold no logic of their own beyond the in-memory draft store. The GET of
+`routes.ORDERS` (`build_orders_page`) serves the latest stored ticket and the CLI route to the Portfolio tab and only
+reads. Nothing here reads a campaign YAML: the sources come from the config stored with the campaign, the
+optimiser spec from the stored portfolio and the broker-side settings from the account (`?account=`, default the
+portfolio's). The confirm saves holdings, aliases, ticket and notice in one transaction (`PortfolioStore.confirm_import`).
 """
 
 import asyncio
 import secrets
-from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta
-from pathlib import Path
 from threading import Lock
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, UploadFile
 from lensgraph.ai import AICallFailed
 from lensgraph.llm import MissingCredentialsError
-from lensgraph.store.base import StoreLocked
 from lensgraph.store.location import StoreLocation
 from pydantic import BaseModel, ConfigDict
 
 from ...portfolio import holdings_import as hi
 from ...portfolio.accounts import Account
-from ...portfolio.config import (
-    PortfolioBlock,
-    PortfolioConfigError,
-    account_of,
-    compose_spec,
-    load_block,
-)
-from ...portfolio.models import Holding, Order, OrderTicket, PortfolioError, Quote
+from ...portfolio.config import PortfolioConfigError
+from ...portfolio.models import Holding, Order, OrderTicket, PortfolioError, PortfolioSpec, Quote
 from ...portfolio.pg_store import PortfolioStore
 from .. import routes
-from ..events.sink import append_notice, notices_log_path
 from ..server.access import StoreAccess, UnknownId, check_id
 from .models import (
+    AccountView,
     DraftRowView,
     HoldingsConfirmRequest,
     HoldingsDraftView,
@@ -49,6 +42,7 @@ from .models import (
     SkippedOrderView,
     SymbolOption,
 )
+from .portfolio import PortfolioAccess
 
 MAX_IMAGES = 5
 """Most screenshots one import takes."""
@@ -61,11 +55,10 @@ DRAFT_TTL = timedelta(hours=1)
 """How long the server remembers a draft."""
 PROFILE = "dev"
 """The LLM profile of the screenshot read (the cheapest; the CLI's default)."""
-NEEDS_CONFIG = (
-    "the holdings actions need the campaign config: start the server with "
-    "`alpha-nodes serve --config <campaign yaml>`"
-)
-STORE_BUSY = "store busy, try when the run finishes"
+NO_PORTFOLIO = "this campaign has no stored portfolio: build one with `alpha-nodes portfolio <config> --campaign <id>`"
+"""`OrderTicketPage.import_note` (and the import's 400) when the campaign has no portfolio to trade."""
+NO_DEFAULT_ACCOUNT = "name the account with ?account=<id>: {names}"
+"""400 text when the default account is ambiguous: `{names}` lists the accounts (or says there are none)."""
 ORDERS_TERMS = {"level": "marketable-limit", "offset": "limit-offset", "worst_case_cash": "worst-case-cash"}
 """Ticket column key -> glossary term id, served as `OrderTicketPage.terms`."""
 
@@ -76,6 +69,7 @@ class Draft(BaseModel):
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 
     campaign_id: str
+    account_id: str
     draft: hi.HoldingsDraft
     quotes: dict[str, Quote]
     image_hashes: list[str]
@@ -91,10 +85,12 @@ class DraftStore:
         self._drafts: dict[str, Draft] = {}
         self._lock = Lock()
 
-    def add(self, campaign_id: str, draft: hi.HoldingsDraft, quotes: dict[str, Quote], hashes: list[str], meta: dict[str, Any]) -> tuple[str, Draft]:
-        """Keep a draft and return its new id with the stored entry."""
+    def add(
+        self, campaign_id: str, account_id: str, draft: hi.HoldingsDraft, quotes: dict[str, Quote], hashes: list[str], meta: dict[str, Any]
+    ) -> tuple[str, Draft]:
+        """Keep a draft (read for `account_id`) and return its new id with the stored entry."""
         entry = Draft(
-            campaign_id=campaign_id, draft=draft, quotes=quotes, image_hashes=hashes, meta=meta,
+            campaign_id=campaign_id, account_id=account_id, draft=draft, quotes=quotes, image_hashes=hashes, meta=meta,
             expires_at=self._clock() + DRAFT_TTL,
         )  # fmt: skip
         draft_id = secrets.token_urlsafe(12)
@@ -211,15 +207,39 @@ def build_ticket_view(ticket: OrderTicket, base_currency: str = "GBP") -> OrderT
     )  # fmt: skip
 
 
-def import_unavailable(config: Path | None) -> str | None:
-    """Why the in-app import cannot run, or None when it can: the first of no config, a config error, no
-    `holdings:` path, a missing `dev` credential. Reads the config and the environment only; makes no call."""
-    if config is None:
-        return NEEDS_CONFIG
-    try:
-        load_block(config)
-    except PortfolioConfigError as exc:
-        return str(exc)
+def account_view(account: Account) -> AccountView:
+    """An `Account` as the app shows it: its settings flattened beside its name and broker."""
+    st = account.settings
+    return AccountView(
+        account_id=account.account_id, name=account.name, broker=account.broker, base_currency=st.base_currency,
+        min_trade_value=st.min_trade_value, cost=st.cost, execution=st.execution,
+        created_at=account.created_at, updated_at=account.updated_at,
+    )  # fmt: skip
+
+
+def resolve_account(store: PortfolioStore, campaign_id: str, requested: str | None) -> Account:
+    """The account `?account=` names (id or name; `UnknownId` when there is none), else the one the campaign's
+    newest portfolio was built for; with no portfolio yet, the store's only account (a 400 naming them when there are several or none).
+    """
+    if requested is not None:
+        try:
+            return store.get_account(requested)
+        except KeyError:
+            raise UnknownId(f"account {requested}") from None
+    default = store.latest_portfolio_account_id(campaign_id)
+    if default is not None:
+        return store.get_account(default)
+    accounts = store.list_accounts()
+    if len(accounts) != 1:
+        raise _bad(400, NO_DEFAULT_ACCOUNT.format(names=", ".join(a.name for a in accounts) or "there are none"))
+    return accounts[0]
+
+
+def import_unavailable(has_portfolio: bool) -> str | None:
+    """Why the in-app import cannot run, or None when it can: the first of no stored portfolio, a missing `dev`
+    credential. Reads the environment only; makes no call."""
+    if not has_portfolio:
+        return NO_PORTFOLIO
     try:
         hi.default_registry().require_credentials([PROFILE])
     except (MissingCredentialsError, KeyError, ValueError) as exc:
@@ -227,39 +247,41 @@ def import_unavailable(config: Path | None) -> str | None:
     return None
 
 
-def cli_commands(campaign_id: str, config: Path | None) -> list[str]:
-    """The CLI route to the same result: `holdings import`, then `orders` (`<config>` when serve has none)."""
-    cfg = str(config) if config is not None else "<config>"
+def cli_commands(campaign_id: str) -> list[str]:
+    """The CLI route to the same result: `holdings import`, then `orders` (`<config>` is the campaign YAML)."""
     return [
-        f"alpha-nodes holdings import <screenshots> --config {cfg} --campaign {campaign_id}",
-        f"alpha-nodes orders {cfg} --campaign {campaign_id} --account-value <total from IG>",
+        f"alpha-nodes holdings import <screenshots> --config <config> --campaign {campaign_id}",
+        f"alpha-nodes orders <config> --campaign {campaign_id} --account-value <total from IG>",
     ]
 
 
-@contextmanager
-def _stored(location: StoreLocation) -> Iterator[PortfolioStore]:
-    """A `PortfolioStore` over `location` for one request (the app's stopgap until TASK-251 reworks the routes)."""
-    store = PortfolioStore.open(location)
+def build_orders_page(campaign_id: str, store: PortfolioStore, account: str | None = None) -> OrderTicketPage:
+    """The orders section's page: the latest ticket view (base currency from its own portfolio), the account the
+    import would use, the CLI route and whether the import can run. Reads the store only.
+
+    `account` is `?account=` (`UnknownId` for an unknown one); without it the default account, or None when the
+    default is ambiguous. `PortfolioError` when the ticket's portfolio is gone.
+    """
     try:
-        yield store
-    finally:
-        store.close()
-
-
-def build_orders_page(campaign_id: str, location: StoreLocation, config: Path | None) -> OrderTicketPage:
-    """The orders section's page: the latest ticket view (base currency from its own portfolio), the CLI route
-    and whether the import can run. Reads the store only; `PortfolioError` when the ticket's portfolio is gone."""
-    with _stored(location) as store:
-        stored = store.latest_ticket(campaign_id)
-        view = None
-        if stored is not None:
-            base = store.get_portfolio(campaign_id, stored.portfolio_id).spec.base_currency
-            view = build_ticket_view(stored, base)
-    note = import_unavailable(config)
+        chosen = resolve_account(store, campaign_id, account)
+    except HTTPException:
+        chosen = None  # several accounts, no portfolio and none asked for: the page still loads, the import answers 400
+    stored = store.latest_ticket(campaign_id, chosen.account_id if chosen is not None else None)
+    view = None
+    if stored is not None:
+        base = store.get_portfolio(campaign_id, stored.portfolio_id).spec.base_currency
+        view = build_ticket_view(stored, base)
+    note = import_unavailable(store.latest_portfolio(campaign_id) is not None)
     return OrderTicketPage(
-        campaign_id=campaign_id, ticket=view, commands=cli_commands(campaign_id, config), import_enabled=note is None,
+        campaign_id=campaign_id, ticket=view, account=None if chosen is None else account_view(chosen), commands=cli_commands(campaign_id), import_enabled=note is None,
         import_note=note, max_images=MAX_IMAGES, max_image_mb=MAX_IMAGE_BYTES // (1024 * 1024), terms=dict(ORDERS_TERMS),
     )  # fmt: skip
+
+
+def account_spec(stored: PortfolioSpec, account: Account) -> PortfolioSpec:
+    """The stored portfolio's spec with the account's broker-side settings: what the quotes of an import are priced against."""
+    s = account.settings
+    return stored.model_copy(update={"base_currency": s.base_currency, "min_trade_value": s.min_trade_value, "cost": s.cost})
 
 
 # --- the routes ----------------------------------------------------------------------------------
@@ -287,62 +309,51 @@ async def _read_images(files: Sequence[UploadFile]) -> list[tuple[bytes, str]]:
     return images
 
 
-def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[], datetime]) -> APIRouter:
-    """The two write routes, over the campaign YAML `config` (None: both answer 400 naming `serve --config`), and the read-only orders GET."""
+def holdings_router(access: StoreAccess, portfolios: PortfolioAccess, clock: Callable[[], datetime]) -> APIRouter:
+    """The two write routes and the read-only orders GET, over the shared `PortfolioStore`.
+
+    Sources come from the config stored with the campaign, the spec from its stored portfolio, the settings from the account.
+    """
     router = APIRouter()
-    location = access.location
-    root = location.root
+    location: StoreLocation = access.location
     drafts = DraftStore(clock)
 
-    def need_config(campaign_id: str) -> tuple[Path, PortfolioBlock, Account]:
-        """The config path, its `portfolio:` block and the block's account for a known campaign; 400 without a
-        config or account, `UnknownId` for no campaign."""
-        if config is None:
-            raise _bad(400, NEEDS_CONFIG)
+    def known(campaign_id: str) -> None:
         check_id(campaign_id)
         if campaign_id not in access.campaign_ids():
             raise UnknownId(campaign_id)
-        try:
-            block = load_block(config)
-            with _stored(location) as store:
-                return config, block, account_of(store, block.account)
-        except PortfolioConfigError as exc:
-            raise _bad(400, str(exc)) from exc
-
-    def locked() -> HTTPException:
-        return _bad(409, STORE_BUSY)
 
     @router.get(routes.ORDERS)
-    def orders_page(campaign_id: str) -> OrderTicketPage:
-        check_id(campaign_id)
-        if campaign_id not in access.campaign_ids():
-            raise UnknownId(campaign_id)
+    def orders_page(campaign_id: str, account: str | None = None) -> OrderTicketPage:
+        known(campaign_id)
         try:
-            return build_orders_page(campaign_id, location, config)
+            return build_orders_page(campaign_id, portfolios.store, account)
         except PortfolioError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @router.post(routes.HOLDINGS_IMPORT)
-    async def import_holdings(campaign_id: str, images: list[UploadFile] | None = None) -> HoldingsDraftView:
+    async def import_holdings(campaign_id: str, images: list[UploadFile] | None = None, account: str | None = None) -> HoldingsDraftView:
         from ...portfolio import (
             build,  # in the handler: `serve` must not load evaluation code at start (as in the CLI)
         )
 
-        path, block, account = need_config(campaign_id)
+        known(campaign_id)
+        store = portfolios.store
+        acct = resolve_account(store, campaign_id, account)
         loaded = await _read_images(images or [])
         registry = hi.default_registry()
         try:
             registry.require_credentials([PROFILE])
         except (MissingCredentialsError, KeyError, ValueError) as exc:
             raise _bad(400, str(exc.args[0]) if isinstance(exc, KeyError) else str(exc)) from exc
+        stored = store.latest_portfolio(campaign_id)
+        if stored is None:
+            raise _bad(400, NO_PORTFOLIO)
         try:
-            with _stored(location) as store:
-                latest = store.latest_holdings(account.account_id)
-                previous = latest.holdings if latest is not None else []
-                aliases = hi.read_aliases(store, account)
+            latest = store.latest_holdings(acct.account_id)
+            previous = latest.holdings if latest is not None else []
+            aliases = hi.read_aliases(store, acct)
             members = hi.campaign_members(location, campaign_id)
-        except StoreLocked as exc:
-            raise locked() from exc
         except (PortfolioError, PortfolioConfigError, hi.HoldingsImportError) as exc:
             raise _bad(400, str(exc)) from exc
         try:
@@ -352,49 +363,47 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         draft = hi.match_positions(screen, {s: n for s, (n, _) in members.items()}, previous, aliases)
         countries = {s: c for s, (_, c) in members.items() if c is not None}
         try:
-            sources = build.open_sources(path, location, offline=False)
+            sources = build.open_sources_from(build.campaign_config(location, campaign_id).get("sources"), location, offline=False)
             try:
-                quotes = await hi.fetch_quotes(draft, countries, sources, compose_spec(block, account), offline=False, as_of=clock().date())
+                quotes = await hi.fetch_quotes(draft, countries, sources, account_spec(stored.spec, acct), offline=False, as_of=clock().date())
             finally:
                 sources.close()  # pyright: ignore[reportAttributeAccessIssue]
-        except StoreLocked as exc:
-            raise locked() from exc
         except (PortfolioError, PortfolioConfigError) as exc:
             raise _bad(400, str(exc)) from exc
-        checked = hi.cross_check(draft, quotes, base_currency=account.settings.base_currency)
-        draft_id, entry = drafts.add(campaign_id, checked, quotes, hi.image_hashes(loaded), meta)
-        return build_draft_view(draft_id, entry, account.settings.base_currency, {s: n for s, (n, _) in members.items()})
+        checked = hi.cross_check(draft, quotes, base_currency=acct.settings.base_currency)
+        draft_id, entry = drafts.add(campaign_id, acct.account_id, checked, quotes, hi.image_hashes(loaded), meta)
+        return build_draft_view(draft_id, entry, acct.settings.base_currency, {s: n for s, (n, _) in members.items()})
 
     @router.post(routes.HOLDINGS_CONFIRM)
-    def confirm_holdings(campaign_id: str, body: HoldingsConfirmRequest) -> OrderTicketView:
+    def confirm_holdings(campaign_id: str, body: HoldingsConfirmRequest, account: str | None = None) -> OrderTicketView:
         from ...portfolio.orders import build_orders_for
 
-        _, _, account = need_config(campaign_id)
+        known(campaign_id)
+        store = portfolios.store
         entry = drafts.take(campaign_id, body.draft_id)
+        acct = resolve_account(store, campaign_id, account if account is not None else entry.account_id)
+        if acct.account_id != entry.account_id:
+            raise _bad(400, "the draft was read for another account: import again for this one")
         now = clock()
         try:
             held = hi.confirm(entry.draft, body.edits, body.quantities)
         except hi.HoldingsImportError as exc:
             raise _bad(400, str(exc)) from exc
-        suggested, note = suggested_account_value(hi.apply_edits(entry.draft, body.edits, body.quantities), entry.quotes, account.settings.base_currency)
+        suggested, note = suggested_account_value(hi.apply_edits(entry.draft, body.edits, body.quantities), entry.quotes, acct.settings.base_currency)
         account_value = body.account_value if body.account_value is not None else suggested
         if account_value is None:  # never size the ticket on a guess or the portfolio's own value
             raise _bad(400, f"send an account value: {note}")
         # The ticket is built first, from the confirmed holdings in memory: if it fails, nothing is written.
         snapshot = hi.import_snapshot(
-            account, draft=entry.draft, edits=body.edits, holdings=held, as_of=now.date(), image_hashes=entry.image_hashes,
+            acct, draft=entry.draft, edits=body.edits, holdings=held, as_of=now.date(), image_hashes=entry.image_hashes,
             meta=entry.meta, when=now, account_value=account_value, quantities=body.quantities,
         )  # fmt: skip
         try:
-            with _stored(location) as store:
-                ticket = asyncio.run(build_orders_for(store, location, campaign_id, account, snapshot, as_of=now.date()))
-                store.confirm_import(snapshot, hi.learned_aliases(body.edits), ticket)  # holdings, aliases, ticket: all or none
-        except StoreLocked as exc:
-            raise locked() from exc
+            ticket = asyncio.run(build_orders_for(store, location, campaign_id, acct, snapshot, as_of=now.date()))
+            store.confirm_import(snapshot, hi.learned_aliases(body.edits), ticket)  # holdings, aliases, ticket, notice: all or none
         except (PortfolioError, PortfolioConfigError) as exc:
             raise _bad(400, str(exc)) from exc
-        append_notice(notices_log_path(root, campaign_id), "ticket_saved", now, ticket_id=ticket.ticket_id)
         drafts.drop(body.draft_id)
-        return build_ticket_view(ticket, account.settings.base_currency)
+        return build_ticket_view(ticket, acct.settings.base_currency)
 
     return router

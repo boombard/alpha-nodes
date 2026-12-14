@@ -1,4 +1,4 @@
-"""The finance routes: the campaign table, the company page, the portfolio and the holdings write actions; see documentation/design/frontend.md, Server.
+"""The finance routes: the campaign table, the company page, the portfolio, the accounts and the holdings write actions; see documentation/design/frontend.md, Server.
 
 `finance_router` is mounted beside the generic router by `alpha_nodes.web.server.app`. Finished
 views are cached like the generic ones.
@@ -6,33 +6,42 @@ views are cached like the generic ones.
 
 from collections.abc import Callable
 from datetime import datetime
-from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from lensgraph.glossary import GlossaryExport
 from lensgraph.registry import NodeRegistry
+from sqlalchemy.exc import IntegrityError
 
+from ...portfolio.accounts import AccountSettings
 from .. import routes
-from ..server.access import StoreAccess, UnknownId
+from ..server.access import StoreAccess, UnknownId, check_id
 from ..server.glossary import glossary_for
 from ..views import field_terms
 from .company import build_company_view
-from .holdings import holdings_router
-from .models import CampaignTable, CompanyView, PortfolioEmpty, PortfolioView
-from .portfolio import build_portfolio_view
+from .holdings import account_view, holdings_router
+from .models import (
+    AccountUpdate,
+    AccountView,
+    CampaignTable,
+    CompanyView,
+    PortfolioEmpty,
+    PortfolioView,
+)
+from .portfolio import PortfolioAccess, build_portfolio_view
 from .table import build_campaign_table
 
 
 def finance_router(
     access: StoreAccess, registry: NodeRegistry, glossary: Callable[[], GlossaryExport],
-    *, config: Path | None = None, clock: Callable[[], datetime],
+    portfolios: PortfolioAccess, *, clock: Callable[[], datetime],
 ) -> APIRouter:
-    """Routes for `CampaignTable`, `CompanyView` and `PortfolioView`, built over the campaign's glossary snapshot (else the current one).
+    """Routes for `CampaignTable`, `CompanyView`, `PortfolioView` and the accounts, built over the campaign's glossary snapshot (else the current one).
 
-    Also mounts the two holdings write actions (`holdings.holdings_router`) over the campaign YAML `config`.
+    Also mounts the two holdings write actions (`holdings.holdings_router`); the account PUT is the third write
+    action. All of them go through the shared `portfolios` store.
     """
     router = APIRouter()
-    router.include_router(holdings_router(access, config, clock))
+    router.include_router(holdings_router(access, portfolios, clock))
     root = access.store_root
 
     @router.get(routes.CAMPAIGN_TABLE)
@@ -66,6 +75,33 @@ def finance_router(
         # Not cached: the CLI builds a portfolio after the campaign finished, so the campaign's
         # finish time cannot key it. The read is one small query.
         with access.campaign(campaign_id) as (reader, _, _, _):
-            return build_portfolio_view(campaign_id, access.location, reader)
+            return build_portfolio_view(campaign_id, access.location, reader, portfolios.store)
+
+    def account_of(account_id: str) -> AccountView:
+        check_id(account_id)
+        try:
+            return account_view(portfolios.store.get_account(account_id))
+        except KeyError:
+            raise UnknownId(f"account {account_id}") from None
+
+    @router.get(routes.ACCOUNTS)
+    def accounts() -> list[AccountView]:
+        return [account_view(a) for a in portfolios.store.list_accounts()]
+
+    @router.get(routes.ACCOUNT)
+    def account(account_id: str) -> AccountView:
+        return account_of(account_id)
+
+    @router.put(routes.ACCOUNT)
+    def update_account(account_id: str, body: AccountUpdate) -> AccountView:
+        existing = account_of(account_id)
+        settings = AccountSettings(
+            base_currency=body.base_currency, cost=body.cost, min_trade_value=body.min_trade_value, execution=body.execution
+        )
+        try:
+            updated = portfolios.store.update_account(existing.account_id, name=body.name, broker=body.broker, settings=settings)
+        except IntegrityError as exc:
+            raise HTTPException(status_code=409, detail=f"an account named {body.name!r} already exists") from exc
+        return account_view(updated)
 
     return router

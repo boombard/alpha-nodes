@@ -229,13 +229,20 @@ def _orders_fixtures(location, campaign_id: str):
     finally:
         portfolios.close()
     registry = ProfileRegistry({"dev": LLMProfile(name="dev", model="test")}, model_overrides={"dev": object()})  # no key needed
-    with tempfile.TemporaryDirectory() as tmp:
-        config = toy.write_config(Path(tmp) / "campaign.yaml", toy.toy_build_spec(toy.PortfolioSpec(cost=toy.toy_cost_model())))
+    portfolios = PortfolioStore.open(location)
+    try:
         with mock.patch("alpha_nodes.portfolio.holdings_import.default_registry", lambda: registry):
-            page = build_orders_page(campaign_id, location, config)
-            empty = build_orders_page("no-ticket-yet", location, None)
-    page = page.model_copy(update={"commands": cli_commands(campaign_id, Path("campaign.yaml"))})  # not the temp path
-    empty = empty.model_copy(update={"campaign_id": campaign_id, "commands": cli_commands(campaign_id, None)})
+            page = build_orders_page(campaign_id, portfolios)
+            empty = build_orders_page("no-ticket-yet", portfolios)
+    finally:
+        portfolios.close()
+    stamp = datetime(2026, 12, 1, 9, tzinfo=UTC)  # the account's id and times are generated: pin them so the fixture is stable
+    pinned = {"account_id": "fixtureaccount", "created_at": stamp, "updated_at": stamp}
+    assert page.account is not None and empty.account is not None
+    page = page.model_copy(update={"account": page.account.model_copy(update=pinned)})
+    empty = empty.model_copy(update={
+        "campaign_id": campaign_id, "commands": cli_commands(campaign_id), "account": empty.account.model_copy(update=pinned),
+    })
     rows = [
         DraftRow(name_shown="Foxtrot Inc", quantity=20, value=3800.0, currency="GBP", row_text="Foxtrot Inc 20 3,800.00", symbol="FFF",
                  status="ok", matched_by="name", close=190.0, gap=0.0, value_at_close=3800.0),
@@ -247,7 +254,7 @@ def _orders_fixtures(location, campaign_id: str):
                  note="no recent close"),
     ]  # fmt: skip
     entry = Draft(
-        campaign_id=campaign_id, draft=HoldingsDraft(rows=rows), quotes={}, image_hashes=[], meta={},
+        campaign_id=campaign_id, account_id="fixtureaccount", draft=HoldingsDraft(rows=rows), quotes={}, image_hashes=[], meta={},
         expires_at=datetime(2026, 12, 1, 13, tzinfo=UTC),
     )  # fmt: skip
     members = {"BP.L": "BP p.l.c.", "FFF": "Foxtrot Inc", "HHH": "Hotel Group"}

@@ -7,6 +7,8 @@
  "ORDERS": "/api/campaigns/{campaign_id}/orders",
  "HOLDINGS_IMPORT": "/api/campaigns/{campaign_id}/holdings/import",
  "HOLDINGS_CONFIRM": "/api/campaigns/{campaign_id}/holdings/confirm",
+ "ACCOUNTS": "/api/accounts",
+ "ACCOUNT": "/api/accounts/{account_id}",
  "COMPANY": "/api/campaigns/{campaign_id}/companies/{candidate}",
  "CAMPAIGN_EVENTS": "/api/campaigns/{campaign_id}/events",
  "RUNS": "/api/runs",

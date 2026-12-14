@@ -1,14 +1,14 @@
 """A demo server for the Portfolio tab's orders section (test support, not shipped).
 
     uv run python packages/alpha_nodes/tests/web/serve_orders_demo.py --port 8765 [--dir D] [--delay 2]
-        [--no-config] [--with-ticket]
+        [--no-portfolio] [--with-ticket]
 
 Builds the toy store, its stored portfolio and a campaign YAML naming a `toy` account (created in the demo database) in a temp dir, writes a
 synthetic PNG there, and serves the real app (`create_app`) on 127.0.0.1 with the screenshot read replaced by a
 `FunctionModel` that answers four scripted rows (`ok`, an unmatched non-member, `value_mismatch`, `no_quote`) after
 `--delay` seconds, and the source store replaced by the seeded toy one. No network, no real model call, no account
 data. The index and source stores are Postgres databases: the tests pass a fresh one per store; `main` creates
-scratch databases on the server `LENSGRAPH_PG_URL` names (the index goes to `LENSGRAPH_INDEX_DB`: point that at a scratch database). `--no-config` serves without `--config` (import disabled); `--with-ticket` saves one ticket first.
+scratch databases on the server `LENSGRAPH_PG_URL` names (the index goes to `LENSGRAPH_INDEX_DB`: point that at a scratch database). `--no-portfolio` stores no portfolio (import disabled); `--with-ticket` saves one ticket first.
 `build_demo_app` is the in-process entry the tests use.
 """
 
@@ -51,7 +51,7 @@ def _toy() -> types.ModuleType:
 
 def build_demo_app(
     location: StoreLocation, patch: Callable[[str, object], None], new_dsn: Callable[[], str], *,
-    config: bool = True, with_ticket: bool = False, delay_s: float = 0.0,
+    portfolio: bool = True, with_ticket: bool = False, delay_s: float = 0.0,
 ) -> tuple[FastAPI, str, Path]:
     """The demo app over a toy store at `location` (files under its root): (app, campaign id, path of the synthetic PNG).
 
@@ -91,9 +91,10 @@ def build_demo_app(
 
     built = sources()
     try:
-        portfolios.save_portfolio(
-            asyncio.run(build_portfolio(toy.CAMPAIGN, spec, store=location, sources=built)), account.account_id, {}
-        )
+        if portfolio or with_ticket:
+            portfolios.save_portfolio(
+                asyncio.run(build_portfolio(toy.CAMPAIGN, spec, store=location, sources=built)), account.account_id, {}
+            )
         if with_ticket:
             snapshot = toy.toy_snapshot(account, [Holding(symbol="FFF", shares=10)], as_of=NOW.date(), account_value=50_000.0)
             portfolios.save_holdings(snapshot)
@@ -118,7 +119,8 @@ def build_demo_app(
     patch("alpha_nodes.portfolio.holdings_import.default_registry", lambda: registry)
     patch("alpha_nodes.portfolio.build.open_sources", opener)
     patch("alpha_nodes.portfolio.orders.open_sources_from", lambda raw, loc, *, offline: opener(cfg, loc, offline=offline))
-    app = create_app(location, config=cfg if config else None, clock=lambda: NOW)
+    patch("alpha_nodes.portfolio.build.open_sources_from", lambda raw, loc, *, offline: opener(cfg, loc, offline=offline))
+    app = create_app(location, clock=lambda: NOW)
     return app, toy.CAMPAIGN, png
 
 
@@ -126,9 +128,9 @@ def build_demo_app(
 @click.option("--port", default=8765, show_default=True, type=int)
 @click.option("--dir", "directory", type=click.Path(path_type=Path), default=None, help="Where to build the store (default: a temp dir).")
 @click.option("--delay", default=2.0, show_default=True, type=float, help="Seconds the scripted read waits, so progress shows.")
-@click.option("--no-config", is_flag=True, help="Serve without --config: the import is disabled.")
+@click.option("--no-portfolio", is_flag=True, help="Store no portfolio: the import is disabled.")
 @click.option("--with-ticket", is_flag=True, help="Save one order ticket first.")
-def main(port: int, directory: Path | None, delay: float, no_config: bool, with_ticket: bool) -> None:
+def main(port: int, directory: Path | None, delay: float, no_portfolio: bool, with_ticket: bool) -> None:
     """Serve the orders demo on 127.0.0.1 and print the Portfolio tab URL and the PNG to drop."""
     import uvicorn
 
@@ -143,7 +145,7 @@ def main(port: int, directory: Path | None, delay: float, no_config: bool, with_
     settings = Settings()
     app, campaign, png = build_demo_app(
         StoreLocation.from_settings(settings, root), setter, lambda: scratch_dsn(settings.pg_url),
-        config=not no_config, with_ticket=with_ticket, delay_s=delay,
+        portfolio=not no_portfolio, with_ticket=with_ticket, delay_s=delay,
     )
     click.echo(f"Portfolio tab: http://127.0.0.1:{port}/#/campaigns/{campaign}/portfolio")
     click.echo(f"Screenshot to drop: {png}")

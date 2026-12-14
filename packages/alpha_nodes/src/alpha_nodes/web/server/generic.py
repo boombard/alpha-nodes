@@ -15,7 +15,6 @@ from lensgraph.glossary import GlossaryExport
 
 from .. import routes
 from ..events import EventLogCampaignReader, campaign_log_path, run_log_path
-from ..events.sink import notices_log_path
 from ..views import (
     CampaignListItem,
     CampaignView,
@@ -35,18 +34,26 @@ ORIGIN_HEADER = "X-Glossary-Origin"
 
 
 def event_stream(
-    log: Literal["campaign", "run"], id: str, paths: Callable[[], list[Path]]
+    log: Literal["campaign", "run"], id: str, paths: Callable[[], list[Path]],
+    notice_count: Callable[[], int] | None = None,
 ) -> StreamingResponse:
-    """The `text/event-stream` response of `change_notices` over `paths`."""
+    """The `text/event-stream` response of `change_notices` over `paths` and the DB notice count."""
     return StreamingResponse(
-        change_notices(log, id, paths),
+        change_notices(log, id, paths, notice_count=notice_count),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache"},
     )
 
 
-def generic_router(access: StoreAccess, glossary: Callable[[], GlossaryExport]) -> APIRouter:
-    """The generic routes: lists, `CampaignView`, `RunView`, events and glossaries."""
+def generic_router(
+    access: StoreAccess, glossary: Callable[[], GlossaryExport],
+    notices: Callable[[str], int] | None = None,
+) -> APIRouter:
+    """The generic routes: lists, `CampaignView`, `RunView`, events and glossaries.
+
+    `notices` maps a campaign id to how many change notices the database holds for it (the finance app's
+    `notices` table); the campaign's event stream counts them beside its logs, so a new notice refetches the page.
+    """
     router = APIRouter()
     root = access.store_root
 
@@ -99,11 +106,14 @@ def generic_router(access: StoreAccess, glossary: Callable[[], GlossaryExport]) 
             except KeyError:  # the log has no start event yet
                 links = []
             return [
-                campaign_log_path(root, campaign_id), notices_log_path(root, campaign_id),
+                campaign_log_path(root, campaign_id),
                 *(run_log_path(root, ln.run_id) for ln in links),
             ]
 
-        return event_stream("campaign", campaign_id, paths)
+        def count() -> int:
+            return notices(campaign_id) if notices is not None else 0
+
+        return event_stream("campaign", campaign_id, paths, count if notices is not None else None)
 
     @router.get(routes.RUN_EVENTS)
     def run_events(run_id: str) -> StreamingResponse:

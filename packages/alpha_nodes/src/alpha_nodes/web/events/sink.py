@@ -7,7 +7,6 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
 from lensgraph.campaign.models import CampaignRecord, CampaignRunLink, CandidateDecision, DrawRecord
@@ -39,34 +38,6 @@ def run_log_path(store_root: Path, run_id: str) -> Path:
 def campaign_log_path(store_root: Path, campaign_id: str) -> Path:
     """Where a campaign's events log lives: `<store>/campaigns/<campaign_id>/events.jsonl`."""
     return store_root / "campaigns" / campaign_id / LOG_NAME
-
-
-def notices_log_path(store_root: Path, campaign_id: str) -> Path:
-    """Where the extra change notices of a campaign are logged: `<store>/campaigns/<campaign_id>/notices.jsonl`.
-
-    One JSON line (`seq`, `kind`, `at`, ...) per change made after the run, e.g. a new order ticket. The
-    campaign's event stream watches it beside the events log, so an open page refetches.
-    """
-    return store_root / "campaigns" / campaign_id / "notices.jsonl"
-
-
-_NOTICE_LOCK = Lock()
-
-
-def append_notice(path: Path, kind: str, at: datetime, **fields: Any) -> int:
-    """Append one notice line of `kind` to the log at `path` and return its `seq` (0-based).
-
-    Serialised by a process-wide lock (the server is the only writer, one process), so two concurrent
-    requests cannot take the same `seq`.
-    """
-    with _NOTICE_LOCK:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        seq = 0
-        if path.exists():
-            seq = sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
-        with path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"seq": seq, "kind": kind, "at": at.isoformat(), **fields}) + "\n")
-        return seq
 
 
 def _utc_now() -> datetime:

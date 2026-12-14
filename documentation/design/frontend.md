@@ -330,11 +330,11 @@ alongside raw values for sorting.
   (`SymbolOption`: symbol and name of the campaign's screen members, sorted) for the review's symbol picker.
   `HoldingsConfirmRequest.quantities` (`name_shown` -> corrected quantity > 0) corrects a misread quantity.
 - **`OrderTicketPage`** (finance, TASK-233), at `GET /api/campaigns/{campaign_id}/orders`: the Portfolio tab's
-  orders section. `ticket` is the latest stored `OrderTicketView` or None (it may belong to an older portfolio than
-  the tab's: the client compares `portfolio_id`); `commands` the CLI route (`holdings import`, then `orders`, with
-  `--account`); `account` the account the page is for (`?account=<id>`, default the portfolio's account; M14, TASK-251);
-  `import_enabled` and `import_note` whether the in-app import can run and the first reason it cannot (no stored
-  portfolio, a missing `dev` credential; before M14 also no `serve --config`, a config error or an unknown account);
+  orders section. `ticket` is the latest stored `OrderTicketView` of that `account` or None (it may belong to an older portfolio than
+  the tab's: the client compares `portfolio_id`); `commands` the CLI route (`holdings import`, then `orders`;
+  `<config>` stands for the campaign YAML, which the app no longer reads); `account` the `AccountView` the import and
+  confirm will use (`?account=<id or name>`, else the portfolio's account, else the store's only one; None when that is ambiguous; an unknown one is a 404; TASK-251); `import_enabled` and `import_note` whether the in-app import can run
+  and the first reason it cannot (no stored portfolio for the campaign, a missing `dev` credential);
   `max_images` and `max_image_mb` the upload limits; `terms` the glossary ids of the ticket headers.
 - **`PortfolioView`** (finance, TASK-212), per campaign at `GET /api/campaigns/{campaign_id}/portfolio`:
   the latest stored `PortfolioResult` (design/finance/portfolio.md) formatted for the app, read from
@@ -469,25 +469,32 @@ finance routes are separate routers. Binds to 127.0.0.1 by default. The builder 
   current glossary. `GLOSSARY_SNAPSHOT` finds a snapshot by `content_hash` among the sidecars; the server loads
   the current glossary once at start.
 
-- **Write actions with M14 (TASK-251; design/finance/portfolio.md, Accounts and storage).** The routes below keep
-  their shape, but portfolios, tickets, holdings snapshots, aliases and notices are read and written through
-  `PortfolioStore` (finance tables in the run-index database), and the text after this item describes the
-  pre-M14 build where it differs:
-  - `serve --config` goes: the campaign's config is read from the index (`campaign_record`) and the broker-side
-    settings (base currency, cost model, minimum trade, execution rule, aliases) from the account. `create_app`
-    takes the `StoreLocation` only.
+- **Write actions with M14 (TASK-251; design/finance/portfolio.md, Accounts and storage).** Portfolios, tickets,
+  holdings snapshots, aliases and notices are read and written through one shared `PortfolioStore` (finance tables
+  in the run-index database; `PortfolioAccess` opens it on first use). The next item describes the two POST routes
+  in more detail; where it differs from this one, this one wins.
+  - `serve` has no `--config` and `create_app(location, *, clock=None)` takes no config: the import's sources come
+    from the config stored with the campaign (`build.campaign_config`), the optimiser spec from the campaign's stored
+    portfolio, and the base currency, costs and minimum trade from the account. The import answers 400 when the
+    campaign has no stored portfolio.
+  - The orders GET and both holdings routes take `?account=<id or name>`. Without it the account is the one the
+    campaign's newest portfolio was built for (`PortfolioStore.latest_portfolio_account_id`); with no portfolio yet,
+    the store's only account (several: the holdings routes answer 400 naming them). The orders GET shows the latest
+    ticket saved for that account (`latest_ticket(campaign_id, account_id)`), the no-ticket state when it has none.
+    A draft remembers the account it was read for: a confirm for another is a 400.
   - Confirm builds the ticket first, then calls `PortfolioStore.confirm_import`: the holdings snapshot (with the
     account value entered and the import provenance), new aliases, the ticket and a `ticket_saved` notice in one
-    transaction. A failure writes nothing; there is no store-busy 409 and no half-written import.
-  - The orders GET and the holdings routes take `?account=<id>`, defaulting to the portfolio's account.
+    transaction. A failure writes nothing (the error is a 500, the draft is kept); there is no store-busy 409.
   - Account routes: `GET /api/accounts` (`list[AccountView]`) and `GET /api/accounts/{account_id}` are reads;
     `PUT /api/accounts/{account_id}` (`AccountUpdate`: name, broker, base currency, minimum trade value, cost
-    model, execution spec, validated by the pydantic models) is the third write action. The UI's account picker
-    and edit view use them (TASK-252).
-  - A new notice row (the `notices` table, ordered by `seq`) grows the campaign stream's `seq`, as a line in
-    `notices.jsonl` did.
+    model, execution spec; all fields, a replace) is the third write action. The nested models validate it: a bad
+    one is a 422 and nothing is written; a name another account has is a 409. The UI's account picker and edit view
+    use them (TASK-252).
+  - Notices: a new `notices` row grows the campaign stream's `seq` as a line in `notices.jsonl` did. The stream
+    counts the campaign's rows each poll (`sse.change_notices(notice_count=...)`), never "`seq` greater than the
+    last": `notices.seq` is global and concurrent transactions can commit out of order.
 
-- **Write actions (TASK-225), a scoped exception to the read-only server.** Only two POST routes write or call
+- **Write actions (TASK-225), a scoped exception to the read-only server.** Only two POST routes (and, from M14, the account PUT) write or call
   out; every other route stays read-only and never fetches. The orders GET (`routes.ORDERS`, `OrderTicketPage`) is
   one of those: it reads the latest ticket and its portfolio's base currency from the store, with no fetch, no model call
   and no write; a ticket whose portfolio row is gone is a 404 naming the portfolio, the base currency never defaults. They exist at the user's request (the monthly flow:
@@ -502,21 +509,14 @@ finance routes are separate routers. Binds to 127.0.0.1 by default. The builder 
      stores the account's holdings snapshot (with provenance), the new aliases and the ticket in one transaction
      (`PortfolioStore.confirm_import`; the CLI's `holdings import` stores the snapshot the same way) and returns an
      `OrderTicketView`. An unknown or expired draft is a 404; rows still without a symbol a 400.
-  The store lock: the actions open the source store for writing only while they run. `StoreLocked` (a campaign
-  or CLI run holds it) is a 409 "store busy, try when the run finishes"; they never wait and never fall back to
-  stale data. `--offline` is not exposed. Credentials: `serve` still starts without an API key; the import
-  checks the `dev` profile per request and answers 400 naming the variable. Config: the account (whose `execution` rule
-  applies; holdings go to its `holdings_snapshots`) and the `sources:` come from the campaign YAML, which the store does not record, so
-  `alpha-nodes serve --config <campaign yaml>` (`create_app(store, config=...)`) supplies it; without it both
-  routes answer 400 naming that option. The trading day is the server clock's UTC date. A new ticket appends a
-  line to `<store>/campaigns/<id>/notices.jsonl`, which the campaign's event stream watches beside the events
-  log, so its `ChangeNotice.seq` grows and an open page refetches. A stream that already ended on a finished
-  campaign sees nothing: the confirming tab uses the response. `StoreLocked` is mapped to 409 inside these two routes only (the
-  GET routes convert it themselves on their read paths, `StoreAccess`: `StoreBusy`, 503). Account value: IG's positions screen prints no cash or account
-  value, so then no value is suggested (`suggested_account_value` None, a note) and confirm answers 400 unless the
-  request sends one; the ticket is never sized on holdings alone or on the portfolio's own value. The confirm is atomic: the
-  ticket is built first, then snapshot, aliases and ticket are saved in one transaction, so a failure (a `StoreLocked` answers 409) writes nothing and the
-  draft is kept; confirm again (or run `alpha-nodes orders`). Uploads are checked by
+  `--offline` is not exposed. Credentials: `serve` still starts without an API key; the import
+  checks the `dev` profile per request and answers 400 naming the variable. The trading day is the server clock's
+  UTC date. A new ticket's notice grows the campaign stream's `ChangeNotice.seq` and an open page refetches. A stream
+  that already ended on a finished campaign sees nothing: the confirming tab uses the response. Account value: IG's
+  positions screen prints no cash or account value, so then no value is suggested (`suggested_account_value` None,
+  a note) and confirm answers 400 unless the request sends one; the ticket is never sized on holdings alone or on
+  the portfolio's own value. The confirm is atomic (see above); a failure keeps the draft, so confirm again (or run
+  `alpha-nodes orders`). Uploads are checked by
   their PNG or JPEG signature, not only the declared type.
 
 ### App

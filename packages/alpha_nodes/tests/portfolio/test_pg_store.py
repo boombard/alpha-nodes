@@ -8,6 +8,7 @@ import pytest
 from alpha_nodes.db import FINANCE_MIGRATIONS
 from alpha_nodes.portfolio.accounts import Account, AccountSettings, HoldingsSnapshot
 from alpha_nodes.portfolio.models import (
+    CostModel,
     ExecutionSpec,
     ExpectedReturns,
     Holding,
@@ -182,6 +183,22 @@ def test_latest_ticket_by_created_at(portfolio_store: PortfolioStore, account: A
     assert portfolio_store.latest_ticket(CAMPAIGN) == earlier_asof
     portfolio_store.save_ticket(later_asof, "s1", a)  # same id: idempotent upsert, now the most recent save
     assert portfolio_store.latest_ticket(CAMPAIGN) == later_asof
+
+
+def test_latest_ticket_and_portfolio_account_filter(
+    portfolio_store: PortfolioStore, account: Account, with_portfolio: PortfolioResult, cost_model: CostModel
+) -> None:
+    other = portfolio_store.create_account("other", "ig", AccountSettings(cost=cost_model))
+    assert portfolio_store.latest_portfolio_account_id(CAMPAIGN) == account.account_id
+    assert portfolio_store.latest_portfolio_account_id("no-campaign") is None
+    portfolio_store.save_holdings(_snapshot(other.account_id, "s2"))
+    mine, theirs = _ticket("t-mine", "p1"), _ticket("t-theirs", "p1")
+    portfolio_store.save_ticket(mine, "s1", account.account_id)
+    portfolio_store.save_ticket(theirs, "s2", other.account_id)  # newest overall
+    assert portfolio_store.latest_ticket(CAMPAIGN) == theirs
+    assert portfolio_store.latest_ticket(CAMPAIGN, account.account_id) == mine
+    assert portfolio_store.latest_ticket(CAMPAIGN, other.account_id) == theirs
+    assert portfolio_store.latest_ticket("no-campaign", other.account_id) is None
 
 
 def test_confirm_import_is_atomic(portfolio_store: PortfolioStore, account: Account, with_portfolio: PortfolioResult) -> None:

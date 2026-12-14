@@ -49,6 +49,7 @@ async def change_notices(
     id: str,
     paths: Callable[[], list[Path]],
     *,
+    notice_count: Callable[[], int] | None = None,
     poll_s: float = 0.5,
 ) -> AsyncIterator[str]:
     """Yield `data: <ChangeNotice JSON>\\n\\n` frames while the logs grow; end after the finish event.
@@ -56,6 +57,9 @@ async def change_notices(
     Args:
         paths: the logs to watch, re-evaluated every poll (a campaign's run logs appear as runs
             start); the first is the main log, whose finish event ends the stream.
+        notice_count: how many change notices the database holds for this id (a DB notice source); each one
+            counts as an event of the stream. A count, never a `seq` high-water mark: `seq` is global and
+            concurrent transactions can commit out of order, so a new row could sit below the last one seen.
         poll_s: seconds between polls.
 
     A notice is sent at connection (the state the app may have missed between its fetch and the
@@ -65,7 +69,8 @@ async def change_notices(
     sent = -1
     while True:
         tails = [_last_event(p) for p in paths()]
-        total = sum(t[0] + 1 for t in tails if t is not None) - 1
+        noticed = await asyncio.to_thread(notice_count) if notice_count is not None else 0
+        total = sum(t[0] + 1 for t in tails if t is not None) + noticed - 1
         if total > sent:
             sent = total
             yield f"data: {ChangeNotice(log=log, id=id, seq=total).model_dump_json()}\n\n"
