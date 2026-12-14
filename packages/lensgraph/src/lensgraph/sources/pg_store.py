@@ -2,7 +2,8 @@
 
 `PostgresSourceStore` implements `SourceStore` (base.py) over one shared Postgres database
 (SQLAlchemy Core, psycopg 3) and a `BlobStore` for the verbatim raw payloads. This module holds the
-schema handling on open, every read and the write side (`ensure`, `get`, `expire`, `renormalise`).
+schema handling on open (including the per-dataset `local_copy` routing to the checkout's own
+database), every read and the write side (`ensure`, `get`, `expire`, `renormalise`).
 See documentation/design/core/source-store.md, Storage (Postgres); the fixed tables are
 Alembic-owned (db/alembic/sources), the per-dataset `facts_<dataset>` tables are built here from
 `frame_schema` (pg_schema.py).
@@ -33,6 +34,7 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import Connection, Engine, text
 
+from ..db.migrate import upgrade
 from ..store.base import BlobStore
 from .base import Clock, Provider, SourceStore, SourceUnavailable
 from .clock import SystemClock
@@ -72,6 +74,14 @@ from .scheduler import ProviderLimiter, run_items
 
 _ONE_DAY = timedelta(days=1)
 _LIST_COLUMNS = ("repairs", "quality_reasons")  # the `text[]` meta columns
+_RAW_COLUMNS = [
+    "raw_id", "provider", "dataset", "entity", "params", "interval_start", "interval_end",
+    "settled_through", "payload_hash", "fetched_at", "library_version", "seq",
+]  # fmt: skip
+_ATTEMPT_COLUMNS = [
+    "provider", "dataset", "entity", "params", "interval_start", "interval_end", "kind",
+    "attempted_at", "message", "seq",
+]  # fmt: skip
 
 
 def facts_table(dataset: str) -> str:
@@ -112,7 +122,9 @@ class PostgresSourceStore(SourceStore):
             one provider object across datasets.
         local_engine: the checkout's own database, used by `divergence="local_copy"`.
         divergence: what a facts layout that differs from the shared one does: `fail` raises
-            `SourceSchemaMismatch`; `local_copy` routes the dataset to `local_engine` (not built yet).
+            `SourceSchemaMismatch`; `local_copy` serves and writes that dataset entirely through
+            `local_engine`, after copying its shared rows there once (`ValueError` without
+            `local_engine`). Either raises `SchemaNotAdditive` for a non-additive difference.
         clock: time source; default `SystemClock`.
         offline: never call a provider; a gap raises `SourceUnavailable`.
         policy_overrides: provider name to `RateLimitPolicy` replacing the declared one.
@@ -131,9 +143,12 @@ class PostgresSourceStore(SourceStore):
         offline: bool = False,
         policy_overrides: Mapping[str, RateLimitPolicy] = {},
     ) -> None:
+        if divergence == "local_copy" and local_engine is None:
+            raise ValueError("divergence='local_copy' needs a local_engine")
         self._engine = engine
         self._local_engine = local_engine
         self._divergence = divergence
+        self._routes: dict[str, Literal["shared", "local"]] = {}
         self._raw_blobs = raw_blobs
         self._datasets = dict(datasets)
         self._clock: Clock = clock or SystemClock()
@@ -151,7 +166,7 @@ class PostgresSourceStore(SourceStore):
         }
         self._layouts = {n: facts_schema(ds) for n, ds in self._datasets.items()}
         for name in self._datasets:
-            self._open_dataset(name)
+            self._routes[name] = self._open_dataset(name)
 
     @property
     def clock(self) -> Clock:
@@ -162,6 +177,42 @@ class PostgresSourceStore(SourceStore):
     def offline(self) -> bool:
         """True when the store never calls a provider; a node whose output depends on fetch success keys its memo on it."""
         return self._offline
+
+    def routing(self) -> dict[str, Literal["shared", "local"]]:
+        """Per dataset, which database serves it: `shared`, or `local` after a schema divergence."""
+        return dict(self._routes)
+
+    @property
+    def _split(self) -> bool:
+        """True when some dataset is local, so cross-dataset logs come from two databases and are merged by time."""
+        return "local" in self._routes.values()
+
+    def _engine_for(self, dataset: str) -> Engine:
+        """The engine of the database that holds `dataset` (its facts, coverage, raw rows, attempts and logs)."""
+        if self._routes[dataset] == "local":
+            assert self._local_engine is not None
+            return self._local_engine
+        return self._engine
+
+    def _scopes(self, dataset: str | None) -> list[tuple[Engine, str, dict[str, Any]]]:
+        """The (engine, SQL condition on `dataset`, bind values) to query for one dataset, or for all.
+
+        For all datasets the shared database answers for the shared ones and the local database for
+        the diverged ones; callers merge the pieces.
+        """
+        if dataset is not None:
+            return [
+                (self._engine_for(dataset), "dataset = :scope_dataset", {"scope_dataset": dataset})
+            ]
+        local = sorted(n for n, r in self._routes.items() if r == "local")
+        if not local:
+            return [(self._engine, "true", {})]
+        assert self._local_engine is not None
+        args = {"scope_local": local}
+        return [
+            (self._engine, "dataset <> ALL(CAST(:scope_local AS text[]))", args),
+            (self._local_engine, "dataset = ANY(CAST(:scope_local AS text[]))", args),
+        ]
 
     def close(self) -> None:
         """Release the pooled connections (the engines stay usable; their owner disposes them)."""
@@ -186,12 +237,13 @@ class PostgresSourceStore(SourceStore):
         self._providers[provider.name] = wrapped
         return wrapped
 
-    def _open_dataset(self, dataset: str) -> None:
-        """Create or check one dataset's shared facts table; never alters an existing one.
+    def _open_dataset(self, dataset: str) -> Literal["shared", "local"]:
+        """Create or check one dataset's shared facts table; never alters an existing one; return its route.
 
         No `dataset_schemas` row: create the table and record the layout. Equal hash: shared.
         Different hash: `SchemaNotAdditive` if it is not an additive change, else `divergence`
-        decides (documentation/design/core/source-store.md, Schema hash and divergence).
+        decides (documentation/design/core/source-store.md, Schema hash and divergence): `fail`
+        raises `SourceSchemaMismatch`, `local_copy` routes the dataset to the local database.
         """
         layout = self._layouts[dataset]
         with self._engine.begin() as con:
@@ -209,13 +261,102 @@ class PostgresSourceStore(SourceStore):
                     ),
                     {"d": dataset, "h": layout.schema_hash, "c": layout.model_dump_json()},
                 )
-                return
+                return "shared"
         if stored.schema_hash == layout.schema_hash:
-            return
+            return "shared"
         additive_diff(stored, layout)  # raises SchemaNotAdditive for anything but added columns
         if self._divergence == "fail":
             raise SourceSchemaMismatch(dataset, stored.schema_hash, layout.schema_hash)
-        raise NotImplementedError("local_copy: TASK-240")
+        self._open_local(dataset, stored)
+        return "local"
+
+    def _open_local(self, dataset: str, shared: FactsSchema) -> None:
+        """Make the local database hold `dataset` with the branch layout, copying the shared rows once.
+
+        Runs in one local transaction under the dataset's advisory lock. A local `dataset_schemas`
+        row with the branch's hash means an earlier open already copied: nothing happens. A missing
+        row, or one with another hash (a copy left by a different branch schema), is rebuilt:
+        the local table and that dataset's local rows are dropped and the shared ones copied
+        again. The shared side is read in one REPEATABLE READ transaction, so the copy is a single
+        snapshot. Afterwards `fact_version_seq` and `log_seq` are set past the copied maxima.
+        """
+        assert self._local_engine is not None
+        if self._local_engine.url == self._engine.url:
+            raise ValueError("local_engine must be a different database from the shared engine")
+        layout = self._layouts[dataset]
+        upgrade(self._local_engine, "sources")
+        with self._local_engine.begin() as local:
+            local.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"facts:{dataset}"}
+            )
+            have = local.execute(
+                text("SELECT schema_hash FROM dataset_schemas WHERE dataset = :d"), {"d": dataset}
+            ).scalar()
+            if have == layout.schema_hash:
+                return
+            table = f"facts_{dataset}"
+            local.exec_driver_sql(f"DROP TABLE IF EXISTS {quote_ident(table)}")
+            for log in ("coverage", "raw_responses", "attempts", "renormalisations", "expirations"):
+                local.execute(text(f"DELETE FROM {log} WHERE dataset = :d"), {"d": dataset})
+            local.execute(text("DELETE FROM dataset_schemas WHERE dataset = :d"), {"d": dataset})
+            for statement in create_facts_table_sql(layout, table):
+                local.exec_driver_sql(statement)
+            local.execute(
+                text(
+                    "INSERT INTO dataset_schemas (dataset, schema_hash, columns, updated_at) "
+                    "VALUES (:d, :h, CAST(:c AS jsonb), now())"
+                ),
+                {"d": dataset, "h": layout.schema_hash, "c": layout.model_dump_json()},
+            )
+            self._copy_dataset(dataset, shared, local)
+
+    def _copy_dataset(self, dataset: str, shared: FactsSchema, local: Connection) -> None:
+        """COPY the shared facts, coverage, raw responses and attempts of `dataset` into `local`.
+
+        Streams COPY TO STDOUT into COPY FROM STDIN. Facts take the columns both layouts have
+        (the branch's new columns stay NULL); `version_seq` and `seq` are kept, so versions and
+        logs keep their order, then the local sequences move past them.
+        """
+        meta = [*FACT_META_COLUMNS, "params", "version_seq"]
+        common = [quote_ident(c) for c in (*shared.columns, *meta)]
+        copies = [
+            (f"facts_{dataset}", common, "true"),
+            ("coverage", ["dataset", "entity", "provider", "params", "state"], "dataset = %s"),
+            ("raw_responses", _RAW_COLUMNS, "dataset = %s"),
+            ("attempts", _ATTEMPT_COLUMNS, "dataset = %s"),
+        ]
+        dst = local.connection.driver_connection
+        assert dst is not None
+        with self._engine.connect().execution_options(isolation_level="REPEATABLE READ") as source:
+            src = source.connection.driver_connection
+            assert src is not None
+            for table, columns, where in copies:
+                listed = ", ".join(columns)
+                query = f"SELECT {listed} FROM {quote_ident(table)} WHERE {where}"
+                args = (dataset,) if "%s" in where else None
+                with (
+                    src.cursor() as reader,
+                    dst.cursor() as writer,
+                    reader.copy(f"COPY ({query}) TO STDOUT", args) as out,
+                    writer.copy(f"COPY {quote_ident(table)} ({listed}) FROM STDIN") as into,
+                ):
+                    for chunk in out:
+                        into.write(chunk)
+        local.execute(
+            text(
+                "SELECT setval('fact_version_seq', greatest(1, "
+                f"(SELECT coalesce(max(version_seq), 0) FROM {facts_table(dataset)}), "
+                "(SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM fact_version_seq)))"
+            )
+        )
+        local.execute(
+            text(
+                "SELECT setval('log_seq', greatest(1, "
+                "(SELECT coalesce(max(seq), 0) FROM raw_responses), "
+                "(SELECT coalesce(max(seq), 0) FROM attempts), "
+                "(SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM log_seq)))"
+            )
+        )
 
     @staticmethod
     def _stored_layout(con: Connection, dataset: str) -> FactsSchema | None:
@@ -252,7 +393,7 @@ class PostgresSourceStore(SourceStore):
         )
         args = {"d": dataset, "e": entity, "p": provider, "k": params_key}
         if con is None:
-            with self._engine.connect() as own:
+            with self._engine_for(dataset).connect() as own:
                 state = own.execute(sql, args).scalar()
         else:
             state = con.execute(sql, args).scalar()
@@ -260,35 +401,36 @@ class PostgresSourceStore(SourceStore):
 
     def attempts(self, dataset: str | None = None, entity: str | None = None) -> list[FetchAttempt]:
         """The fetch-attempt log in the order attempts finished, optionally filtered."""
-        where = [
-            f"{c} = :{c}" for c, v in (("dataset", dataset), ("entity", entity)) if v is not None
-        ]
-        clause = f"WHERE {' AND '.join(where)}" if where else ""
-        with self._engine.connect() as con:
-            rows = con.execute(
-                text(
-                    "SELECT provider, dataset, entity, params, interval_start, interval_end, kind, "
-                    f"attempted_at, message FROM attempts {clause} ORDER BY seq"
-                ),
-                {"dataset": dataset, "entity": entity},
-            ).all()
-        return [
-            FetchAttempt(
-                provider=p,
-                dataset=d,
-                entity=e,
-                interval=DateInterval(start=s, end=en) if s else None,
-                params=json.loads(pk),
-                kind=k,
-                at=_utc(at),
-                message=m,
-            )
-            for p, d, e, pk, s, en, k, at, m in rows
-        ]
+        found: list[FetchAttempt] = []
+        scopes = self._scopes(dataset)
+        for engine, scope, args in scopes:
+            clause = f"{scope} AND entity = :entity" if entity is not None else scope
+            with engine.connect() as con:
+                rows = con.execute(
+                    text(
+                        "SELECT provider, dataset, entity, params, interval_start, interval_end, kind, "
+                        f"attempted_at, message FROM attempts WHERE {clause} ORDER BY seq"
+                    ),
+                    {**args, "entity": entity},
+                ).all()
+            found += [
+                FetchAttempt(
+                    provider=p,
+                    dataset=d,
+                    entity=e,
+                    interval=DateInterval(start=s, end=en) if s else None,
+                    params=json.loads(pk),
+                    kind=k,
+                    at=_utc(at),
+                    message=m,
+                )
+                for p, d, e, pk, s, en, k, at, m in rows
+            ]
+        return sorted(found, key=lambda a: a.at) if len(scopes) > 1 else found
 
     def raw_responses(self, dataset: str, provider: str) -> list[RawResponse]:
         """Stored raw responses for a (dataset, provider), oldest first."""
-        with self._engine.connect() as con:
+        with self._engine_for(dataset).connect() as con:
             rows = con.execute(
                 text(
                     "SELECT raw_id, entity, params, interval_start, interval_end, payload_hash, "
@@ -320,9 +462,9 @@ class PostgresSourceStore(SourceStore):
         design/core/nodes.md, Memoization. Raises `ValueError` for an unknown dataset.
         """
         state: dict[str, list[int | None]] = {}
-        with self._engine.connect() as con:
-            for name in sorted(set(datasets)):
-                self._dataset(name)
+        for name in sorted(set(datasets)):
+            self._dataset(name)
+            with self._engine_for(name).connect() as con:
                 state[name] = [
                     con.execute(
                         text(f"SELECT max(seq) FROM {table} WHERE dataset = :d"), {"d": name}
@@ -333,39 +475,49 @@ class PostgresSourceStore(SourceStore):
 
     def renormalisations(self) -> list[RenormalisationRecord]:
         """The `renormalise` run log, oldest first."""
-        with self._engine.connect() as con:
-            rows = con.execute(
-                text(
-                    "SELECT dataset, provider, normaliser_version, started_at, finished_at, "
-                    "raw_responses_read, rows_written, rows_retracted FROM renormalisations ORDER BY seq"
+        found: list[RenormalisationRecord] = []
+        for engine, scope, args in self._scopes(None):
+            with engine.connect() as con:
+                rows = con.execute(
+                    text(
+                        "SELECT dataset, provider, normaliser_version, started_at, finished_at, "
+                        "raw_responses_read, rows_written, rows_retracted FROM renormalisations "
+                        f"WHERE {scope} ORDER BY seq"
+                    ),
+                    args,
+                ).all()
+            found += [
+                RenormalisationRecord(
+                    dataset=d,
+                    provider=p,
+                    normaliser_version=nv,
+                    started_at=_utc(sa),
+                    finished_at=_utc(fa),
+                    raw_responses_read=n,
+                    rows_written=w,
+                    rows_retracted=r,
                 )
-            ).all()
-        return [
-            RenormalisationRecord(
-                dataset=d,
-                provider=p,
-                normaliser_version=nv,
-                started_at=_utc(sa),
-                finished_at=_utc(fa),
-                raw_responses_read=n,
-                rows_written=w,
-                rows_retracted=r,
-            )
-            for d, p, nv, sa, fa, n, w, r in rows
-        ]
+                for d, p, nv, sa, fa, n, w, r in rows
+            ]
+        return sorted(found, key=lambda r: r.started_at) if self._split else found
 
     def expirations(self) -> list[ExpirationRecord]:
         """The `expire` call log, oldest first."""
-        with self._engine.connect() as con:
-            rows = con.execute(
-                text(
-                    "SELECT dataset, provider, expired_at, expired, unknown FROM expirations ORDER BY seq"
-                )
-            ).all()
-        return [
-            ExpirationRecord(dataset=d, provider=p, at=_utc(at), expired=n, unknown=tuple(u))
-            for d, p, at, n, u in rows
-        ]
+        found: list[ExpirationRecord] = []
+        for engine, scope, args in self._scopes(None):
+            with engine.connect() as con:
+                rows = con.execute(
+                    text(
+                        "SELECT dataset, provider, expired_at, expired, unknown FROM expirations "
+                        f"WHERE {scope} ORDER BY seq"
+                    ),
+                    args,
+                ).all()
+            found += [
+                ExpirationRecord(dataset=d, provider=p, at=_utc(at), expired=n, unknown=tuple(u))
+                for d, p, at, n, u in rows
+            ]
+        return sorted(found, key=lambda r: r.at) if self._split else found
 
     # -- reading -----------------------------------------------------------------------------
 
@@ -414,7 +566,7 @@ class PostgresSourceStore(SourceStore):
         if not keys:
             latest += " LIMIT 1"  # a snapshot has no key: its latest version is the whole row set
         rejected = "" if include_rejected else "WHERE _q <> 'rejected'"
-        with self._engine.connect() as con:
+        with self._engine_for(ds.name).connect() as con:
             rows = con.execute(
                 text(
                     f"SELECT {select} FROM ({latest}) AS latest {rejected} ORDER BY {keys or 'entity'}"
@@ -454,7 +606,7 @@ class PostgresSourceStore(SourceStore):
     ) -> bool:
         """True when `provider` holds any fact version for the entity in the interval."""
         where, args = self._where(ds, entity, provider, params_key, interval)
-        with self._engine.connect() as con:
+        with self._engine_for(ds.name).connect() as con:
             row = con.execute(
                 text(f"SELECT 1 FROM {facts_table(ds.name)} WHERE {' AND '.join(where)} LIMIT 1"),
                 args,
@@ -708,7 +860,7 @@ class PostgresSourceStore(SourceStore):
                     )
                 except Exception as exc:
                     raise _NormaliseError(exc) from exc
-            with self._engine.begin() as con:
+            with self._engine_for(ds.name).begin() as con:
                 self._lock(con, ds.name, item.entity, provider.name, params_key)
                 state = self._state(con, ds.name, item.entity, provider.name, params_key)
                 new_state = apply_outcome(ds, state, outcome, now)
@@ -749,7 +901,7 @@ class PostgresSourceStore(SourceStore):
             message = (
                 f"normalise: {type(exc).__name__}: {exc} (payload {payload_hash or 'unstored'})"
             )
-            with self._engine.begin() as con:
+            with self._engine_for(ds.name).begin() as con:
                 self._log_attempt(
                     con, provider.name, ds.name, item, "error", item.interval, now, message
                 )
@@ -786,7 +938,7 @@ class PostgresSourceStore(SourceStore):
     ) -> None:
         """Log the `empty` attempts of a dropped streak (breaker tripped, or the run failed) without caching them (entities stay unknown)."""
         now = self._clock.now()
-        with self._engine.begin() as con:
+        with self._engine_for(ds.name).begin() as con:
             for outcome in held:
                 self._log_attempt(
                     con, provider.name, ds.name, outcome.item, "empty", outcome.item.interval, now,
@@ -983,7 +1135,7 @@ class PostgresSourceStore(SourceStore):
             )
         unique = list(dict.fromkeys(entities))
         known: set[str] = set()
-        with self._engine.begin() as con:
+        with self._engine_for(dataset).begin() as con:
             # sorted: advisory locks are always taken in (entity, params) order, so two overlapping
             # calls (or a renormalise) cannot wait on each other in a cycle
             for entity in sorted(unique):
@@ -1044,7 +1196,7 @@ class PostgresSourceStore(SourceStore):
         except KeyError:
             raise ValueError(f"unknown provider {provider!r}") from None
         started, version = self._clock.now(), prov.normaliser_version(dataset)
-        with self._engine.connect() as con:
+        with self._engine_for(dataset).connect() as con:
             settled = {
                 raw_id: through
                 for raw_id, through in con.execute(
@@ -1066,7 +1218,7 @@ class PostgresSourceStore(SourceStore):
                 frame.assign(fetch_id=raw.raw_id)
             )
         written = retracted = 0
-        with self._engine.begin() as con:
+        with self._engine_for(dataset).begin() as con:
             for entity, params_key in sorted(groups):  # sorted: a global lock order (see `expire`)
                 frames = groups[(entity, params_key)]
                 merged = pd.concat(frames, ignore_index=True)

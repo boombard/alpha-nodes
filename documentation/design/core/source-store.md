@@ -174,12 +174,18 @@ single-writer file lock and has a read-only open; both go with M14.
     - `fail` (the default; main): `SourceSchemaMismatch`, naming the dataset, both hashes and
       `lensgraph sources upgrade`.
     - `local_copy` (worktrees; set by their `.env.local`): that dataset is routed to the checkout's
-      own database (the run-index database), for everything: facts, coverage, raw-response rows,
-      attempts, renormalisation and expiration logs. On first open (no local `dataset_schemas` row,
-      or one with another hash) the store creates the local facts table with the branch's schema and
-      copies the shared rows of that dataset only (facts in the columns both schemas have, new columns
-      NULL), then sets the local sequences past the copied maxima. Its later fetches stay local and
-      are lost with the worktree; every other dataset stays shared. `routing()` reports per dataset.
+      own database (the run-index database), which must be a different database from the shared one
+      (checked only when a copy is needed). Its facts, coverage, raw-response rows, attempts,
+      renormalisation and expiration logs are then all read and written there. On first open (no
+      local `dataset_schemas` row) the store creates the local facts table with the branch's schema
+      and copies the shared rows of that dataset only: facts (the columns both schemas have, new
+      columns NULL), coverage, raw-response rows and attempts. The renormalisation and expiration
+      logs are not copied. It then sets the local sequences past the copied maxima. A local row
+      with another hash is a stale copy: the local table and that dataset's local rows are dropped
+      and rebuilt from shared, so local-only fetches made on the old schema are lost. Later
+      fetches stay local and are lost with the worktree; every other dataset stays shared.
+      `routing()` reports per dataset. `attempts()`, `renormalisations()` and `expirations()` merge
+      the shared and local rows by time.
   - A difference that is not additive (a dropped or retyped column, changed keys) raises
     `SchemaNotAdditive` in both modes.
 - **Upgrade.** `lensgraph sources upgrade --config YAML [--dry-run]`, run on main after a schema

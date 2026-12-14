@@ -18,6 +18,7 @@ import duckdb
 import yaml
 from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
+from sqlalchemy.exc import OperationalError
 
 from .ai import PROMPT_DUMP_SERVICE, AINode
 from .campaign import (
@@ -28,6 +29,7 @@ from .campaign import (
 )
 from .campaign.report import progress_line, render_campaign_text, write_campaign_json
 from .config import RunConfig, RunWiring, Settings, load_object, load_sources_config
+from .db.engine import make_engine
 from .executor.base import RunAborted
 from .glossary import Glossary, GlossaryError
 from .graph import GraphError, ParamsError, resolve_classes
@@ -42,8 +44,11 @@ from .run import arun
 from .sources.catalog import SourcesConfig, build_source_store
 from .sources.coverage import CoverageState
 from .sources.duckdb_store import DuckDBSourceStore
+from .sources.pg_schema import SchemaNotAdditive
+from .sources.pg_upgrade import catalog_datasets, plan_upgrade, upgrade_sources
 from .store.duckdb_index import DuckDBRunIndex
 from .store.files import FileBlobStore
+from .store.location import StoreLocation
 
 EXIT_OK, EXIT_CONFIG, EXIT_ABORTED = 0, 2, 3
 MAX_FAILED_LINES = 20
@@ -512,6 +517,39 @@ def sources_expire_command(
     click.echo(f"expired {dataset} {provider}")
     click.echo(f"expired: {expired}")
     click.echo(f"unknown: {', '.join(unknown) or 'none'}")
+
+
+@sources_group.command("upgrade")
+@click.option("--config", required=True, type=click.Path(path_type=Path), help="Any YAML with a `sources:` section; it names the datasets.")
+@click.option("--dry-run", is_flag=True, help="Only report what would change.")
+def sources_upgrade_command(config: Path, dry_run: bool) -> None:
+    """Bring the shared source database to this checkout's dataset schemas (run on main).
+
+    Runs the Alembic upgrade, then creates missing facts tables and adds new columns, updating the
+    stored schema hashes, in one transaction. A non-additive change aborts with nothing changed.
+    Prints one line per dataset. Connects with the sources DSN from the settings.
+    """
+    sources = _read_yaml_config(load_sources_config, config)
+    try:
+        datasets = catalog_datasets(sources)
+    except ParamsError as exc:
+        raise CliError(str(exc)) from exc
+    engine = make_engine(StoreLocation.from_settings(Settings()).sources_dsn)
+    try:
+        actions = plan_upgrade(engine, datasets) if dry_run else upgrade_sources(engine, datasets)
+    except SchemaNotAdditive as exc:
+        raise CliError(f"not an additive change, nothing changed: {exc}") from exc
+    except OperationalError as exc:
+        raise CliError(f"cannot reach the source database: {exc.orig}") from exc
+    finally:
+        engine.dispose()
+    verbs = (
+        {"created": "would create", "unchanged": "unchanged", "columns_added": "would add columns"}
+        if dry_run
+        else {"created": "created", "unchanged": "unchanged", "columns_added": "added columns"}
+    )
+    for action in actions:
+        click.echo(f"{action.dataset}: {verbs[action.action]} {', '.join(action.columns)}".rstrip())
 
 
 def _plain(value: Any) -> str:

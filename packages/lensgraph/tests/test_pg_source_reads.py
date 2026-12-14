@@ -194,11 +194,6 @@ def test_open_non_additive_change_raises_in_both_modes(
     assert (table_columns(engine, "facts_assays"), stored_hash(engine, "assays")) == before
 
 
-def test_open_local_copy_is_not_built_yet(store: PostgresSourceStore, make_store, engine: Engine):
-    with pytest.raises(NotImplementedError, match="TASK-240"):
-        make_store(datasets={"assays": widened()}, divergence="local_copy", local_engine=engine)
-
-
 def test_open_unknown_provider_chain_fails(make_store):
     with pytest.raises(ValueError, match="no providers"):
         make_store(providers={})
