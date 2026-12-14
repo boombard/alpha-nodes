@@ -58,17 +58,10 @@ All are under the 2s budget, so no `slow_ok` was needed.
 
 ## Subprocess tests that stay in the quick run (ruling)
 
-The rule is "subprocess = e2e", with one exception: tests whose subprocess only holds a DuckDB store
-open (a second process, to test lock handling) and that are measured well under the 2s budget. They
-spawn `python -c` holders and stay quick so the lock paths are covered on every run. Measured serial
-(call time): `lensgraph/tests/test_index_reads.py::test_writer_open_waits_out_a_brief_viewer` 0.65s,
-`web/test_server.py::test_locked_index_serves_from_log` 0.63s,
-`test_index_reads.py::test_writer_open_gives_up_with_store_locked` 0.33s,
-`test_cli.py::test_cli_sources_expire_reports_a_held_lock` 0.09s,
-`test_source_store_read_only.py::test_read_only_store_locked_raises_store_locked` 0.09s,
-`test_index_reads.py::test_open_read_only_locked_raises_index_locked` 0.08s,
-`web/test_finance_company.py::test_profile_unavailable_when_store_locked` 0.12s (setup + call).
-Total about 2s serial. The import-boundary subprocess tests (each starts a full import, 1 to 2s) are e2e.
+Historical: the rule is "subprocess = e2e". It once had an exception for tests whose subprocess held a
+DuckDB store open to test lock handling (measured at the time, serial, call time: 0.08 to 0.65s each, about 2s in total across 7 tests). Those tests went with the DuckDB
+backend and lock machinery (TASK-246), so no exception remains. The import-boundary subprocess tests
+(each starts a full import, 1 to 2s) are e2e.
 
 ## Duration guard and shared fixtures
 

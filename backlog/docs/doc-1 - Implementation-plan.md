@@ -19,12 +19,12 @@ created_date: '2026-11-23T08:03:47Z'
 - **Graph:** class-based pydantic nodes with consumer-declared dependencies, resolved into
   a per-candidate execution plan.
 - **Execution:** an asyncio executor with failure-as-data semantics and content-addressed
-  memoization, over a file blob store and a DuckDB run index.
+  memoization, over a file blob store and a Postgres run index.
 - **Lenses:** deterministic or AI. Verdicts are aggregated into dossiers. AI lenses run
   through pydantic-ai with a citation guard rail.
 
 **Tech stack:** Python 3.13, uv workspace, pydantic v2, pydantic-settings, pandas 3 +
-pandera, Postgres 17 (SQLAlchemy Core, psycopg 3, Alembic; replaces DuckDB in M14, which stays a dev tool), pyarrow, pydantic-ai-slim 2.71, Jinja2; pytest + pytest-asyncio, ruff, pyright.
+pandera, Postgres 17 (SQLAlchemy Core, psycopg 3, Alembic; replaced DuckDB in M14; `duckdb` stays in the root dev group for the migration script only), pyarrow, pydantic-ai-slim 2.71, Jinja2; pytest + pytest-asyncio, ruff, pyright.
 
 **Spec:** `documentation/design/overview.md`, then by topic `documentation/design/core/` and `documentation/design/finance/` (each with a README index), `frontend.md`, `lessons.md`. Operator steps: `documentation/operations.md`.
 
@@ -56,9 +56,8 @@ pandera, Postgres 17 (SQLAlchemy Core, psycopg 3, Alembic; replaces DuckDB in M1
     justified exception (the reason is required). `e2e` tests are not budgeted.
     The budget charges a module- or session-scoped fixture's setup to the first test that uses it:
     expensive shared fixtures belong in e2e modules, or that first test needs `slow_ok`.
-  - Subprocess tests are e2e unless measured under budget. The few that stay quick are the DuckDB
-    lock-holder tests (another process holds the store open), each 0.03 to 0.65s: see
-    `documentation/research/2026-12-13-test-suite-speed.md`.
+  - Subprocess tests are e2e unless measured under budget (the old DuckDB lock-holder exception went
+    with the DuckDB backend; see `documentation/research/2026-12-13-test-suite-speed.md`).
 - No pickle in persistent stores.
 - Every task passes: `uv run pytest`, `uv run ruff check`, `uv run pyright` (basic).
 - UI tasks (`packages/alpha-nodes-ui`, pnpm) also pass `pnpm -C packages/alpha-nodes-ui test` and `typecheck`. The built bundle is committed into `alpha_nodes/web/app` (rebuild with `pnpm -C packages/alpha-nodes-ui bundle` after any UI source edit, comments included); Python tests check it is up to date, so Python-only work never needs Node.

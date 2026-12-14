@@ -800,7 +800,6 @@ source = { editable = "packages/lensgraph" }
 dependencies = [
     { name = "alembic" },
     { name = "click" },
-    { name = "duckdb" },
     { name = "fsspec" },
     { name = "genai-prices" },
     { name = "jinja2" },
@@ -821,7 +820,6 @@ dependencies = [
 requires-dist = [
     { name = "alembic" },
     { name = "click" },
-    { name = "duckdb" },
     { name = "fsspec" },
     { name = "genai-prices", specifier = ">=0.2.5,<0.3" },
     { name = "jinja2" },

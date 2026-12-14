@@ -1,8 +1,7 @@
-"""Point-in-time source store contract, run on `DuckDBSourceStore` and `PostgresSourceStore`.
+"""Point-in-time source store contract, run on `PostgresSourceStore`.
 
-Persistence, versions, fallback, resume, offline, renormalise, expire. The `backend` fixture
-parametrizes every test; the few that read a backend's internals go through `db_rows`, and
-the DuckDB-only ones (reopen adds a column) use the `duckdb_only` fixture.
+Persistence, versions, fallback, resume, offline, renormalise, expire. The few tests that read the
+store's internals go through `db_rows`.
 """
 
 import asyncio
@@ -21,7 +20,6 @@ from lensgraph.sources import (
     FACT_META_COLUMNS,
     Dataset,
     DateInterval,
-    DuckDBSourceStore,
     FakeClock,
     FetchOutcome,
     Provider,
@@ -39,7 +37,7 @@ from toy import sources_catalog
 from toy.sources_catalog import ASSAYS, STRAIN_INFO, FakeAssayProvider, FakeBulkAssayProvider
 
 T0 = datetime(2026, 3, 10, 12, tzinfo=UTC)
-AnyStore = DuckDBSourceStore | PostgresSourceStore
+AnyStore = PostgresSourceStore
 MakeStore = Callable[..., AnyStore]
 
 
@@ -108,22 +106,8 @@ def blobs() -> InMemoryBlobStore:
     return InMemoryBlobStore()
 
 
-@pytest.fixture(params=["duckdb", "postgres"])
-def backend(request: pytest.FixtureRequest) -> str:
-    """The store implementation under test."""
-    return request.param
-
-
-@pytest.fixture
-def duckdb_only(backend: str) -> None:
-    """Skip a test that exercises DuckDB-only behaviour (reopen migrating a table in place)."""
-    if backend != "duckdb":
-        pytest.skip("DuckDB-only: the Postgres store never alters a facts table (test_pg_source_reads.py)")
-
-
 @pytest.fixture
 def make_store(
-    backend: str,
     clock: FakeClock,
     blobs: InMemoryBlobStore,
     fake: FakeAssayProvider,
@@ -132,20 +116,19 @@ def make_store(
     """Factory for stores over the toy datasets; every store it makes is closed at teardown.
 
     `path` names the database: the same path reopens the same data, `":memory:"` is always new.
-    On Postgres each path is a database of its own.
+    Each path is a database of its own.
     """
     stores: list[AnyStore] = []
     engines: dict[str, Engine] = {}
     datasets = {ASSAYS.name: ASSAYS, STRAIN_INFO.name: STRAIN_INFO}
     # resolved here, in setup, not inside a test: the duration guard exempts the server start only there
-    new_dsn = request.getfixturevalue("pg_dsn_factory") if backend == "postgres" else None
+    new_dsn = request.getfixturevalue("pg_dsn_factory")
 
     def engine_for(path: Path | str) -> Engine:
         key = str(path)
         if key == ":memory:":
             key += str(len(engines))
         if key not in engines:
-            assert new_dsn is not None
             engines[key] = make_engine(new_dsn())
         return engines[key]
 
@@ -158,11 +141,7 @@ def make_store(
     ) -> AnyStore:
         providers = {ASSAYS.name: assays or [fake], STRAIN_INFO.name: info or assays or [fake]}
         kwargs["clock"] = kwargs.pop("clock", clock)
-        store: AnyStore
-        if backend == "duckdb":
-            store = DuckDBSourceStore(path, blobs, datasets, providers, **kwargs)
-        else:
-            store = PostgresSourceStore(engine_for(path), blobs, datasets, providers, **kwargs)
+        store = PostgresSourceStore(engine_for(path), blobs, datasets, providers, **kwargs)
         stores.append(store)
         return store
 
@@ -173,16 +152,8 @@ def make_store(
         engine.dispose()
 
 
-def duck(store: AnyStore) -> DuckDBSourceStore:
-    """The store as a `DuckDBSourceStore`, for the DuckDB-only tests that use its connection."""
-    assert isinstance(store, DuckDBSourceStore)
-    return store
-
-
 def db_rows(store: AnyStore, sql: str, *params: Any) -> list[Any]:
     """Run `sql` (positional `?` placeholders) against a store's own database; rows or [] for a statement."""
-    if isinstance(store, DuckDBSourceStore):
-        return store._con.execute(sql, list(params)).fetchall()  # pyright: ignore[reportPrivateUsage]
     counter = iter(range(len(params)))
     statement = re.sub(r"\?", lambda _: f":p{next(counter)}", sql)
     with store._engine.begin() as con:  # pyright: ignore[reportPrivateUsage]
@@ -393,7 +364,7 @@ async def test_error_raises_source_unavailable_and_is_not_cached(
 async def test_global_failure_keeps_finished_items_and_resumes(
     make_store: MakeStore, fake: FakeAssayProvider, tmp_path: Path
 ) -> None:
-    path = tmp_path / "source.duckdb"
+    path = tmp_path / "source"
     entities = ["S1", "S2", "S3", "S4"]
     serial = {"fake": RateLimitPolicy(concurrency=1, max_unreachable=0)}
     first = make_store(path=path, policy_overrides=serial)
@@ -447,14 +418,14 @@ async def test_snapshot_refetched_after_ttl(
 async def test_offline_serves_covered_and_raises_on_gap(
     make_store: MakeStore, fake: FakeAssayProvider, clock: FakeClock, tmp_path: Path
 ) -> None:
-    path = tmp_path / "source.duckdb"
+    path = tmp_path / "source"
     online = make_store(path=path)
     await get(online, a=1, b=3)
     await online.get("strain_info", "S1")
     online.close()
     calls = len(fake.calls)
     offline = make_store(path=path, offline=True)
-    assert offline.offline and not make_store(path=tmp_path / "other.duckdb").offline
+    assert offline.offline and not make_store(path=tmp_path / "other").offline
     assert days_of(await get(offline, a=1, b=3)) == [1, 2, 3]
     with pytest.raises(SourceUnavailable):
         await get(offline, a=1, b=5)
@@ -516,20 +487,6 @@ async def test_policy_override_replaces_declared_policy(
     with pytest.raises(SourceUnavailable):
         await get(overridden)
     assert len(fake.calls) == 1
-
-
-async def test_facts_table_columns_are_typed(make_store: MakeStore, duckdb_only: None) -> None:
-    store = make_store()
-    await get(store)
-    types = dict(
-        duck(store)._con.execute(  # pyright: ignore[reportPrivateUsage]
-            "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'facts_assays'"
-        ).fetchall()
-    )
-    assert types["od600"] == "DOUBLE"
-    assert types["day"] in {"DATE", "TIMESTAMP"}
-    assert types["repairs"] == types["quality_reasons"] == "VARCHAR[]"
-    assert types["known_at"] == types["first_seen_at"] == "TIMESTAMP"
 
 
 async def test_renormalise_after_restatement_adds_nothing_when_unchanged(
@@ -598,7 +555,7 @@ async def test_same_instant_versions_ordered_by_version_seq(make_store: MakeStor
 async def test_version_seq_survives_reopen(
     make_store: MakeStore, clock: FakeClock, tmp_path: Path
 ) -> None:
-    path = tmp_path / "source.duckdb"
+    path = tmp_path / "source"
     first = make_store(assays=[RestatingProvider()], path=path)
     await get(first, a=1, b=3)
     before = latest_seq(first, 2)
@@ -615,7 +572,7 @@ async def test_version_seq_survives_reopen(
 async def test_tripped_empty_streak_not_cached(
     make_store: MakeStore, fake: FakeAssayProvider, tmp_path: Path
 ) -> None:
-    path = tmp_path / "source.duckdb"
+    path = tmp_path / "source"
     entities = [f"S{i}" for i in range(5)]
     fake.unknown = set(entities)
     policy = {"fake": RateLimitPolicy(concurrency=1, max_consecutive_empty=3)}
@@ -718,9 +675,9 @@ class LateLabelProvider(FakeAssayProvider):
 async def test_label_list_first_non_empty_after_a_long_run_of_empty_ones_is_stored(
     make_store: MakeStore,
 ) -> None:
-    """DuckDB infers a list column's type from a sample of a long frame; a sample of only empty lists must not break the insert."""
+    """A long run of empty label lists before the first non-empty one must not break the insert."""
     store = make_store(assays=[LateLabelProvider()])
-    # 2542 daily rows, the size of a ten-year SAP.DE history: DuckDB's sample of that frame misses the last row
+    # 2542 daily rows, the size of a ten-year SAP.DE history
     end = date(2026, 3, 9)
     slice_ = await store.get("assays", "S1", DateInterval(start=end - timedelta(days=2541), end=end))
     assert len(slice_.frame) == 2542
@@ -729,7 +686,7 @@ async def test_label_list_first_non_empty_after_a_long_run_of_empty_ones_is_stor
 
 
 class UnconvertibleProvider(FakeAssayProvider):
-    """Returns a value DuckDB cannot convert to the canonical column type."""
+    """Returns a value that cannot be converted to the canonical column type."""
 
     def normalise(self, dataset: Dataset, raw: RawResponse, payload: Any) -> pd.DataFrame:
         frame = super().normalise(dataset, raw, payload)
@@ -785,59 +742,6 @@ def test_history_limit_unknown_when_any_chain_member_undeclared(make_store: Make
 def test_history_limit_unknown_dataset_is_a_clear_error(make_store: MakeStore) -> None:
     with pytest.raises(ValueError, match="nope"):
         make_store().history_limit("nope")
-
-
-async def test_reopen_adds_a_schema_column_the_old_table_lacks(
-    make_store: MakeStore, tmp_path: Path, duckdb_only: None
-) -> None:
-    path = tmp_path / "s.duckdb"
-    first = make_store(path=path)
-    await first.get("strain_info", "S1")
-    duck(first)._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")  # the table as an older schema made it
-    first.close()
-    reopened = make_store(path=path)
-    columns = [r[0] for r in duck(reopened)._con.execute("DESCRIBE facts_strain_info").fetchall()]
-    assert "lab" in columns
-    assert duck(reopened)._con.execute("SELECT lab FROM facts_strain_info").fetchall() == [(None,)]
-
-
-async def test_renormalise_fills_a_column_added_on_reopen(
-    make_store: MakeStore, tmp_path: Path, clock: FakeClock, duckdb_only: None
-) -> None:
-    path = tmp_path / "s.duckdb"
-    first = make_store(path=path)
-    await first.get("strain_info", "S1")
-    row = duck(first)._con.execute("SELECT lab FROM facts_strain_info").fetchone()
-    assert row is not None
-    expected = row[0]
-    duck(first)._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")
-    first.close()
-    clock.advance(86400)
-    reopened = make_store(path=path)
-    assert duck(reopened)._con.execute("SELECT lab FROM facts_strain_info").fetchone() == (None,)
-    assert reopened.renormalise("strain_info", "fake") == 1
-    latest = duck(reopened)._con.execute(
-        "SELECT lab FROM facts_strain_info ORDER BY version_seq DESC LIMIT 1"
-    ).fetchone()
-    assert latest == (expected,)
-
-
-async def test_added_column_check_ignores_a_same_named_table_in_another_schema(
-    make_store: MakeStore, tmp_path: Path, duckdb_only: None
-) -> None:
-    path = tmp_path / "s.duckdb"
-    first = make_store(path=path)
-    await first.get("strain_info", "S1")
-    duck(first)._con.execute("ALTER TABLE facts_strain_info DROP COLUMN lab")  # pyright: ignore[reportPrivateUsage]
-    duck(first)._con.execute("CREATE SCHEMA other")  # pyright: ignore[reportPrivateUsage]
-    duck(first)._con.execute("CREATE TABLE other.facts_strain_info (lab VARCHAR)")  # pyright: ignore[reportPrivateUsage]
-    first.close()
-    reopened = make_store(path=path)
-    own = duck(reopened)._con.execute(  # pyright: ignore[reportPrivateUsage]
-        "SELECT column_name FROM information_schema.columns"
-        " WHERE table_name = 'facts_strain_info' AND table_schema = 'main'"
-    ).fetchall()
-    assert ("lab",) in own
 
 
 class RelabellingProvider(FakeAssayProvider):

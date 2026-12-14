@@ -9,7 +9,6 @@ dependencies = [
     "numpy",
     "pyarrow",
     "fsspec",
-    "duckdb",
     "pydantic-ai-slim[anthropic,openai]==2.71.0",
     "genai-prices>=0.2.5,<0.3",
     "jinja2",

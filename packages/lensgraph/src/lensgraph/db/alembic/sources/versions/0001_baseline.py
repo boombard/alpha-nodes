@@ -1,6 +1,6 @@
 """Baseline source store bookkeeping: the raw log, attempts, coverage, logs and dataset schemas.
 
-Same columns as `sources/duckdb_store.py` after its ALTERs, plus `dataset_schemas`. The facts
+The columns of the retired DuckDB source store after its ALTERs, plus `dataset_schemas`. The facts
 tables are created at runtime per dataset, not here. See documentation/design/core/source-store.md, Storage.
 """
 

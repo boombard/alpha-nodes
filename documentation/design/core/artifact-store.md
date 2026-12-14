@@ -43,8 +43,7 @@ Everything a report or a future frontend needs:
 ## Run index on Postgres
 
 Status: designed in TASK-235 with the user (2026-12-14, overview D30), built by M14 (TASK-236 to
-TASK-246). Until the switch-over (TASK-241) the code runs on `DuckDBRunIndex`, whose read-only open
-(`open_read_only`), lock wait (`lock_wait_s`) and `StoreLocked` go with M14.
+TASK-246). The DuckDB run index, its read-only open, lock wait and `StoreLocked` were removed in TASK-246.
 
 - **One implementation.** `PostgresRunIndex` (`lensgraph.store.pg_index`, SQLAlchemy Core, psycopg 3,
   no ORM) implements `RunIndex`, `CampaignIndex`, `RunReader` and `CampaignReader`.

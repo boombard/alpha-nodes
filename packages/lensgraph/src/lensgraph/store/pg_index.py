@@ -1,4 +1,4 @@
-"""Postgres run index: the same records as `DuckDBRunIndex`, in a server database.
+"""Postgres run index: the run and campaign records, in a server database.
 
 Tables come from the `index` Alembic set (`lensgraph.db.migrate`). Every ordered read sorts by an
 explicit `seq` column. See documentation/design/core/artifact-store.md, Run index on Postgres.
@@ -44,7 +44,7 @@ def _utc(value: datetime | None) -> datetime | None:
 
 
 def _json(value: Any) -> str:
-    """JSON text for a JSONB parameter (non-JSON values are stringified, as `DuckDBRunIndex` does)."""
+    """JSON text for a JSONB parameter (non-JSON values are stringified)."""
     return json.dumps(value, default=str)
 
 
@@ -52,8 +52,7 @@ class PostgresRunIndex(RunIndex, CampaignIndex):
     """RunIndex and CampaignIndex backed by a Postgres database; also a `RunReader` and `CampaignReader`.
 
     Every method runs in its own transaction, so another instance (a viewer, a second process)
-    sees a running run's rows as they are recorded. Unlike `DuckDBRunIndex` there is no file lock,
-    so no read-only open and no lock wait.
+    sees a running run's rows as they are recorded. There is no file lock, so no read-only open and no lock wait.
 
     Args:
         engine: SQLAlchemy engine on a database already migrated with the `index` set; this

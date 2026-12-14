@@ -1,24 +1,20 @@
-"""The plan graph persisted at run start, readable from every run index implementation."""
+"""The plan graph persisted at run start, readable from every run index implementation (in-memory and Postgres)."""
 
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from lensgraph.graph import build_plan
 from lensgraph.plan import ExecutionPlan, NodeKey
 from lensgraph.store.base import RunIndex
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.memory import InMemoryRunIndex
 from lensgraph.store.pg_index import PostgresRunIndex
 from toy.growth_lens import GrowthLens
 
 
-@pytest.fixture(params=["memory", "duckdb", "postgres"])
-def index(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[RunIndex]:
+@pytest.fixture(params=["memory", "postgres"])
+def index(request: pytest.FixtureRequest) -> Iterator[RunIndex]:
     if request.param == "memory":
         yield InMemoryRunIndex()
-    elif request.param == "duckdb":
-        yield DuckDBRunIndex(tmp_path / "i.duckdb")
     else:
         pg = PostgresRunIndex.open(request.getfixturevalue("pg_dsn"))
         yield pg

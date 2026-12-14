@@ -86,9 +86,8 @@ of building a generic layout/renderer registry. That keeps the code simpler.
 - **The server must never block or break a running campaign.** With M14 (F24) the run index and
   the source store are Postgres databases that any process reads while another writes, so the server
   reads live state straight from them and never waits or is refused (design/core/artifact-store.md,
-  Run index on Postgres). Until M14 lands, DuckDB's single-writer lock applies: live data comes from
-  the events logs and blobs (F19), the stores are opened read-only and briefly, and `StoreLocked` is
-  an expected state the views report.
+  Run index on Postgres). The earlier DuckDB single-writer lock, the read-only opens and
+  `StoreLocked` (superseded, F19) were removed in TASK-246.
 - Old campaigns and runs (recorded before this milestone, with no events log) must still open,
   built from the index and blobs alone.
 - MUI (and MUI X community edition only), React, TypeScript, Vite, pnpm: as the former `lensgraph-ui` used.
@@ -127,10 +126,10 @@ another domain ever needs it.
 | F16 | `lensgraph-ui` and `lensgraph.view` are removed only after the new app reaches run-view parity | Claude's call (builder check) |
 | F17 | `alpha-nodes run` is in scope (same observer, live run page) | Claude's call (builder check) |
 | F18 | Only campaigns started with `alpha-nodes campaign` get an events log | Claude's call |
-| F19 | Storage stays DuckDB for M8; nothing reads a DuckDB file another process holds; live data comes only from events logs. A transactional database (Postgres) is a later, separate milestone (superseded by F24) | user (planning, 2026-12-05) |
+| F19 | (Superseded by F24.) Storage stays DuckDB for M8; nothing reads a DuckDB file another process holds; live data comes only from events logs. A transactional database (Postgres) is a later, separate milestone | user (planning, 2026-12-05) |
 | F20 | An events log is a complete record: a run's log answers the run-index reads, a campaign's log the campaign reads (`RunReader` / `CampaignReader`), so each view has one builder over those protocols, fed by the index or by the log | Claude's call (planning) |
 | F21 | No TypeScript reducer: the server streams change notices and the app refetches the affected view | Claude's call (planning) |
-| F22 | Lensgraph also gains read-only index access and read methods (`open_read_only`, run and campaign listings, campaign rows) and the reader protocols: storage API, not frontend | Claude's call (planning) |
+| F22 | (The read-only open is gone: F24, TASK-246.) Lensgraph also gains read-only index access and read methods (`open_read_only`, run and campaign listings, campaign rows) and the reader protocols: storage API, not frontend | Claude's call (planning) |
 | F23 | Observer callbacks pass records as the index stored them (read back after the write), so log and index readers return equal records; there is no node-started event | Claude's call (planning) |
 | F24 | With M14 (overview D30) the server reads the run index and source store live, including while a campaign writes; events logs stay only as the change trigger for server-sent events and as the source for campaigns and runs that have no index rows. `StoreLocked`, `StoreBusy` and its 503, the lock retries, read-only opens, the index-or-log choice and the store-busy 409 go (supersedes F19 and the DuckDB parts of F15 and F22) | user (2026-12-14, TASK-154) |
 
@@ -173,8 +172,7 @@ no event models, sinks or files in lensgraph. Observer exceptions must not break
 continue). The `lensgraph` CLI accepts no observer; `alpha_nodes` wires one in through its own
 entry points (below).
 
-The index also gains what a viewer needs (F22): `DuckDBRunIndex.open_read_only` (no schema
-statements; a file held by another process raises `StoreLocked`; gone with M14, F24), `list_runs`, `list_campaigns`,
+The index also gains what a viewer needs (F22): `DuckDBRunIndex.open_read_only` (superseded: removed with the DuckDB backend, TASK-246; F24), `list_runs`, `list_campaigns`,
 `campaign_record`, `campaign_draws`, `campaign_decisions` and `campaign_runs`, and two read
 protocols in `lensgraph.store.base`: `RunReader` (`run_info`, `run_config`, `plan_graph`,
 `node_results`, `llm_calls`) and `CampaignReader` (`campaign_record`, `campaign_draws`,
@@ -386,9 +384,9 @@ alongside raw values for sorting.
     `confidence` is its verdict's `coverage` (framework-computed; the verdict's `conviction` is a
     label, not a number). `stopped_at` is the last decision's stage, also for an accepted company
     ("review").
-  - The profile is read by `read_profile` over `build_source_store(read_only=True, offline=True)` as
-    of the campaign's start date; `unavailable` says "source store in use by a running campaign"
-    (`StoreLocked`) or "no source store" (no file or no `sources` config), `not_fetched` means the
+  - The profile is read by `read_profile` over an offline `build_source_store(...)` as
+    of the campaign's start date; `unavailable` says "source store cannot be opened/read" or "no source
+    store" (no `sources` config), `not_fetched` means the
     store holds no profile row.
   - Statements: lines are the `AnnualFundamentalsSchema` columns that carry a unit, values in
     millions and `display` the unscaled amount through `format_value` ("USD 189bn"). A cell's caveats

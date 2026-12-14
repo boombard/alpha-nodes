@@ -144,8 +144,8 @@ class CampaignSpec(BaseModel):
    `exhausted` (no undrawn members) or `stopped` (a budget ran out first). Quotas are never
    relaxed silently. Optional explicit relaxation policies (e.g. borrow from
    other strata) are opt-in.
-5. Abort and resume. `arun` opens and closes `index.duckdb` per run (one writer), so the loop
-   opens it only briefly between runs. A `RunAborted` marks the campaign `aborted` and
+5. Abort and resume. `arun` opens and closes the run index per run, so the loop
+   holds it only briefly between runs. A `RunAborted` marks the campaign `aborted` and
    re-raises; rerunning resumes from the memo cache, and the same seed gives the same draws.
 6. Observer. `acampaign(..., observer=)` passes it to every `arun` and itself calls
    `campaign_started(record)` after `start_campaign`, `draws_recorded(id, draws)` after each

@@ -284,3 +284,30 @@ class SourceSlice(BaseModel):
     frame: pd.DataFrame  # sorted by key columns
     pit_reliable: bool
     empty: bool  # True for a legitimate empty (unknown entity, no data)
+
+
+class RenormalisationRecord(BaseModel):
+    """One logged `renormalise` run (store-internal; not part of the `SourceStore` protocol)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    dataset: str
+    provider: str
+    normaliser_version: str  # the provider's version stamped on the rows this run wrote
+    started_at: datetime
+    finished_at: datetime
+    raw_responses_read: int
+    rows_written: int  # new versions appended (rows whose values and labels were unchanged add none)
+    rows_retracted: int = 0  # fact versions deleted by `retract=True` (0 on runs without it)
+
+
+class ExpirationRecord(BaseModel):
+    """One logged `expire` call (store-internal; not part of the `SourceStore` protocol)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    dataset: str
+    provider: str
+    at: datetime
+    expired: int
+    unknown: tuple[str, ...]  # requested entities with no stored coverage (skipped)

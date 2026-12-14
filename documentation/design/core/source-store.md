@@ -124,8 +124,7 @@ The core provides the mechanics. Domains define datasets and providers (finance:
 ## Storage (Postgres)
 
 Status: designed in TASK-235 with the user (2026-12-14, overview D30), built by M14 (TASK-236 to
-TASK-246). Until the switch-over (TASK-241) the code still runs on `DuckDBSourceStore`, which holds a
-single-writer file lock and has a read-only open; both go with M14.
+TASK-246). `DuckDBSourceStore` (single-writer file lock, read-only open) was removed in TASK-246.
 
 - **One implementation.** `PostgresSourceStore` (`lensgraph.sources.pg_store`) on SQLAlchemy Core
   and psycopg 3; no ORM, no second backend. DuckDB stays only in the `dev` group, for the one-off

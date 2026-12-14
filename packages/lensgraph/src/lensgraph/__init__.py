@@ -47,7 +47,7 @@ from .sources import (
     SystemClock,
     build_source_store,
 )
-from .store.base import CampaignReader, RunReader, StoreLocked
+from .store.base import CampaignReader, RunReader
 from .store.location import StoreLocation
 from .types import Absent, CandidateRef, GlobalFailure
 from .units import (
@@ -143,7 +143,6 @@ __all__ = [
     "SourceUnavailable",
     "SourcesConfig",
     "StoreLocation",
-    "StoreLocked",
     "SystemClock",
     "TransformNode",
     "Unit",

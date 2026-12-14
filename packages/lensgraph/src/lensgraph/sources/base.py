@@ -1,6 +1,6 @@
 """Protocols the source store is built from: `Clock`, `Provider`, `SourceStore`.
 
-Domains implement `Provider`; the core implements `SourceStore` (DuckDB, over a
+Domains implement `Provider`; the core implements `SourceStore` (Postgres, over a
 `BlobStore` from store/base.py). See documentation/design/core/source-store.md, Source store.
 """
 

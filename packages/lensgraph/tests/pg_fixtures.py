@@ -246,8 +246,7 @@ def open_source_store(
 ) -> PostgresSourceStore:
     """A `PostgresSourceStore` on the database `dsn` (its own engine; `close()` disposes it).
 
-    The test stand-in for the old `DuckDBSourceStore(path, blobs, datasets, providers, ...)`:
-    extra keyword arguments (`clock`, `offline`, `policy_overrides`, ...) pass through.
+    Extra keyword arguments (`clock`, `offline`, `policy_overrides`, ...) pass through.
     """
     return PostgresSourceStore(make_engine(dsn), blobs, datasets, providers, **kwargs)
 

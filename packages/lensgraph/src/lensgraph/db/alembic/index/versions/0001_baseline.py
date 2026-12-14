@@ -1,6 +1,6 @@
-"""Baseline run index: the DuckDB `_SCHEMA` tables on Postgres.
+"""Baseline run index: the run-index tables (ported from the retired DuckDB schema).
 
-Same columns as `store/duckdb_index.py` after its ALTERs, plus `seq` on `llm_calls`, `plan_nodes`
+The columns of the retired DuckDB index after its ALTERs, plus `seq` on `llm_calls`, `plan_nodes`
 and `plan_edges` (explicit ordering). Timestamps are TIMESTAMPTZ; JSON payloads are JSONB.
 See documentation/design/core/artifact-store.md, Run index on Postgres.
 """

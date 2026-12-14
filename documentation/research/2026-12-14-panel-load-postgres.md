@@ -3,7 +3,7 @@
 Date 2026-12-14. Question: with the source store on Postgres (milestone m-14), is
 `alpha_nodes.evaluation.panel.load_panel` (one `store.query("prices", symbol, ...)` and one
 `query("profile", symbol)` per symbol) slow enough to need a batched read, or DuckDB kept as an
-in-process query engine? Code only read, none changed. Bench: `scripts/bench_panel_load.py`.
+in-process query engine? Code only read, none changed. Bench: `scripts/bench_panel_load.py` (removed with the DuckDB backend in TASK-246; recover it from git at commit 4da7b67).
 
 ## Recommendation
 

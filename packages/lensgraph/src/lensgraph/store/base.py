@@ -13,13 +13,6 @@ if TYPE_CHECKING:  # campaign.config imports run, which imports the stores
     from ..campaign.models import CampaignRecord, CampaignRunLink, CandidateDecision, DrawRecord
 
 
-class StoreLocked(Exception):
-    """A DuckDB file (run index or source store) is held by another process.
-
-    Raised by `DuckDBRunIndex.open_read_only`; viewers treat it as an expected state, not a failure.
-    """
-
-
 class BlobStore(Protocol):
     """Content-addressed store of node outputs, keyed by `content_hash`."""
 
@@ -50,7 +43,7 @@ class RunIndex(Protocol):
 class CampaignIndex(Protocol):
     """Campaign bookkeeping beside the run index: draws, decisions, the runs they used, the result hash.
 
-    A separate protocol so in-memory run indexes need not implement it; `DuckDBRunIndex` does both.
+    A separate protocol so in-memory run indexes need not implement it; `PostgresRunIndex` does both.
     See documentation/design/core/artifact-store.md, Artifact store and run index (campaign tables).
     """
 
@@ -63,7 +56,7 @@ class CampaignIndex(Protocol):
 
 
 class RunReader(Protocol):
-    """Read-only access to one run's records; satisfied by `DuckDBRunIndex` (and any `RunIndex`).
+    """Read-only access to one run's records; satisfied by `PostgresRunIndex` (and any `RunIndex`).
 
     What a viewer needs, and what an `Observer`'s callbacks can reproduce; see
     documentation/design/core/artifact-store.md, Artifact store and run index (reads).
@@ -77,7 +70,7 @@ class RunReader(Protocol):
 
 
 class CampaignReader(Protocol):
-    """Read-only access to one campaign's records; satisfied by `DuckDBRunIndex`.
+    """Read-only access to one campaign's records; satisfied by `PostgresRunIndex`.
 
     See documentation/design/core/artifact-store.md, Artifact store and run index (reads).
     """

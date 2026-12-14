@@ -30,8 +30,8 @@ The wiring fields of the YAML (`RunConfig`, a `RunSpec` subclass; campaigns shar
 - `sources`: the source-store wiring (optional). `catalog` is `"module:attr"` of a `SourceCatalog` (a domain's
   `datasets` and `providers`, the latter factories taking a `ProviderContext` of `cache_dir` and `clock`);
   `providers` maps each served dataset to its provider names, primary first; `offline` (default false);
-  `limits` overrides a provider's `RateLimitPolicy` by provider name. `arun` builds the DuckDB store at
-  `<store>/sources.duckdb` (blobs in the run's blob store), injects it as the `sources` service (a `sources`
+  `limits` overrides a provider's `RateLimitPolicy` by provider name. `arun` builds the Postgres source store
+  (blobs in the run's blob store), injects it as the `sources` service (a `sources`
   entry already in `services` wins, which tests use) and closes it when the run ends, aborted or not. An
   unknown dataset or provider name is a `ParamsError` naming it. See [source-store.md](source-store.md).
 

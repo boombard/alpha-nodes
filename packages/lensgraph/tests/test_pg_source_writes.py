@@ -1,6 +1,6 @@
 """`PostgresSourceStore` write side: COPY staging, ON CONFLICT coverage, locking, rollback.
 
-The behaviour shared with `DuckDBSourceStore` is covered by `test_source_store.py` (parametrized);
+The behaviour every store shares is covered by `test_source_store.py`;
 this file holds what only the Postgres store does.
 """
 

@@ -1,4 +1,4 @@
-"""DatasetFetch / DatasetFetchMany against a real source store (DuckDB and Postgres) and fake providers."""
+"""DatasetFetch / DatasetFetchMany against a real source store (Postgres) and fake providers."""
 
 import contextlib
 from collections.abc import Iterator
@@ -11,7 +11,7 @@ import pytest
 from lensgraph import RunSpec, arun
 from lensgraph.db.engine import make_engine
 from lensgraph.node import NodeContext
-from lensgraph.sources import DuckDBSourceStore, FakeClock, FetchOutcome, WorkItem
+from lensgraph.sources import FakeClock, FetchOutcome, WorkItem
 from lensgraph.sources.node import DatasetFetch, DatasetFetchMany
 from lensgraph.sources.pg_store import PostgresSourceStore
 from lensgraph.store.memory import InMemoryBlobStore
@@ -50,35 +50,28 @@ def clock() -> FakeClock:
     return FakeClock(T0)
 
 
-@pytest.fixture(params=["duckdb", "postgres"])
+@pytest.fixture
 def make_store(request: pytest.FixtureRequest, clock: FakeClock, tmp_path: Path) -> Iterator[Any]:
-    """Factory `make(provider, path=None, offline=False)` per backend; closes every store at teardown.
+    """Factory `make(provider, path=None, offline=False)`; closes every store at teardown.
 
-    The same `path` (default one per test) reopens the same data; on Postgres each path is a database.
+    The same `path` (default one per test) reopens the same data; each path is a database.
     """
-    stores: list[DuckDBSourceStore | PostgresSourceStore] = []
+    stores: list[PostgresSourceStore] = []
     engines: dict[str, Engine] = {}
     datasets = {ASSAYS.name: ASSAYS, STRAIN_INFO.name: STRAIN_INFO}
     # resolved here, in setup, not inside a test: the duration guard exempts the server start only there
-    new_dsn = request.getfixturevalue("pg_dsn_factory") if request.param == "postgres" else None
+    new_dsn = request.getfixturevalue("pg_dsn_factory")
 
     def make(
         provider: Any, path: Path | None = None, offline: bool = False
-    ) -> DuckDBSourceStore | PostgresSourceStore:
-        path = path or tmp_path / "s.duckdb"
+    ) -> PostgresSourceStore:
+        path = path or tmp_path / "s"
         providers = {ASSAYS.name: [provider], STRAIN_INFO.name: [provider]}
-        store: DuckDBSourceStore | PostgresSourceStore
-        if request.param == "duckdb":
-            store = DuckDBSourceStore(
-                path, InMemoryBlobStore(), datasets, providers, clock=clock, offline=offline
-            )
-        else:
-            if str(path) not in engines:
-                assert new_dsn is not None
-                engines[str(path)] = make_engine(new_dsn())
-            store = PostgresSourceStore(
-                engines[str(path)], InMemoryBlobStore(), datasets, providers, clock=clock, offline=offline
-            )
+        if str(path) not in engines:
+            engines[str(path)] = make_engine(new_dsn())
+        store = PostgresSourceStore(
+            engines[str(path)], InMemoryBlobStore(), datasets, providers, clock=clock, offline=offline
+        )
         stores.append(store)
         return store
 
@@ -128,7 +121,7 @@ async def test_empty_slice_is_empty_frame_not_failure(make_store: Any) -> None:
 
 
 async def test_source_unavailable_fails_node_and_skips_dependents(make_store: Any, tmp_path: Path, store_location) -> None:
-    path = tmp_path / "offline.duckdb"
+    path = tmp_path / "offline"
     make_store(FakeAssayProvider(), path=path).close()  # create the file, nothing fetched
     provider = FakeAssayProvider()
     store = make_store(provider, path=path, offline=True)
@@ -195,7 +188,7 @@ async def test_fetch_many_all_empty_keeps_columns(make_store: Any, tmp_path: Pat
     full = await Panel(lookback_days=2).run(ctx_for(make_store(FakeAssayProvider()), None))
     provider = FakeAssayProvider()
     provider.unknown = set("ABCDEFG")
-    store = make_store(provider, path=tmp_path / "empty.duckdb")
+    store = make_store(provider, path=tmp_path / "empty")
     empty = await Panel(lookback_days=2).run(ctx_for(store, None))
     assert empty.empty
     assert list(empty.columns) == list(full.columns)

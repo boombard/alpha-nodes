@@ -14,9 +14,7 @@ rows whose key is new or whose values or labels are `IS DISTINCT FROM` the key's
 `coverage` is an `INSERT ... ON CONFLICT DO UPDATE`. The transaction first takes a transaction
 advisory lock on (dataset, entity, provider, params), so two stores persisting the same entity
 queue up instead of both adding the same version, and reads the coverage state under that lock.
-The fetch orchestration (`ensure`, `_pass`) mirrors `DuckDBSourceStore` and goes when that store does.
-
-Reads match `DuckDBSourceStore`: same signatures, same `as_of` rule and the same frame dtypes. The
+Reads honour the `SourceStore` `as_of` rule and return fixed frame dtypes. The
 latest version per key is picked with `DISTINCT ON (keys) ... ORDER BY keys, version_seq DESC`. On a
 10k-row, 3k-key toy table (EXPLAIN ANALYZE) both that and the `ROW_NUMBER` form scan the
 (entity, provider, params, keys, version_seq DESC) index with no sort; `DISTINCT ON` ran in 2.9 ms
@@ -40,26 +38,19 @@ from ..store.base import BlobStore
 from .base import Clock, Provider, SourceStore, SourceUnavailable
 from .clock import SystemClock
 from .coverage import CoverageState, apply_outcome, plan_gaps
-from .duckdb_store import (
-    _LABELS,
-    _MAX_PASSES,
-    DuckDBSourceStore,
-    ExpirationRecord,
-    RenormalisationRecord,
-    _NormaliseError,
-    _params_key,
-    _PolicyOverride,
-)
 from .models import (
     FACT_META_COLUMNS,
     AttemptKind,
     Dataset,
     DateInterval,
+    ExpirationRecord,
     FetchAttempt,
     FetchOutcome,
     IntervalSet,
+    ProviderCapabilities,
     RateLimitPolicy,
     RawResponse,
+    RenormalisationRecord,
     SourceSlice,
     WorkItem,
 )
@@ -74,6 +65,8 @@ from .pg_schema import (
 from .scheduler import ProviderLimiter, run_items
 
 _ONE_DAY = timedelta(days=1)
+_LABELS = ("repairs", "quality", "quality_reasons")  # compared, with canonical values, for versions
+_MAX_PASSES = 2  # a restatement replans once: the first pass plus one more
 _LIST_COLUMNS = ("repairs", "quality_reasons")  # the `text[]` meta columns
 _NUMERIC_SQL = ("DOUBLE PRECISION", "BIGINT", "BOOLEAN")  # column types whose frame dtype is not object
 _RAW_COLUMNS = [
@@ -84,6 +77,48 @@ _ATTEMPT_COLUMNS = [
     "provider", "dataset", "entity", "params", "interval_start", "interval_end", "kind",
     "attempted_at", "message", "seq",
 ]  # fmt: skip
+
+
+class _NormaliseError(Exception):
+    """A normalisation step failed for one item; `_persist` turns it into an entity error."""
+
+
+class _PolicyOverride:
+    """A `Provider` that delegates to another but declares a replacement rate-limit policy.
+
+    The scheduler reads `capabilities.rate_limit` for retries and backoff as well as for the
+    limiter, so the override has to be visible on the provider itself.
+    """
+
+    def __init__(self, inner: Provider, policy: RateLimitPolicy) -> None:
+        self._inner = inner
+        self.name = inner.name
+        self.library_version = inner.library_version
+        self.capabilities: ProviderCapabilities = inner.capabilities.model_copy(
+            update={"rate_limit": policy}
+        )
+
+    def normaliser_version(self, dataset: str) -> str:
+        return self._inner.normaliser_version(dataset)
+
+    def fetch(self, dataset: Dataset, items: list[WorkItem]) -> list[FetchOutcome]:
+        return self._inner.fetch(dataset, items)
+
+    def normalise(self, dataset: Dataset, raw: RawResponse, payload: Any) -> pd.DataFrame:
+        return self._inner.normalise(dataset, raw, payload)
+
+
+def _params_key(params: Mapping[str, str]) -> str:
+    """The canonical JSON key for provider params."""
+    return json.dumps(dict(sorted(params.items())))
+
+
+def _settled_only(ds: Dataset, frame: pd.DataFrame, settled_through: date | None) -> pd.DataFrame:
+    """Drop rows after `settled_through` (date axis): a live tail is never a fact."""
+    if ds.axis != "date" or settled_through is None or ds.axis_column not in frame.columns:
+        return frame
+    days = pd.to_datetime(frame[ds.axis_column]).dt.date
+    return pd.DataFrame(frame.loc[days <= settled_through])
 
 
 def facts_table(dataset: str) -> str:
@@ -644,7 +679,7 @@ class PostgresSourceStore(SourceStore):
         return self._frame(ds, columns, rows)
 
     def _frame(self, ds: Dataset, columns: list[str], rows: Sequence[Any]) -> pd.DataFrame:
-        """A frame of `rows` with the dtypes `DuckDBSourceStore` returns (UTC meta times, list labels)."""
+        """A frame of `rows` with the store's fixed dtypes (UTC meta times, list labels)."""
         frame = pd.DataFrame([tuple(r) for r in rows], columns=columns)
         for column in ("repairs", "quality_reasons"):
             frame[column] = pd.Series(
@@ -888,13 +923,6 @@ class PostgresSourceStore(SourceStore):
         )
         return result.rowcount
 
-    @staticmethod
-    def _settled_only(
-        ds: Dataset, frame: pd.DataFrame, settled_through: date | None
-    ) -> pd.DataFrame:
-        """Drop rows after `settled_through` (date axis): a live tail is never a fact."""
-        return DuckDBSourceStore._settled_only(ds, frame, settled_through)
-
     def _persist(self, provider: Provider, ds: Dataset, outcome: FetchOutcome) -> str | None:
         """Persist one final outcome atomically: raw response, attempt(s), coverage, facts.
 
@@ -924,7 +952,7 @@ class PostgresSourceStore(SourceStore):
                     library_version=provider.library_version,
                 )
                 try:
-                    frame = self._settled_only(
+                    frame = _settled_only(
                         ds, provider.normalise(ds, raw, outcome.payload), outcome.settled_through
                     )
                 except Exception as exc:
@@ -1278,7 +1306,7 @@ class PostgresSourceStore(SourceStore):
         raws = self.raw_responses(dataset, provider)
         groups: dict[tuple[str, str], list[pd.DataFrame]] = {}
         for raw in raws:  # oldest first; normalise everything before writing anything
-            frame = self._settled_only(
+            frame = _settled_only(
                 ds,
                 prov.normalise(ds, raw, self._raw_blobs.get(raw.payload_hash)),
                 settled[raw.raw_id],

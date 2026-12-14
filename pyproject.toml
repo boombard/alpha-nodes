@@ -21,7 +21,7 @@ dev = [
     "pytest-asyncio",
     "pytest-xdist",
     "pytest-postgresql",
-    "duckdb",  # scripts/migrate_duckdb_to_postgres.py reads the legacy stores; lensgraph drops it at switch-over
+    "duckdb",  # dev only: scripts/migrate_duckdb_to_postgres.py and the legacy-store test builders read the old files
     "ruff",
     "pyright",
     "ta-lib==0.8.3.post1",

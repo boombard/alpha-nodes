@@ -1,14 +1,13 @@
 """Behaviour every run index backend must share (design/core/artifact-store.md, Artifact store and run index).
 
-`run_index` runs each test against `DuckDBRunIndex` and `PostgresRunIndex`; `reopen` opens a second
-instance on the same storage after the first is closed. Tests at the bottom are Postgres-only
-(concurrency, readers beside writers, transactions, migration on open).
+`run_index` opens a `PostgresRunIndex` on a per-test database; `reopen` opens a second
+instance on the same storage after the first is closed. Tests at the bottom cover concurrency,
+readers beside writers, transactions and migration on open.
 """
 
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
 from lensgraph.campaign import CandidateDecision, DrawRecord
@@ -19,38 +18,27 @@ from lensgraph.graph import build_plan
 from lensgraph.plan import NodeKey, NodeResult
 from lensgraph.records import LLMCall, RunInfo
 from lensgraph.store.base import CampaignIndex, CampaignReader, RunIndex, RunReader
-from lensgraph.store.duckdb_index import DuckDBRunIndex
 from lensgraph.store.pg_index import PostgresRunIndex
 from lensgraph.types import Failed
 from pg_fixtures import create_database, drop_database
 from sqlalchemy import text
 
-type IndexBackend = DuckDBRunIndex | PostgresRunIndex
+type IndexBackend = PostgresRunIndex
 
 
-@pytest.fixture(params=["duckdb", "postgres"])
-def reopen(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Callable[[], IndexBackend]]:
-    """Opens an index on this test's storage; every index it opened is closed at teardown."""
+@pytest.fixture
+def reopen(pg_dsn: str) -> Iterator[Callable[[], IndexBackend]]:
+    """Opens an index on this test's database; every index it opened is closed at teardown."""
     opened: list[IndexBackend] = []
-    if request.param == "duckdb":
-        path = tmp_path / "index.duckdb"
-
-        def open_index() -> IndexBackend:
-            return DuckDBRunIndex(path)
-    else:
-        dsn: str = request.getfixturevalue("pg_dsn")
-
-        def open_index() -> IndexBackend:
-            return PostgresRunIndex.open(dsn)
 
     def tracked() -> IndexBackend:
-        index = open_index()
+        index = PostgresRunIndex.open(pg_dsn)
         opened.append(index)
         return index
 
     yield tracked
     for index in opened:
-        index.close()  # closing twice is harmless for both backends
+        index.close()  # closing twice is harmless
 
 
 @pytest.fixture

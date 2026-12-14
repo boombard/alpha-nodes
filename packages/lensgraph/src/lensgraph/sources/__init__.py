@@ -3,7 +3,6 @@
 from .base import Clock, Provider, SourceStore, SourceUnavailable
 from .catalog import ProviderContext, SourceCatalog, SourcesConfig, build_source_store
 from .clock import FakeClock, SystemClock
-from .duckdb_store import DuckDBSourceStore
 from .models import (
     FACT_META_COLUMNS,
     AttemptKind,
@@ -33,7 +32,6 @@ __all__ = [
     "DatasetFetch",
     "DatasetFetchMany",
     "DateInterval",
-    "DuckDBSourceStore",
     "FactsSchema",
     "FactsSummaryRow",
     "FakeClock",
