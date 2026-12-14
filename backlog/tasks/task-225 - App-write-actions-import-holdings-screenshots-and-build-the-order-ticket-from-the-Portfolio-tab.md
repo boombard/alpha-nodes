@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-13T03:57:18Z'
-updated_date: '2026-12-14T01:13:35Z'
+updated_date: '2026-12-14T01:17:49Z'
 labels:
   - portfolio
   - ui
@@ -76,4 +76,6 @@ ruling: serve --config <campaign.yaml> enables the write actions (store records 
 round 1 sent: 6 findings + 2 doc notes
 
 user ruling: IG never shows cash with positions; account value is always entered by the user (app input required, CLI message, routine says orders --account-value)
+
+round 2 sent: 2 findings (StoreLocked doc, 409 around save calls)
 <!-- SECTION:NOTES:END -->
