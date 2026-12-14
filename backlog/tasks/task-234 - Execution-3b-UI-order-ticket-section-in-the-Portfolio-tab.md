@@ -1,10 +1,10 @@
 ---
 id: TASK-234
 title: 'Execution 3b: UI order ticket section in the Portfolio tab'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-14T01:33:37Z'
-updated_date: '2026-12-14T01:56:43Z'
+updated_date: '2026-12-14T02:03:29Z'
 labels:
   - portfolio
   - ui
@@ -216,3 +216,18 @@ Worker: dispatch ctx_8d59121cdc9e, worktree task-234
 
 round 1 sent: 5 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: Orders section under the Portfolio tab's summary facts. It shows the latest ticket's facts (as of, account value, cash left, worst-case cash with a shortfall warning), the orders in placement order (sells first) with copy buttons for the shares and the plain level (no unit or separators, as IG takes them), skipped trades and notes, and a stale notice when the ticket was built for another portfolio. With no ticket it shows the CLI commands with copy buttons. An empty portfolio makes no orders request. Glossary links on the level, offset and worst-case cash headers. The shared CopyButton moved out of Portfolio.tsx and resets "Copied" after 2 s; each CLI command has its own accessible name. Orders keeps the shown ticket in state (OrdersLoaded, setTicket) for TASK-222's confirm. pnpm 191 passed, typecheck, lint, bundle committed; pytest 3075 passed, 2 skipped; ruff, pyright clean.
+
+Rounds: 2 (round 1: 5 findings (column memo, Copied reset, per-command labels, unused portfolioId prop, ticket in state); round 2 delta checked clean by the coordinator).
+Verdict: ready for the user's browser review.
+
+Open points:
+1. USER BROWSER REVIEW pending: in the task-234 worktree run `uv run python packages/alpha_nodes/tests/web/serve_orders_demo.py --port 8765 --with-ticket` (and without --with-ticket for the no-ticket state), open http://127.0.0.1:8765/#/campaigns/campaign-toy/portfolio.
+2. The worker's screenshots came from committed fixtures via Playwright route interception (the demo server was broken at the time; fixed in TASK-233).
+3. vitest timed out on unrelated tests under heavy machine load with default workers; all pass with --maxWorkers=3.
+4. setTicket is marked `void setTicket` until TASK-222 uses it.
+<!-- SECTION:FINAL_SUMMARY:END -->
