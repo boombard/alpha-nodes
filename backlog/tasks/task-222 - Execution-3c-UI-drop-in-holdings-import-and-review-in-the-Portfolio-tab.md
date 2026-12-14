@@ -1,10 +1,10 @@
 ---
 id: TASK-222
 title: 'Execution 3c: UI drop-in holdings import and review in the Portfolio tab'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-14T01:33:38Z'
+updated_date: '2026-12-14T02:03:49Z'
 labels:
   - portfolio
   - ui
@@ -286,4 +286,6 @@ Plan: TASK-222 planning session, 2026-12-14 (user: keep quantity correction; two
 
 <!-- SECTION:NOTES:BEGIN -->
 User ruling 2026-12-14: IG never shows cash with positions, so the Portfolio tab always asks for the account value (an input, prefilled only if a screen printed it); confirm without it is refused (TASK-225).
+
+Worker: dispatch ctx_75ebf82c3918, worktree task-222
 <!-- SECTION:NOTES:END -->
