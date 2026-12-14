@@ -4,7 +4,7 @@ title: 'Execution 1: order models, limit-offset kernel and order ticket'
 status: In Review
 assignee: []
 created_date: '2026-12-13T03:48:10Z'
-updated_date: '2026-12-14T00:44:55Z'
+updated_date: '2026-12-14T00:45:35Z'
 labels:
   - portfolio
 milestone: m-17
@@ -101,7 +101,7 @@ round 3 sent: 1 finding (notebook shows GB as fractional)
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Worker summary: ExecutionSpec/Order/OrderTicket models, kernels/execution.py (mean_daily_range, limit offset, limit level rounding), portfolio/orders.py order_ticket (Day limits, sells first, buys rounded above close / sells below, GBp pence display, worst-case cash and shortfall note, no-range flag uses max offset), portfolio.md Orders section with the M13 fill assumption. 16 new tests. Full suite 2970 passed, ruff and pyright clean.
 
-Rounds: 1 (review: NO FINDINGS).
+Rounds: 3 (round 1 review: NO FINDINGS; round 2, user request: short marimo explainer notebooks/execution_guide.py with an e2e run test, CLAUDE.md command, portfolio.md link and docs index entry; round 3: notebook switched to whole-share GB after the IG demo).
 Verdict: ready for human review.
 
 Open points (deferred rulings):
@@ -111,4 +111,5 @@ Open points (deferred rulings):
 4. mean_daily_range accepts NaN rows and does its own checks instead of as_series.
 5. contracts.ts / BUILD_INFO.json untouched: no TS mirror needed yet; TASK-222 (UI) mirrors the models.
 6. TASK-125 append of the M13 fill assumption: done by the coordinator as a note (workers can't edit backlog/).
+7. The notebook's demo ticket has no shortfall, so the shortfall note is covered by a unit test only.
 <!-- SECTION:FINAL_SUMMARY:END -->
