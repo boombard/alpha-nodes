@@ -61,7 +61,23 @@ One-off, for a checkout whose stores are still `index.duckdb` and `sources.duckd
 
 `seq` of `llm_calls`, `plan_nodes` and `plan_edges` is numbered per run from DuckDB's row order; `fact_version_seq` and `log_seq` are set past the largest stored value. Naive DuckDB timestamps are read as UTC. Only datasets named in the config are migrated; other `facts_*` tables are reported as warnings.
 
-`memo.created_at` was written in machine-local time (DuckDB `now()::TIMESTAMP`), so reading it as UTC leaves it off by the local offset; it is informational only. The index and the sources are copied in separate transactions and the blobs are linked afterwards, so if the run fails after the index commit, re-run with `--force`. `--force` also deletes any Postgres rows written since the switch, so use it only on a database that has not been in use.
+`memo.created_at` was written in machine-local time (DuckDB `now()::TIMESTAMP`), so reading it as UTC leaves it off by the local offset; it is informational only. The index and the sources are copied in separate transactions and the blobs are linked afterwards, so if the run fails after the index commit, re-run with `--force`. `--force` also deletes any Postgres rows written since the switch, so use it only on a database that has not been in use. `--force` also empties the finance tables that reference campaigns (see the next section).
+
+### Migrating the portfolio files to the finance tables
+
+One-off, after the DuckDB migration above (portfolios reference the migrated campaigns). It moves the old portfolio-side files under the store root into the finance tables of the run-index database: `portfolios/<campaign>/<portfolio_id>.json`, `portfolios/<campaign>/orders/<ticket_id>.json`, the import provenance JSON in `holdings/`, `campaigns/<id>/notices.jsonl`, and the holdings YAML and `holdings_aliases.yaml` the campaign config points at.
+
+1. Stop the web app and any campaign. Keep the old files: the script only reads them.
+2. Check the plan: `uv run python scripts/migrate_portfolio_files.py --config runs/mvp.yaml --account ig-uk --dry-run`. `--config` is the campaign YAML that still has the old-style `portfolio:` block; `--store DIR` names a store root other than the settings' one; `--broker B` names the broker of a new account (default `ig_uk_share_dealing`). It prints rows it would insert per kind and touches no table (it does apply the finance migrations).
+3. Run it without `--dry-run`. It creates the account from the config's `portfolio:` block (as `account create --from-config` does) unless it exists, then inserts:
+   - each import provenance JSON as an `import` snapshot (dated by its `created_at`), and the current holdings YAML as a `migrated` snapshot dated by its mtime unless it equals the latest import's confirmed rows;
+   - the alias file's mappings into the account's aliases (existing names are left alone);
+   - portfolios and tickets with their ids unchanged (`created_at` of a ticket is the file's mtime; a portfolio keeps the `created_at` inside its JSON);
+   - notices, in file order (their `seq` is new).
+4. Read the `WARNING:` lines. A portfolio (or its notices) whose campaign is not in the index is skipped. The old files recorded no link between a ticket and a holdings snapshot, so each ticket is linked to the latest snapshot created before its file was written and every such guess is listed. Check them before relying on a ticket's snapshot.
+5. Re-running is safe: rows that exist already are not inserted again (a second run reports 0 for every kind). The script does not run in one transaction, so a failed run may be partial; fix the cause and re-run, which completes it because the ids are deterministic. Warnings do not change the exit code (unlike `migrate_duckdb_to_postgres.py`), because the guessed ticket-to-snapshot links warn on almost every real run.
+
+`migrate_duckdb_to_postgres.py --force` truncates the migrated tables with `CASCADE`. Since the finance tables' foreign keys (TASK-248) point at `campaigns`, that also empties `portfolios`, `order_tickets` and `notices`, so re-running the DuckDB migration with `--force` means re-running this step too. Accounts, aliases and holdings snapshots are not tied to a campaign and survive.
 
 ### `quality_value` abstention needs renormalised profiles
 
