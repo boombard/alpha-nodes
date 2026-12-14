@@ -1,10 +1,10 @@
 ---
 id: TASK-221
 title: 'Execution 2: alpha-nodes orders, re-sized at trading-day closes'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-14T00:52:39Z'
+updated_date: '2026-12-14T00:53:29Z'
 labels:
   - portfolio
 milestone: m-17
@@ -57,18 +57,18 @@ Produces:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 alpha-nodes orders re-sizes the stored portfolio's fixed target weights with closes as of the trading day (as_of before the formation date raises) and prints the order ticket in placement order, JSON path last
-- [ ] #2 Tickets are stored under portfolios/<campaign>/orders/ with a stable content-hash id; the execution: sub-block and --account-value never change portfolio_id
-- [ ] #3 The build's quotes and tests are unchanged; portfolio.md and operations.md describe the step and the monthly routine; the user has checked one GB and one US level against the IG ticket
+- [x] #1 alpha-nodes orders re-sizes the stored portfolio's fixed target weights with closes as of the trading day (as_of before the formation date raises) and prints the order ticket in placement order, JSON path last
+- [x] #2 Tickets are stored under portfolios/<campaign>/orders/ with a stable content-hash id; the execution: sub-block and --account-value never change portfolio_id
+- [x] #3 The build's quotes and tests are unchanged; portfolio.md and operations.md describe the step and the monthly routine; the user has checked one GB and one US level against the IG ticket
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -101,4 +101,6 @@ Open points:
 4. render_ticket takes base_currency from the config block (nit: could come from the stored spec).
 5. latest_ticket orders by as_of then file mtime (no created_at); loads every ticket in the folder.
 6. contracts.ts / BUILD_INFO.json untouched: TASK-222 mirrors the models.
+
+Landed 00f944a..00f944a on main
 <!-- SECTION:FINAL_SUMMARY:END -->
