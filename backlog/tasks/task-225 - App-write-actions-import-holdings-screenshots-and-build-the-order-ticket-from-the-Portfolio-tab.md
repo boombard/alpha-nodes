@@ -3,10 +3,10 @@ id: TASK-225
 title: >-
   App write actions: import holdings screenshots and build the order ticket from
   the Portfolio tab
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13T03:57:18Z'
-updated_date: '2026-12-13T04:04:33Z'
+updated_date: '2026-12-14T00:56:10Z'
 labels:
   - portfolio
   - ui
@@ -65,3 +65,9 @@ Follow-up to TASK-219 (user, 2026-12-13). Server side of the in-app monthly flow
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_0bfbb63a42d5, worktree task-225
+<!-- SECTION:NOTES:END -->
