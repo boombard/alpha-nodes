@@ -4,6 +4,9 @@
  "CAMPAIGN": "/api/campaigns/{campaign_id}",
  "CAMPAIGN_TABLE": "/api/campaigns/{campaign_id}/table",
  "PORTFOLIO": "/api/campaigns/{campaign_id}/portfolio",
+ "ORDERS": "/api/campaigns/{campaign_id}/orders",
+ "HOLDINGS_IMPORT": "/api/campaigns/{campaign_id}/holdings/import",
+ "HOLDINGS_CONFIRM": "/api/campaigns/{campaign_id}/holdings/confirm",
  "COMPANY": "/api/campaigns/{campaign_id}/companies/{candidate}",
  "CAMPAIGN_EVENTS": "/api/campaigns/{campaign_id}/events",
  "RUNS": "/api/runs",
@@ -12,7 +15,5 @@
  "GLOSSARY": "/api/glossary",
  "GLOSSARY_SNAPSHOT": "/api/glossary/{content_hash}",
  "CAMPAIGN_GLOSSARY": "/api/campaigns/{campaign_id}/glossary",
- "RUN_GLOSSARY": "/api/runs/{run_id}/glossary",
- "HOLDINGS_IMPORT": "/api/campaigns/{campaign_id}/holdings/import",
- "HOLDINGS_CONFIRM": "/api/campaigns/{campaign_id}/holdings/confirm"
+ "RUN_GLOSSARY": "/api/runs/{run_id}/glossary"
 }

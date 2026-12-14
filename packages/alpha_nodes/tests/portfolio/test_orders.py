@@ -16,7 +16,7 @@ from alpha_nodes.portfolio.models import (
     Trade,
     TradeList,
 )
-from alpha_nodes.portfolio.orders import order_ticket
+from alpha_nodes.portfolio.orders import PLACEMENT_NOTE, order_ticket, split_notes
 from alpha_nodes.portfolio.trades import trade_list
 from pydantic import ValidationError
 
@@ -157,3 +157,9 @@ def test_ticket_carries_trade_list_skips(spec: PortfolioSpec, execution: Executi
     assert ticket.skipped == [SkippedTrade(symbol="Z", reason="missing quote")]
     assert ticket.trades == trades
     assert ticket.execution == execution
+
+
+def test_split_notes_separates_shortfall_and_drops_placement() -> None:
+    notes = [PLACEMENT_NOTE, "worst case: cash is short by 5.00 GBP", "no price for X"]
+    assert split_notes(notes) == (["worst case: cash is short by 5.00 GBP"], ["no price for X"])
+    assert split_notes([PLACEMENT_NOTE]) == ([], [])

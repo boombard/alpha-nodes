@@ -6,7 +6,7 @@
 the replayed finance campaign's runs, `campaign-view.json` / `campaign-table.json` that campaign's
 `CampaignView` and `CampaignTable`, `campaigns.json` its `CampaignListItem` (the list page's
 fixture, with a stalled copy added), `company-accepted.json` / `company-price-reject.json` / `company-metric-reject.json` the
-`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `portfolio.json` / `portfolio-empty.json` the `PortfolioView` of a hand-built one-name portfolio of that campaign (BP.L held, the rest not) and the `PortfolioEmpty` of a store without one, `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
+`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `portfolio.json` / `portfolio-empty.json` the `PortfolioView` of a hand-built one-name portfolio of that campaign (BP.L held, the rest not) and the `PortfolioEmpty` of a store without one, `orders-page.json` / `orders-page-empty.json` the `OrderTicketPage` with a hand-built ticket (a GBp sell, a USD buy with the `no range` flag, a skipped trade, a negative worst case) and with none (import disabled), `holdings-draft.json` a `HoldingsDraftView` with one row of each status, `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
 validates against its model (`test_ui_fixtures.py`), not byte equality: timestamps differ per build.
 """
 
@@ -167,6 +167,79 @@ def _portfolio_fixtures(root: Path, campaign_id: str):
     return empty, build()
 
 
+def _orders_fixtures(root: Path, campaign_id: str):
+    """(`OrderTicketPage` with a hand-built ticket, `OrderTicketPage` without one, `HoldingsDraftView`) over the saved fixture portfolio."""
+    from datetime import date
+    from unittest import mock
+
+    from alpha_nodes.portfolio.holdings_import import DraftRow, HoldingsDraft
+    from alpha_nodes.portfolio.models import (
+        ExecutionSpec,
+        Order,
+        OrderTicket,
+        SkippedTrade,
+        Trade,
+        TradeList,
+    )
+    from alpha_nodes.portfolio.orders import PLACEMENT_NOTE
+    from alpha_nodes.portfolio.store import save_ticket
+    from alpha_nodes.web.finance.holdings import (
+        Draft,
+        build_draft_view,
+        build_orders_page,
+        cli_commands,
+    )
+    from lensgraph.llm import LLMProfile, ProfileRegistry
+
+    toy = importlib.import_module("_atests.portfolio.conftest")
+    as_of = date(2026, 12, 1)
+    trades = TradeList(
+        trades=[
+            Trade(symbol="BP.L", side="sell", shares=500, price=4.55, currency="GBP", value_base=2275.0, cost_base=7.3),
+            Trade(symbol="AAPL", side="buy", shares=12, price=190.0, currency="USD", value_base=1824.0, cost_base=6.8),
+        ],
+        skipped=[SkippedTrade(symbol="SAP.DE", reason="below the minimum trade value")], total_cost_base=14.1, turnover=0.18,
+    )  # fmt: skip
+    ticket = OrderTicket(
+        ticket_id="fixtureticket01", campaign_id=campaign_id, portfolio_id="fixture", account_value=50_000.0, as_of=as_of,
+        orders=[
+            Order(symbol="BP.L", side="sell", order_type="limit", shares=500, level=4.5, level_display=450.12, display_unit="GBp",
+                  expiry="day", offset_bps=105.0, close=4.55, as_of=as_of, flags=[]),
+            Order(symbol="AAPL", side="buy", order_type="limit", shares=12, level=193.8, level_display=193.8, display_unit="USD",
+                  expiry="day", offset_bps=200.0, close=190.0, as_of=as_of, flags=["no range"]),
+        ],
+        skipped=trades.skipped, trades=trades, cash_left_base=120.0, worst_case_cash_base=-35.5,
+        notes=[PLACEMENT_NOTE, "worst case: if every order fills at its limit, cash is short by 35.50 GBP", "no close for XYZ within 14 days"],
+        execution=ExecutionSpec(),
+    )  # fmt: skip
+    save_ticket(root, ticket)
+    registry = ProfileRegistry({"dev": LLMProfile(name="dev", model="test")}, model_overrides={"dev": object()})  # no key needed
+    with tempfile.TemporaryDirectory() as tmp:
+        config = toy.write_config(Path(tmp) / "campaign.yaml", toy.toy_build_spec(toy.PortfolioSpec(cost=toy.toy_cost_model())), holdings="held/holdings.yaml")
+        with mock.patch("alpha_nodes.portfolio.holdings_import.default_registry", lambda: registry):
+            page = build_orders_page(campaign_id, root, config)
+            empty = build_orders_page("no-ticket-yet", root, None)
+    page = page.model_copy(update={"commands": cli_commands(campaign_id, Path("campaign.yaml"))})  # not the temp path
+    empty = empty.model_copy(update={"campaign_id": campaign_id, "commands": cli_commands(campaign_id, None)})
+    rows = [
+        DraftRow(name_shown="Foxtrot Inc", quantity=20, value=3800.0, currency="GBP", row_text="Foxtrot Inc 20 3,800.00", symbol="FFF",
+                 status="ok", matched_by="name", close=190.0, gap=0.0, value_at_close=3800.0),
+        DraftRow(name_shown="Odd Name Ltd", quantity=5, row_text="Odd Name Ltd 5", status="unmatched", note="no symbol matches this name"),
+        DraftRow(name_shown="BP PLC", quantity=100, value=500.0, currency="GBP", row_text="BP PLC 100 500.00 GBP", symbol="BP.L",
+                 status="value_mismatch", matched_by="alias", close=4.55, gap=0.1, value_at_close=455.0,
+                 note="printed 500.00, close implies 455.00 GBP"),
+        DraftRow(name_shown="Hotel Group", quantity=7, row_text="Hotel Group 7", symbol="HHH", status="no_quote", matched_by="name",
+                 note="no recent close"),
+    ]  # fmt: skip
+    entry = Draft(
+        campaign_id=campaign_id, draft=HoldingsDraft(rows=rows), quotes={}, image_hashes=[], meta={},
+        expires_at=datetime(2026, 12, 1, 13, tzinfo=UTC),
+    )  # fmt: skip
+    members = {"BP.L": "BP p.l.c.", "FFF": "Foxtrot Inc", "HHH": "Hotel Group"}
+    draft = build_draft_view("fixturedraft01", entry, "GBP", members)
+    return page, empty, draft
+
+
 def main(out: Path = OUT) -> None:
     """Build the toy and finance stores in temp dirs and write the three fixture files."""
     from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
@@ -192,6 +265,7 @@ def main(out: Path = OUT) -> None:
         campaign_view, campaign_table, campaigns = _campaign_fixtures(finance.root, finance.campaign_id)
         companies = _company_fixtures(finance.root, finance.campaign_id)
         portfolio_empty, portfolio = _portfolio_fixtures(finance.root, finance.campaign_id)
+        orders_page, orders_empty, holdings_draft = _orders_fixtures(finance.root, finance.campaign_id)
         runs = [*_run_items(toy.root, None), *_run_items(finance.root, finance.campaign_id)]
 
     def write(name: str, text: str) -> None:
@@ -205,6 +279,9 @@ def main(out: Path = OUT) -> None:
         write(name, company.model_dump_json(indent=1))
     write("portfolio-empty", portfolio_empty.model_dump_json(indent=1))
     write("portfolio", portfolio.model_dump_json(indent=1))
+    write("orders-page", orders_page.model_dump_json(indent=1))
+    write("orders-page-empty", orders_empty.model_dump_json(indent=1))
+    write("holdings-draft", holdings_draft.model_dump_json(indent=1))
     write("glossary", glossary.model_dump_json(indent=1))
     write("campaigns", json.dumps([c.model_dump(mode="json") for c in campaigns], indent=1))
     write(

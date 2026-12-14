@@ -321,7 +321,18 @@ alongside raw values for sorting.
   `OrderTicketView` lists the orders in placement order (`step`, symbol, side, shares, the limit level with its
   display unit, expiry, offset, sizing close, flags), skipped trades, cash left, worst-case cash, total cost,
   turnover and the ticket's other notes. `build_ticket_view(ticket, base_currency)` makes it (the ticket does not
-  record its base currency; the default is `PortfolioSpec`'s) and serves the latest-ticket GET of TASK-222.
+  record its base currency; the default is `PortfolioSpec`'s) and serves the latest-ticket GET. `shortfall` holds
+  the "worst case" notes and `notes` the rest (`orders.split_notes`, shared with the CLI printout), neither
+  carrying the placement note. A draft row also has `value_at_close` (quantity x close in the printed value's own
+  currency and unit, the figure the value check compared with; None when not compared); the draft has `members`
+  (`SymbolOption`: symbol and name of the campaign's screen members, sorted) for the review's symbol picker.
+  `HoldingsConfirmRequest.quantities` (`name_shown` -> corrected quantity > 0) corrects a misread quantity.
+- **`OrderTicketPage`** (finance, TASK-233), at `GET /api/campaigns/{campaign_id}/orders`: the Portfolio tab's
+  orders section. `ticket` is the latest stored `OrderTicketView` or None (it may belong to an older portfolio than
+  the tab's: the client compares `portfolio_id`); `commands` the CLI route (`holdings import`, then `orders`, with the
+  `serve --config` path or `<config>`); `import_enabled` and `import_note` whether the in-app import can run and the
+  first reason it cannot (no config, a config error, no `holdings:` path, a missing `dev` credential); `max_images`
+  and `max_image_mb` the upload limits; `terms` the glossary ids of the ticket headers.
 - **`PortfolioView`** (finance, TASK-212), per campaign at `GET /api/campaigns/{campaign_id}/portfolio`:
   the latest stored `PortfolioResult` (design/finance/portfolio.md) formatted for the app, read from
   `<store>/portfolios/<campaign>/` and the campaign's snapshot attrs only, so the server never
@@ -455,7 +466,9 @@ finance routes are separate routers. Binds to 127.0.0.1 by default. The builder 
   the current glossary once at start.
 
 - **Write actions (TASK-225), a scoped exception to the read-only server.** Only two POST routes write or call
-  out; every other route stays read-only and never fetches. They exist at the user's request (the monthly flow:
+  out; every other route stays read-only and never fetches. The orders GET (`routes.ORDERS`, `OrderTicketPage`) is
+  one of those: it reads the latest ticket and its portfolio's base currency from JSON files, with no fetch, no model call
+  and no write; a ticket whose portfolio file is gone is a 404 naming the portfolio, the base currency never defaults. They exist at the user's request (the monthly flow:
   drop IG positions screenshots, review the parsed holdings, confirm, get the order ticket) and hold no logic of
   their own: they call the CLI's functions (`holdings_import.read_positions`, `match_positions`, `cross_check`,
   `confirm`, `save_import`; `orders.build_orders`, `store.save_ticket`).
@@ -463,7 +476,7 @@ finance routes are separate routers. Binds to 127.0.0.1 by default. The builder 
      400 for a wrong count or type, 413 for a size) returns a `HoldingsDraftView` with a `draft_id`; nothing is
      written. Drafts live in the server's memory for 1 hour, images never (only their hashes).
   2. `POST /api/campaigns/{id}/holdings/confirm` (`HoldingsConfirmRequest`: `draft_id`, per-row symbol edits or
-     skips, account value) builds the ticket from the confirmed holdings first (a failure writes nothing), then
+     skips, quantity corrections, account value) builds the ticket from the confirmed holdings first (a failure writes nothing), then
      writes the holdings YAML, aliases and provenance as the CLI does, stores the ticket and returns an
      `OrderTicketView`. An unknown or expired draft is a 404; rows still without a symbol a 400.
   The store lock: the actions open the source store for writing only while they run. `StoreLocked` (a campaign

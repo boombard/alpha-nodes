@@ -2,7 +2,7 @@
  "schema_version": 1,
  "campaign_id": "m7",
  "candidate": "BP.L",
- "run_id": "20261212T025102-09b140",
+ "run_id": "20261214T013930-8366f4",
  "header": {
   "candidate": "BP.L",
   "name": "BP p.l.c.",
@@ -2485,8 +2485,8 @@
   "candidate": {
    "id": "BP.L",
    "record": {
-    "run_id": "20261212T025102-09b140",
-    "created_at": "2026-12-12T02:51:03.011456Z",
+    "run_id": "20261214T013930-8366f4",
+    "created_at": "2026-12-14T01:39:31.172518Z",
     "dossier": {
      "candidate": {
       "id": "BP.L",
@@ -2640,7 +2640,7 @@
          "cash_generation": "ee75a891d047864e74bf35d59ae4efc541918d20c0dd437ab77cfe082bc701fe",
          "capital_returns": "bc1e02a1756c437283acf69cba666a1bb3d346bbb77d06665b7aa6aead085961",
          "valuation": "f92fb4169a9828f0b6ee614c72fc68718bc4bd0b553117d7bfd690939aeb3142",
-         "profile": "64f0482c7dbed687ca3a34bf0dc926c5680294aa336a9ddc4bb92379b5fa46df",
+         "profile": "9ab4385517b0ab2fb2502095ec07160a8a5f1507fb1c2a6d0a54cb2e5f9e5371",
          "op_margin_mean_rank": "2d3ad70e2e9c00e23cda44e961b7820f8eaf88f12cc39db6395463fd32db8c96",
          "op_margin_min_rank": "f027904d9f39012c8597ae003818805abce3327b3c23ceeb241944af85104853",
          "roic_pretax_mean_rank": "1af8be7e89d344ca0f85487359256ccd41c62612ba69268a82be03af70d8c85f",
@@ -2764,7 +2764,7 @@
      "provenance": {
       "lens_version": "8ec50a678b6ff0e0",
       "input_hashes": {
-       "dossier": "6ad88cde296b62503a1218f4bd8d3db7856b9451a091e8b0acccfe325efed7bd"
+       "dossier": "37cc212fa06304904a6b559509746ca7816a65e96e5741ed3d628a0b36e9b467"
       },
       "model": "anthropic:claude-haiku-5-5",
       "model_settings": {},
@@ -2815,25 +2815,25 @@
     "total_return": "ok",
     "valuation": "ok",
     "fundamental_trend": "ok",
+    "profitability": "ok",
     "capital_returns": "ok",
     "balance_sheet": "ok",
-    "profitability": "ok",
     "cash_generation": "ok",
-    "momentum": "ok",
+    "drawdown_rank": "ok",
     "momentum_rank": "ok",
+    "volatility_rank": "ok",
+    "momentum": "ok",
     "earnings_yield_rank": "ok",
     "owner_earnings_yield_rank": "ok",
-    "drawdown_rank": "ok",
-    "volatility_rank": "ok",
     "price_chart": "ok",
     "revenue_cagr_3y_rank": "ok",
+    "op_margin_mean_rank": "ok",
+    "capex_to_revenue_mean_rank": "ok",
+    "roic_pretax_mean_rank": "ok",
     "fcf_conversion_rank": "ok",
     "op_margin_min_rank": "ok",
-    "roic_pretax_mean_rank": "ok",
     "debt_to_equity_rank": "ok",
-    "op_margin_mean_rank": "ok",
     "roe_mean_rank": "ok",
-    "capex_to_revenue_mean_rank": "ok",
     "quality_value": "ok",
     "risk_profile": "ok",
     "price_behaviour": "ok",
@@ -3299,7 +3299,7 @@
    "provenance": {
     "lens_version": "8ec50a678b6ff0e0",
     "input_hashes": {
-     "dossier": "6ad88cde296b62503a1218f4bd8d3db7856b9451a091e8b0acccfe325efed7bd"
+     "dossier": "37cc212fa06304904a6b559509746ca7816a65e96e5741ed3d628a0b36e9b467"
     },
     "model": "anthropic:claude-haiku-5-5",
     "model_settings": {},
@@ -3368,7 +3368,7 @@
     },
     "provider": "yfinance",
     "rows": 5,
-    "known_at_max": "2026-11-25T10:00:10Z",
+    "known_at_max": "2026-11-25T10:00:09.500000Z",
     "suspect_rows": []
    },
    {

@@ -133,7 +133,7 @@
    "rule": "metric_gate",
    "reason": "capital_returns.roic_pretax_mean 0.03929 < 0.05",
    "overall_stance": null,
-   "run_id": "20261212T025101-1b03ce",
+   "run_id": "20261214T013930-f6fb39",
    "cells": {
     "name": {
      "raw": "Vodafone Group Public Limited Company",
@@ -232,7 +232,7 @@
    "rule": "review",
    "reason": "no rejecting flags",
    "overall_stance": 0.6,
-   "run_id": "20261212T025102-09b140",
+   "run_id": "20261214T013930-8366f4",
    "cells": {
     "name": {
      "raw": "BP p.l.c.",
@@ -331,7 +331,7 @@
    "rule": "lens_gate",
    "reason": "quality_value abstained",
    "overall_stance": 0.08333333333333331,
-   "run_id": "20261212T025101-ce6cdc",
+   "run_id": "20261214T013930-e8416f",
    "cells": {
     "name": {
      "raw": "HSBC Holdings plc",
@@ -430,7 +430,7 @@
    "rule": "review",
    "reason": "no rejecting flags",
    "overall_stance": 0.6,
-   "run_id": "20261212T025102-09b140",
+   "run_id": "20261214T013930-8366f4",
    "cells": {
     "name": {
      "raw": "ASML Holding N.V.",
@@ -529,7 +529,7 @@
    "rule": "lens_gate",
    "reason": "price_behaviour stance -1 <= -1",
    "overall_stance": -0.5,
-   "run_id": "20261212T025100-2f1503",
+   "run_id": "20261214T013929-0f69ea",
    "cells": {
     "name": {
      "raw": "SAP SE",

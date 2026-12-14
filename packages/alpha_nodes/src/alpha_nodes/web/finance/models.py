@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from lensgraph.charts import LineChart
 from lensgraph.verdict import DossierReview
-from pydantic import Field
+from pydantic import Field, PositiveFloat
 
 from ..views.models import CandidateView, CitedView, SourceNote, _ViewModel
 
@@ -363,6 +363,9 @@ class DraftRowView(_ViewModel):
         name_shown: the name as printed; the key of the user's edit for this row.
         value: the printed value of the row (in `currency`); `close` the latest close per share and `gap` the
             relative gap between the printed value and quantity x close (set when the row was checked).
+        value_at_close: quantity x latest close in the value's own currency and unit (pence for a GBp row), the
+            figure the printed `value` was compared with; None for an unmatched row, a `no_quote` row, or a row
+            with no comparable currency.
         status: `ok`, `unmatched` (no or several candidate symbols), `value_mismatch` or `no_quote`; `note` says why.
     """
 
@@ -377,6 +380,14 @@ class DraftRowView(_ViewModel):
     note: str | None
     close: Shown
     gap: Shown
+    value_at_close: Shown
+
+
+class SymbolOption(_ViewModel):
+    """One symbol the review's picker offers: a member of the campaign's screen, with its name."""
+
+    symbol: str
+    name: str
 
 
 class HoldingsDraftView(_ViewModel):
@@ -389,6 +400,7 @@ class HoldingsDraftView(_ViewModel):
             screens print neither (IG's never do), so the user always enters the account value.
         all_ok: every row is matched and passed the value check.
         expires_at: when the server forgets the draft.
+        members: the campaign's screen members (sorted by symbol), the options of the symbol picker.
     """
 
     draft_id: str
@@ -402,6 +414,7 @@ class HoldingsDraftView(_ViewModel):
     base_currency: str
     all_ok: bool
     expires_at: datetime
+    members: list[SymbolOption]
 
 
 class HoldingsConfirmRequest(_ViewModel):
@@ -409,11 +422,14 @@ class HoldingsConfirmRequest(_ViewModel):
 
     Args:
         edits: `name_shown` -> symbol to map a row, or None to skip it (drop it from the holdings).
+        quantities: `name_shown` -> corrected quantity (> 0) of a kept row, for a misread quantity; a name the draft
+            does not have, or a skipped row, is a 400.
         account_value: base-currency account value to size the ticket for; default the suggested one, else the portfolio's.
     """
 
     draft_id: str
     edits: dict[str, str | None] = Field(default_factory=dict)
+    quantities: dict[str, PositiveFloat] = Field(default_factory=dict)
     account_value: float | None = Field(default=None, gt=0)
 
 
@@ -450,7 +466,8 @@ class OrderTicketView(_ViewModel):
     Args:
         placement: how to place the orders (the placement note: sells first).
         cash_left, worst_case_cash: base currency, after the trades at their sizing prices / after every order fills at its limit.
-        notes: the ticket's other notes verbatim (shortfall, fetch notes).
+        shortfall: the "worst case" notes, shown beside the worst-case cash.
+        notes: the ticket's other notes verbatim (fetch notes), without the placement note and the shortfall.
     """
 
     ticket_id: str
@@ -466,4 +483,26 @@ class OrderTicketView(_ViewModel):
     worst_case_cash: Shown
     total_cost: Shown
     turnover: Shown
+    shortfall: list[str]
     notes: list[str]
+
+
+class OrderTicketPage(_ViewModel):
+    """The Portfolio tab's orders section, served by `routes.ORDERS` (read-only).
+
+    Args:
+        ticket: the campaign's latest stored ticket, or None; it may belong to an older portfolio than the tab's.
+        commands: the CLI route to the same result (`holdings import`, then `orders`).
+        import_enabled, import_note: whether the in-app screenshot import can run; when not, `import_note` says why.
+        max_images, max_image_mb: the upload limits the server enforces (the client checks the same numbers).
+        terms: ticket column key (`level`, `offset`, `worst_case_cash`) -> glossary term id.
+    """
+
+    campaign_id: str
+    ticket: OrderTicketView | None
+    commands: list[str]
+    import_enabled: bool
+    import_note: str | None
+    max_images: int
+    max_image_mb: int
+    terms: dict[str, str]

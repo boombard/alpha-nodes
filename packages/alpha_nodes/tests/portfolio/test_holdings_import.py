@@ -16,6 +16,7 @@ from alpha_nodes.portfolio.holdings_import import (
     ScreenPosition,
     ScreenshotPositions,
     account_value_of,
+    apply_edits,
     confirm,
     cross_check,
     match_positions,
@@ -259,3 +260,43 @@ def test_currency_tag_stripped_in_normalising() -> None:
     names = {"NUE": "Nucor Corporation", "AU": "AngloGold Ashanti plc"}
     draft = match_positions(screen_of("Nucor (USD)", "Anglogold Ashanti (USD)"), names, [], {})
     assert [(r.symbol, r.status) for r in draft.rows] == [("NUE", "ok"), ("AU", "ok")]
+
+
+def test_cross_check_records_value_at_close() -> None:
+    pence = ScreenshotPositions(positions=[ScreenPosition(name_shown="Barclays PLC", quantity=10, value=100000.0, currency="GBp", row_text="Barclays PLC 10")])
+    row = cross_check(match_positions(pence, NAMES, [], {}), {"BARC.L": quote("BARC.L")}, 0.05).rows[0]
+    assert row.value_at_close == pytest.approx(10 * quote("BARC.L").price * 100)  # in the row's own unit: pence
+    assert cross_check(matched(None), {"BARC.L": quote("BARC.L")}, 0.05).rows[0].value_at_close is None
+    assert cross_check(matched(1000.0), {}, 0.05).rows[0].value_at_close is None
+    unmatched = match_positions(screen_of("Nobody Ltd"), NAMES, [], {})
+    assert cross_check(unmatched, {}, 0.05).rows[0].value_at_close is None
+
+
+def test_apply_edits_overrides_quantity() -> None:
+    draft = match_positions(screen_of("Barclays PLC", "Apple Inc"), NAMES, [], {})
+    out = apply_edits(draft, {}, {"Barclays PLC": 25.0})
+    barc, apple = out.rows
+    assert (barc.quantity, barc.note) == (25.0, "quantity corrected from 10") and apple == draft.rows[1]
+
+
+def test_confirm_sums_corrected_quantities_per_symbol() -> None:
+    draft = match_positions(screen_of("Barclays PLC", "BARCLAYS"), NAMES, [], {})
+    assert confirm(draft, {}, {"BARCLAYS": 5.0}) == [Holding(symbol="BARC.L", shares=15)]
+
+
+def test_confirm_rejects_quantity_for_unknown_or_skipped_rows() -> None:
+    draft = match_positions(screen_of("Barclays PLC", "Odd Name Ltd"), NAMES, [], {})
+    with pytest.raises(HoldingsImportError, match="does not have"):
+        confirm(draft, {"Odd Name Ltd": None}, {"Nope": 1.0})
+    with pytest.raises(HoldingsImportError, match="skipped"):
+        confirm(draft, {"Odd Name Ltd": None}, {"Odd Name Ltd": 1.0})
+
+
+def test_provenance_records_quantities(tmp_path: Path) -> None:
+    draft = match_positions(screen_of("Barclays PLC"), NAMES, [], {})
+    path = save_import(
+        draft=draft, edits={}, holdings=confirm(draft, {}, {"Barclays PLC": 3.0}), out=tmp_path / "h.yaml",
+        aliases_path=tmp_path / "a.yaml", store_root=tmp_path, image_hashes=[], meta={}, when=datetime(2026, 12, 14, tzinfo=UTC),
+        quantities={"Barclays PLC": 3.0},
+    )  # fmt: skip
+    assert json.loads(path.read_text())["quantities"] == {"Barclays PLC": 3.0}

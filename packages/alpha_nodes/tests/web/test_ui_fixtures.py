@@ -5,7 +5,14 @@ from pathlib import Path
 
 import pytest
 from alpha_nodes.web import routes
-from alpha_nodes.web.finance.models import CampaignTable, CompanyView, PortfolioEmpty, PortfolioView
+from alpha_nodes.web.finance.models import (
+    CampaignTable,
+    CompanyView,
+    HoldingsDraftView,
+    OrderTicketPage,
+    PortfolioEmpty,
+    PortfolioView,
+)
 from alpha_nodes.web.views import CampaignListItem, CampaignView, RunListItem, RunView
 from lensgraph.glossary import GlossaryExport
 from pydantic import BaseModel, TypeAdapter
@@ -20,6 +27,9 @@ MODELS: dict[str, type[BaseModel] | TypeAdapter] = {
     "glossary": GlossaryExport,
     "portfolio": PortfolioView,
     "portfolio-empty": PortfolioEmpty,
+    "orders-page": OrderTicketPage,
+    "orders-page-empty": OrderTicketPage,
+    "holdings-draft": HoldingsDraftView,
     "company-accepted": CompanyView,
     "company-price-reject": CompanyView,
     "company-metric-reject": CompanyView,
@@ -76,3 +86,13 @@ def test_company_metric_fixture_is_a_metric_gate_reject() -> None:
     assert view.verdict.outcome == "reject"
     assert (view.verdict.stopped_at, view.verdict.rule) == ("stage[1]", "metric_gate")
     assert view.financials.status.state == "ok"
+
+
+def test_orders_fixtures_cover_the_review_and_the_ticket() -> None:
+    draft = HoldingsDraftView.model_validate(_load("holdings-draft"))
+    assert {r.status for r in draft.rows} == {"ok", "unmatched", "value_mismatch", "no_quote"}
+    assert draft.suggested_account_value.raw is None and draft.account_value_note and len(draft.members) == 3
+    page = OrderTicketPage.model_validate(_load("orders-page"))
+    empty = OrderTicketPage.model_validate(_load("orders-page-empty"))
+    assert page.ticket is not None and page.ticket.shortfall and page.import_enabled
+    assert empty.ticket is None and not empty.import_enabled

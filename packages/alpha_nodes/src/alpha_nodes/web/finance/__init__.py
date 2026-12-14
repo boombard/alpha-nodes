@@ -19,9 +19,11 @@ from .models import (
     CompanyView,
     HoldingsConfirmRequest,
     HoldingsDraftView,
+    OrderTicketPage,
     OrderTicketView,
     PortfolioEmpty,
     PortfolioView,
+    SymbolOption,
 )
 from .portfolio import build_portfolio_view
 from .profile import read_profile
@@ -48,7 +50,7 @@ __all__ = [
 
 CONTRACT_MODELS: tuple[type[BaseModel], ...] = (
     *schema.GENERIC_MODELS, CampaignTable, CompanyView, PortfolioView, PortfolioEmpty,
-    HoldingsDraftView, HoldingsConfirmRequest, OrderTicketView,
+    HoldingsDraftView, HoldingsConfirmRequest, OrderTicketView, OrderTicketPage, SymbolOption,
 )
 
 

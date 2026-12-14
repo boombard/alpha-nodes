@@ -1,0 +1,104 @@
+{
+ "campaign_id": "m7",
+ "ticket": {
+  "ticket_id": "fixtureticket01",
+  "campaign_id": "m7",
+  "portfolio_id": "fixture",
+  "as_of": "2026-12-01",
+  "base_currency": "GBP",
+  "account_value": {
+   "raw": 50000.0,
+   "display": "50,000.00 GBP"
+  },
+  "placement": "Place sells first and wait for their fills before placing the buys; expiry Day (not All Sessions).",
+  "orders": [
+   {
+    "step": 1,
+    "symbol": "BP.L",
+    "side": "sell",
+    "shares": 500.0,
+    "shares_display": "500",
+    "level_display": {
+     "raw": 450.12,
+     "display": "450.12 GBp"
+    },
+    "display_unit": "GBp",
+    "expiry": "Day",
+    "offset_bps": {
+     "raw": 105.0,
+     "display": "105 bps"
+    },
+    "close": {
+     "raw": 4.55,
+     "display": "4.55"
+    },
+    "flags": []
+   },
+   {
+    "step": 2,
+    "symbol": "AAPL",
+    "side": "buy",
+    "shares": 12.0,
+    "shares_display": "12",
+    "level_display": {
+     "raw": 193.8,
+     "display": "193.80 USD"
+    },
+    "display_unit": "USD",
+    "expiry": "Day",
+    "offset_bps": {
+     "raw": 200.0,
+     "display": "200 bps"
+    },
+    "close": {
+     "raw": 190.0,
+     "display": "190.00"
+    },
+    "flags": [
+     "no range"
+    ]
+   }
+  ],
+  "skipped": [
+   {
+    "symbol": "SAP.DE",
+    "reason": "below the minimum trade value"
+   }
+  ],
+  "cash_left": {
+   "raw": 120.0,
+   "display": "120.00 GBP"
+  },
+  "worst_case_cash": {
+   "raw": -35.5,
+   "display": "-35.50 GBP"
+  },
+  "total_cost": {
+   "raw": 14.1,
+   "display": "14.10 GBP"
+  },
+  "turnover": {
+   "raw": 0.18,
+   "display": "18.0%"
+  },
+  "shortfall": [
+   "worst case: if every order fills at its limit, cash is short by 35.50 GBP"
+  ],
+  "notes": [
+   "no close for XYZ within 14 days"
+  ]
+ },
+ "commands": [
+  "alpha-nodes holdings import <screenshots> --config campaign.yaml --campaign m7",
+  "alpha-nodes orders campaign.yaml --campaign m7 --account-value <total from IG>"
+ ],
+ "import_enabled": true,
+ "import_note": null,
+ "max_images": 5,
+ "max_image_mb": 10,
+ "terms": {
+  "level": "marketable-limit",
+  "offset": "limit-offset",
+  "worst_case_cash": "worst-case-cash"
+ }
+}

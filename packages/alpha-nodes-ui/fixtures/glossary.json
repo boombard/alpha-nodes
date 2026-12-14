@@ -1,7 +1,43 @@
 {
  "schema_version": 1,
- "content_hash": "46f5e26c9ddc6629fe2c308bd33a415065a761a61ac3133fdf357c0f215c1d37",
+ "content_hash": "c1e3414b1dcb8317ad1db85cdf4d7e8344f7d1afa1b21c9ccaed1d19a7125337",
  "entries": [
+  {
+   "id": "beta-252",
+   "name": "Market beta (252 days)",
+   "abbreviations": [],
+   "aliases": [
+    "beta",
+    "rolling beta",
+    "beta_252"
+   ],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [
+    "alpha_nodes.kernels.risk.rolling_beta",
+    "alpha_nodes.kernels.risk.rolling_beta_at",
+    "alpha_nodes.evaluation.signals.SIGNALS"
+   ],
+   "related": [
+    "volatility",
+    "momentum-12-1",
+    "resid-mom-12-1",
+    "rank-ic"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "How strongly a stock's daily moves follow the average stock in its market over the last year; a signal-lab low-risk candidate with a registered negative sign.",
+   "category": "price",
+   "sections": {
+    "definition": "A stock's market beta: the slope of its daily returns on the market's daily returns over the last 252 returns. A beta of 1.5 means the stock has tended to move one and a half times as much as the market on the same day. The lab reads a high value as the predicted winner like every signal, so the low-risk hypothesis (low-beta stocks do better than their beta says) is a **negative** rank IC.",
+    "calculation": "On the total-return index, the ordinary-least-squares slope (with an intercept) of the stock's 252 daily log returns on the market's, using the stock's own bars and the market's level on the same dates. It needs 253 own bars, else it is absent. The market is **the equal-weight average return of the lab panel's own members**, per market and per day, over the names with a bar on that day and the day before; the stock itself is one of its members. No index is fetched. It is a lab signal (`SIGNALS`), not a calculation node.",
+    "relevance": "It is the beta half of the low-risk question: whether calm, low-beta stocks earn more than their risk implies. It overlaps total volatility (rank correlation 0.51 in GB to 0.69 in US_broad) but is a different ranking, and it is nearly unrelated to 12-1 momentum (-0.13 to 0.00).",
+    "shortcomings": "The market is an equal-weight, survivor-only average of the panel, not a cap-weighted index, so the beta is relative to that series: its cross-section is the true betas divided by their mean. The evidence for the effect is for a levered long-short portfolio, and a long-only book gets the lower risk, not a higher return. In the lab run: GB IC -0.017 at one month (EWC t -2.23, not significant after Holm over the six registered tests), about zero after 2009; DE -0.012 (t -0.79); US_broad +0.014, the opposite sign. Exploratory except those three cells.",
+    "similar": "See [volatility](volatility.md), [12-1 momentum](momentum-12-1.md), [residual momentum](resid-mom-12-1.md) and [rank information coefficient](rank-ic.md).",
+    "sources": "Draft: defined from our code and the pre-registration. Registration and evidence: `documentation/research/signal-lab-lowrisk.md` (sections 2 to 4) and `documentation/research/expected-returns.md` (5.4). Lab result: `documentation/research/signal-lab-lowrisk.md` (sections 5 to 9).",
+    "prompt_note": "Slope of the stock's daily returns on the equal-weight average of its market over 252 returns; high means moves more than the market. Absent under 253 bars. Weak, market-dependent evidence of any return effect. Context, not a verdict."
+   }
+  },
   {
    "id": "capex",
    "name": "Capital expenditure",
@@ -126,6 +162,33 @@
     "similar": "See [return on equity](return-on-equity.md), [debt to equity](debt-to-equity.md), [total equity](total-equity.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
     "prompt_note": "Equity attributable to the parent's common shareholders at period end. The denominator of ROE and debt to equity."
+   }
+  },
+  {
+   "id": "composite-score",
+   "name": "Composite score",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "signal-score",
+    "expected-return-mu",
+    "information-coefficient-prior"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "The weighted sum of a stock's signal scores, one number per stock for ranking and for expected return.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "One number summarising all admitted signals for a stock.",
+    "calculation": "The blend $s_i = \\sum_k b_k z_{k,i}$ with blend coefficients $b_k$ from each signal's information coefficient, shrunk towards equal weights, with prior-IC signals capped at 40% of the weight.",
+    "relevance": "It is the single score the ranked draw and the expected-return step read.",
+    "shortcomings": "The weights rest on short and noisy IC estimates; a weak signal still moves the score.",
+    "similar": "See the portfolio design, `design/finance/portfolio.md`, for the whole pipeline.",
+    "sources": "Draft, written from model knowledge; not yet researched. Method: documentation/research/expected-returns.md.",
+    "prompt_note": "Weighted sum of signal scores for one stock. Deterministic, never from an AI lens. Higher means better expected return rank."
    }
   },
   {
@@ -319,6 +382,60 @@
     "similar": "See [net income](net-income.md), [diluted shares](shares-diluted.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
     "prompt_note": "Growth of earnings per share (net income over weighted diluted shares) between the latest two annual periods. Null when periods are more than 18 months apart. Growth from a loss or a tiny base is misleading."
+   }
+  },
+  {
+   "id": "ex-ante-volatility",
+   "name": "Ex-ante volatility",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "target-weight",
+    "ledoit-wolf-covariance"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "The annualised volatility the target weights would have under the estimated covariance.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "A forward-looking risk figure for the target portfolio.",
+    "calculation": "$\\sigma = \\sqrt{w^\\top \\Sigma_m w \\cdot 12}$ with $\\Sigma_m$ the monthly covariance.",
+    "relevance": "It checks the optimiser did not take more risk than intended.",
+    "shortcomings": "It trusts the covariance estimate, which is noisy and backward looking.",
+    "similar": "See the portfolio design, `design/finance/portfolio.md`, for the whole pipeline.",
+    "sources": "Draft, written from model knowledge; not yet researched. Method: documentation/research/expected-returns.md.",
+    "prompt_note": "Estimated annual volatility of the target weights from the covariance. Not realised risk."
+   }
+  },
+  {
+   "id": "expected-return-mu",
+   "name": "Expected return (mu)",
+   "abbreviations": [
+    "mu"
+   ],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "composite-score",
+    "return-dispersion"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "A stock's monthly expected return as a decimal: the return dispersion times its composite score.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "Our monthly forecast of a stock's return, used only to tilt the portfolio.",
+    "calculation": "$\\mu_i = D_t \\cdot s_i$, with $D_t$ the [return dispersion](return-dispersion.md) and $s_i$ the [composite score](composite-score.md). Monthly decimal, e.g. 0.01 is one percent.",
+    "relevance": "It is the return input of the optimiser.",
+    "shortcomings": "A tilt, not a forecast to trust in size: ICs are small and uncertain.",
+    "similar": "See the portfolio design, `design/finance/portfolio.md`, for the whole pipeline.",
+    "sources": "Draft, written from model knowledge; not yet researched. Method: documentation/research/expected-returns.md.",
+    "prompt_note": "Monthly expected return as a decimal, from dispersion times composite score. A ranking tilt, not a price target."
    }
   },
   {
@@ -528,6 +645,34 @@
    }
   },
   {
+   "id": "information-coefficient-prior",
+   "name": "Information coefficient prior",
+   "abbreviations": [
+    "prior IC"
+   ],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "rank-ic",
+    "composite-score"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "A ruled stand-in for a signal's IC when none is measured: half of momentum's measured IC in the same market.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "The assumed IC for a signal the lab has not measured, labelled as a prior in the evidence.",
+    "calculation": "Half of the measured IC of $\\text{mom\\_12\\_1}$ in the same market, stated in `SignalEvidence.source` as `prior:<ruling>`. Prior signals together hold at most 40% of the blend weight.",
+    "relevance": "It lets fundamental signals enter the blend without pretending they were measured.",
+    "shortcomings": "It is a ruling, not data; if wrong, the blend over- or under-weights those signals.",
+    "similar": "See the portfolio design, `design/finance/portfolio.md`, for the whole pipeline.",
+    "sources": "Draft, written from model knowledge; not yet researched. Method: documentation/research/expected-returns.md.",
+    "prompt_note": "Assumed IC for a signal without measured evidence. Labelled prior and capped. Not an estimate from data."
+   }
+  },
+  {
    "id": "interest-cover",
    "name": "Interest cover",
    "abbreviations": [],
@@ -587,6 +732,57 @@
     "similar": "See [interest cover](interest-cover.md), [total debt](total-debt.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
     "prompt_note": "Interest expense for the annual period; positive means a cost. Null when unreported."
+   }
+  },
+  {
+   "id": "ledoit-wolf-covariance",
+   "name": "Ledoit-Wolf covariance",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "ex-ante-volatility"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "A shrunk covariance estimate that pulls the sample covariance towards a constant-variance target.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "A covariance matrix of returns that is stable with few observations per stock.",
+    "calculation": "Weekly returns over 104 weeks, mean-centred, shrunk towards a constant-variance target with the Ledoit-Wolf intensity; converted to monthly for the optimiser.",
+    "relevance": "A raw sample covariance of many stocks over two years is unreliable and the optimiser exploits its errors.",
+    "shortcomings": "Shrinkage reduces but does not remove estimation error; correlations can change in a crisis.",
+    "similar": "See the portfolio design, `design/finance/portfolio.md`, for the whole pipeline.",
+    "sources": "Draft, written from model knowledge; not yet researched. Method: documentation/research/expected-returns.md.",
+    "prompt_note": "Shrunk covariance of weekly returns over 104 weeks. Used for risk, never for return forecasts."
+   }
+  },
+  {
+   "id": "limit-offset",
+   "name": "Limit offset",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "marketable-limit",
+    "worst-case-cash"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "How far a limit level sits from the close, in basis points, set from the name's recent daily range.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "The distance between an order's limit level and the close the trade was sized at, in basis points.",
+    "calculation": "The offset is the mean daily range over the last sessions times a multiplier, clipped between a minimum and a maximum (defaults 20 sessions, 0.5, 20 bps and 200 bps). A name with too few usable bars gets the maximum offset and the flag \"no range\".",
+    "relevance": "A wider range needs a wider offset to fill, and a narrow one keeps the cost of the limit low.",
+    "shortcomings": "The range looks backwards; a day with an unusual move can still miss the level.",
+    "similar": "See marketable limit for how the level is built from the offset.",
+    "sources": "Draft; the rule is in `design/finance/portfolio.md`, Orders.",
+    "prompt_note": "Distance of the limit level from the close in basis points, from recent daily range, clipped. Deterministic, never from an AI lens."
    }
   },
   {
@@ -886,6 +1082,34 @@
     "similar": "See [crash-conditions](crash-conditions.md), [volatility](volatility.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
     "prompt_note": "Annualised volatility of the peer-group index over the last 126 and 756 days. Null when history is short."
+   }
+  },
+  {
+   "id": "marketable-limit",
+   "name": "Marketable limit",
+   "abbreviations": [],
+   "aliases": [
+    "limit order level"
+   ],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "limit-offset",
+    "worst-case-cash"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "A limit order priced just beyond the last close, so it fills like a market order but cannot fill at a much worse price.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "A limit order whose level sits a little above the last close for a buy and a little below it for a sell.",
+    "calculation": "Buy level = close x (1 + offset) rounded up; sell level = close x (1 - offset) rounded down, to 2 decimals of the broker's display unit (pence for a sterling listing). The expiry is Day: an unfilled order lapses at the end of the day.",
+    "relevance": "In a normal session it fills like a market order, and it protects against an opening gap or a bad quote.",
+    "shortcomings": "The level comes from the last close, so a fast move can leave the order unfilled. No stop or resting order is used.",
+    "similar": "See limit offset for the distance from the close.",
+    "sources": "Draft; the rule is in `design/finance/portfolio.md`, Orders.",
+    "prompt_note": "Limit level slightly beyond the last close so the order fills like a market order. Deterministic, never from an AI lens."
    }
   },
   {
@@ -1742,6 +1966,68 @@
    }
   },
   {
+   "id": "resid-mom-12-1",
+   "name": "Residual momentum (12-1)",
+   "abbreviations": [],
+   "aliases": [
+    "idiosyncratic momentum",
+    "resid_mom_12_1"
+   ],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [
+    "alpha_nodes.kernels.returns.residual_momentum",
+    "alpha_nodes.kernels.returns.rolling_residual_momentum",
+    "alpha_nodes.evaluation.signals.SIGNALS"
+   ],
+   "related": [
+    "momentum-12-1",
+    "beta-252",
+    "season-1y",
+    "rank-ic"
+   ],
+   "status": "draft",
+   "sources": [
+    "Blitz, D., Huij, J. and Martens, M. (2011), Residual momentum, Journal of Empirical Finance 18(3), 506-521"
+   ],
+   "summary": "The past year's return that is not explained by the market, scaled by its own variability; a signal-lab candidate that follows Blitz, Huij and Martens with a market-only model.",
+   "category": "price",
+   "sections": {
+    "definition": "How much a stock gained over the past year (leaving out the latest month) **beyond what the market's moves explain**, divided by how variable that unexplained part has been. It is [12-1 momentum](momentum-12-1.md) with the market's contribution taken out, so a stock that only rose because the market did, or because it has a high beta, scores low. A high value is the predicted winner.",
+    "calculation": "On month-end total-return levels (each stock's last bar of the calendar month, absent past the bar tolerance): regress the stock's 36 monthly log returns, ending one month before the formation month, on the market's, **with an intercept**; the residuals leave out the fitted average (alpha). The value is the sum of the last 11 residuals (months m-11 to m-1) divided by the standard deviation of all 36. It needs 38 month-ends of history, with no gap in the window, else it is absent. An asset equal to the market has no residual and is absent, not a ratio of rounding noise. The market is the equal-weight average return of the lab panel's own members. It is a lab signal (`SIGNALS`), not a calculation node.",
+    "relevance": "Residual momentum is documented to earn a return similar to total-return momentum at lower risk, and to avoid some of momentum's market-driven crashes. Its ranking differs from raw 12-1 momentum (rank correlation 0.73 to 0.77 in the lab, against 0.92 for the no-intercept proxy that was first rejected as a duplicate), so a result is partly new information.",
+    "shortcomings": "Departs from the paper: the regression uses the market only (CAPM), not market, size and value, because no free daily GB size and value factors are stored; the market is an equal-weight, survivor-only average, not a cap-weighted index. The paper's evidence is US, mostly long-short and before 2010. In the lab run (one month ahead, whole window): GB IC 0.024 and DE 0.038 both pass Holm over the six registered tests, US_broad 0.010 does not; each is below the IC of raw 12-1 momentum in the same market (0.039, 0.048, 0.018), and after 2009 only DE keeps a clear value (0.024; GB 0.015, US_broad 0.003). It shares much of its information with momentum, so the two are not independent confirmations.",
+    "similar": "See [12-1 momentum](momentum-12-1.md), [market beta](beta-252.md), [same-month return one year ago](season-1y.md) and [rank information coefficient](rank-ic.md).",
+    "sources": "- Blitz, D., Huij, J. and Martens, M. (2011), Residual momentum, Journal of Empirical Finance 18(3), 506-521\n\nRegistration and evidence: `documentation/research/signal-lab-lowrisk.md` (sections 2 to 4) and `documentation/research/factor-regression.md` (section 6). Lab result: `documentation/research/signal-lab-lowrisk.md` (sections 5 to 9).",
+    "prompt_note": "Past-year return not explained by the market (market-model residuals, 11 months, scaled by the residuals' standard deviation), skipping the latest month. Absent under 38 month-ends. Related to 12-1 momentum (rank correlation about 0.75). Context about the price path, not a verdict."
+   }
+  },
+  {
+   "id": "return-dispersion",
+   "name": "Return dispersion",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "expected-return-mu"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "The cross-sectional spread of raw one-month returns, averaged over twelve non-overlapping windows.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "How far apart stocks' monthly returns typically are on one date.",
+    "calculation": "The mean over 12 non-overlapping windows of 21 sessions of the cross-sectional standard deviation of raw one-month returns.",
+    "relevance": "It is the scale that turns a unit-variance score into a monthly return.",
+    "shortcomings": "It replaces each stock's own volatility (Grinold's rule), so calm names are tilted up by the score alone.",
+    "similar": "See the portfolio design, `design/finance/portfolio.md`, for the whole pipeline.",
+    "sources": "Draft, written from model knowledge; not yet researched. Method: documentation/research/expected-returns.md.",
+    "prompt_note": "Cross-sectional standard deviation of one-month returns, one number per date. Scales scores into returns."
+   }
+  },
+  {
    "id": "return-on-equity",
    "name": "Return on equity",
    "abbreviations": [
@@ -2241,6 +2527,32 @@
    }
   },
   {
+   "id": "signal-score",
+   "name": "Signal score",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "composite-score",
+    "rank-ic"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "A signal's peer percentile rescaled to zero mean and unit variance: (percentile - 0.5) times the square root of 12.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "One signal's standing of a stock among its peers, centred so that the average stock scores zero.",
+    "calculation": "For stock $i$ and signal $k$: $z_{k,i} = (\\text{pct}_{k,i} - 0.5)\\sqrt{12}$, where the percentile comes from the peer distribution. A stock with no rank scores 0 and is flagged, never filled by a model.",
+    "relevance": "A common scale lets signals with different units be added with weights.",
+    "shortcomings": "A percentile discards how far apart stocks are; ranks in a small peer group are coarse.",
+    "similar": "See the portfolio design, `design/finance/portfolio.md`, for the whole pipeline.",
+    "sources": "Draft, written from model knowledge; not yet researched. Method: documentation/research/expected-returns.md.",
+    "prompt_note": "A signal's peer percentile rescaled to zero mean. Zero means neutral or unranked. Not a return forecast."
+   }
+  },
+  {
    "id": "statement-row",
    "name": "Statement row",
    "abbreviations": [],
@@ -2273,6 +2585,31 @@
     "similar": "See [period window](period-window.md), [revenue](revenue.md).",
     "sources": "Draft, written from model knowledge; not yet researched.",
     "prompt_note": "One row per annual period, ascending. period_end is the fiscal year end; filed_at is when it was filed (null where the provider has no filing dates); currency is the reporting currency of the money columns; suspect true means data checks doubted the row (or any filing merged into it)."
+   }
+  },
+  {
+   "id": "target-weight",
+   "name": "Target weight",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "ex-ante-volatility"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "The share of the portfolio a policy wants to hold in a stock; weights and cash sum to one.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "The desired weight of one stock after optimisation, long only.",
+    "calculation": "The output of the policy for one formation date: weights at most the position cap, summing with cash to 1.",
+    "relevance": "It is what the trade list moves the account towards.",
+    "shortcomings": "Targets ignore execution delay and whole-share rounding until the trade list is built.",
+    "similar": "See the portfolio design, `design/finance/portfolio.md`, for the whole pipeline.",
+    "sources": "Draft, written from model knowledge; not yet researched. Method: documentation/research/expected-returns.md.",
+    "prompt_note": "Desired portfolio share of a stock after the policy. Long only; with cash sums to one."
    }
   },
   {
@@ -2597,6 +2934,32 @@
     "similar": "See [maximum drawdown](max-drawdown.md).\nAlso [total-return index](total-return-index.md).",
     "sources": "- Wikipedia, Volatility (finance): realised volatility as the standard deviation of logarithmic returns, annualised by the square root of 252 trading days, https://en.wikipedia.org/wiki/Volatility_(finance)\n- TA-Lib, STDDEV (population standard deviation, divisor N); our sample (ddof=1) version differs by sqrt(N/(N-1)); reference copy in documentation/reference/ta-lib/functions/stddev.md\n\nResearch note, with the evidence on whether the signal works: `documentation/research/price-behaviour.md`.",
     "prompt_note": "Annualised standard deviation of daily log total returns over about the last year; not directional: high means large swings either way. Null under 63 returns."
+   }
+  },
+  {
+   "id": "worst-case-cash",
+   "name": "Worst-case cash",
+   "abbreviations": [],
+   "aliases": [],
+   "kind": "ratio",
+   "fields": [],
+   "implemented_by": [],
+   "related": [
+    "marketable-limit",
+    "limit-offset"
+   ],
+   "status": "draft",
+   "sources": [],
+   "summary": "The cash left if every order fills at its limit level, costs included; negative means a shortfall.",
+   "category": "portfolio",
+   "sections": {
+    "definition": "The base-currency cash left after every sell fills at its limit and every buy fills at its limit.",
+    "calculation": "Cash after the trades at their sizing prices, plus the change from filling each order at its limit rather than the close, with trading costs from the same cost function as the trade list.",
+    "relevance": "Sells fund the buys. When this is negative the account could be short of cash if all the buys fill at their limits, and the ticket carries a note naming the shortfall.",
+    "shortcomings": "There is no automatic trimming of the orders; the user decides what to do about a shortfall.",
+    "similar": "Cash left uses the sizing prices instead of the limit levels.",
+    "sources": "Draft; the rule is in `design/finance/portfolio.md`, Orders.",
+    "prompt_note": "Cash left if every order fills at its limit, costs included. Negative means a shortfall. Deterministic, never from an AI lens."
    }
   }
  ]

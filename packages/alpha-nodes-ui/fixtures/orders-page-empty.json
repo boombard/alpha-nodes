@@ -1,0 +1,17 @@
+{
+ "campaign_id": "m7",
+ "ticket": null,
+ "commands": [
+  "alpha-nodes holdings import <screenshots> --config <config> --campaign m7",
+  "alpha-nodes orders <config> --campaign m7 --account-value <total from IG>"
+ ],
+ "import_enabled": false,
+ "import_note": "the holdings actions need the campaign config: start the server with `alpha-nodes serve --config <campaign yaml>`",
+ "max_images": 5,
+ "max_image_mb": 10,
+ "terms": {
+  "level": "marketable-limit",
+  "offset": "limit-offset",
+  "worst_case_cash": "worst-case-cash"
+ }
+}

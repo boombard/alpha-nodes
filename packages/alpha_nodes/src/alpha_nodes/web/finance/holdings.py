@@ -1,9 +1,10 @@
-"""The portfolio write actions: import holdings screenshots, then confirm them into the holdings file and an order ticket.
+"""The portfolio order actions: import holdings screenshots, confirm them into the holdings file and an order ticket, read the latest ticket.
 
 See documentation/design/frontend.md, Server (the scoped write-action exception). These two POST routes are the
 only ones that write or call out: they call the same functions as `alpha-nodes holdings import` and
 `alpha-nodes orders` (`alpha_nodes.portfolio.holdings_import`, `alpha_nodes.portfolio.orders`) and hold no
-logic of their own beyond the in-memory draft store. The holdings file, execution rule and sources come from the
+logic of their own beyond the in-memory draft store. A third route, the read-only GET of `routes.ORDERS` (`build_orders_page`), serves the latest stored ticket
+and the CLI route to the Portfolio tab; it only reads JSON files. The holdings file, execution rule and sources come from the
 campaign YAML that `alpha-nodes serve --config` names; without it both routes answer 400.
 """
 
@@ -24,7 +25,7 @@ from pydantic import BaseModel, ConfigDict
 from ...portfolio import holdings_import as hi
 from ...portfolio.config import PortfolioBlock, PortfolioConfigError, load_block, read_holdings
 from ...portfolio.models import Holding, OrderTicket, PortfolioError, Quote
-from ...portfolio.store import save_ticket
+from ...portfolio.store import get_portfolio, latest_ticket, save_ticket
 from .. import routes
 from ..events.sink import append_notice, notices_log_path
 from ..server.access import StoreAccess, UnknownId, check_id
@@ -33,9 +34,11 @@ from .models import (
     HoldingsConfirmRequest,
     HoldingsDraftView,
     OrderRowView,
+    OrderTicketPage,
     OrderTicketView,
     Shown,
     SkippedOrderView,
+    SymbolOption,
 )
 
 MAX_IMAGES = 5
@@ -54,6 +57,8 @@ NEEDS_CONFIG = (
     "`alpha-nodes serve --config <campaign yaml>`"
 )
 STORE_BUSY = "store busy, try when the run finishes"
+ORDERS_TERMS = {"level": "marketable-limit", "offset": "limit-offset", "worst_case_cash": "worst-case-cash"}
+"""Ticket column key -> glossary term id, served as `OrderTicketPage.terms`."""
 
 
 class Draft(BaseModel):
@@ -119,6 +124,7 @@ def _row_view(r: hi.DraftRow) -> DraftRowView:
     return DraftRowView(
         name_shown=r.name_shown, quantity=r.quantity, value=_shown(r.value), currency=r.currency, row_text=r.row_text,
         symbol=r.symbol, status=r.status, matched_by=r.matched_by, note=r.note, close=_shown(r.close), gap=_shown(r.gap, ".1%"),
+        value_at_close=_shown(r.value_at_close),
     )  # fmt: skip
 
 
@@ -138,8 +144,11 @@ def suggested_account_value(draft: hi.HoldingsDraft, quotes: Mapping[str, Quote]
     return hi.account_value_of(draft, held, quotes, base_currency)
 
 
-def build_draft_view(draft_id: str, entry: Draft, base_currency: str) -> HoldingsDraftView:
-    """The reviewable view of a held draft; the suggested account value only once every row has a symbol."""
+def build_draft_view(draft_id: str, entry: Draft, base_currency: str, members: Mapping[str, str]) -> HoldingsDraftView:
+    """The reviewable view of a held draft; the suggested account value only once every row has a symbol.
+
+    `members` (symbol -> name of the campaign's screen) becomes the picker's options, sorted by symbol.
+    """
     draft = entry.draft
     suggested, note = suggested_account_value(draft, entry.quotes, base_currency)
     return HoldingsDraftView(
@@ -147,16 +156,19 @@ def build_draft_view(draft_id: str, entry: Draft, base_currency: str) -> Holding
         cash=_shown(draft.cash), cash_currency=draft.cash_currency, account_value=_shown(draft.account_value),
         suggested_account_value=_shown(suggested), account_value_note=note, base_currency=base_currency,
         all_ok=draft.all_ok, expires_at=entry.expires_at,
+        members=[SymbolOption(symbol=s, name=n) for s, n in sorted(members.items())],
     )  # fmt: skip
 
 
 def build_ticket_view(ticket: OrderTicket, base_currency: str = "GBP") -> OrderTicketView:
-    """An `OrderTicket` as the app shows it; also what the latest-ticket GET serves (TASK-222).
+    """An `OrderTicket` as the app shows it; also what the latest-ticket GET serves (`build_orders_page`).
 
     `base_currency` is the portfolio's (the ticket does not record it); the default is `PortfolioSpec`'s.
     """
     # imported here: `serve` loads no evaluation code at start (`portfolio.orders` imports the build)
-    from ...portfolio.orders import PLACEMENT_NOTE
+    from ...portfolio.orders import PLACEMENT_NOTE, split_notes
+
+    shortfall, other = split_notes(ticket.notes)
 
     orders = [
         OrderRowView(
@@ -174,7 +186,49 @@ def build_ticket_view(ticket: OrderTicket, base_currency: str = "GBP") -> OrderT
         orders=orders, skipped=[SkippedOrderView(symbol=s.symbol, reason=s.reason) for s in ticket.skipped],
         cash_left=shown_money(ticket.cash_left_base), worst_case_cash=shown_money(ticket.worst_case_cash_base),
         total_cost=shown_money(ticket.trades.total_cost_base), turnover=_shown(ticket.trades.turnover, ".1%"),
-        notes=[n for n in ticket.notes if n != PLACEMENT_NOTE],
+        shortfall=shortfall, notes=other,
+    )  # fmt: skip
+
+
+def import_unavailable(config: Path | None) -> str | None:
+    """Why the in-app import cannot run, or None when it can: the first of no config, a config error, no
+    `holdings:` path, a missing `dev` credential. Reads the config and the environment only; makes no call."""
+    if config is None:
+        return NEEDS_CONFIG
+    try:
+        block = load_block(config)
+    except PortfolioConfigError as exc:
+        return str(exc)
+    if block.holdings_path(config) is None:
+        return f"{config} has no `holdings:` path in its `portfolio:` block"
+    try:
+        hi.default_registry().require_credentials([PROFILE])
+    except (MissingCredentialsError, KeyError, ValueError) as exc:
+        return str(exc.args[0]) if isinstance(exc, KeyError) else str(exc)
+    return None
+
+
+def cli_commands(campaign_id: str, config: Path | None) -> list[str]:
+    """The CLI route to the same result: `holdings import`, then `orders` (`<config>` when serve has none)."""
+    cfg = str(config) if config is not None else "<config>"
+    return [
+        f"alpha-nodes holdings import <screenshots> --config {cfg} --campaign {campaign_id}",
+        f"alpha-nodes orders {cfg} --campaign {campaign_id} --account-value <total from IG>",
+    ]
+
+
+def build_orders_page(campaign_id: str, store_root: Path, config: Path | None) -> OrderTicketPage:
+    """The orders section's page: the latest ticket view (base currency from its own portfolio), the CLI route
+    and whether the import can run. Reads files only; `PortfolioError` when the ticket's portfolio is gone."""
+    stored = latest_ticket(store_root, campaign_id)
+    view = None
+    if stored is not None:
+        base = get_portfolio(store_root, campaign_id, stored.portfolio_id).spec.base_currency
+        view = build_ticket_view(stored, base)
+    note = import_unavailable(config)
+    return OrderTicketPage(
+        campaign_id=campaign_id, ticket=view, commands=cli_commands(campaign_id, config), import_enabled=note is None,
+        import_note=note, max_images=MAX_IMAGES, max_image_mb=MAX_IMAGE_BYTES // (1024 * 1024), terms=dict(ORDERS_TERMS),
     )  # fmt: skip
 
 
@@ -204,7 +258,7 @@ async def _read_images(files: Sequence[UploadFile]) -> list[tuple[bytes, str]]:
 
 
 def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[], datetime]) -> APIRouter:
-    """The two write routes, over the campaign YAML `config` (None: both answer 400 naming `serve --config`)."""
+    """The two write routes, over the campaign YAML `config` (None: both answer 400 naming `serve --config`), and the read-only orders GET."""
     router = APIRouter()
     root = access.store_root
     drafts = DraftStore(clock)
@@ -229,6 +283,16 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
 
     def locked() -> HTTPException:
         return _bad(409, STORE_BUSY)
+
+    @router.get(routes.ORDERS)
+    def orders_page(campaign_id: str) -> OrderTicketPage:
+        check_id(campaign_id)
+        if campaign_id not in access.campaign_ids():
+            raise UnknownId(campaign_id)
+        try:
+            return build_orders_page(campaign_id, root, config)
+        except PortfolioError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @router.post(routes.HOLDINGS_IMPORT)
     async def import_holdings(campaign_id: str, images: list[UploadFile] | None = None) -> HoldingsDraftView:
@@ -270,7 +334,7 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
             raise _bad(400, str(exc)) from exc
         checked = hi.cross_check(draft, quotes, base_currency=block.base_currency)
         draft_id, entry = drafts.add(campaign_id, checked, quotes, hi.image_hashes(loaded), meta)
-        return build_draft_view(draft_id, entry, block.base_currency)
+        return build_draft_view(draft_id, entry, block.base_currency, {s: n for s, (n, _) in members.items()})
 
     @router.post(routes.HOLDINGS_CONFIRM)
     def confirm_holdings(campaign_id: str, body: HoldingsConfirmRequest) -> OrderTicketView:
@@ -284,10 +348,10 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         target = holdings_file(path, block)
         now = clock()
         try:
-            held = hi.confirm(entry.draft, body.edits)
+            held = hi.confirm(entry.draft, body.edits, body.quantities)
         except hi.HoldingsImportError as exc:
             raise _bad(400, str(exc)) from exc
-        suggested, note = suggested_account_value(hi.apply_edits(entry.draft, body.edits), entry.quotes, block.base_currency)
+        suggested, note = suggested_account_value(hi.apply_edits(entry.draft, body.edits, body.quantities), entry.quotes, block.base_currency)
         account_value = body.account_value if body.account_value is not None else suggested
         if account_value is None:  # never size the ticket on a guess or the portfolio's own value
             raise _bad(400, f"send an account value: {note}")
@@ -310,7 +374,7 @@ def holdings_router(access: StoreAccess, config: Path | None, clock: Callable[[]
         try:
             hi.save_import(
                 draft=entry.draft, edits=body.edits, holdings=held, out=target, aliases_path=target.parent / hi.ALIASES_FILE,
-                store_root=root, image_hashes=entry.image_hashes, meta=entry.meta, when=now,
+                store_root=root, image_hashes=entry.image_hashes, meta=entry.meta, when=now, quantities=body.quantities,
             )  # fmt: skip
             save_ticket(root, ticket)
         except StoreLocked as exc:  # after the holdings are written: the draft is kept, rerun the confirm

@@ -43,8 +43,8 @@ SECTORS = [
 ]
 
 
-@pytest.fixture
-def cost_model() -> CostModel:
+def toy_cost_model() -> CostModel:
+    """The toy cost model (plain function: the UI fixtures and the orders demo build the store outside pytest)."""
     return CostModel(
         buy_bps={"GB": 50.0, "US": 10.0}, sell_bps={"GB": 10.0, "US": 10.0},
         flat_fee={"GB": 5.0, "US": 5.0}, fx_bps=50.0, source="prior:toy",
@@ -52,12 +52,16 @@ def cost_model() -> CostModel:
 
 
 @pytest.fixture
+def cost_model() -> CostModel:
+    return toy_cost_model()
+
+
+@pytest.fixture
 def portfolio_spec(cost_model: CostModel) -> PortfolioSpec:
     return PortfolioSpec(cost=cost_model)
 
 
-@pytest.fixture
-def signal_specs() -> list[SignalSpec]:
+def toy_signal_specs() -> list[SignalSpec]:
     return [
         SignalSpec(signal_id="mom_12_1", source="peer_distribution", field="mom_12_1"),
         SignalSpec(
@@ -69,7 +73,11 @@ def signal_specs() -> list[SignalSpec]:
 
 
 @pytest.fixture
-def evidence() -> list[SignalEvidence]:
+def signal_specs() -> list[SignalSpec]:
+    return toy_signal_specs()
+
+
+def toy_evidence() -> list[SignalEvidence]:
     return [
         SignalEvidence(
             signal_id="mom_12_1", market="GB", status="measured", ic_mean=0.04, ic_se=0.01, n_months=120,
@@ -83,7 +91,12 @@ def evidence() -> list[SignalEvidence]:
 
 
 @pytest.fixture
-def signal_scores(signal_specs: list[SignalSpec], evidence: list[SignalEvidence]) -> SignalScores:
+def evidence() -> list[SignalEvidence]:
+    return toy_evidence()
+
+
+def toy_signal_scores(signal_specs: list[SignalSpec], evidence: list[SignalEvidence]) -> SignalScores:
+    """The toy `SignalScores` over the 8 toy symbols."""
     n = len(SYMBOLS)
     pct: list[float | None] = [i / (n - 1) for i in range(n)]
     no_groups: list[str | None] = [None] * n
@@ -100,6 +113,11 @@ def signal_scores(signal_specs: list[SignalSpec], evidence: list[SignalEvidence]
         composite=[0.1 * i for i in range(n - 1)] + [None],
         evidence=evidence,
     )
+
+
+@pytest.fixture
+def signal_scores(signal_specs: list[SignalSpec], evidence: list[SignalEvidence]) -> SignalScores:
+    return toy_signal_scores(signal_specs, evidence)
 
 
 @pytest.fixture
@@ -146,16 +164,21 @@ def seed_feed(*, with_later: bool = False, skip: tuple[str, ...] = ()) -> Seeded
     return feed
 
 
+def make_toy_sources(path: Path, feed: SeededFeed) -> DuckDBSourceStore:
+    """A source store at `path` over `feed` (plain function: the orders demo builds it outside pytest)."""
+    return DuckDBSourceStore(
+        path, InMemoryBlobStore(), {"fx": FX, "prices": PRICES},
+        {d: [feed] for d in ("fx", "prices")}, clock=FakeClock(datetime(2027, 1, 5, 12, tzinfo=UTC)),
+    )  # fmt: skip
+
+
 @pytest.fixture
 def toy_sources(tmp_path: Path) -> Iterator[Callable[[SeededFeed], DuckDBSourceStore]]:
     """Factory of source stores over a feed; every store it made is closed afterwards."""
     made: list[DuckDBSourceStore] = []
 
     def make(feed: SeededFeed) -> DuckDBSourceStore:
-        store = DuckDBSourceStore(
-            tmp_path / f"sources{len(made)}.duckdb", InMemoryBlobStore(), {"fx": FX, "prices": PRICES},
-            {d: [feed] for d in ("fx", "prices")}, clock=FakeClock(datetime(2027, 1, 5, 12, tzinfo=UTC)),
-        )  # fmt: skip
+        store = make_toy_sources(tmp_path / f"sources{len(made)}.duckdb", feed)
         made.append(store)
         return store
 
@@ -164,8 +187,7 @@ def toy_sources(tmp_path: Path) -> Iterator[Callable[[SeededFeed], DuckDBSourceS
         store.close()
 
 
-@pytest.fixture
-def build_spec(portfolio_spec: PortfolioSpec) -> PortfolioSpec:
+def toy_build_spec(portfolio_spec: PortfolioSpec) -> PortfolioSpec:
     """Small windows so the toy history (30 weeks) covers them; wide caps for 7 names."""
     return portfolio_spec.model_copy(update={
         "cov_window": 20, "dispersion_windows": 2, "dispersion_window_sessions": 5,
@@ -174,42 +196,72 @@ def build_spec(portfolio_spec: PortfolioSpec) -> PortfolioSpec:
 
 
 @pytest.fixture
-def make_campaign(tmp_path: Path) -> Callable[..., Path]:
-    """Write a finished campaign into `tmp_path` (the store root) and return the root.
+def build_spec(portfolio_spec: PortfolioSpec) -> PortfolioSpec:
+    return toy_build_spec(portfolio_spec)
 
-    `scores` is stored as the draw run's `signal_scores` output unless `draw` is False.
+
+def write_campaign(
+    root: Path, scores: SignalScores, accepted: list[str] = ACCEPTED, *, draw: bool = True, names: list[str] | None = None,
+    config: dict[str, Any] | None = None,
+) -> Path:
+    """Write a finished toy campaign into `root` (the store root) and return it.
+
+    `scores` is stored as the draw run's `signal_scores` output unless `draw` is False; `names` gives the
+    snapshot members a name and listing country (holdings import); `config` is the stored campaign config
+    (default empty: fine for routes that never read it, but the campaign view needs a valid `CampaignConfig`).
     """
+    blobs = FileBlobStore(root / "blobs")
+    snapshot_hash = "snap"
+    if names is not None:
+        members = [CandidateRef(id=s, attrs={"name": n, "listing_country": m}) for s, n, m in zip(SYMBOLS, names, MARKETS, strict=True)]
+        snapshot_hash = blobs.put(PopulationSnapshot(members=sorted(members, key=lambda c: c.id)))
+    index = DuckDBRunIndex(root / "index.duckdb")
+    try:
+        index.start_campaign(CAMPAIGN, config or {}, snapshot_hash)
+        if draw:
+            index.start_run("run-draw", {})
+            index.record_node(
+                "run-draw",
+                NodeResult(key=NodeKey(name="signal_scores", candidate=None), status="ok", output_hash=blobs.put(scores)),
+            )  # fmt: skip
+            index.finish_run("run-draw", "ok")
+            index.record_campaign_run(CAMPAIGN, "run-draw", 0, "draw")
+        result = CampaignResult(
+            campaign_id=CAMPAIGN, snapshot_hash=snapshot_hash, stop_reason="quotas_met",
+            accepted=[CandidateRef(id=s) for s in accepted], strata=[], shortfall=[], draws=[],
+            decisions=[], run_ids=[], evaluated=len(accepted), llm_cost_usd=0.0,
+        )  # fmt: skip
+        index.finish_campaign(CAMPAIGN, "ok", blobs.put(result))
+    finally:
+        index.close()
+    return root
+
+
+@pytest.fixture
+def make_campaign(tmp_path: Path) -> Callable[..., Path]:
+    """Write a finished campaign into `tmp_path` (the store root) and return the root; see `write_campaign`."""
 
     def make(scores: SignalScores, accepted: list[str] = ACCEPTED, *, draw: bool = True, names: list[str] | None = None) -> Path:
-        blobs = FileBlobStore(tmp_path / "blobs")
-        snapshot_hash = "snap"
-        if names is not None:  # a real snapshot whose members carry a name and listing country (holdings import)
-            members = [CandidateRef(id=s, attrs={"name": n, "listing_country": m}) for s, n, m in zip(SYMBOLS, names, MARKETS, strict=True)]
-            snapshot_hash = blobs.put(PopulationSnapshot(members=sorted(members, key=lambda c: c.id)))
-        index = DuckDBRunIndex(tmp_path / "index.duckdb")
-        try:
-            index.start_campaign(CAMPAIGN, {}, snapshot_hash)
-            if draw:
-                index.start_run("run-draw", {})
-                index.record_node(
-                    "run-draw",
-                    NodeResult(key=NodeKey(name="signal_scores", candidate=None), status="ok", output_hash=blobs.put(scores)),
-                )  # fmt: skip
-                index.finish_run("run-draw", "ok")
-                index.record_campaign_run(CAMPAIGN, "run-draw", 0, "draw")
-            result = CampaignResult(
-                campaign_id=CAMPAIGN, snapshot_hash=snapshot_hash, stop_reason="quotas_met",
-                accepted=[CandidateRef(id=s) for s in accepted], strata=[], shortfall=[], draws=[],
-                decisions=[], run_ids=[], evaluated=len(accepted), llm_cost_usd=0.0,
-            )  # fmt: skip
-            index.finish_campaign(CAMPAIGN, "ok", blobs.put(result))
-        finally:
-            index.close()
-        return tmp_path
+        return write_campaign(tmp_path, scores, accepted, draw=draw, names=names)
 
     return make
 
 
+def write_config(path: Path, build_spec: PortfolioSpec, *, draw: str | None = "signal_scores", portfolio: bool = True, **block: Any) -> Path:
+    """Write a campaign YAML at `path` (drawing by signal_scores unless `draw` is None) with a `portfolio:` block."""
+    spec: dict[str, Any] = {  # a valid CampaignSpec, so lensgraph's own loader accepts the file
+        "population": {"name": "toy_population"}, "strata": "kind", "quotas": {"total_min": 3},
+        "stages": [{"lenses": ["growth_lens"]}], "acceptance": {"name": "reject_ids"},
+        "budget": {"max_evaluated": 100}, "seed": 1,
+    }  # fmt: skip
+    if draw:
+        spec["draw"] = {"node": draw}
+    doc: dict[str, Any] = {"registry": "toy.registry:build_registry", "sources": {"catalog": "x:y", "providers": {"prices": ["seeded"], "fx": ["seeded"]}}, "campaign": spec}
+    if portfolio:
+        doc["portfolio"] = {**build_spec.model_dump(mode="json"), **block}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(doc))
+    return path
 
 
 @pytest.fixture
@@ -217,20 +269,7 @@ def config_file(tmp_path: Path, build_spec: PortfolioSpec) -> Callable[..., Path
     """Write a campaign YAML (drawing by signal_scores unless `draw` is None) with a `portfolio:` block."""
 
     def write(*, draw: str | None = "signal_scores", portfolio: bool = True, **block: Any) -> Path:
-        spec: dict[str, Any] = {  # a valid CampaignSpec, so lensgraph's own loader accepts the file
-            "population": {"name": "toy_population"}, "strata": "kind", "quotas": {"total_min": 3},
-            "stages": [{"lenses": ["growth_lens"]}], "acceptance": {"name": "reject_ids"},
-            "budget": {"max_evaluated": 100}, "seed": 1,
-        }  # fmt: skip
-        if draw:
-            spec["draw"] = {"node": draw}
-        doc: dict[str, Any] = {"registry": "toy.registry:build_registry", "sources": {"catalog": "x:y", "providers": {"prices": ["seeded"], "fx": ["seeded"]}}, "campaign": spec}
-        if portfolio:
-            doc["portfolio"] = {**build_spec.model_dump(mode="json"), **block}
-        path = tmp_path / "cfg" / "campaign.yaml"
-        path.parent.mkdir(exist_ok=True)
-        path.write_text(yaml.safe_dump(doc))
-        return path
+        return write_config(tmp_path / "cfg" / "campaign.yaml", build_spec, draw=draw, portfolio=portfolio, **block)
 
     return write
 

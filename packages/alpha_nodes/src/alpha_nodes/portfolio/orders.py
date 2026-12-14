@@ -185,13 +185,23 @@ def _shares(value: float) -> str:
     return f"{value:.4f}".rstrip("0").rstrip(".")
 
 
+def split_notes(notes: Sequence[str]) -> tuple[list[str], list[str]]:
+    """(shortfall notes, other notes) of a ticket's notes, with the placement note dropped.
+
+    The shortfall notes are the "worst case" lines; the CLI printout and the app's ticket view both show them
+    beside the worst-case cash and the rest under notes (design/finance/portfolio.md, Orders).
+    """
+    shortfall = [n for n in notes if n.startswith("worst case")]
+    other = [n for n in notes if n != PLACEMENT_NOTE and n not in shortfall]
+    return shortfall, other
+
+
 def render_ticket(ticket: OrderTicket, base_currency: str) -> str:
     """Text of the ticket: placement note, orders in placement order, skipped trades, cash and other notes.
 
     Each order row reads side, symbol, shares, order type, limit level with its display unit, expiry and flags.
     """
-    shortfall = [n for n in ticket.notes if n.startswith("worst case")]
-    other = [n for n in ticket.notes if n != PLACEMENT_NOTE and n not in shortfall]
+    shortfall, other = split_notes(ticket.notes)
     lines = [
         (
             f"order ticket {ticket.ticket_id} (campaign {ticket.campaign_id}, portfolio {ticket.portfolio_id}, "

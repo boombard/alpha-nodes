@@ -13,24 +13,34 @@ from typing import Any
 
 import pytest
 import yaml
+from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
 from alpha_nodes.portfolio.build import build_portfolio
 from alpha_nodes.portfolio.models import PortfolioSpec, SignalScores
-from alpha_nodes.portfolio.store import latest_ticket, save_portfolio
+from alpha_nodes.portfolio.orders import PLACEMENT_NOTE
+from alpha_nodes.portfolio.store import latest_portfolio, latest_ticket, save_portfolio, save_ticket
 from alpha_nodes.portfolio.trades import load_holdings
 from alpha_nodes.web import routes
 from alpha_nodes.web.events import campaign_log_path
 from alpha_nodes.web.events.sink import notices_log_path
-from alpha_nodes.web.finance.holdings import MAX_IMAGE_BYTES, MAX_IMAGES, build_ticket_view
-from alpha_nodes.web.finance.models import HoldingsDraftView, OrderTicketView
+from alpha_nodes.web.finance.holdings import (
+    MAX_IMAGE_BYTES,
+    MAX_IMAGES,
+    NEEDS_CONFIG,
+    ORDERS_TERMS,
+    build_ticket_view,
+)
+from alpha_nodes.web.finance.models import HoldingsDraftView, OrderTicketPage, OrderTicketView
 from alpha_nodes.web.server.app import create_app
 from fastapi.testclient import TestClient
 from lensgraph import StoreLocked
+from lensgraph.glossary import Glossary
 from lensgraph.llm import LLMProfile, ProfileRegistry
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from ..portfolio.conftest import (  # noqa: F401  (fixtures)
     CAMPAIGN,
+    SYMBOLS,
     _toy_sources,
     build_spec,
     config_file,
@@ -49,6 +59,7 @@ NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
 IMPORT = routes.HOLDINGS_IMPORT.format(campaign_id=CAMPAIGN)
 CONFIRM = routes.HOLDINGS_CONFIRM.format(campaign_id=CAMPAIGN)
 PNG = ("shot.png", IMAGE, "image/png")
+ORDERS = routes.ORDERS.format(campaign_id=CAMPAIGN)
 VALUE = 50_000  # IG's positions screen prints no cash or account value, so every confirm sends one
 
 
@@ -245,7 +256,7 @@ def test_other_routes_still_read_only(client: TestClient, store: Path, monkeypat
     monkeypatch.setattr("alpha_nodes.portfolio.build.open_sources", forbidden)
     monkeypatch.setattr("alpha_nodes.portfolio.holdings_import.read_positions", forbidden)
     before = sorted(p.relative_to(store) for p in store.rglob("*"))
-    for path in (routes.PORTFOLIO, routes.CAMPAIGN_GLOSSARY):
+    for path in (routes.PORTFOLIO, routes.CAMPAIGN_GLOSSARY, routes.ORDERS):
         assert client.get(path.format(campaign_id=CAMPAIGN)).status_code == 200
     assert sorted(p.relative_to(store) for p in store.rglob("*")) == before
     paths = create_app(store).openapi()["paths"]  # the schema route is off, the schema itself is still built
@@ -268,3 +279,128 @@ def test_ticket_change_notice_emitted(client: TestClient, model_says: Callable[.
     draft = draft_of(client, model_says, shown("Bravo Bank", 100))
     assert client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE}).status_code == 200
     assert notices_log_path(store, CAMPAIGN).exists() and seq() == before + 1
+
+
+def confirm_ticket(client: TestClient, model_says: Callable[..., Any], clock: Clock | None = None) -> OrderTicketView:
+    """Import one row and confirm it (the clock's day sets the ticket's `as_of`)."""
+    draft = draft_of(client, model_says, shown("Bravo Bank", 100))
+    response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE})
+    assert response.status_code == 200, response.text
+    return OrderTicketView.model_validate(response.json())
+
+
+def orders_page(client: TestClient) -> OrderTicketPage:
+    response = client.get(ORDERS)
+    assert response.status_code == 200, response.text
+    return OrderTicketPage.model_validate(response.json())
+
+
+def test_orders_page_without_ticket_lists_cli_commands(client: TestClient, model_says: Callable[..., Any], config: Path) -> None:
+    model_says()  # the scripted registry needs no API key
+    page = orders_page(client)
+    assert page.ticket is None and page.import_enabled and page.import_note is None
+    assert len(page.commands) == 2 and all(CAMPAIGN in c and str(config) in c for c in page.commands)
+    assert (page.max_images, page.max_image_mb) == (5, 10) and page.terms == ORDERS_TERMS
+
+
+def test_orders_page_serves_the_latest_ticket_view(
+    client: TestClient, model_says: Callable[..., Any], clock: Clock, store: Path
+) -> None:
+    confirm_ticket(client, model_says)
+    clock.now = datetime(2026, 12, 1, 12, tzinfo=UTC)
+    confirm_ticket(client, model_says)
+    latest = latest_ticket(store, CAMPAIGN)
+    assert latest is not None and latest.as_of.isoformat() == "2026-12-01"
+    page = orders_page(client)
+    portfolio = latest_portfolio(store, CAMPAIGN)
+    assert portfolio is not None and page.ticket is not None and page.ticket.ticket_id == latest.ticket_id
+    assert page.ticket.model_dump(mode="json") == build_ticket_view(latest, portfolio.spec.base_currency).model_dump(mode="json")
+
+
+def test_orders_page_base_currency_from_the_ticket_portfolio(
+    store: Path, model_says: Callable[..., Any], client: TestClient
+) -> None:
+    confirm_ticket(client, model_says)
+    stored, ticket = latest_portfolio(store, CAMPAIGN), latest_ticket(store, CAMPAIGN)
+    assert stored is not None and ticket is not None
+    save_portfolio(store, stored.model_copy(update={"portfolio_id": "eur", "spec": stored.spec.model_copy(update={"base_currency": "EUR"})}))
+    save_ticket(store, ticket.model_copy(update={"portfolio_id": "eur", "ticket_id": "eurticket", "as_of": datetime(2026, 12, 2).date()}))
+    bare = TestClient(create_app(store, clock=Clock()), raise_server_exceptions=False)  # no --config
+    page = orders_page(bare)
+    assert page.ticket is not None and page.ticket.base_currency == "EUR" and "EUR" in (page.ticket.account_value.display or "")
+
+
+def test_orders_page_ticket_without_its_portfolio_404(store: Path, model_says: Callable[..., Any], client: TestClient) -> None:
+    confirm_ticket(client, model_says)
+    ticket = latest_ticket(store, CAMPAIGN)
+    assert ticket is not None
+    save_ticket(store, ticket.model_copy(update={"portfolio_id": "gone", "ticket_id": "orphan", "as_of": datetime(2026, 12, 2).date()}))
+    response = client.get(ORDERS)
+    assert response.status_code == 404 and "gone" in response.json()["detail"]
+
+
+def test_orders_page_import_disabled_without_config(store: Path) -> None:
+    page = orders_page(TestClient(create_app(store, clock=Clock()), raise_server_exceptions=False))
+    assert not page.import_enabled and page.import_note == NEEDS_CONFIG
+    assert all("<config>" in c for c in page.commands)
+
+
+def test_orders_page_import_disabled_without_key(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    page = orders_page(client)
+    assert not page.import_enabled and "ANTHROPIC_API_KEY" in (page.import_note or "")
+
+
+def test_orders_page_unknown_campaign_404(client: TestClient) -> None:
+    assert client.get(routes.ORDERS.format(campaign_id="nope")).status_code == 404
+    assert client.get(routes.ORDERS.format(campaign_id="..%2Fx")).status_code in (400, 404)
+
+
+def test_draft_view_lists_members_and_value_at_close(client: TestClient, model_says: Callable[..., Any]) -> None:
+    draft = draft_of(client, model_says, shown("Bravo Bank", 100, 1000.0), shown("Odd Name Ltd", 5))
+    assert [m.symbol for m in draft.members] == sorted(SYMBOLS) and draft.members[0].name == NAMES[0]
+    bravo, odd = draft.rows
+    assert bravo.close.raw is not None and bravo.value_at_close.raw == pytest.approx(100 * bravo.close.raw)
+    assert odd.value_at_close.raw is None
+
+
+def test_confirm_applies_quantity_corrections(
+    client: TestClient, model_says: Callable[..., Any], store: Path, config: Path
+) -> None:
+    draft = draft_of(client, model_says, shown("Bravo Bank", 100), shown("Foxtrot Inc", 20))
+    response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "quantities": {"Bravo Bank": 120}, "account_value": VALUE})
+    assert response.status_code == 200, response.text
+    assert {h.symbol: h.shares for h in load_holdings(config.parent / "held" / "holdings.yaml")} == {"BBB.L": 120.0, "FFF": 20.0}
+    record = json.loads(next((store / "holdings").glob("*.json")).read_text())
+    assert record["quantities"] == {"Bravo Bank": 120}
+
+
+def test_confirm_rejects_a_nonpositive_quantity_422(client: TestClient, model_says: Callable[..., Any]) -> None:
+    draft = draft_of(client, model_says, shown("Bravo Bank", 100))
+    for bad in (0, -3):
+        response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "quantities": {"Bravo Bank": bad}, "account_value": VALUE})
+        assert response.status_code == 422
+
+
+def test_confirm_quantity_for_an_unknown_or_skipped_row_400_writes_nothing(
+    client: TestClient, model_says: Callable[..., Any], store: Path, config: Path
+) -> None:
+    draft = draft_of(client, model_says, shown("Bravo Bank", 100), shown("Foxtrot Inc", 20))
+    for body in ({"quantities": {"Nope": 1}}, {"edits": {"Foxtrot Inc": None}, "quantities": {"Foxtrot Inc": 1}}):
+        response = client.post(CONFIRM, json={"draft_id": draft.draft_id, "account_value": VALUE, **body})
+        assert response.status_code == 400
+    assert not (config.parent / "held").exists() and latest_ticket(store, CAMPAIGN) is None
+
+
+def test_ticket_view_splits_shortfall_from_notes(client: TestClient, model_says: Callable[..., Any], store: Path) -> None:
+    confirm_ticket(client, model_says)
+    ticket = latest_ticket(store, CAMPAIGN)
+    assert ticket is not None
+    notes = [PLACEMENT_NOTE, "worst case: if every order fills at its limit, cash is short by 5.00 GBP", "no price for X"]
+    view = build_ticket_view(ticket.model_copy(update={"notes": notes}))
+    assert view.shortfall == [notes[1]] and view.notes == ["no price for X"] and view.placement == PLACEMENT_NOTE
+
+
+def test_orders_terms_resolve_in_the_glossary() -> None:
+    ids = {e.id for e in Glossary.load(FINANCE_GLOSSARY_DIR).export().entries}
+    assert set(ORDERS_TERMS.values()) <= ids

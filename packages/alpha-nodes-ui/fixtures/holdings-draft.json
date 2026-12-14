@@ -1,0 +1,141 @@
+{
+ "draft_id": "fixturedraft01",
+ "campaign_id": "m7",
+ "rows": [
+  {
+   "name_shown": "Foxtrot Inc",
+   "quantity": 20.0,
+   "value": {
+    "raw": 3800.0,
+    "display": "3,800.00"
+   },
+   "currency": "GBP",
+   "row_text": "Foxtrot Inc 20 3,800.00",
+   "symbol": "FFF",
+   "status": "ok",
+   "matched_by": "name",
+   "note": null,
+   "close": {
+    "raw": 190.0,
+    "display": "190.00"
+   },
+   "gap": {
+    "raw": 0.0,
+    "display": "0.0%"
+   },
+   "value_at_close": {
+    "raw": 3800.0,
+    "display": "3,800.00"
+   }
+  },
+  {
+   "name_shown": "Odd Name Ltd",
+   "quantity": 5.0,
+   "value": {
+    "raw": null,
+    "display": null
+   },
+   "currency": null,
+   "row_text": "Odd Name Ltd 5",
+   "symbol": null,
+   "status": "unmatched",
+   "matched_by": null,
+   "note": "no symbol matches this name",
+   "close": {
+    "raw": null,
+    "display": null
+   },
+   "gap": {
+    "raw": null,
+    "display": null
+   },
+   "value_at_close": {
+    "raw": null,
+    "display": null
+   }
+  },
+  {
+   "name_shown": "BP PLC",
+   "quantity": 100.0,
+   "value": {
+    "raw": 500.0,
+    "display": "500.00"
+   },
+   "currency": "GBP",
+   "row_text": "BP PLC 100 500.00 GBP",
+   "symbol": "BP.L",
+   "status": "value_mismatch",
+   "matched_by": "alias",
+   "note": "printed 500.00, close implies 455.00 GBP",
+   "close": {
+    "raw": 4.55,
+    "display": "4.55"
+   },
+   "gap": {
+    "raw": 0.1,
+    "display": "10.0%"
+   },
+   "value_at_close": {
+    "raw": 455.0,
+    "display": "455.00"
+   }
+  },
+  {
+   "name_shown": "Hotel Group",
+   "quantity": 7.0,
+   "value": {
+    "raw": null,
+    "display": null
+   },
+   "currency": null,
+   "row_text": "Hotel Group 7",
+   "symbol": "HHH",
+   "status": "no_quote",
+   "matched_by": "name",
+   "note": "no recent close",
+   "close": {
+    "raw": null,
+    "display": null
+   },
+   "gap": {
+    "raw": null,
+    "display": null
+   },
+   "value_at_close": {
+    "raw": null,
+    "display": null
+   }
+  }
+ ],
+ "cash": {
+  "raw": null,
+  "display": null
+ },
+ "cash_currency": null,
+ "account_value": {
+  "raw": null,
+  "display": null
+ },
+ "suggested_account_value": {
+  "raw": null,
+  "display": null
+ },
+ "account_value_note": "match every row to a symbol first",
+ "base_currency": "GBP",
+ "all_ok": false,
+ "expires_at": "2026-12-01T13:00:00Z",
+ "members": [
+  {
+   "symbol": "BP.L",
+   "name": "BP p.l.c."
+  },
+  {
+   "symbol": "FFF",
+   "name": "Foxtrot Inc"
+  },
+  {
+   "symbol": "HHH",
+   "name": "Hotel Group"
+  }
+ ]
+}

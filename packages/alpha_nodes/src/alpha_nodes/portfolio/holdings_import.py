@@ -85,7 +85,9 @@ class DraftRow(BaseModel):
     """A transcribed row with its matched symbol and check status.
 
     `close` is the latest close per share in the quote's currency and `gap` the relative gap between
-    the printed value and quantity x close; both are set by `cross_check`.
+    the printed value and quantity x close; both are set by `cross_check`. `value_at_close` is the
+    quantity x close it compared the printed value with, in the printed value's currency and unit (pence
+    for a `GBp` row); None when nothing was compared.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -101,6 +103,7 @@ class DraftRow(BaseModel):
     note: str | None = None
     close: float | None = None
     gap: float | None = None
+    value_at_close: float | None = None
 
 
 class HoldingsDraft(BaseModel):
@@ -271,7 +274,7 @@ def cross_check(
         if q is None:
             rows.append(r.model_copy(update={"status": "no_quote", "note": "no recent close"}))
             continue
-        update: dict[str, Any] = {"close": q.price, "status": "ok", "note": None, "gap": None}
+        update: dict[str, Any] = {"close": q.price, "status": "ok", "note": None, "gap": None, "value_at_close": None}
         if r.value is not None:
             expected = _expected_value(r, q, base_currency)
             if expected is None:
@@ -279,6 +282,7 @@ def cross_check(
             else:
                 gap = abs(r.value - expected[0]) / expected[0] if expected[0] else float("inf")
                 update["gap"] = gap
+                update["value_at_close"] = expected[0]
                 if gap > tolerance:
                     update.update(status="value_mismatch", note=f"printed {r.value:,.2f}, close implies {expected[0]:,.2f} {expected[1]}")
         rows.append(r.model_copy(update=update))
@@ -309,24 +313,44 @@ def _expected_value(row: DraftRow, q: Quote, base: str | None) -> tuple[float, s
 # --- confirmation and saving -----------------------------------------------------------------------
 
 
-def apply_edits(draft: HoldingsDraft, edits: Mapping[str, str | None]) -> HoldingsDraft:
-    """Apply the user's choices keyed by `name_shown`: a symbol maps the row, None skips (drops) it."""
+def apply_edits(
+    draft: HoldingsDraft, edits: Mapping[str, str | None], quantities: Mapping[str, float] = {}
+) -> HoldingsDraft:
+    """Apply the user's choices keyed by `name_shown`: a symbol maps the row, None skips (drops) it.
+
+    `quantities` (`name_shown` -> corrected quantity) replaces a kept row's quantity and notes the old one;
+    a quantity for a skipped row has no effect here (`confirm` rejects it).
+    """
     rows: list[DraftRow] = []
     for r in draft.rows:
-        if r.name_shown not in edits:
-            rows.append(r)
-        elif (symbol := edits[r.name_shown]) is not None:
-            rows.append(r.model_copy(update={"symbol": symbol, "status": "ok", "matched_by": "manual", "note": None}))
+        if r.name_shown in edits and edits[r.name_shown] is None:
+            continue
+        update: dict[str, Any] = {}
+        if (symbol := edits.get(r.name_shown)) is not None:
+            update.update(symbol=symbol, status="ok", matched_by="manual", note=None)
+        if r.name_shown in quantities:
+            update.update(quantity=quantities[r.name_shown], note=f"quantity corrected from {r.quantity:g}")
+        rows.append(r.model_copy(update=update) if update else r)
     return draft.model_copy(update={"rows": rows})
 
 
-def confirm(draft: HoldingsDraft, edits: Mapping[str, str | None]) -> list[Holding]:
-    """The holdings of the draft after `edits`; rows of one symbol are summed.
+def confirm(
+    draft: HoldingsDraft, edits: Mapping[str, str | None], quantities: Mapping[str, float] = {}
+) -> list[Holding]:
+    """The holdings of the draft after `edits` and `quantities`; rows of one symbol are summed.
 
-    `HoldingsImportError` naming every row still without a symbol. Rows flagged `value_mismatch` or
-    `no_quote` are kept: the user has seen the flag and confirmed.
+    `HoldingsImportError` naming every row still without a symbol, a quantity keyed by a name the draft
+    does not have, and a quantity on a skipped row. Rows flagged `value_mismatch` or `no_quote` are kept:
+    the user has seen the flag and confirmed.
     """
-    resolved = apply_edits(draft, edits)
+    names = {r.name_shown for r in draft.rows}
+    unknown = [n for n in quantities if n not in names]
+    if unknown:
+        raise HoldingsImportError("quantity for a row the draft does not have: " + ", ".join(repr(n) for n in unknown))
+    skipped = [n for n in quantities if n in edits and edits[n] is None]
+    if skipped:
+        raise HoldingsImportError("quantity for a skipped row: " + ", ".join(repr(n) for n in skipped))
+    resolved = apply_edits(draft, edits, quantities)
     open_rows = [r.name_shown for r in resolved.rows if r.symbol is None]
     if open_rows:
         raise HoldingsImportError("no symbol for: " + ", ".join(repr(n) for n in open_rows))
@@ -379,11 +403,12 @@ def account_value_of(
 def save_import(
     *, draft: HoldingsDraft, edits: Mapping[str, str | None], holdings: Sequence[Holding], out: Path,
     aliases_path: Path, store_root: Path, image_hashes: Sequence[str], meta: Mapping[str, Any], when: datetime,
+    quantities: Mapping[str, float] = {},
 ) -> Path:
     """Write the confirmed holdings YAML to `out`, append new manual mappings to the alias file, and return the provenance path.
 
     The provenance JSON `<store>/holdings/<UTC time>.json` holds the draft, the edits, the confirmed rows,
-    the image SHA-256s (never the images) and the model call's `meta`. Call only after the user said yes.
+    the quantity corrections, the image SHA-256s (never the images) and the model call's `meta`. Call only after the user said yes.
     """
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(yaml.safe_dump([{"symbol": h.symbol, "shares": h.shares} for h in holdings], sort_keys=False))
@@ -393,6 +418,7 @@ def save_import(
         aliases_path.write_text(yaml.safe_dump({**read_aliases(aliases_path), **learned}, sort_keys=False, allow_unicode=True))
     record = {
         "created_at": when.isoformat(), "out": str(out), "draft": draft.model_dump(mode="json"), "edits": dict(edits),
+        "quantities": dict(quantities),
         "confirmed": [h.model_dump(mode="json") for h in holdings], "image_sha256": list(image_hashes), "meta": dict(meta),
     }  # fmt: skip
     path = store_root / "holdings" / f"{when.strftime('%Y%m%dT%H%M%S')}Z.json"

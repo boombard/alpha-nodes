@@ -11,6 +11,7 @@ CAMPAIGNS = "/api/campaigns"  # list[CampaignListItem]
 CAMPAIGN = "/api/campaigns/{campaign_id}"  # CampaignView
 CAMPAIGN_TABLE = "/api/campaigns/{campaign_id}/table"  # CampaignTable
 PORTFOLIO = "/api/campaigns/{campaign_id}/portfolio"  # PortfolioView | PortfolioEmpty
+ORDERS = "/api/campaigns/{campaign_id}/orders"  # OrderTicketPage (read-only: the latest stored ticket)
 HOLDINGS_IMPORT = "/api/campaigns/{campaign_id}/holdings/import"
 """POST multipart (`images`: 1 to 5 PNG or JPEG files) -> HoldingsDraftView."""
 HOLDINGS_CONFIRM = "/api/campaigns/{campaign_id}/holdings/confirm"
