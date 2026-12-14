@@ -34,18 +34,18 @@ class _ViewModel(BaseModel):
 class SourceNote(_ViewModel):
     """Where a view was built from and how fresh it is; every view carries one.
 
-    Lets pages say "live", "stalled", "running, no live data" or "store busy".
+    Lets pages say "live" or "stalled".
 
     Args:
-        origin: "index" (read from the run index), "log" (built from the event log) or "none"
-            (nothing readable yet: no log, index locked).
-        live: running and built from its log.
+        origin: "index" (read from the run index) or "log" (built from the event log; only for a
+            campaign or run with no index row).
+        live: running, so the view is still changing.
         stalled: running with no activity for `STALL_AFTER`.
         last_activity: time of the latest log event or index write seen, if any.
-        note: short human text for the cases above, e.g. "running, no live data", "store busy".
+        note: short human text for an unusual case, else None.
     """
 
-    origin: Literal["index", "log", "none"]
+    origin: Literal["index", "log"]
     live: bool
     stalled: bool
     last_activity: datetime | None

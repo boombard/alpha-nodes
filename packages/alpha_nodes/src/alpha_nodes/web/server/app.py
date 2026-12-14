@@ -4,7 +4,8 @@ See documentation/design/frontend.md, Server. The one module allowed to import b
 server modules and the finance router. Binding (host, port) is the caller's choice.
 """
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
@@ -17,13 +18,12 @@ from lensgraph.store.location import StoreLocation
 from ...glossary import FINANCE_GLOSSARY_DIR
 from ...registry import build_registry
 from ..finance.routes import finance_router
-from .access import StoreAccess, StoreBusy, UnknownId
+from .access import StoreAccess, UnknownId
 from .generic import generic_router
 
 BUNDLE = Path(__file__).resolve().parents[1] / "app" / "index.html"
 """The committed app bundle (`pnpm -C packages/alpha-nodes-ui bundle`), served at `/`."""
 NOT_BUILT = "app bundle not built (run pnpm -C packages/alpha-nodes-ui bundle)"
-RETRY_AFTER_S = "2"
 
 
 def _utc_now() -> datetime:
@@ -45,17 +45,18 @@ def create_app(store: StoreLocation, *, clock: Callable[[], datetime] | None = N
     def current_glossary() -> GlossaryExport:
         return Glossary.load(FINANCE_GLOSSARY_DIR).export()
 
-    app = FastAPI(title="alpha-nodes", docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        access.close()  # the pooled run-index connections
+
+    app = FastAPI(title="alpha-nodes", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.include_router(generic_router(access, current_glossary))
     app.include_router(finance_router(access, build_registry(), current_glossary, config=config, clock=now))
 
     @app.exception_handler(UnknownId)
     def not_found(_: Request, exc: UnknownId) -> JSONResponse:
         return JSONResponse({"detail": f"not found: {exc.args[0]}"}, status_code=404)
-
-    @app.exception_handler(StoreBusy)
-    def busy(_: Request, __: StoreBusy) -> JSONResponse:
-        return JSONResponse({"detail": "store busy"}, status_code=503, headers={"Retry-After": RETRY_AFTER_S})
 
     @app.get("/", include_in_schema=False)
     def index() -> Response:

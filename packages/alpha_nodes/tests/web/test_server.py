@@ -17,9 +17,10 @@ from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
 from alpha_nodes.web import routes
 from alpha_nodes.web.events import EventSink, campaign_log_path, last_activity
 from alpha_nodes.web.finance.models import CampaignTable, CompanyView
+from alpha_nodes.web.server import access as access_module
 from alpha_nodes.web.server import app as app_module
 from alpha_nodes.web.server import generic as generic_module
-from alpha_nodes.web.server.access import UnknownId, check_id
+from alpha_nodes.web.server.access import StoreAccess, UnknownId, check_id
 from alpha_nodes.web.server.app import create_app
 from alpha_nodes.web.server.glossary import (
     GlossarySidecar,
@@ -172,17 +173,76 @@ def _set_running(store: StoreLocation) -> None:
     execute_sql(store.index_dsn, "UPDATE runs SET status = 'running', finished_at = NULL")
 
 
-def test_running_campaign_without_log_note(observed_toy: ToyStore, tmp_path: Path, store_copy) -> None:
+def test_running_campaign_served_from_index_while_writer_open(
+    observed_toy: ToyStore, tmp_path: Path, store_copy: StoreCopy
+) -> None:
+    """A second index connection writes node rows; the run and campaign views show them, with no log present."""
     root = store_copy(observed_toy.location, tmp_path / "s", logs=False)
     _set_running(root)
-    cid = observed_toy.campaign_id or ""
+    cid, rid = observed_toy.campaign_id or "", observed_toy.run_id or ""
+    client = client_for(root)
+    run_url = route(routes.RUN, run_id=rid)
+    full = client.get(run_url)
+    writer = PostgresRunIndex.open(root.index_dsn)
+    try:
+        saved = writer.node_results(rid)
+        execute_sql(root.index_dsn, f"DELETE FROM node_results WHERE run_id = '{rid}'")
+        empty = client.get(run_url)
+        for result in saved:  # the writer is still open and keeps writing
+            writer.record_node(rid, result)
+        refilled = client.get(run_url)
+        campaign = client.get(route(routes.CAMPAIGN, campaign_id=cid))
+    finally:
+        writer.close()
 
-    response = client_for(root).get(route(routes.CAMPAIGN, campaign_id=cid))
+    assert saved and (full.status_code, empty.status_code, refilled.status_code) == (200, 200, 200)
+    assert without_source(empty.json()) != without_source(refilled.json())
+    assert without_source(refilled.json()) == without_source(full.json())
+    source = campaign.json()["source"]
+    assert (campaign.status_code, source["origin"], source["live"], source["note"]) == (200, "index", True, None)
+    assert campaign.json()["status"] == "running"
 
-    assert response.status_code == 200
-    source = response.json()["source"]
-    assert (source["origin"], source["live"], source["note"]) == ("index", False, "running, no live data")
-    assert response.json()["status"] == "running"
+
+def test_profile_shown_while_campaign_runs(observed_finance: ToyStore, tmp_path: Path, store_copy: StoreCopy) -> None:
+    """The profile is served before and after a second index connection rewrites node rows of a running campaign."""
+    root = store_copy(observed_finance.location, tmp_path / "s", logs=False)
+    _set_running(root)
+    client = client_for(root)
+    url = route(routes.COMPANY, campaign_id=CAMPAIGN_ID, candidate="BP.L")
+    writer = PostgresRunIndex.open(root.index_dsn)
+    try:
+        run_id = writer.campaign_runs(CAMPAIGN_ID)[0].run_id
+        saved = writer.node_results(run_id)
+        before = client.get(url)
+        execute_sql(root.index_dsn, f"DELETE FROM node_results WHERE run_id = '{run_id}'")
+        for result in saved:  # the writer keeps writing while the server reads
+            writer.record_node(run_id, result)
+        after = client.get(url)
+    finally:
+        writer.close()
+
+    assert saved and (before.status_code, after.status_code) == (200, 200)
+    for response in (before, after):
+        view = CompanyView.model_validate(response.json())
+        assert view.header.profile_status.state == "ok" and view.source.origin == "index" and view.source.live
+
+
+def test_campaign_without_index_rows_served_from_log(observed_toy: ToyStore, tmp_path: Path, store_copy: StoreCopy) -> None:
+    root = store_copy(observed_toy.location, tmp_path / "s", index=False)
+
+    response = client_for(root).get(route(routes.CAMPAIGN, campaign_id=observed_toy.campaign_id or ""))
+
+    assert response.status_code == 200 and response.json()["source"]["origin"] == "log"
+
+
+def test_no_503_path(observed_toy: ToyStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nothing in the access layer or the app maps a busy store to 503; only the missing bundle does."""
+    assert not hasattr(access_module, "StoreBusy") and not hasattr(app_module, "StoreBusy")
+    assert not hasattr(access_module, "LOCK_RETRIES") and not hasattr(StoreAccess, "last_cached")
+    client = client_for(observed_toy.location)
+    urls = [routes.CAMPAIGNS, routes.RUNS, route(routes.CAMPAIGN, campaign_id=observed_toy.campaign_id or "")]
+
+    assert all(client.get(url).status_code == 200 for url in urls)
 
 
 def log_only_running(store: ToyStore, tmp_path: Path, store_copy: StoreCopy) -> StoreLocation:

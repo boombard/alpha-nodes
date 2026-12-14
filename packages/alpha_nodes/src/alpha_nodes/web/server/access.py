@@ -1,15 +1,15 @@
-"""Store access for the read-only server: which source wins, the finished-view cache, the id lists.
+"""Store access for the read-only server: the index first, the log for index-less ids, the finished-view cache, the id lists.
 
-See documentation/design/frontend.md, Events log (which source wins) and Server. The index is
-opened read-only per request and closed in `finally`; a file held by a running campaign
-(`StoreLocked`) is retried briefly, then treated as locked. Generic: no finance imports.
+See documentation/design/frontend.md, Events log (which source wins) and Server. The run index is
+Postgres, readable while a campaign writes, so one pooled `PostgresRunIndex` per server answers every
+view; a campaign or run with no index row is built from its events log. Generic: no finance imports.
 """
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from threading import Lock
-from typing import Any, Literal
+from typing import Literal
 
 from lensgraph.campaign.models import CampaignRecord
 from lensgraph.db.engine import make_engine
@@ -29,14 +29,7 @@ from ..events import (
 )
 from ..views.models import STALL_AFTER, SourceNote
 
-LOCK_RETRIES = 2
-"""Extra attempts to open a locked index, `LOCK_RETRY_WAIT_S` apart, before it counts as locked."""
-LOCK_RETRY_WAIT_S = 0.05
 _EPOCH = datetime.min.replace(tzinfo=UTC)
-
-
-class StoreBusy(Exception):
-    """The index is held by another process and no events log can stand in; the server answers 503."""
 
 
 class UnknownId(KeyError):
@@ -54,17 +47,16 @@ def check_id(id: str) -> None:
 
 
 class StoreAccess:
-    """Opens the store for one request at a time and decides whether the index or the log answers.
+    """Serves every view from the run index; only an id with no index row is read from its events log.
 
-    Rules (frontend.md, F15/F20): a readable index whose campaign (run) is not `running` is
-    authoritative (`origin="index"`). If it says `running`, or the index is locked, the events log
-    answers (`origin="log"`, `live` while the log says running); a running campaign with no log
-    is read from the index with the note "running, no live data"; a locked index with no log is
-    `StoreBusy`. A campaign read from its log reads its runs from their logs.
+    Rules (frontend.md, F24): an index row is authoritative (`origin="index"`), finished or running;
+    a running one is `live`. An id with no index row but an events log (recorded before the index was
+    readable live) is built from the log (`origin="log"`, `live` while the log says running); a
+    campaign read from its log reads its runs from their logs. Neither: `UnknownId`.
 
     Args:
         location: the store: its run-index database and the directory (`blobs/`, `campaigns/`, `runs/`).
-        clock: current UTC time; replaced in tests to age a log past `STALL_AFTER`.
+        clock: current UTC time; replaced in tests to age activity past `STALL_AFTER`.
     """
 
     def __init__(self, location: StoreLocation, *, clock: Callable[[], datetime] = _utc_now) -> None:
@@ -72,22 +64,13 @@ class StoreAccess:
         self.store_root = location.root
         self.blobs = FileBlobStore(location.blobs_dir)
         self._clock = clock
+        self._index = PostgresRunIndex(make_engine(location.index_dsn))  # pooled; connects on first use
         self._cache: dict[tuple[str, str, datetime], object] = {}
-        self._latest: dict[tuple[str, str], object] = {}
         self._lock = Lock()
 
-    @contextmanager
-    def _index(self) -> Iterator[tuple[PostgresRunIndex | None, bool]]:
-        """A `PostgresRunIndex` for this request and whether it is locked (never, on Postgres).
-
-        The index is a fresh connection pool that is closed when the block ends; opening runs no
-        schema statements (the schema is migrated by the writers).
-        """
-        index = PostgresRunIndex(make_engine(self.location.index_dsn))
-        try:
-            yield index, False
-        finally:
-            index.close()
+    def close(self) -> None:
+        """Close the pooled index connections."""
+        self._index.close()
 
     def _note(
         self, origin: Literal["index", "log"], *, running: bool, live: bool, last: datetime | None, note: str | None = None
@@ -114,58 +97,50 @@ class StoreAccess:
         except (KeyError, EventLogError):
             return None
 
+    def _index_campaign(self, campaign_id: str) -> CampaignRecord | None:
+        try:
+            return self._index.campaign_record(campaign_id)
+        except KeyError:
+            return None
+
+    def _index_run(self, run_id: str) -> RunInfo | None:
+        try:
+            return self._index.run_info(run_id)
+        except KeyError:
+            return None
+
     @contextmanager
     def campaign(
         self, campaign_id: str
     ) -> Iterator[tuple[CampaignReader, RunReader, SourceNote, CampaignRecord]]:
         """The readers for a campaign and its runs, the `SourceNote` and the campaign's record.
 
-        A context manager (not a plain tuple) because the index readers are only valid while the
-        index is open.
+        A context manager so both sources look alike to the callers.
 
         Raises:
             UnknownId: no index row and no log for `campaign_id` (a `KeyError`).
-            StoreBusy: the index is locked and the campaign has no log.
         """
         check_id(campaign_id)
-        with self._index() as (index, locked):
-            record = None
-            if index is not None:
-                try:
-                    record = index.campaign_record(campaign_id)
-                except KeyError:
-                    pass
-            if index is not None and record is not None and record.status != "running":
-                note = self._note("index", running=False, live=False, last=record.finished_at)
-                yield index, index, note, record
-                return
-            log_record = self._log_campaign(campaign_id)
-            if log_record is not None:
-                last = last_activity(campaign_log_path(self.store_root, campaign_id))
-                running = log_record.status == "running"
-                note = self._note("log", running=running, live=running, last=last)
-                yield EventLogCampaignReader(self.store_root), EventLogRunReader(self.store_root), note, log_record
-            elif index is not None and record is not None:
+        record = self._index_campaign(campaign_id)
+        if record is not None:
+            running = record.status == "running"
+            if running:
                 latest = [
-                    i.finished_at for link in index.campaign_runs(campaign_id)
-                    if (i := self._index_run(index, link.run_id)) is not None and i.finished_at
+                    i.finished_at for link in self._index.campaign_runs(campaign_id)
+                    if (i := self._index_run(link.run_id)) is not None and i.finished_at
                 ]
-                note = self._note(
-                    "index", running=True, live=False, last=max(latest, default=record.started_at),
-                    note="running, no live data",
-                )  # fmt: skip
-                yield index, index, note, record
-            elif locked:
-                raise StoreBusy(campaign_id)
+                last = max(latest, default=record.started_at)
             else:
-                raise UnknownId(campaign_id)
-
-    @staticmethod
-    def _index_run(index: PostgresRunIndex, run_id: str) -> RunInfo | None:
-        try:
-            return index.run_info(run_id)
-        except KeyError:
-            return None
+                last = record.finished_at
+            yield self._index, self._index, self._note("index", running=running, live=running, last=last), record
+            return
+        log_record = self._log_campaign(campaign_id)
+        if log_record is None:
+            raise UnknownId(campaign_id)
+        last = last_activity(campaign_log_path(self.store_root, campaign_id))
+        running = log_record.status == "running"
+        note = self._note("log", running=running, live=running, last=last)
+        yield EventLogCampaignReader(self.store_root), EventLogRunReader(self.store_root), note, log_record
 
     @contextmanager
     def run(self, run_id: str) -> Iterator[tuple[RunReader, SourceNote, RunInfo]]:
@@ -173,36 +148,25 @@ class StoreAccess:
 
         Raises:
             UnknownId: no index row and no log for `run_id` (a `KeyError`).
-            StoreBusy: the index is locked and the run has no log.
         """
         check_id(run_id)
-        with self._index() as (index, locked):
-            info = self._index_run(index, run_id) if index is not None else None
-            if index is not None and info is not None and info.status != "running":
-                yield index, self._note("index", running=False, live=False, last=info.finished_at), info
-                return
-            log_info = self._log_run(run_id)
-            if log_info is not None:
-                last = last_activity(run_log_path(self.store_root, run_id))
-                running = log_info.status == "running"
-                note = self._note("log", running=running, live=running, last=last)
-                yield EventLogRunReader(self.store_root), note, log_info
-            elif index is not None and info is not None:
-                note = self._note(
-                    "index", running=True, live=False, last=info.started_at, note="running, no live data"
-                )
-                yield index, note, info
-            elif locked:
-                raise StoreBusy(run_id)
-            else:
-                raise UnknownId(run_id)
+        info = self._index_run(run_id)
+        if info is not None:
+            running = info.status == "running"
+            last = info.started_at if running else info.finished_at
+            yield self._index, self._note("index", running=running, live=running, last=last), info
+            return
+        log_info = self._log_run(run_id)
+        if log_info is None:
+            raise UnknownId(run_id)
+        last = last_activity(run_log_path(self.store_root, run_id))
+        running = log_info.status == "running"
+        yield EventLogRunReader(self.store_root), self._note("log", running=running, live=running, last=last), log_info
 
     def _campaign_starts(self) -> dict[str, datetime]:
-        """Campaign id -> start time, from the index (when readable) plus campaign logs not in it."""
+        """Campaign id -> start time, from the index plus campaign logs not in it."""
         starts: dict[str, datetime] = {}
-        with self._index() as (index, _):
-            if index is not None:
-                starts.update({c.campaign_id: c.started_at for c in index.list_campaigns()})
+        starts.update({c.campaign_id: c.started_at for c in self._index.list_campaigns()})
         for log in sorted((self.store_root / "campaigns").glob("*/events.jsonl")):
             cid = log.parent.name
             if cid not in starts and (record := self._log_campaign(cid)) is not None:
@@ -210,7 +174,7 @@ class StoreAccess:
         return starts
 
     def campaign_ids(self) -> list[str]:
-        """Every campaign: index rows (if readable) plus campaign logs not in the index, newest first."""
+        """Every campaign: index rows plus campaign logs not in the index, newest first."""
         starts = self._campaign_starts()
         return sorted(starts, key=lambda cid: (starts[cid], cid), reverse=True)
 
@@ -222,15 +186,12 @@ class StoreAccess:
         """
         starts: dict[str, datetime] = {}
         owner: dict[str, str] = {}
-        with self._index() as (index, _):
-            if index is not None:
-                for info in index.list_runs():
-                    starts[info.run_id] = info.started_at or _EPOCH
-                for campaign in index.list_campaigns():
-                    owner.update({
-                        link.run_id: campaign.campaign_id
-                        for link in index.campaign_runs(campaign.campaign_id)
-                    })
+        for info in self._index.list_runs():
+            starts[info.run_id] = info.started_at or _EPOCH
+        for campaign in self._index.list_campaigns():
+            owner.update({
+                link.run_id: campaign.campaign_id for link in self._index.campaign_runs(campaign.campaign_id)
+            })
         for cid in self._campaign_starts():
             if campaign_log_path(self.store_root, cid).exists():
                 reader = EventLogCampaignReader(self.store_root)
@@ -259,13 +220,4 @@ class StoreAccess:
         value = build()
         with self._lock:
             self._cache[key] = value
-            self._latest[kind, id] = value
         return value
-
-    def last_cached(self, kind: str, id: str) -> Any:
-        """The most recent finished view cached for (kind, id), or None.
-
-        Lets pages already seen stay readable while a later campaign holds the index.
-        """
-        with self._lock:
-            return self._latest.get((kind, id))

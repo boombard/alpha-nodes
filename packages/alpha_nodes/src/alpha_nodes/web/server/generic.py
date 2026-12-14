@@ -1,9 +1,8 @@
 """The generic read-only routes: campaign and run lists and views, change notices, glossaries.
 
 See documentation/design/frontend.md, Server and Views. Paths are the constants in
-`alpha_nodes.web.routes`. Finished views come from `StoreAccess.cached`; a store held by a
-running campaign serves a view seen before, else `StoreBusy` (the app turns that into a 503).
-Generic: no finance imports.
+`alpha_nodes.web.routes`. Finished views come from `StoreAccess.cached`; running ones are built
+fresh from the live index. Generic: no finance imports.
 """
 
 from collections.abc import Callable
@@ -28,22 +27,11 @@ from ..views import (
     field_terms,
     run_list_item,
 )
-from .access import StoreAccess, StoreBusy, UnknownId, check_id
+from .access import StoreAccess, UnknownId, check_id
 from .glossary import find_glossary_snapshot, glossary_for
 from .sse import change_notices
 
 ORIGIN_HEADER = "X-Glossary-Origin"
-
-
-def served[V](access: StoreAccess, kind: str, id: str, produce: Callable[[], V]) -> V:
-    """`produce()`, or the last finished view of (kind, id) if the store is busy and one was seen."""
-    try:
-        return produce()
-    except StoreBusy:
-        seen: V | None = access.last_cached(kind, id)
-        if seen is None:
-            raise
-        return seen
 
 
 def event_stream(
@@ -63,24 +51,18 @@ def generic_router(access: StoreAccess, glossary: Callable[[], GlossaryExport]) 
     root = access.store_root
 
     def campaign_view(campaign_id: str) -> CampaignView:
-        def produce() -> CampaignView:
-            with access.campaign(campaign_id) as (reader, runs, note, record):
-                return access.cached(
-                    "campaign", campaign_id, record.finished_at,
-                    lambda: build_campaign_view(campaign_id, reader, runs, access.blobs, source=note),
-                )  # fmt: skip
-
-        return served(access, "campaign", campaign_id, produce)
+        with access.campaign(campaign_id) as (reader, runs, note, record):
+            return access.cached(
+                "campaign", campaign_id, record.finished_at,
+                lambda: build_campaign_view(campaign_id, reader, runs, access.blobs, source=note),
+            )  # fmt: skip
 
     def run_item(run_id: str, campaign_id: str | None) -> RunListItem:
-        def produce() -> RunListItem:
-            with access.run(run_id) as (reader, note, info):
-                return access.cached(
-                    "run_item", run_id, info.finished_at,
-                    lambda: run_list_item(run_id, reader, campaign_id=campaign_id, source=note),
-                )  # fmt: skip
-
-        return served(access, "run_item", run_id, produce)
+        with access.run(run_id) as (reader, note, info):
+            return access.cached(
+                "run_item", run_id, info.finished_at,
+                lambda: run_list_item(run_id, reader, campaign_id=campaign_id, source=note),
+            )  # fmt: skip
 
     @router.get(routes.CAMPAIGNS)
     def campaigns() -> list[CampaignListItem]:
@@ -96,17 +78,14 @@ def generic_router(access: StoreAccess, glossary: Callable[[], GlossaryExport]) 
 
     @router.get(routes.RUN)
     def run(run_id: str) -> RunView:
-        def produce() -> RunView:
-            with access.run(run_id) as (reader, note, info):
-                export, _ = glossary_for(root, "runs", run_id, access.blobs, glossary())
-                return access.cached(
-                    "run", run_id, info.finished_at,
-                    lambda: build_run_view(
-                        run_id, reader, access.blobs, source=note, field_terms=field_terms(export)
-                    ),
-                )  # fmt: skip
-
-        return served(access, "run", run_id, produce)
+        with access.run(run_id) as (reader, note, info):
+            export, _ = glossary_for(root, "runs", run_id, access.blobs, glossary())
+            return access.cached(
+                "run", run_id, info.finished_at,
+                lambda: build_run_view(
+                    run_id, reader, access.blobs, source=note, field_terms=field_terms(export)
+                ),
+            )  # fmt: skip
 
     @router.get(routes.CAMPAIGN_EVENTS)
     def campaign_events(campaign_id: str) -> StreamingResponse:

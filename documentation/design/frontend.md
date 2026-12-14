@@ -215,7 +215,7 @@ CLI (click, as lensgraph's; F17, F18):
 
 `runs/*.yaml` work unchanged with either CLI; only campaigns started through `alpha-nodes` show
 live progress. A campaign started through `lensgraph campaign` still appears (built from the
-index once it finishes, and as "running, no live data" while it runs).
+index, live while it runs).
 
 ### Events log (live progress)
 
@@ -358,11 +358,10 @@ alongside raw values for sorting.
   `alpha_nodes.web.views.models` (lensgraph's stays until removal) with two additions:
   `CitedView.terms` (cited field or table column -> glossary term id) and `RunView.source`.
   Served per run, with `RunListItem` for the runs list.
-- **`SourceNote`** (generic, on every view): `origin` (`index`, `log` or `none`), `live`, `stalled`
+- **`SourceNote`** (generic, on every view): `origin` (`index` or `log`), `live`, `stalled`
   (running with no activity for `STALL_AFTER`, 10 minutes), `last_activity` and a short `note`
-  ("running, no live data", "store busy"), so pages can say what they are showing. With M14 (F24)
-  "store busy" goes and `origin` is `log` only for a log-only campaign or run (TASK-243 keeps the
-  field with those values or removes it).
+  (None today), so pages can say what they are showing. With M14 (F24) `origin` is `log` only for
+  a campaign or run with no index row (TASK-243 kept the field); `live` is a running thing.
 - **As built** (TASK-95): models are in `web/views/models.py` (generic), `web/events/models.py`
   (`RunEvent`, `CampaignEvent`, `ChangeNotice`) and `web/finance/models.py` (`CampaignTable`,
   `CompanyView`, `SectionStatus` and the section models). `web/schema.py` is generic and its
@@ -456,16 +455,14 @@ campaign view, campaign table, company view, run list and run view, glossary (cu
 hash), SSE change-notice streams for a running campaign or run; plus the static bundle at `/`. Generic and
 finance routes are separate routers. Binds to 127.0.0.1 by default. The builder fixes exact paths.
 
-- **As built** (TASK-100): `web/server/` holds `access.py` (`StoreAccess`, `StoreBusy`, `UnknownId`), `generic.py`
+- **As built** (TASK-100): `web/server/` holds `access.py` (`StoreAccess`, `UnknownId`), `generic.py`
   (`generic_router`), `sse.py` (`change_notices`), `glossary.py` (snapshots) and `app.py` (`create_app`, the only
   module importing both routers); `web/finance/routes.py` holds `finance_router`. `StoreAccess.campaign` and
-  `.run` are context managers (the index readers are valid only while the index is open); an unknown id raises
-  `UnknownId` (a `KeyError`, HTTP 404) and `StoreBusy` gives 503 with `Retry-After: 2`. A locked index is retried
-  twice, 50 ms apart. `SourceNote.live` is true when the log says running; a finished campaign read from its log
-  has `origin="log"`, `live=False`. Only finished views are cached; when the store is busy a view seen before is
-  served from the cache. **With M14 (F24, TASK-243)** `StoreBusy`, the 503, the retries and the cache fallback
-  go: the server holds one pooled `PostgresRunIndex` and `StoreAccess(location, clock)` serves every view from it,
-  falling back to the log only for a campaign or run with no index row. The SSE stream sends a notice at connect and on every growth; `seq` is the total event
+  `.run` are context managers; an unknown id raises `UnknownId` (a `KeyError`, HTTP 404). `StoreAccess(location, clock)`
+  holds one pooled `PostgresRunIndex` (closed on app shutdown) and serves every view from it, running or finished
+  (`SourceNote.live` is true while running); only a campaign or run with no index row is built from its log
+  (`origin="log"`, `live` while the log says running). Only finished views are cached. There is no `StoreBusy`, 503,
+  lock retry or cache fallback (F24, TASK-243). The SSE stream sends a notice at connect and on every growth; `seq` is the total event
   count over the watched logs minus one (a campaign watches its own log and its runs' logs); it ends after the
   main log's finish event. A campaign or run without a log has no events route (404). Run views and the
   campaign table and company routes take their glossary terms from the campaign's (run's) snapshot, else the
