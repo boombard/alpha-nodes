@@ -4,7 +4,7 @@ title: 'Execution 3a: order-ticket page route, draft review fields and UI fixtur
 status: In Review
 assignee: []
 created_date: '2026-12-14T01:33:36Z'
-updated_date: '2026-12-14T01:46:43Z'
+updated_date: '2026-12-14T01:55:40Z'
 labels:
   - portfolio
   - web
@@ -312,6 +312,8 @@ Plan: TASK-222 planning session, 2026-12-14 (user: keep quantity correction; two
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_99d684977ea4, worktree task-233
+
+round 2 sent: demo server 500s on GET campaign (invalid CampaignConfig), found by TASK-234
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
