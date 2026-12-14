@@ -105,7 +105,7 @@ test in the owning task:
 | M11 AI momentum lens | task-17 (sampling, no deps); {task-168, task-169} → task-173 → task-174 → task-175; {task-172, task-17, task-175} → task-176 | detailed (planned with M10 in task-122; task-123 superseded) |
 | M12 As-of runs and lens backtests | task-124 (plan) | sketched |
 | M13 Portfolio construction and backtest | task-125 (plan; after the m-16 demo gate: backtest loop, metrics, demo, reusing m-16's contracts) | sketched |
-| M14 Postgres storage | task-154 (plan; infrastructure, not domain: no edge in the chain below) | sketched |
+| M14 Postgres storage | task-235 (design) → task-236 (contracts) → {task-237 (run index), task-238 → task-239 → task-240 (source store)} → task-241 (switch-over) → {task-242 (migration) → task-245 (panel-load research), task-243 (web live reads), task-244 (worktrees)}; {task-243, task-245} → task-246 (remove DuckDB); {task-246, task-244} → task-247 (demo gate) | detailed (planned 2026-12-14 in task-154; infrastructure, not domain: no edge to the domain chain; design: design/core/source-store.md, artifact-store.md) |
 | M15 Fundamental peer ranking | task-179 (plan) → task-181 (contracts; after task-172) → {task-182, task-183} → task-184 (needs task-170) → task-185; task-180 (US lab check, deferred, no milestone) after {task-182, task-183} | detailed (planned 2026-12-10; design: design/finance/lenses.md, Fundamental peer ranking (M15)) |
 | M16 MVP ranked universe to portfolio weights | {task-201, task-203, task-204, task-205} → {task-202, task-206, task-210} → {task-207, task-208, task-209} → task-211 → task-212 → task-213 → task-214 (demo gate) | detailed (planned 2026-12-12; design: design/finance/portfolio.md, design/core/campaigns.md); takes M13.2/.4/.5/.7 and part of M13.3 |
 
@@ -125,6 +125,7 @@ flowchart LR
   t9 --> t10[task-10 plan M3]
   t10 --> t11[task-11 plan M4] --> t12[task-12 plan M5] --> t13[task-13 plan M6] --> t14[task-14 plan M7] --> t93[task-93 plan M8] --> t94[task-94..107 M8] --> t15[task-15 plan M9 signal lab] --> t126[task-126 M9.1 library evaluation] --> t127[task-127 plan rest of M9] --> t136[task-128..136 M9] --> t122[task-122 plan M10 + M11] --> t165[task-165..176 M10 and M11] --> t124[task-124 plan M12] --> t125[task-125 plan M13]
   t165 --> t181[task-181..185 M15 fundamental peer ranks]
+  t154[task-154 plan M14] --> t235[task-235 M14 design] --> t236[task-236 M14 contracts] --> t241[task-237..241 M14 stores + switch-over] --> t247[task-242..247 M14 migration, web, worktrees, demo]
 ```
 
 Plan tasks (label `plan`) are done by the coordinator. Each one creates that milestone's

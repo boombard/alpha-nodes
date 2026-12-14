@@ -21,3 +21,9 @@ Direction agreed 2026-12-09:
 - Not Cassandra, ClickHouse or QuestDB. TimescaleDB stays possible later because it is a Postgres extension.
 
 Demo gate: a campaign runs while `alpha-nodes serve` shows it live from the database, and a lab run writes in parallel. Two worktrees run demos at once, each with its own run index; prices one of them fetches are visible to the other and survive removing its worktree. Pilot 7 and the signal-lab data migrated from DuckDB open unchanged, and the full suite passes on Postgres.
+
+Planned 2026-12-14 in TASK-154 (decisions with the user):
+- A changed dataset schema in a worktree (stored hash differs) routes only that dataset to the worktree's own database, copied from the shared one on first open; the shared tables are never altered on open. Main fails on a mismatch (`sources_divergence = "fail"`) until `lensgraph sources upgrade` applies the additive change after landing.
+- A worktree's run index starts as a copy of main's (`pg_dump | pg_restore` into `wt_<name>`), with run-output blobs cloned, so memo hits and old campaigns carry over. Raw provider payloads live in one shared directory (main's `.lensgraph/raw`).
+- The web server reads the index and source store live; events logs remain only as the change trigger and for index-less campaigns. `StoreLocked`, `StoreBusy` and the read-only opens go.
+- Tasks: TASK-235 (design) → TASK-236 (contracts) → {TASK-237 run index, TASK-238 → TASK-239 → TASK-240 source store} → TASK-241 (switch-over) → {TASK-242 migration → TASK-245 panel-load research, TASK-243 web live reads, TASK-244 worktrees} → TASK-246 (remove DuckDB) → TASK-247 (demo gate).
