@@ -6,7 +6,7 @@
 the replayed finance campaign's runs, `campaign-view.json` / `campaign-table.json` that campaign's
 `CampaignView` and `CampaignTable`, `campaigns.json` its `CampaignListItem` (the list page's
 fixture, with a stalled copy added), `company-accepted.json` / `company-price-reject.json` / `company-metric-reject.json` the
-`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `portfolio.json` / `portfolio-empty.json` the `PortfolioView` of a hand-built one-name portfolio of that campaign (BP.L held, the rest not; OLD.L, a holding with no target, sold in full) and the `PortfolioEmpty` of a store without one, `orders-page.json` / `orders-page-empty.json` the `OrderTicketPage` with a hand-built ticket (a GBp sell, a USD buy with the `no range` flag, a skipped trade, a negative worst case) and with none (import disabled), `holdings-draft.json` a `HoldingsDraftView` with one row of each status, `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
+`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `portfolio.json` / `portfolio-empty.json` the `PortfolioView` of a hand-built one-name portfolio of that campaign (BP.L held, the rest not; OLD.L, a holding with no target, sold in full) and the `PortfolioEmpty` of a store without one, `orders-page.json` / `orders-page-empty.json` the `OrderTicketPage` with a hand-built ticket (a GBp sell, a USD buy with the `no range` flag, a skipped trade, a negative worst case) and with none (import disabled), `accounts.json` the `AccountView`s of two accounts (`fixture`, the orders page's, and `isa` with a fractional US entry), `holdings-draft.json` a `HoldingsDraftView` with one row of each status, `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
 validates against its model (`test_ui_fixtures.py`), not byte equality: timestamps differ per build.
 """
 
@@ -262,6 +262,29 @@ def _orders_fixtures(location, campaign_id: str):
     return page, empty, draft
 
 
+def _account_fixtures() -> list:
+    """The `AccountView`s of `fixture` (the orders page's account, same settings) and `isa` (toy costs, a fractional US entry, a smaller minimum trade).
+
+    Built from `AccountSettings` without a store, with pinned ids and times so the file is stable.
+    """
+    from alpha_nodes.portfolio.accounts import Account, AccountSettings
+    from alpha_nodes.portfolio.models import CostModel
+    from alpha_nodes.web.finance.holdings import account_view
+
+    toy = importlib.import_module("_atests.portfolio.conftest")
+    fixture_cost = CostModel(buy_bps={"GB": 50.0}, sell_bps={"GB": 10.0}, flat_fee={"GB": 5.0}, source="prior:fixture")
+    isa_cost = toy.toy_cost_model().model_copy(update={"fractional": {"US": True}, "source": "prior:isa"})
+    stamp = datetime(2026, 12, 1, 9, tzinfo=UTC)
+    specs = [
+        ("fixtureaccount", "fixture", AccountSettings(cost=fixture_cost)),
+        ("isaaccount", "isa", AccountSettings(cost=isa_cost, min_trade_value=250.0)),
+    ]
+    return [
+        account_view(Account(account_id=i, name=n, broker="ig", settings=st, created_at=stamp, updated_at=stamp))
+        for i, n, st in specs
+    ]
+
+
 def main(out: Path = OUT) -> None:
     """Build the toy and finance stores in temp dirs and write the three fixture files."""
     from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
@@ -313,6 +336,7 @@ def main(out: Path = OUT) -> None:
     write("portfolio", portfolio.model_dump_json(indent=1))
     write("orders-page", orders_page.model_dump_json(indent=1))
     write("orders-page-empty", orders_empty.model_dump_json(indent=1))
+    write("accounts", json.dumps([a.model_dump(mode="json") for a in _account_fixtures()], indent=1))
     write("holdings-draft", holdings_draft.model_dump_json(indent=1))
     write("glossary", glossary.model_dump_json(indent=1))
     write("campaigns", json.dumps([c.model_dump(mode="json") for c in campaigns], indent=1))

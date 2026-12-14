@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from alpha_nodes.web import routes
 from alpha_nodes.web.finance.models import (
+    AccountView,
     CampaignTable,
     CompanyView,
     HoldingsDraftView,
@@ -29,6 +30,7 @@ MODELS: dict[str, type[BaseModel] | TypeAdapter] = {
     "portfolio-empty": PortfolioEmpty,
     "orders-page": OrderTicketPage,
     "orders-page-empty": OrderTicketPage,
+    "accounts": TypeAdapter(list[AccountView]),
     "holdings-draft": HoldingsDraftView,
     "company-accepted": CompanyView,
     "company-price-reject": CompanyView,

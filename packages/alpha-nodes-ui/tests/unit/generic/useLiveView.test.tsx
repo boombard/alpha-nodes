@@ -114,36 +114,19 @@ test("a stream error reconnects with doubling backoff and refetches", async () =
   expect(fetchMock.mock.calls.length).toBeGreaterThan(1); // reconnecting refetches: notices may have been missed
 });
 
-test("a 503 shows busy and retries after Retry-After", async () => {
-  const busy = () => new Response("{}", { status: 503, headers: { "Retry-After": "3" } });
-  const fetchMock = stubFetch(busy, ok(1, false));
-  const { result } = renderHook(() => useLiveView<View>("/api/runs/r", null));
-  await flush();
-  expect(result.current).toMatchObject({ view: null, busy: true, error: null });
-  await advance(2999);
-  expect(fetchMock).toHaveBeenCalledTimes(1);
-  await advance(1);
-  expect(result.current).toMatchObject({ busy: false, error: null });
-  expect(result.current.view?.n).toBe(1);
-});
-
-test("a 404 is an error, not busy", async () => {
+test("a 404 is an error", async () => {
   stubFetch(() => new Response("{}", { status: 404 }));
   const { result } = renderHook(() => useLiveView<View>("/api/runs/nope", null));
   await flush();
   expect(result.current.view).toBeNull();
-  expect(result.current.busy).toBe(false);
   expect(result.current.error).toMatch(/404/);
 });
 
-test("useJson loads once and retries a busy store", async () => {
-  const busy = () => new Response("{}", { status: 503, headers: { "Retry-After": "1" } });
-  stubFetch(busy, () => new Response(JSON.stringify([1, 2])));
+test("useJson loads once and reports a failure", async () => {
+  stubFetch(() => new Response(JSON.stringify([1, 2])));
   const { result } = renderHook(() => useJson<number[]>("/api/runs"));
   await flush();
-  expect(result.current.busy).toBe(true);
-  await advance(1000);
-  expect(result.current).toMatchObject({ data: [1, 2], busy: false, error: null });
+  expect(result.current).toMatchObject({ data: [1, 2], error: null });
 });
 
 test("a failed refetch keeps the loaded view and sets error; the next success clears it", async () => {
@@ -156,28 +139,6 @@ test("a failed refetch keeps the loaded view and sets error; the next success cl
   expect(result.current.error).toMatch(/500/);
   act(() => latest().notice());
   await advance(REFETCH_THROTTLE_MS);
-  expect(result.current).toMatchObject({ error: null, busy: false });
+  expect(result.current).toMatchObject({ error: null });
   expect(result.current.view?.n).toBe(3);
-});
-
-test("a throttled refetch and a pending busy retry never fetch at the same time", async () => {
-  let running = 0;
-  let maxRunning = 0;
-  const busy = () => new Response("{}", { status: 503, headers: { "Retry-After": "1" } });
-  let calls = 0;
-  vi.stubGlobal("fetch", vi.fn(async () => {
-    running++;
-    maxRunning = Math.max(maxRunning, running);
-    await new Promise((r) => setTimeout(r, 500));
-    running--;
-    calls++;
-    return calls === 2 ? busy() : new Response(JSON.stringify({ n: calls, source: source(true) }));
-  }));
-  renderHook(() => useLiveView<View>("/api/runs/r", "/api/runs/r/events"));
-  await advance(500); // first load done
-  act(() => latest().notice());
-  await advance(REFETCH_THROTTLE_MS + 500); // second load -> 503, retry armed for +1 s
-  act(() => latest().notice()); // throttle fires at the same moment as the retry
-  await advance(REFETCH_THROTTLE_MS + 2000);
-  expect(maxRunning).toBe(1);
 });

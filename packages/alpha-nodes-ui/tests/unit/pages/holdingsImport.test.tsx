@@ -17,7 +17,8 @@ interface Api { orders?: OrderTicketPage; draft?: HoldingsDraftView; importRespo
 /** Serve the Portfolio tab's routes plus the two write actions; `importResponse`/`confirmResponse` override their answers. */
 function stubApi({ orders = { ...loadOrdersPageEmpty(), import_enabled: true }, draft = loadHoldingsDraft(), importResponse, confirmResponse }: Api = {}) {
   vi.stubGlobal("EventSource", class { onopen = null; onmessage = null; onerror = null; close() {} });
-  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const path = url.split("?")[0]; // the routes also take ?account= (accounts.test.tsx)
     const method = init?.method ?? "GET";
     if (path === `${VIEW_PATH}/holdings/import` && method === "POST") return importResponse ? importResponse() : new Response(JSON.stringify(draft));
     if (path === `${VIEW_PATH}/holdings/confirm` && method === "POST") return confirmResponse ? confirmResponse() : new Response(JSON.stringify(loadOrdersPage().ticket));
@@ -33,7 +34,7 @@ function stubApi({ orders = { ...loadOrdersPageEmpty(), import_enabled: true }, 
 }
 
 const posts = (fetchMock: ReturnType<typeof stubApi>, suffix?: string) =>
-  fetchMock.mock.calls.filter(([p, i]) => (i as RequestInit | undefined)?.method === "POST" && (!suffix || String(p).endsWith(suffix)));
+  fetchMock.mock.calls.filter(([p, i]) => (i as RequestInit | undefined)?.method === "POST" && (!suffix || String(p).split("?")[0].endsWith(suffix)));
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -306,11 +307,11 @@ async function acceptWith(user: ReturnType<typeof userEvent.setup>) {
   await user.click(accept());
 }
 
-test("a 409 on confirm shows store busy and keeps the review for a retry", async () => {
+test("a failed confirm shows the server's detail and keeps the review for a retry", async () => {
   const user = userEvent.setup();
-  stubApi({ confirmResponse: fail(409, "held by campaign") });
+  stubApi({ confirmResponse: fail(500, "the ticket could not be built") });
   await acceptWith(user);
-  expect(await screen.findByText(/Store busy: a campaign or CLI run holds the store/)).toBeInTheDocument();
+  expect(await screen.findByText(/the ticket could not be built/)).toBeInTheDocument();
   expect(screen.getByRole("table", { name: "Parsed holdings" })).toBeInTheDocument();
   expect(accept()).toBeEnabled();
 });

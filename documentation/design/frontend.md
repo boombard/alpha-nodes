@@ -543,8 +543,8 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   state, id)` is generic over the row type; the run's presets are applied by the page before it
   (`pages/runColumns.ts`), and `ListState.presets` is a plain string list. Hash routes: `#/` (home), `#/campaigns/<id>[/overview|companies|portfolio|runs|cost]`, `#/campaigns/<id>/companies/<candidate>[/financials|price|verdicts|review|data]` (company, TASK-104), `#/runs/<run_id>`, `#/runs/<run_id>/graph`, `#/runs/<run_id>/candidate/<id>`. `useLiveView`
   refetches once per notice burst (one second throttle), closes the stream when the refetched view is not
-  live and reconnects with doubling backoff; `useJson` is its no-stream sibling for list pages; a 503 is
-  `StoreBusy` ("store busy, retrying"; the server stops sending it with M14, F24). The generic boundary is an ESLint `no-restricted-imports` rule
+  live and reconnects with doubling backoff; `useJson` is its no-stream sibling for list pages; there is no
+  store-busy state (F24; the server never answers 503 for a busy store). The generic boundary is an ESLint `no-restricted-imports` rule
   (`pnpm lint`, and a vitest test that runs ESLint on `src/generic`). `pnpm gen:types` writes `contracts.ts`
   from `python -m alpha_nodes.web.finance` with the schema hash on line 1. Vitest fixtures are
   `fixtures/{routes,runs,run-view}.json`, written by `tests/web/make_ui_fixtures.py`. The committed bundle is
@@ -619,10 +619,20 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   symbol is accepted upper-cased), a quantity field ("edited" chip), a skip switch (tooltip: the ticket will treat the
   position as not held) and a status chip with the note. The account value input is prefilled only from
   `suggested_account_value.raw`; Accept needs every row resolved or skipped and an amount > 0. `value_mismatch` / `no_quote`
-  rows are named above Accept but do not block it. Errors show the server's `detail`; a 409 keeps the review for a retry,
+  rows are named above Accept but do not block it. Errors show the server's `detail` and keep the review for a retry (there is no store-busy 409, TASK-251);
   a 404 on confirm resets to the drop zone ("draft expired"). Import disabled: the drop zone is disabled, `import_note` and
   the CLI commands show. Confirm builds its body with `confirmBody` (one edit per changed symbol, `null` for a skip,
   only changed quantities).
+- **As built** (TASK-252): accounts in the Portfolio tab's orders section. `AccountPicker.tsx` is a select over
+  `GET /api/accounts` (by name) that defaults to the account the orders page reports (`OrderTicketPage.account`) and, on a
+  pick, refetches the orders with `?account=<id>`; the import and confirm posts carry the same `?account=`. Its "Edit
+  account" button opens `AccountEdit.tsx`, a dialog form over `AccountUpdate`: base currency, minimum trade, FX bps, a
+  row per listing country (buy bps, sell bps, flat fee, fractional) with "Add country", and the execution fields
+  (range window and multiple, min and max offset bps). Name, broker, the cost `source` and `expiry` pass through. Numbers are
+  edited as text; a text that is not a number is a field error and blocks Save, which is also disabled until something
+  changes. Save PUTs the whole account (`putJson`); a 422's `loc` becomes the field's message (`ApiError.fields`, keyed by
+  the path below `body`, e.g. `cost.buy_bps.GB`), any other error (400, 409) shows the server's `detail` on the form.
+  A saved account replaces its copy in the picker without a refetch. Creating or deleting accounts stays CLI only.
 - **As built** (TASK-104): `pages/company/` holds `CompanyPage` (live `CompanyView`, the campaign table kept
   live for the order, the campaign view fetched once for `finalStageOf`), `Header` (attrs, profile facts or the
   profile's status text, key metrics, data date, business summary as plain text), `VerdictStrip` (also the shared

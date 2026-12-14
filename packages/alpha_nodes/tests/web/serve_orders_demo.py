@@ -3,7 +3,7 @@
     uv run python packages/alpha_nodes/tests/web/serve_orders_demo.py --port 8765 [--dir D] [--delay 2]
         [--no-portfolio] [--with-ticket]
 
-Builds the toy store, its stored portfolio and a campaign YAML naming a `toy` account (created in the demo database) in a temp dir, writes a
+Builds the toy store, its stored portfolio and a campaign YAML naming a `toy` account (created in the demo database, the portfolio's account) and a second account, `isa` (smaller minimum trade, fractional US), so the account picker has two to choose from, in a temp dir, writes a
 synthetic PNG there, and serves the real app (`create_app`) on 127.0.0.1 with the screenshot read replaced by a
 `FunctionModel` that answers four scripted rows (`ok`, an unmatched non-member, `value_mismatch`, `no_quote`) after
 `--delay` seconds, and the source store replaced by the seeded toy one. No network, no real model call, no account
@@ -80,6 +80,10 @@ def build_demo_app(
     toy.write_config(cfg, spec)
     portfolios = PortfolioStore.open(location)
     account = portfolios.create_account("toy", "ig", toy.toy_account_settings(spec))  # the account the config's block names
+    isa = toy.toy_account_settings(spec)
+    portfolios.create_account(
+        "isa", "ig", isa.model_copy(update={"min_trade_value": 250.0, "cost": isa.cost.model_copy(update={"fractional": {"US": True}})})
+    )  # a second account for the UI's picker; the portfolio stays `toy`'s
     doc = {k: v for k, v in yaml.safe_load(cfg.read_text()).items() if k != "portfolio"}
     stored = CampaignConfig.model_validate(doc).model_dump(mode="json")  # the campaign view validates the stored config
     toy.write_campaign(store, scores, names=cli.NAMES, config=stored, location=location)

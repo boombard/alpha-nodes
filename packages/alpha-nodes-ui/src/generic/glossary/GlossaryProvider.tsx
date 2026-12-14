@@ -5,7 +5,7 @@
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { CAMPAIGN_GLOSSARY, GLOSSARY, RUN_GLOSSARY } from "../data/routes";
-import { getJsonWithHeaders, routePath, StoreBusy } from "../data/client";
+import { getJsonWithHeaders, routePath } from "../data/client";
 import type { GlossaryEntry, GlossaryExport } from "../types/contracts";
 
 /** Which glossary a page reads: a run's, a campaign's (snapshot, else current), or the current one (neither id). */
@@ -50,14 +50,13 @@ export function glossaryHref(term?: string, campaignId?: string, runId?: string)
 /**
  * Fetches the glossary for `scope` and provides it to `useGlossary`. While loading, or if the fetch
  * fails (logged, and `error` set), the glossary is empty, so term labels render as plain text (a
- * glossary problem never breaks the page that uses it). A busy store is retried like any view.
+ * glossary problem never breaks the page that uses it).
  */
 export function GlossaryProvider({ scope, children }: { scope: GlossaryScope; children: ReactNode }) {
   const path = scopePath(scope);
   const [state, setState] = useState<GlossaryState>(EMPTY);
   useEffect(() => {
     let cancelled = false;
-    let retry: ReturnType<typeof setTimeout> | undefined;
     setState(EMPTY);
     const load = () => {
       getJsonWithHeaders<GlossaryExport>(path)
@@ -68,17 +67,13 @@ export function GlossaryProvider({ scope, children }: { scope: GlossaryScope; ch
         })
         .catch((e: unknown) => {
           if (cancelled) return;
-          if (e instanceof StoreBusy) {
-            retry = setTimeout(load, e.retryAfterS * 1000);
-            return;
-          }
           const error = e instanceof Error ? e.message : String(e);
           console.error(`glossary: could not load ${path}: ${error}`);
           setState({ ...EMPTY, error });
         });
     };
     load();
-    return () => { cancelled = true; clearTimeout(retry); };
+    return () => { cancelled = true; };
   }, [path, scope.campaignId, scope.runId]);
   return <GlossaryContext.Provider value={state}>{children}</GlossaryContext.Provider>;
 }

@@ -4,7 +4,7 @@
  * the whole view (F21). See documentation/design/frontend.md, Events log (Live updates).
  */
 import { useEffect, useState } from "react";
-import { StoreBusy, getJson } from "../data/client";
+import { getJson } from "../data/client";
 import type { SourceNote } from "../types/contracts";
 
 /** Refetch at most this often: a burst of notices causes one refetch. */
@@ -13,48 +13,36 @@ export const REFETCH_THROTTLE_MS = 1000;
 export const RECONNECT_BASE_MS = 1000;
 export const RECONNECT_MAX_MS = 30000;
 
-/** What a page renders from: the view (null until loaded), a load error, and whether the store is busy (retrying). */
+/** What a page renders from: the view (null until loaded) and a load error. */
 export interface LiveView<T> {
   view: T | null;
   error: string | null;
-  busy: boolean;
 }
 
 /** What a `createLoader` reports back. */
 interface LoaderCallbacks<T> {
   onData: (data: T) => void;
-  onBusy: () => void;
   onError: (message: string) => void;
-  /** After every attempt (success, busy or error), unless disposed. */
+  /** After every attempt (success or error), unless disposed. */
   onSettled?: () => void;
 }
 
 /**
- * The one fetch loop behind both hooks: fetch `path`; on `StoreBusy` report busy and retry after
- * `Retry-After`; on any other failure report the error. `load` is guarded: a call while another
- * is in flight is ignored, and a pending retry is cleared when a load starts, so two loads never
- * overlap (a throttle timer and a retry timer cannot both fetch).
+ * The one fetch loop behind both hooks: fetch `path` and report the data or the error. `load` is
+ * guarded: a call while another is in flight is ignored, so two loads never overlap.
  */
 function createLoader<T>(path: string, cb: LoaderCallbacks<T>) {
   let disposed = false;
   let inFlight = false;
-  let retry: ReturnType<typeof setTimeout> | undefined;
   const load = async (): Promise<void> => {
     if (disposed || inFlight) return;
-    clearTimeout(retry);
-    retry = undefined;
     inFlight = true;
     try {
       const data = await getJson<T>(path);
       if (!disposed) cb.onData(data);
     } catch (e) {
       if (disposed) return;
-      if (e instanceof StoreBusy) {
-        cb.onBusy();
-        retry = setTimeout(() => void load(), e.retryAfterS * 1000);
-      } else {
-        cb.onError(e instanceof Error ? e.message : String(e));
-      }
+      cb.onError(e instanceof Error ? e.message : String(e));
     } finally {
       inFlight = false;
       if (!disposed) cb.onSettled?.();
@@ -64,14 +52,14 @@ function createLoader<T>(path: string, cb: LoaderCallbacks<T>) {
     load,
     /** Whether a fetch is running right now. */
     isInFlight: () => inFlight,
-    dispose: () => { disposed = true; clearTimeout(retry); },
+    dispose: () => { disposed = true; },
   };
 }
 
 /**
  * The view at `viewPath`, kept fresh while `view.source.live`.
  *
- * Fetches once; a 503 (`StoreBusy`) sets `busy` and retries after `Retry-After`. If the view is
+ * Fetches once. If the view is
  * live and `eventsPath` is given, opens an `EventSource` there and refetches at most once a second
  * per burst of notices. The stream closes on unmount or as soon as a refetched view is no longer
  * live; a finished view never opens one. On an EventSource error it reconnects with backoff (and
@@ -82,7 +70,7 @@ export function useLiveView<T extends { source: SourceNote }>(
   viewPath: string,
   eventsPath: string | null,
 ): LiveView<T> {
-  const [state, setState] = useState<LiveView<T>>({ view: null, error: null, busy: false });
+  const [state, setState] = useState<LiveView<T>>({ view: null, error: null });
 
   useEffect(() => {
     let disposed = false;
@@ -91,7 +79,7 @@ export function useLiveView<T extends { source: SourceNote }>(
     let reconnect: ReturnType<typeof setTimeout> | undefined;
     let backoff = RECONNECT_BASE_MS;
     let dirty = false;
-    setState({ view: null, error: null, busy: false });
+    setState({ view: null, error: null });
 
     const closeStream = () => {
       source?.close();
@@ -123,12 +111,11 @@ export function useLiveView<T extends { source: SourceNote }>(
 
     const loader = createLoader<T>(viewPath, {
       onData: (view) => {
-        setState({ view, error: null, busy: false });
+        setState({ view, error: null });
         if (view.source.live) openStream();
         else closeStream();
       },
-      onBusy: () => setState((s) => ({ ...s, busy: true })),
-      onError: (error) => setState((s) => ({ ...s, error, busy: false })),
+      onError: (error) => setState((s) => ({ ...s, error })),
       onSettled: () => { if (dirty) { dirty = false; schedule(); } },
     });
 
@@ -155,18 +142,17 @@ export function useLiveView<T extends { source: SourceNote }>(
 
 /**
  * A JSON value fetched once (for list pages that do not go live): the same fetch loop as
- * `useLiveView` (busy/retry, error), no event stream.
+ * `useLiveView` (data or error), no event stream.
  */
-export function useJson<T>(path: string): { data: T | null; error: string | null; busy: boolean } {
-  const [state, setState] = useState<{ data: T | null; error: string | null; busy: boolean }>({
-    data: null, error: null, busy: false,
+export function useJson<T>(path: string): { data: T | null; error: string | null } {
+  const [state, setState] = useState<{ data: T | null; error: string | null }>({
+    data: null, error: null,
   });
   useEffect(() => {
-    setState({ data: null, error: null, busy: false });
+    setState({ data: null, error: null });
     const loader = createLoader<T>(path, {
-      onData: (data) => setState({ data, error: null, busy: false }),
-      onBusy: () => setState((s) => ({ ...s, busy: true })),
-      onError: (error) => setState({ data: null, error, busy: false }),
+      onData: (data) => setState({ data, error: null }),
+      onError: (error) => setState({ data: null, error }),
     });
     void loader.load();
     return loader.dispose;

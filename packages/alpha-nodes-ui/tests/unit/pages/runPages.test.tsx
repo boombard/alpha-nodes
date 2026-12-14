@@ -70,13 +70,6 @@ test("an unknown run shows an error", async () => {
   expect(await screen.findByText(/Could not load the run: .*404/)).toBeInTheDocument();
 });
 
-test("a busy store shows 'store busy, retrying'", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503, headers: { "Retry-After": "60" } })));
-  window.location.hash = runHash();
-  renderThemed(<App />);
-  expect(await screen.findByText(/store busy, retrying/i)).toBeInTheDocument();
-});
-
 test("a failed refresh keeps the run page and shows an inline alert", async () => {
   const run = loadToyRun();
   run.source = { ...run.source, live: true };

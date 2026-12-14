@@ -1,0 +1,67 @@
+[
+ {
+  "account_id": "fixtureaccount",
+  "name": "fixture",
+  "broker": "ig",
+  "base_currency": "GBP",
+  "min_trade_value": 500.0,
+  "cost": {
+   "buy_bps": {
+    "GB": 50.0
+   },
+   "sell_bps": {
+    "GB": 10.0
+   },
+   "flat_fee": {
+    "GB": 5.0
+   },
+   "fx_bps": 0.0,
+   "fractional": {},
+   "source": "prior:fixture"
+  },
+  "execution": {
+   "range_window": 20,
+   "range_mult": 0.5,
+   "min_offset_bps": 20.0,
+   "max_offset_bps": 200.0,
+   "expiry": "day"
+  },
+  "created_at": "2026-12-01T09:00:00Z",
+  "updated_at": "2026-12-01T09:00:00Z"
+ },
+ {
+  "account_id": "isaaccount",
+  "name": "isa",
+  "broker": "ig",
+  "base_currency": "GBP",
+  "min_trade_value": 250.0,
+  "cost": {
+   "buy_bps": {
+    "GB": 50.0,
+    "US": 10.0
+   },
+   "sell_bps": {
+    "GB": 10.0,
+    "US": 10.0
+   },
+   "flat_fee": {
+    "GB": 5.0,
+    "US": 5.0
+   },
+   "fx_bps": 50.0,
+   "fractional": {
+    "US": true
+   },
+   "source": "prior:isa"
+  },
+  "execution": {
+   "range_window": 20,
+   "range_mult": 0.5,
+   "min_offset_bps": 20.0,
+   "max_offset_bps": 200.0,
+   "expiry": "day"
+  },
+  "created_at": "2026-12-01T09:00:00Z",
+  "updated_at": "2026-12-01T09:00:00Z"
+ }
+]

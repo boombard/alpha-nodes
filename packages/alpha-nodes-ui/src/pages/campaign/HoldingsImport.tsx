@@ -26,13 +26,11 @@ type Flow =
 
 const IMAGE_TYPES = ["image/png", "image/jpeg"];
 
-/** The message of a failed write action, prefixed by what the status means (the server's detail otherwise verbatim). */
-function describe(error: unknown, store409: string): string {
-  if (error instanceof ApiError) return error.status === 409 ? `${store409} ${error.detail}` : error.detail;
+/** The message of a failed write action: the server's `detail` verbatim. */
+function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-const BUSY = "Store busy: a campaign or CLI run holds the store. Try again when it finishes.";
 const EXPIRED = "This draft has expired (drafts last one hour). Drop the screenshots again.";
 
 /** The CLI commands, shown whenever the import is unavailable or there is no ticket. */
@@ -41,16 +39,17 @@ function Commands({ commands }: { commands: string[] }) {
 }
 
 /**
- * The import area for campaign `campaignId`: limits and availability come from `page`; a confirmed
+ * The import area for campaign `campaignId` and account `accountId` (sent as `?account=`; null: the server's default): limits and availability come from `page`; a confirmed
  * ticket is handed to `onTicket`. With `page.ticket` set the drop zone is compact.
  */
-export function HoldingsImport({ campaignId, page, onTicket }: { campaignId: string; page: OrderTicketPage; onTicket: (t: OrderTicketView) => void }) {
+export function HoldingsImport({ campaignId, accountId, page, onTicket }: { campaignId: string; accountId: string | null; page: OrderTicketPage; onTicket: (t: OrderTicketView) => void }) {
   const [flow, setFlow] = useState<Flow>({ state: "idle" });
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const enabled = page.import_enabled;
+  const withAccount = (path: string) => (accountId ? `${path}?account=${encodeURIComponent(accountId)}` : path);
 
   function stage(picked: File[]) {
     const all = [...files, ...picked];
@@ -76,10 +75,10 @@ export function HoldingsImport({ campaignId, page, onTicket }: { campaignId: str
     setError(null);
     setFlow({ state: "reading" });
     try {
-      const draft = await postForm<HoldingsDraftView>(routePath(HOLDINGS_IMPORT, { campaign_id: campaignId }), "images", files);
+      const draft = await postForm<HoldingsDraftView>(withAccount(routePath(HOLDINGS_IMPORT, { campaign_id: campaignId })), "images", files);
       setFlow({ state: "review", draft });
     } catch (e) {
-      setError(describe(e, BUSY));
+      setError(describe(e));
       setFlow({ state: "staged" });
     }
   }
@@ -88,7 +87,7 @@ export function HoldingsImport({ campaignId, page, onTicket }: { campaignId: str
     setError(null);
     setFlow({ state: "confirming", draft });
     try {
-      const ticket = await postJson<OrderTicketView>(routePath(HOLDINGS_CONFIRM, { campaign_id: campaignId }), body);
+      const ticket = await postJson<OrderTicketView>(withAccount(routePath(HOLDINGS_CONFIRM, { campaign_id: campaignId })), body);
       setFiles([]);
       setFlow({ state: "idle" });
       setSaved(true);
@@ -99,7 +98,7 @@ export function HoldingsImport({ campaignId, page, onTicket }: { campaignId: str
         setFiles([]);
         setFlow({ state: "idle" });
       } else {
-        setError(describe(e, BUSY));
+        setError(describe(e));
         setFlow({ state: "review", draft });
       }
     }

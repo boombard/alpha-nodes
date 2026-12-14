@@ -271,8 +271,8 @@ function Empty({ view }: { view: PortfolioEmpty }) {
 /** The portfolio tab: loads the campaign's latest portfolio (or the empty state) once per visit. */
 export function Portfolio({ campaignId }: { campaignId: string }) {
   const path = routePath(PORTFOLIO, { campaign_id: campaignId });
-  const { data, error, busy } = useJson<PortfolioView | PortfolioEmpty>(path);
+  const { data, error } = useJson<PortfolioView | PortfolioEmpty>(path);
   if (error) return <Alert severity="error">Could not load the portfolio: {error}</Alert>;
-  if (!data) return <Typography>{busy ? "Store busy, retrying…" : "Loading…"}</Typography>;
+  if (!data) return <Typography>Loading…</Typography>;
   return data.kind === "empty" ? <Empty view={data} /> : <PortfolioBody view={data} campaignId={campaignId} />;
 }

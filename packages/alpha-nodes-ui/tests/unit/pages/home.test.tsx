@@ -57,11 +57,3 @@ test("runs outside campaigns are collapsed and expand to the campaign-less runs 
   expect(bodyRows(grid)).toHaveLength(standalone.length);
   expect(within(grid).getByRole("link", { name: RUN_ID })).toHaveAttribute("href", runHash());
 });
-
-test("a busy store shows the retry note", async () => {
-  stubApi({ "/api/campaigns": () => new Response("busy", { status: 503, headers: { "Retry-After": "30" } }) });
-  renderThemed(<App />);
-  expect(await screen.findByText(/store busy, retrying/i)).toBeInTheDocument();
-  await act(async () => {});
-  await waitFor(() => expect(screen.queryByRole("grid", { name: "Campaigns" })).not.toBeInTheDocument());
-});

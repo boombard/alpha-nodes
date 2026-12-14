@@ -1,7 +1,6 @@
 /**
  * Home (`#/`): every campaign, newest first, and under it, collapsed, the runs that belong to no
- * campaign. The pages render what the API carries; a busy store shows "store busy, retrying" (the
- * fetch loop retries). See documentation/design/frontend.md, App.
+ * campaign. The pages render what the API carries. See documentation/design/frontend.md, App.
  */
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
@@ -65,19 +64,19 @@ const RUN_COLUMNS: GridColDef<RunListItem>[] = [
 
 /** The runs with no campaign, newest first; mounted only once the section is opened, so it fetches then. */
 function StandaloneRuns() {
-  const { data, error, busy } = useJson<RunListItem[]>(RUNS);
+  const { data, error } = useJson<RunListItem[]>(RUNS);
   const rows = useMemo(
     () => (data ?? []).filter((r) => r.campaign_id == null).sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? "")),
     [data],
   );
   if (error) return <Alert severity="error">Could not load the runs: {error}</Alert>;
-  if (!data) return <Typography>{busy ? "Store busy, retrying…" : "Loading…"}</Typography>;
+  if (!data) return <Typography>Loading…</Typography>;
   return <DataTable label="Runs outside campaigns" columns={RUN_COLUMNS} rows={rows.map((r) => ({ ...r, id: r.run_id }))} footer maxHeight={480} />;
 }
 
 /** The home page. */
 export function HomePage() {
-  const { data, error, busy } = useJson<CampaignListItem[]>(CAMPAIGNS);
+  const { data, error } = useJson<CampaignListItem[]>(CAMPAIGNS);
   const rows = useMemo(
     () => (data ?? []).slice().sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? "")).map((c) => ({ ...c, id: c.campaign_id })),
     [data],
@@ -86,7 +85,7 @@ export function HomePage() {
     <Stack spacing={2}>
       <Typography variant="h5" component="h1">Campaigns</Typography>
       {error ? <Alert severity="error">Could not load the campaigns: {error}</Alert>
-        : !data ? <Typography sx={{ p: 2 }}>{busy ? "Store busy, retrying…" : "Loading…"}</Typography>
+        : !data ? <Typography sx={{ p: 2 }}>Loading…</Typography>
         : <DataTable label="Campaigns" columns={CAMPAIGN_COLUMNS} rows={rows} footer maxHeight={640} />}
       <Accordion disableGutters slotProps={{ transition: { unmountOnExit: true } }}>
         <AccordionSummary expandIcon={<ExpandMore />}>Runs outside campaigns</AccordionSummary>

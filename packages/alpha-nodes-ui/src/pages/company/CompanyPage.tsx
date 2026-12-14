@@ -74,7 +74,7 @@ export function CompanyPage({ campaignId, candidate, tab, list }: {
 }) {
   const params = { campaign_id: campaignId };
   const events = routePath(CAMPAIGN_EVENTS, params);
-  const { view, error, busy } = useLiveView<CompanyView>(routePath(COMPANY, { ...params, candidate }), events);
+  const { view, error } = useLiveView<CompanyView>(routePath(COMPANY, { ...params, candidate }), events);
   const { view: table } = useLiveView<CampaignTable>(routePath(CAMPAIGN_TABLE, params), events);
   const { data: campaign } = useJson<CampaignView>(routePath(CAMPAIGN, params));
   const [highlight, setHighlight] = useState<Highlight | null>(null);
@@ -101,7 +101,7 @@ export function CompanyPage({ campaignId, candidate, tab, list }: {
   }, [highlight, tab]);
 
   if (!view && error) return <Alert severity="error">Could not load the company: {error}</Alert>;
-  if (!view) return <Typography sx={{ p: 2 }}>{busy ? "Store busy, retrying…" : "Loading…"}</Typography>;
+  if (!view) return <Typography sx={{ p: 2 }}>Loading…</Typography>;
   return (
     <>
       <AppBar position="static" color="default" enableColorOnDark>

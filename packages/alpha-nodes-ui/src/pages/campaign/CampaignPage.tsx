@@ -35,11 +35,11 @@ const TAB_LABELS: Record<CampaignTab, string> = {
 export function CampaignPage({ campaignId, tab, list }: { campaignId: string; tab: CampaignTab; list: ListState }) {
   const params = { campaign_id: campaignId };
   const events = routePath(CAMPAIGN_EVENTS, params);
-  const { view, error, busy } = useLiveView<CampaignView>(routePath(CAMPAIGN, params), events);
+  const { view, error } = useLiveView<CampaignView>(routePath(CAMPAIGN, params), events);
   const { view: table, error: tableError } = useLiveView<CampaignTable>(routePath(CAMPAIGN_TABLE, params), events);
 
   if (!view && error) return <Alert severity="error">Could not load the campaign: {error}</Alert>;
-  if (!view) return <Typography sx={{ p: 2 }}>{busy ? "Store busy, retrying…" : "Loading…"}</Typography>;
+  if (!view) return <Typography sx={{ p: 2 }}>Loading…</Typography>;
   return (
     <>
       <AppBar position="static" color="default" enableColorOnDark>

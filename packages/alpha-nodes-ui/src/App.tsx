@@ -66,12 +66,12 @@ function CandidateJump({ route, run }: { route: Route; run: RunView }) {
 
 /** A run's pages: loads the run (live while it runs) and picks the page for the route. */
 function RunRoute({ runId, route }: { runId: string; route: Extract<Route, { runId: string }> }) {
-  const { view: run, error, busy } = useLiveView<RunView>(
+  const { view: run, error } = useLiveView<RunView>(
     routePath(RUN, { run_id: runId }),
     routePath(RUN_EVENTS, { run_id: runId }),
   );
   if (!run && error) return <Alert severity="error">Could not load the run: {error}</Alert>;
-  if (!run) return <Typography sx={{ p: 2 }}>{busy ? "Store busy, retrying…" : "Loading…"}</Typography>;
+  if (!run) return <Typography sx={{ p: 2 }}>Loading…</Typography>;
   return (
     <GlossaryProvider scope={{ runId }}>
       <AppBar position="static" color="default" enableColorOnDark>
