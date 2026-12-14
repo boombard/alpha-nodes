@@ -1,10 +1,10 @@
 ---
 id: TASK-222
 title: 'Execution 3c: UI drop-in holdings import and review in the Portfolio tab'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13T03:48:19Z'
-updated_date: '2026-12-14T02:40:41Z'
+updated_date: '2026-12-14T02:41:53Z'
 labels:
   - portfolio
   - ui
@@ -266,20 +266,20 @@ Plan: TASK-222 planning session, 2026-12-14 (user: keep quantity correction; two
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Dropping 1 to 5 PNG/JPEG screenshots stages them; Read posts them, shows progress, then the review table with name, symbol, quantity, IG value, value at close, gap and status, non-ok rows highlighted with their note
-- [ ] #2 The user can pick or type a symbol, skip a row (with the not-held warning) and correct a quantity; Accept is disabled while a row is unresolved or the account value is missing
-- [ ] #3 The account value input is always shown, prefilled only from the draft's suggestion, with the draft's note; it is never taken from the portfolio or config
-- [ ] #4 Accept posts the confirm action and shows the returned ticket at once; nothing is written before Accept; 409, 404 (expired draft), 400, 413 and 422 show their messages
-- [ ] #5 With import disabled the drop zone is disabled and shows why, with the CLI commands; pnpm test, typecheck, lint and bundle pass; bundle committed; screenshots in the worker report
+- [x] #1 Dropping 1 to 5 PNG/JPEG screenshots stages them; Read posts them, shows progress, then the review table with name, symbol, quantity, IG value, value at close, gap and status, non-ok rows highlighted with their note
+- [x] #2 The user can pick or type a symbol, skip a row (with the not-held warning) and correct a quantity; Accept is disabled while a row is unresolved or the account value is missing
+- [x] #3 The account value input is always shown, prefilled only from the draft's suggestion, with the draft's note; it is never taken from the portfolio or config
+- [x] #4 Accept posts the confirm action and shows the returned ticket at once; nothing is written before Accept; 409, 404 (expired draft), 400, 413 and 422 show their messages
+- [x] #5 With import disabled the drop zone is disabled and shows why, with the CLI commands; pnpm test, typecheck, lint and bundle pass; bundle committed; screenshots in the worker report
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -308,4 +308,6 @@ Open points (for the browser review):
 3. Not captured: the reading-progress frame and the import-disabled demo (a vitest test covers the disabled state).
 4. Skip is an MUI Switch; review state resets via key=draft_id.
 5. Demo: `uv run python packages/alpha_nodes/tests/web/serve_orders_demo.py --port 8765 [--with-ticket]` in the task-222 worktree, http://127.0.0.1:8765/#/campaigns/campaign-toy/portfolio.
+
+Landed 1fcb42b..1fcb42b on main
 <!-- SECTION:FINAL_SUMMARY:END -->
