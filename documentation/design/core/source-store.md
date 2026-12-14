@@ -1,6 +1,6 @@
 # Source store (layer 1 cache)
 
-The point-in-time store for fetched data: datasets, providers, coverage, TTL, append-only facts, raw and canonical layers, repairs and checks. Shared across runs and keyed by data identity, never by code.
+The point-in-time store for fetched data: datasets, providers, coverage, TTL, append-only facts, raw and canonical layers, repairs and checks, and how it is stored (Postgres, shared by every checkout). Shared across runs and keyed by data identity, never by code.
 
 ## Source store (layer 1 cache): generic mechanics
 
@@ -60,15 +60,16 @@ The core provides the mechanics. Domains define datasets and providers (finance:
   `known_at`: the provider-reported publication time (e.g. filing date) when available,
   else `first_seen_at`. A re-fetch or renormalise that changes a row's canonical values **or
   its labels** (`repairs`, `quality`, `quality_reasons`) adds a new version, so restatements
-  and relabels are both kept. Facts live in one DuckDB table per dataset, built from
+  and relabels are both kept. Facts live in one table per dataset (`facts_<dataset>`), built from
   `Dataset.frame_schema` with typed columns (never JSON rows); bookkeeping columns (`fetch_id`, `first_seen_at`,
-  `normaliser_version`, `version_seq`) don't count as a change. The latest version of a key is the one with the greatest `version_seq`, drawn from a store-wide sequence.
+  `normaliser_version`, `version_seq`) don't count as a change. The latest version of a key is the one with the greatest `version_seq`, drawn from a store-wide sequence (`fact_version_seq`).
   - Each `renormalise` run is logged; it keeps, per key, the row from the newest raw response, so restated keys add nothing when the normaliser is unchanged.
   - The one exception is `renormalise(..., retract=True)` (opt-in, never implied): it deletes every version of a fact key that no stored raw response produces under the current normaliser (after the settled-only cut), per (entity, params) group. It exists because a normaliser fix that stops emitting a key (a provider's fake bar, say) cannot otherwise remove the rows an older version stored, and nothing is re-downloaded. Groups without stored raw responses are left alone, coverage is unchanged, and the deletions, appends and a `renormalisations` log row (`rows_retracted`) are one transaction.
   - `query` serves the first provider in the chain that holds any fact for the request, then applies `as_of` and quality filters (never falling through to a fallback because of them).
-- **Facts tables gain columns, never lose them.** Opening a store adds any schema column a dataset's
-  existing facts table lacks (`ALTER TABLE ... ADD COLUMN`, plain SQL; NULL on old rows until
-  `renormalise` rewrites them). Columns are never dropped or retyped.
+- **Facts tables gain columns, never lose them.** A new schema column is added by
+  `lensgraph sources upgrade` (`ALTER TABLE ... ADD COLUMN`; NULL on old rows until `renormalise`
+  rewrites them), never by opening a store (Storage, Schema hash and divergence). Columns are never
+  dropped or retyped.
 - **Coverage = interval sets** per (entity, dataset, provider, params). It records the
   *requested* ranges that were successfully fetched, not the returned dates, so
   weekends/holidays are not "gaps". Gap-fill fetches only the missing intervals, including
@@ -94,19 +95,12 @@ The core provides the mechanics. Domains define datasets and providers (finance:
     `ValueError`: their settled coverage never expires by design. Each call is logged (an `expirations`
     row: dataset, provider, time, count, unknown entities), as `renormalise` runs are. Only the
     `provider` named is expired; a fallback provider's own coverage is untouched.
-  - **`revision(datasets)`** is the read that exposes these two logs to memo keys: a deterministic token of the latest `renormalisations` and `expirations` `seq` per dataset (any provider), the same across ordinary fetches and changed by any renormalise (with or without `retract`, even one writing 0 rows) or expire of that dataset only. It works on a read-only store and raises `ValueError` for an unknown dataset. Shared nodes put it in their memo salt (design/core/nodes.md, Memoization).
+  - **`revision(datasets)`** is the read that exposes these two logs to memo keys: a deterministic token of the latest `renormalisations` and `expirations` `seq` per dataset (any provider), the same across ordinary fetches and changed by any renormalise (with or without `retract`, even one writing 0 rows) or expire of that dataset only. It raises `ValueError` for an unknown dataset. Shared nodes put it in their memo salt (design/core/nodes.md, Memoization).
   - Freshness is checked *per requested interval*, not as a global "fetched recently" gate.
 - **As-of queries**: `query(dataset, entity, range, as_of)` returns the latest version of
   each key with `known_at` before the end of the `as_of` day (UTC); `as_of=None` is latest. Datasets whose provider can't supply real publication
   times are marked `pit_reliable = false`. As-of runs warn, or refuse via config, when a
   deterministic lens depends on them.
-- **Read-only open** (`DuckDBSourceStore(..., read_only=True)`, `build_source_store(..., read_only=True)`):
-  for viewers such as the web app's company page, which read the profile with `query` and must never
-  take the write lock (a read-write open could block a campaign starting). It opens the file with a
-  DuckDB read-only connection and runs no schema statement. `FileNotFoundError` if the file is
-  missing, `StoreLocked` if another process holds it (an expected state while a campaign runs), and
-  `ensure`, `get`, `expire` and `renormalise` raise `RuntimeError("read-only source store")`. `query`
-  and the log reads work as usual. The caller opens it for one call and closes it.
 - **Offline mode**: no fetching at all. Serve from the store or fail. Used in tests and
   for reproducible reruns.
 - **Raw layer, then canonical layer.** Every provider response is kept verbatim and
@@ -127,4 +121,68 @@ The core provides the mechanics. Domains define datasets and providers (finance:
     coverage, lens weight and dossier confidence). It also surfaces as a `data_quality`
     warn flag that cites the check. Nothing is silently "fixed" beyond the declared repairs.
 
-Operator commands for this store (`sources status|renormalise|expire`): [../../operations.md](../../operations.md), CLI reference.
+## Storage (Postgres)
+
+Status: designed in TASK-235 with the user (2026-12-14, overview D30), built by M14 (TASK-236 to
+TASK-246). Until the switch-over (TASK-241) the code still runs on `DuckDBSourceStore`, which holds a
+single-writer file lock and has a read-only open; both go with M14.
+
+- **One implementation.** `PostgresSourceStore` (`lensgraph.sources.pg_store`) on SQLAlchemy Core
+  and psycopg 3; no ORM, no second backend. DuckDB stays only in the `dev` group, for the one-off
+  migration script and the panel-load comparison (TASK-245).
+- **Where it lives.** One Postgres 17 server (Docker Compose locally; `lensgraph.db.engine.POSTGRES_MAJOR`
+  is checked against the server on open and against the Compose image tag in a test). The source store
+  is **one shared database** (`Settings.sources_db`, default `lensgraph_sources`) that every checkout
+  and process reads and writes at once, so fetched data outlives the worktree that fetched it. Entry
+  points get its DSN from `StoreLocation.sources_dsn` (design/core/artifact-store.md, Store location).
+- **Raw payloads** go to one shared, content-addressed blob directory (`StoreLocation.raw_blobs`:
+  main's `.lensgraph/raw`; `<root>/raw` when unset), apart from run-output blobs. `FileBlobStore`
+  writes temp-then-rename, so two processes writing the same hash are safe.
+- **Fixed tables are Alembic-owned** (migration set `sources`, version table
+  `alembic_version_sources`): `raw_responses`, `attempts`, `coverage` (primary key dataset, entity,
+  provider, params; `params` is canonical JSON text), `renormalisations`, `expirations`,
+  `dataset_schemas`, and the sequences `fact_version_seq` and `log_seq`. Times are `TIMESTAMPTZ` and
+  read back as aware UTC; list columns are `text[]`.
+- **Facts tables are not in Alembic.** Each is built from `frame_schema` (`pg_schema.FactsSchema`):
+  the canonical columns with SQL types, then the meta columns (entity, provider, params, fetch_id,
+  first_seen_at, known_at, normaliser_version, `repairs`, quality, `quality_reasons`, `version_seq`)
+  and an index on (entity, provider, params, keys, `version_seq` descending).
+- **Writes.** One transaction per persisted outcome (raw-response row, attempts, coverage, facts), as
+  before. Facts are COPYed into a temporary staging table, then one `INSERT ... SELECT` keeps the rows
+  whose key is new or whose canonical values or labels are distinct from the latest version.
+  `coverage` is an `ON CONFLICT` upsert.
+- **Concurrency.** Readers never wait and never block a writer (MVCC); there is no lock file, no
+  read-only open and no `StoreLocked`. A process sees another's facts as soon as that persist commits,
+  without reopening. The persist transaction takes a transaction advisory lock on (dataset, entity,
+  provider, params), so two processes fetching the same entity never add the same version twice;
+  other entities proceed in parallel.
+
+### Schema hash and divergence
+
+- **Schema hash per dataset.** `dataset_schemas` (dataset, `schema_hash`, `columns`, `updated_at`)
+  records each facts table's layout. The hash is SHA-256 of the canonical JSON of the column names
+  and SQL types, the key columns and the meta-column layout version (`FactsSchema.meta_version`);
+  column order does not change it.
+- **Opening never alters the shared database.** On open, per dataset:
+  - no row in the shared database: create the facts table and record the hash there (a new dataset is
+    shared at once);
+  - same hash: shared;
+  - different hash: `sources_divergence` (`Settings`, `StoreLocation`) decides.
+    - `fail` (the default; main): `SourceSchemaMismatch`, naming the dataset, both hashes and
+      `lensgraph sources upgrade`.
+    - `local_copy` (worktrees; set by their `.env.local`): that dataset is routed to the checkout's
+      own database (the run-index database), for everything: facts, coverage, raw-response rows,
+      attempts, renormalisation and expiration logs. On first open (no local `dataset_schemas` row,
+      or one with another hash) the store creates the local facts table with the branch's schema and
+      copies the shared rows of that dataset only (facts in the columns both schemas have, new columns
+      NULL), then sets the local sequences past the copied maxima. Its later fetches stay local and
+      are lost with the worktree; every other dataset stays shared. `routing()` reports per dataset.
+  - A difference that is not additive (a dropped or retyped column, changed keys) raises
+    `SchemaNotAdditive` in both modes.
+- **Upgrade.** `lensgraph sources upgrade --config YAML [--dry-run]`, run on main after a schema
+  change lands, is the only path that alters the shared database: the Alembic upgrade, then per
+  dataset create a missing facts table or `ALTER TABLE ... ADD COLUMN` and update the stored hash, all
+  in one transaction. A non-additive change aborts it with nothing changed. Until it runs, main fails
+  on open for that dataset and worktrees on the new schema use local copies.
+
+Operator commands for this store (`sources status|renormalise|expire|upgrade`): [../../operations.md](../../operations.md), CLI reference.

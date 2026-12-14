@@ -24,7 +24,7 @@ created_date: '2026-11-23T08:03:47Z'
   through pydantic-ai with a citation guard rail.
 
 **Tech stack:** Python 3.13, uv workspace, pydantic v2, pydantic-settings, pandas 3 +
-pandera, DuckDB, pyarrow, pydantic-ai-slim 2.71, Jinja2; pytest + pytest-asyncio, ruff, pyright.
+pandera, Postgres 17 (SQLAlchemy Core, psycopg 3, Alembic; replaces DuckDB in M14, which stays a dev tool), pyarrow, pydantic-ai-slim 2.71, Jinja2; pytest + pytest-asyncio, ruff, pyright.
 
 **Spec:** `documentation/design/overview.md`, then by topic `documentation/design/core/` and `documentation/design/finance/` (each with a README index), `frontend.md`, `lessons.md`. Operator steps: `documentation/operations.md`.
 

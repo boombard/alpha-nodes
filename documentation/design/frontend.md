@@ -83,13 +83,12 @@ of building a generic layout/renderer registry. That keeps the code simpler.
   with a Python test that the bundle matches the UI sources (as `test_view_app.py` does today).
 - **Contract drift is a test failure**: every view model the app reads has a JSON Schema and
   generated TypeScript types, with the schema-hash check pattern `RunView` uses today.
-- **DuckDB has one writer process, and no other process can read while it writes.** `arun` holds
-  `index.duckdb` for a run's whole duration (the campaign loop releases it only for moments between
-  runs), and `acampaign` holds `sources.duckdb` for the whole campaign. The server must never block
-  or break a running campaign. Live data comes only from append-only events logs and the blob
-  store (F19); the index and source store are opened read-only, briefly, and `StoreLocked` is an
-  expected state the views report, not an error. A read-only open blocks writers too, so the
-  writer's index open waits out such brief holds (design/core/artifact-store.md, Artifact store and run index).
+- **The server must never block or break a running campaign.** With M14 (F24) the run index and
+  the source store are Postgres databases that any process reads while another writes, so the server
+  reads live state straight from them and never waits or is refused (design/core/artifact-store.md,
+  Run index on Postgres). Until M14 lands, DuckDB's single-writer lock applies: live data comes from
+  the events logs and blobs (F19), the stores are opened read-only and briefly, and `StoreLocked` is
+  an expected state the views report.
 - Old campaigns and runs (recorded before this milestone, with no events log) must still open,
   built from the index and blobs alone.
 - MUI (and MUI X community edition only), React, TypeScript, Vite, pnpm: as the former `lensgraph-ui` used.
@@ -128,11 +127,12 @@ another domain ever needs it.
 | F16 | `lensgraph-ui` and `lensgraph.view` are removed only after the new app reaches run-view parity | Claude's call (builder check) |
 | F17 | `alpha-nodes run` is in scope (same observer, live run page) | Claude's call (builder check) |
 | F18 | Only campaigns started with `alpha-nodes campaign` get an events log | Claude's call |
-| F19 | Storage stays DuckDB for M8; nothing reads a DuckDB file another process holds; live data comes only from events logs. A transactional database (Postgres) is a later, separate milestone | user (planning, 2026-12-05) |
+| F19 | Storage stays DuckDB for M8; nothing reads a DuckDB file another process holds; live data comes only from events logs. A transactional database (Postgres) is a later, separate milestone (superseded by F24) | user (planning, 2026-12-05) |
 | F20 | An events log is a complete record: a run's log answers the run-index reads, a campaign's log the campaign reads (`RunReader` / `CampaignReader`), so each view has one builder over those protocols, fed by the index or by the log | Claude's call (planning) |
 | F21 | No TypeScript reducer: the server streams change notices and the app refetches the affected view | Claude's call (planning) |
 | F22 | Lensgraph also gains read-only index access and read methods (`open_read_only`, run and campaign listings, campaign rows) and the reader protocols: storage API, not frontend | Claude's call (planning) |
 | F23 | Observer callbacks pass records as the index stored them (read back after the write), so log and index readers return equal records; there is no node-started event | Claude's call (planning) |
+| F24 | With M14 (overview D30) the server reads the run index and source store live, including while a campaign writes; events logs stay only as the change trigger for server-sent events and as the source for campaigns and runs that have no index rows. `StoreLocked`, `StoreBusy` and its 503, the lock retries, read-only opens, the index-or-log choice and the store-busy 409 go (supersedes F19 and the DuckDB parts of F15 and F22) | user (2026-12-14, TASK-154) |
 
 ## The design
 
@@ -174,7 +174,7 @@ continue). The `lensgraph` CLI accepts no observer; `alpha_nodes` wires one in t
 entry points (below).
 
 The index also gains what a viewer needs (F22): `DuckDBRunIndex.open_read_only` (no schema
-statements; a file held by another process raises `StoreLocked`), `list_runs`, `list_campaigns`,
+statements; a file held by another process raises `StoreLocked`; gone with M14, F24), `list_runs`, `list_campaigns`,
 `campaign_record`, `campaign_draws`, `campaign_decisions` and `campaign_runs`, and two read
 protocols in `lensgraph.store.base`: `RunReader` (`run_info`, `run_config`, `plan_graph`,
 `node_results`, `llm_calls`) and `CampaignReader` (`campaign_record`, `campaign_draws`,
@@ -233,26 +233,27 @@ index once it finishes, and as "running, no live data" while it runs).
 - **Granularity (F14, revised by F19/F20):** campaign events are per draw batch, decision batch
   and linked run; run events are per finished node, plus the run's LLM calls at its end. A
   running campaign's page, its table (finance columns of companies whose run has finished) and
-  its company pages are built from the logs and blobs while it runs. The only gap is data read
-  from a DuckDB file the campaign holds: the profile (business summary, venue, currencies) shows
-  "unavailable while the campaign runs (source store in use)" until it finishes.
+  its company pages are built from the index and blobs while it runs (from the logs before M14).
+  Before M14 the profile (business summary, venue, currencies) shows "unavailable while the campaign
+  runs (source store in use)" until it finishes; with M14 it is read live (F24).
 - **Ordering and restarts:** each event carries a per-log sequence number; the reader ignores a
   truncated final line. Restarting a campaign id discards its index rows (as today), so the
   `alpha-nodes` entry point also starts a fresh events log for it (and a run log is restarted on
   its run's start).
-- **Which source wins (F15):** if the index can be opened read-only and says the campaign (run) is
-  not `running`, the index is authoritative and the log is not read. If it says `running`, or the
-  index is held by another process (`StoreLocked`), the log is read; with no log (F18) the
-  campaign shows "running, no live data" (or "store busy" for a finished one whose index row
-  cannot be read yet). Views of finished campaigns and runs are cached by the server (keyed by id
-  and finish time), so pages already seen stay readable while a later campaign holds the index.
-  If the log (or, without a log, the index) shows no activity for a threshold (a named constant,
-  10 minutes), home shows "stalled (last activity <time>)" instead of "running". A hard-killed
-  campaign never gets a finish row or event, so this is how it becomes visible.
+- **Which source wins (F15, revised by F24):** the index is authoritative for any campaign (run)
+  it has a row for, running or finished; it is read live while the campaign writes. A campaign
+  (run) with a log and no index row (one recorded before the index had it) is built from its log.
+  A running campaign started without a log (F18) is still served from the index; the log only adds
+  the live change notices. Views of finished campaigns and runs are cached by the server (keyed by
+  id and finish time) to save rebuilding them, not as a fallback. If the index (or, for a log-only
+  campaign, the log) shows no activity for a threshold (a named constant, 10 minutes), home shows
+  "stalled (last activity <time>)" instead of "running". A hard-killed campaign never gets a
+  finish row or event, so this is how it becomes visible. (Before M14 the index was read only
+  when it could be opened read-only and said the campaign was not running; otherwise the log.)
 - **Live updates (F21):** the server watches a running campaign's and run's logs and streams
   change notices (server-sent events: the log and its new last sequence number); the app refetches
   the affected view, throttled. Home lists campaigns from the index plus any campaign directory
-  with a log, so running `alpha-nodes` campaigns appear even while the index is locked.
+  with a log and no index row.
 
 ### Views (contracts)
 
@@ -301,11 +302,12 @@ alongside raw values for sorting.
     tab and anchor where that value is shown;
   - review: the `DossierReview`;
   - data: suspect rows, FX conversions applied, providers and fetch dates for each dataset used;
-  - while the source store is held by a running campaign, the profile part of the header has
-    status `unavailable` with the reason (F19); the snapshot attrs still show;
+  - before M14, while the source store is held by a running campaign, the profile part of the
+    header has status `unavailable` with the reason (F19); the snapshot attrs still show. With M14
+    the profile is read live (F24);
   - every section has a status: `ok`, `not_fetched` (with the stage that would have fetched it),
     `failed` (with the node error), or `unavailable` (data exists but its store is held by another
-    process; with the reason). Derivation: the section's source nodes are looked up in that
+    process; with the reason; no longer produced after M14). Derivation: the section's source nodes are looked up in that
     run's `node_results` (failure is data, so a failed node's `NodeResult` carries its error); a
     node absent from the run is `not_fetched`, and the stage that would have run it is the first `k`
     whose stage runs it: a node stage (`Stage.nodes`) that lists the node or depends on it, or a lens stage whose
@@ -329,13 +331,14 @@ alongside raw values for sorting.
   `HoldingsConfirmRequest.quantities` (`name_shown` -> corrected quantity > 0) corrects a misread quantity.
 - **`OrderTicketPage`** (finance, TASK-233), at `GET /api/campaigns/{campaign_id}/orders`: the Portfolio tab's
   orders section. `ticket` is the latest stored `OrderTicketView` or None (it may belong to an older portfolio than
-  the tab's: the client compares `portfolio_id`); `commands` the CLI route (`holdings import`, then `orders`, with the
-  `serve --config` path or `<config>`); `import_enabled` and `import_note` whether the in-app import can run and the
-  first reason it cannot (no config, a config error, no `holdings:` path, a missing `dev` credential); `max_images`
-  and `max_image_mb` the upload limits; `terms` the glossary ids of the ticket headers.
+  the tab's: the client compares `portfolio_id`); `commands` the CLI route (`holdings import`, then `orders`, with
+  `--account`); `account` the account the page is for (`?account=<id>`, default the portfolio's account; M14, TASK-251);
+  `import_enabled` and `import_note` whether the in-app import can run and the first reason it cannot (no stored
+  portfolio, a missing `dev` credential; before M14 also no `serve --config`, a config error or no `holdings:` path);
+  `max_images` and `max_image_mb` the upload limits; `terms` the glossary ids of the ticket headers.
 - **`PortfolioView`** (finance, TASK-212), per campaign at `GET /api/campaigns/{campaign_id}/portfolio`:
   the latest stored `PortfolioResult` (design/finance/portfolio.md) formatted for the app, read from
-  `<store>/portfolios/<campaign>/` and the campaign's snapshot attrs only, so the server never
+  the `portfolios` table (`PortfolioStore`; before M14 `<store>/portfolios/<campaign>/`) and the campaign's snapshot attrs only, so the server never
   fetches. Parts: `rows` (one per held name, weight > 0: name, listing country, region, sector,
   weight, `mu` monthly and annualised, composite, contribution per signal, flags, the trade); `not_held`
   (accepted names without weight, with the reason: `no composite score`, `no returns: <why>` or
@@ -349,15 +352,17 @@ alongside raw values for sorting.
   (`kind: "empty"`, `command`: the CLI line that builds one), not a 404; an unknown campaign is a 404.
   Not cached: the CLI builds a portfolio after the campaign finished, so the campaign's finish time
   cannot key it. Refresh story (for the page, TASK-213): the page fetches on navigation and on an
-  explicit reload; there is no live update for portfolios (a new order ticket only grows the campaign stream's `seq`, see Server, Write actions). A campaign whose store
-  is held by a running process answers 503 (nothing is cached to fall back to). The page is the campaign's Portfolio tab (App).
+  explicit reload; there is no live update for portfolios (a new order ticket only grows the campaign stream's `seq`, see Server, Write actions). Before M14 a campaign whose store
+  was held by a running process answered 503; with M14 it is always readable (F24). The page is the campaign's Portfolio tab (App).
 - **`RunView`** (generic, moved from lensgraph): a copy of `lensgraph.view.models` in
   `alpha_nodes.web.views.models` (lensgraph's stays until removal) with two additions:
   `CitedView.terms` (cited field or table column -> glossary term id) and `RunView.source`.
   Served per run, with `RunListItem` for the runs list.
 - **`SourceNote`** (generic, on every view): `origin` (`index`, `log` or `none`), `live`, `stalled`
   (running with no activity for `STALL_AFTER`, 10 minutes), `last_activity` and a short `note`
-  ("running, no live data", "store busy"), so pages can say what they are showing.
+  ("running, no live data", "store busy"), so pages can say what they are showing. With M14 (F24)
+  "store busy" goes and `origin` is `log` only for a log-only campaign or run (TASK-243 keeps the
+  field with those values or removes it).
 - **As built** (TASK-95): models are in `web/views/models.py` (generic), `web/events/models.py`
   (`RunEvent`, `CampaignEvent`, `ChangeNotice`) and `web/finance/models.py` (`CampaignTable`,
   `CompanyView`, `SectionStatus` and the section models). `web/schema.py` is generic and its
@@ -458,12 +463,32 @@ finance routes are separate routers. Binds to 127.0.0.1 by default. The builder 
   `UnknownId` (a `KeyError`, HTTP 404) and `StoreBusy` gives 503 with `Retry-After: 2`. A locked index is retried
   twice, 50 ms apart. `SourceNote.live` is true when the log says running; a finished campaign read from its log
   has `origin="log"`, `live=False`. Only finished views are cached; when the store is busy a view seen before is
-  served from the cache. The SSE stream sends a notice at connect and on every growth; `seq` is the total event
+  served from the cache. **With M14 (F24, TASK-243)** `StoreBusy`, the 503, the retries and the cache fallback
+  go: the server holds one pooled `PostgresRunIndex` and `StoreAccess(location, clock)` serves every view from it,
+  falling back to the log only for a campaign or run with no index row. The SSE stream sends a notice at connect and on every growth; `seq` is the total event
   count over the watched logs minus one (a campaign watches its own log and its runs' logs); it ends after the
   main log's finish event. A campaign or run without a log has no events route (404). Run views and the
   campaign table and company routes take their glossary terms from the campaign's (run's) snapshot, else the
   current glossary. `GLOSSARY_SNAPSHOT` finds a snapshot by `content_hash` among the sidecars; the server loads
   the current glossary once at start.
+
+- **Write actions with M14 (TASK-251; design/finance/portfolio.md, Accounts and storage).** The routes below keep
+  their shape, but portfolios, tickets, holdings snapshots, aliases and notices are read and written through
+  `PortfolioStore` (finance tables in the run-index database), and the text after this item describes the
+  pre-M14 build where it differs:
+  - `serve --config` goes: the campaign's config is read from the index (`campaign_record`) and the broker-side
+    settings (base currency, cost model, minimum trade, execution rule, aliases) from the account. `create_app`
+    takes the `StoreLocation` only.
+  - Confirm builds the ticket first, then calls `PortfolioStore.confirm_import`: the holdings snapshot (with the
+    account value entered and the import provenance), new aliases, the ticket and a `ticket_saved` notice in one
+    transaction. A failure writes nothing; there is no store-busy 409 and no half-written import.
+  - The orders GET and the holdings routes take `?account=<id>`, defaulting to the portfolio's account.
+  - Account routes: `GET /api/accounts` (`list[AccountView]`) and `GET /api/accounts/{account_id}` are reads;
+    `PUT /api/accounts/{account_id}` (`AccountUpdate`: name, broker, base currency, minimum trade value, cost
+    model, execution spec, validated by the pydantic models) is the third write action. The UI's account picker
+    and edit view use them (TASK-252).
+  - A new notice row (the `notices` table, ordered by `seq`) grows the campaign stream's `seq`, as a line in
+    `notices.jsonl` did.
 
 - **Write actions (TASK-225), a scoped exception to the read-only server.** Only two POST routes write or call
   out; every other route stays read-only and never fetches. The orders GET (`routes.ORDERS`, `OrderTicketPage`) is
@@ -521,7 +546,7 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   (`pages/runColumns.ts`), and `ListState.presets` is a plain string list. Hash routes: `#/` (home), `#/campaigns/<id>[/overview|companies|portfolio|runs|cost]`, `#/campaigns/<id>/companies/<candidate>[/financials|price|verdicts|review|data]` (company, TASK-104), `#/runs/<run_id>`, `#/runs/<run_id>/graph`, `#/runs/<run_id>/candidate/<id>`. `useLiveView`
   refetches once per notice burst (one second throttle), closes the stream when the refetched view is not
   live and reconnects with doubling backoff; `useJson` is its no-stream sibling for list pages; a 503 is
-  `StoreBusy` ("store busy, retrying"). The generic boundary is an ESLint `no-restricted-imports` rule
+  `StoreBusy` ("store busy, retrying"; the server stops sending it with M14, F24). The generic boundary is an ESLint `no-restricted-imports` rule
   (`pnpm lint`, and a vitest test that runs ESLint on `src/generic`). `pnpm gen:types` writes `contracts.ts`
   from `python -m alpha_nodes.web.finance` with the schema hash on line 1. Vitest fixtures are
   `fixtures/{routes,runs,run-view}.json`, written by `tests/web/make_ui_fixtures.py`. The committed bundle is
@@ -544,7 +569,8 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
 - Exact module, route and component names; the event model fields beyond those listed.
 - Hash vs history routing; how the app reconnects SSE after a server restart.
 - How the index is read safely during a running campaign (read-only connect with retry, or a
-  short-lived copy), as long as the campaign is never blocked.
+  short-lived copy), as long as the campaign is never blocked. Settled by F24 with M14: Postgres
+  reads never block the writer.
 - The exact finance column list and statement line-item order (from existing result models and
   `AnnualFundamentalsSchema`; glossary terms give the labels).
 - Chart details (ECharts, tree-shaken, SVG renderer; `generic/EChart.tsx` registers the chart types).

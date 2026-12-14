@@ -15,7 +15,7 @@ Direction agreed 2026-12-09:
 - Shared source store, per-worktree run index (amended 2026-12-09). Fetched market data must outlive the worktree that fetched it; with per-worktree clones it is lost when converge removes the worktree. So:
   - One shared source-store database (and one shared, content-addressed blob directory for its raw payloads, in the main checkout) that every worktree and process reads and writes concurrently. Facts are append-only and versioned, so concurrent writers are safe under MVCC.
   - A branch whose dataset schema differs from the shared one (detected by the stored schema hash) must not write the shared tables. It gets its own copy of that dataset (or its own source-store database) until it lands. The planning task decides which.
-  - The run index (runs, memo, campaigns) is per worktree: CREATE DATABASE ... TEMPLATE, created by orca-setup.sh and dropped by finish. Run output blobs stay per worktree.
+  - The run index (runs, memo, campaigns) is per worktree: CREATE DATABASE ... TEMPLATE, created by orca-setup.sh and dropped whenever the worktree is removed, by any means (a prune sweep against `git worktree list`; amended 2026-12-14). Run output blobs stay per worktree.
   - This retires the `.lensgraph` clone in orca-setup.sh and the interim rule that big fetches go to main's DuckDB store.
 - Tests: pytest-postgresql in process mode (postgresql@17 binaries from Homebrew, fsync off), one private server per xdist worker, a fresh database per test from a template. Major versions match the Compose image.
 - Not Cassandra, ClickHouse or QuestDB. TimescaleDB stays possible later because it is a Postgres extension.

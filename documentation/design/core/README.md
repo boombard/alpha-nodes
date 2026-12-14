@@ -43,8 +43,8 @@ It must not import anything from `alpha_nodes`. The test suite includes a toy no
 | [ai-nodes.md](ai-nodes.md) | AI node guard rails, context assembly, rendering, model profiles, usage limits, output caps |
 | [glossary-units.md](glossary-units.md) | Glossary (data dictionary in AI prompts) and Units (field formatting) |
 | [run-config.md](run-config.md) | `RunConfig`, wiring fields, fetch nodes, stored config |
-| [source-store.md](source-store.md) | Source store (layer 1 cache): datasets, providers, coverage, TTL, as-of, repairs and checks |
-| [artifact-store.md](artifact-store.md) | Blob store, run index, lineage; reporting (`LineChart`) |
+| [source-store.md](source-store.md) | Source store (layer 1 cache): datasets, providers, coverage, TTL, as-of, repairs and checks; storage on a shared Postgres database, schema hash, divergence and `sources upgrade` |
+| [artifact-store.md](artifact-store.md) | Blob store, run index (Postgres, one database per checkout), `StoreLocation`, settings and test databases, lineage; reporting (`LineChart`) |
 | [review.md](review.md) | `AssessmentBrief` and the post-panel `DossierReviewer` |
 | [campaigns.md](campaigns.md) | Campaign spec, stages, policies, loop, budget, output, acceptance rule |
 

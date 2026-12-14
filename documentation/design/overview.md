@@ -130,7 +130,7 @@ provider-agnostic, test models). The spike's `custom/core` is a *reference*, not
 | D13 | v1 lenses: price behaviour (deterministic: momentum, trend, risk), quality & value (AI, rubric from Buffett's principles; persona prompt as a switchable variant), price vs fundamentals (AI, divergence-framed) | user + Claude |
 | D14 | Universe campaigns with stratified adaptive sampling; staged evaluation allowed (cheap lenses reject early) | user |
 | D15 | Names: core `lensgraph`, finance `alpha_nodes`, uv workspace | Claude's call, easy to rename |
-| D16 | Storage: DuckDB + Parquet locally, behind interfaces (Postgres/S3 later) | Claude's call |
+| D16 | Storage: DuckDB + Parquet locally, behind interfaces (Postgres/S3 later) (superseded by D30) | Claude's call |
 | D17 | Code-version rule for memo keys: explicit `version` + node class source hash; escape hatch to invalidate from a node | Claude's call |
 | D18 | Thin evidence lowers the recommendation: coverage includes data depth; default aggregator is a confidence-weighted, shrunk mean; dossier carries a computed `confidence` | user (principle), formula by Claude |
 | D19 | UK/European fundamentals: free yfinance with depth-aware coverage; paid (or ESEF) provider possible later | user |
@@ -144,6 +144,7 @@ provider-agnostic, test models). The spike's `custom/core` is a *reference*, not
 | D27 | Evaluation in three layers: signal lab (M9), lens backtest (M12), portfolio backtest (M13); library evaluations before building; peer ranking (M10) and an AI momentum lens (M11) in between. See design/finance/evaluation.md, Evaluation | user (2026-12-08) |
 | D28 | Signal lab written ourselves in `alpha_nodes` (kernels + `alpha_nodes.evaluation`), no new runtime dependency; statsmodels only in `dev` as the Newey-West oracle; alphalens-reloaded and ml4t-diagnostic spike-only. Cross-section kernels are 2-D with NaN = absent. See design/finance/evaluation.md, Evaluation, and research/library-evaluation-signal-lab.md | user (2026-12-08, after the TASK-126 evaluation); design by Claude (TASK-127) |
 | D29 | Signal lab inference: the EWC t (Lazarus, Lewis, Stock and Watson 2018; `nu = floor(0.4 n^(2/3))`, Student `t_nu`) is the headline test; a Newey-West t with the LLSW bandwidth and a simulated fixed-b p-value sits beside it, the naive t as a foil. Horizons are compared with a one-month-return IC profile, and every report states its test count N and its distinct-hypothesis count, with Holm tiers (`**` when the Holm-adjusted p < 0.05 and p < 0.0027; `*` when p < 0.0027, a p-value bar with its EWC-t equivalent at the row's `nu`, not t 3) and the Holm and BHY (FDR 5 %) discovery counts (changed by TASK-161; was Bonferroni and t 3); no non-overlapping cross-check. See research/signal-lab-inference.md and design/finance/evaluation.md, Signal lab | user (2026-12-09, TASK-146 rulings, after TASK-144; multiple-testing tiers amended by TASK-161) |
+| D30 | Storage on Postgres 17 (M14; supersedes D16): one implementation each (`PostgresSourceStore`, `PostgresRunIndex`; SQLAlchemy Core, psycopg 3, no ORM; DuckDB only as a dev tool). One **shared** source-store database for every checkout and one **run-index database per checkout** (a worktree's starts as a copy of main's); blobs stay on the filesystem, raw payloads in one shared directory. Fixed tables are Alembic-owned; facts tables are built from `frame_schema` and checked by a stored schema hash; opening never alters the shared database, a changed schema fails on main and gets a per-dataset local copy in a worktree, and `lensgraph sources upgrade` applies additive changes after landing. Readers never block writers, so read-only opens and store locks go. Portfolio-side records (accounts, holdings snapshots, portfolios, tickets, notices) move into finance tables in the run-index database. See design/core/source-store.md, Storage; design/core/artifact-store.md, Run index on Postgres; design/finance/portfolio.md, Accounts and storage | user (2026-12-09 direction; 2026-12-14 decisions, TASK-154), design by Claude (TASK-235) |
 
 ## Repository layout (Claude's call)
 
@@ -164,7 +165,7 @@ documentation/
 
 - Exact module layout inside each package, beyond what design/core/ and design/finance/ fix.
 - HTML templating approach (Jinja2 is the obvious default) and chart library.
-- DuckDB table layouts, hashing details (e.g. `pd.util.hash_pandas_object` vs Parquet bytes).
+- Table layouts beyond design/core/source-store.md and artifact-store.md, hashing details (e.g. `pd.util.hash_pandas_object` vs Parquet bytes).
 - Rate-limiter implementation (e.g. `aiolimiter`) and retry library (e.g. `tenacity`).
 - CLI framework (Typer/click) and command names.
 - Logging/observability (logfire integrates with pydantic-ai; optional).
