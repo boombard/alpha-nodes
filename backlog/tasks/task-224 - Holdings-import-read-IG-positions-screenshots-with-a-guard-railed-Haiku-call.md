@@ -4,7 +4,7 @@ title: 'Holdings import: read IG positions screenshots with a guard-railed Haiku
 status: In Review
 assignee: []
 created_date: '2026-12-13T03:57:17Z'
-updated_date: '2026-12-14T00:55:50Z'
+updated_date: '2026-12-14T01:09:15Z'
 labels:
   - portfolio
   - ai
@@ -74,6 +74,8 @@ Follow-up to TASK-219 (user, 2026-12-13). Typing the holdings YAML each month is
 Worker: dispatch ctx_3741ec78c6dd, worktree task-224
 
 round 1 sent: rebase onto TASK-221 (docs conflict) + 3 findings
+
+Live check 2026-12-14: 8/8 rows read correctly (quantity, value), no misreads; 4 matched + value ok; 2 '(USD)'-tagged names unmatched until normalise_name strips the currency tag (fixed); 2 non-members unmatched (need aliases); no cash/account value on the screen. Screenshot was committed by mistake, untracked by coordinator and dropped by the squash.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
