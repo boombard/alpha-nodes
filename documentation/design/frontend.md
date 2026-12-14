@@ -584,7 +584,19 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   the level without unit and thousands separators ("1,234.50 GBp" -> "1234.50"). A ticket whose `portfolio_id` differs
   from the tab's summary shows an info alert naming both ids. With no ticket the section shows the CLI commands
   (`page.commands`, each with a copy button named "Copy command: <command>") and no table. `CopyButton`, `CopyIconButton` and `CommandLine` live in
-  `pages/shared/CopyButton.tsx`. `Orders` loads the page and hands it to an inner component that keeps the shown `ticket` in `useState`, seeded from `page.ticket`; TASK-222's confirm replaces the ticket by calling its `setTicket` with the ticket from the POST response (no refetch), and the drop zone, review and confirm are added there.
+  `pages/shared/CopyButton.tsx`. `Orders` loads the page and hands it to an inner component that keeps the shown `ticket` in `useState`, seeded from `page.ticket`; a confirm replaces it with the ticket from the POST response (no refetch).
+- **As built** (TASK-222): the import flow (`HoldingsImport.tsx`, `DraftReview.tsx`; `postJson`/`postForm`/`ApiError` in
+  `generic/data/client.ts`). States: `idle` -> `staged` (file list; nothing is posted) -> `reading` (progress bar, the
+  paid read starts only on "Read N screenshots") -> `review` -> `confirming` -> `idle` (snackbar, `onTicket`). The client
+  checks count, type and size against `OrderTicketPage.max_images` / `max_image_mb`. The review is a plain MUI `Table`
+  (inputs fight DataGrid keyboard handling): a freeSolo `Autocomplete` over `HoldingsDraftView.members` (a typed non-member
+  symbol is accepted upper-cased), a quantity field ("edited" chip), a skip switch (tooltip: the ticket will treat the
+  position as not held) and a status chip with the note. The account value input is prefilled only from
+  `suggested_account_value.raw`; Accept needs every row resolved or skipped and an amount > 0. `value_mismatch` / `no_quote`
+  rows are named above Accept but do not block it. Errors show the server's `detail`; a 409 keeps the review for a retry,
+  a 404 on confirm resets to the drop zone ("draft expired"). Import disabled: the drop zone is disabled, `import_note` and
+  the CLI commands show. Confirm builds its body with `confirmBody` (one edit per changed symbol, `null` for a skip,
+  only changed quantities).
 - **As built** (TASK-104): `pages/company/` holds `CompanyPage` (live `CompanyView`, the campaign table kept
   live for the order, the campaign view fetched once for `finalStageOf`), `Header` (attrs, profile facts or the
   profile's status text, key metrics, data date, business summary as plain text), `VerdictStrip` (also the shared

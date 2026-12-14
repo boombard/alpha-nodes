@@ -42,3 +42,45 @@ export function routePath(template: string, params: Record<string, string> = {})
     return encodeURIComponent(params[name]);
   });
 }
+
+/** A write action failed: `status` is the HTTP status, `detail` the server's message (FastAPI `detail`, or the validation messages joined). */
+export class ApiError extends Error {
+  constructor(public readonly status: number, public readonly detail: string) {
+    super(detail);
+    this.name = "ApiError";
+  }
+}
+
+/** The human-readable `detail` of a failed response body: a string, or the `msg`s of a validation list joined with "; ". */
+async function errorDetail(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body.detail === "string") return body.detail;
+    if (Array.isArray(body.detail)) return body.detail.map((d: { msg?: string }) => d.msg ?? String(d)).join("; ");
+  } catch {
+    // not JSON: fall through to the status text
+  }
+  return `request failed: ${response.status}`;
+}
+
+/** Send a write request and parse the JSON answer as `T`; a non-2xx answer throws `ApiError`. */
+async function send<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await fetch(path, { method: "POST", ...init });
+  if (!response.ok) throw new ApiError(response.status, await errorDetail(response));
+  return (await response.json()) as T;
+}
+
+/** `POST path` with `body` as JSON; the answer is typed as `T`. Throws `ApiError` on a non-2xx answer. */
+export function postJson<T>(path: string, body: unknown): Promise<T> {
+  return send<T>(path, {
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** `POST path` as multipart form data, each of `files` under the form field `field`. Throws `ApiError` on a non-2xx answer. */
+export function postForm<T>(path: string, field: string, files: File[]): Promise<T> {
+  const form = new FormData();
+  for (const file of files) form.append(field, file);
+  return send<T>(path, { headers: { Accept: "application/json" }, body: form });
+}

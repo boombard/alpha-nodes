@@ -1,4 +1,4 @@
-import { DEFAULT_RETRY_AFTER_S, StoreBusy, getJson, getJsonWithHeaders, routePath } from "@/generic/data/client";
+import { ApiError, DEFAULT_RETRY_AFTER_S, StoreBusy, postForm, postJson, getJson, getJsonWithHeaders, routePath } from "@/generic/data/client";
 import { RUN, RUN_EVENTS } from "@/generic/data/routes";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -50,4 +50,36 @@ test("getJsonWithHeaders returns the body with the response headers and fails li
   vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503, headers: { "Retry-After": "3" } })));
   expect(await getJsonWithHeaders("/api/x").catch((e: unknown) => e)).toBeInstanceOf(StoreBusy);
   vi.unstubAllGlobals();
+});
+
+test("postJson sends JSON and returns the body", async () => {
+  const fetchMock = vi.fn(async () => new Response('{"ok":true}'));
+  vi.stubGlobal("fetch", fetchMock);
+  expect(await postJson<{ ok: boolean }>("/api/x", { a: 1 })).toEqual({ ok: true });
+  const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+  expect(path).toBe("/api/x");
+  expect(init.method).toBe("POST");
+  expect(init.body).toBe('{"a":1}');
+});
+
+test("postForm sends each file under the field", async () => {
+  const fetchMock = vi.fn(async () => new Response("{}"));
+  vi.stubGlobal("fetch", fetchMock);
+  await postForm("/api/x", "images", [new File(["a"], "a.png"), new File(["b"], "b.png")]);
+  const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+  expect((init.body as FormData).getAll("images").map((f) => (f as File).name)).toEqual(["a.png", "b.png"]);
+});
+
+test("a non-2xx answer throws ApiError with the detail", async () => {
+  respond(409, { detail: "store is held" });
+  const error = (await postJson("/api/x", {}).catch((e: unknown) => e)) as ApiError;
+  expect(error).toBeInstanceOf(ApiError);
+  expect(error.status).toBe(409);
+  expect(error.detail).toBe("store is held");
+});
+
+test("a validation 422 joins the messages", async () => {
+  respond(422, { detail: [{ msg: "field required" }, { msg: "bad value" }] });
+  const error = (await postJson("/api/x", {}).catch((e: unknown) => e)) as ApiError;
+  expect(error.detail).toBe("field required; bad value");
 });

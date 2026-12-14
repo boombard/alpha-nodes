@@ -362,6 +362,22 @@ def test_draft_view_lists_members_and_value_at_close(client: TestClient, model_s
     bravo, odd = draft.rows
     assert bravo.close.raw is not None and bravo.value_at_close.raw == pytest.approx(100 * bravo.close.raw)
     assert odd.value_at_close.raw is None
+    assert bravo.value_at_close.display and bravo.value_at_close.display.endswith(" GBP")  # carries the currency code
+    assert odd.value_at_close.display is None
+
+
+def test_ticket_view_close_is_shown_in_the_limit_unit() -> None:
+    from datetime import date
+
+    from alpha_nodes.portfolio.models import Order
+    from alpha_nodes.web.finance import holdings
+
+    def order(unit: str, scale: int) -> Order:
+        return Order(symbol="X", side="buy", order_type="limit", shares=1, level=4.6, level_display=4.6 * scale, display_unit=unit,
+                     expiry="day", offset_bps=100.0, close=4.55, as_of=date(2026, 12, 1), flags=[])
+
+    assert holdings.close_display(order("GBp", 100)) == "455.00 GBp"
+    assert holdings.close_display(order("USD", 1)) == "4.55 USD"
 
 
 def test_confirm_applies_quantity_corrections(

@@ -1,7 +1,8 @@
 /**
  * The Portfolio tab's "Orders" section: fetches the campaign's order page when it mounts (no live
  * update) and shows the latest ticket, a stale notice when the ticket belongs to an older portfolio,
- * or the CLI commands when there is no ticket. The screenshot import comes later (TASK-222).
+ * or the CLI commands when there is no ticket. The screenshot import (`HoldingsImport`) sits above
+ * the ticket and replaces it on confirm.
  * See documentation/design/frontend.md, App (Portfolio tab).
  */
 import Alert from "@mui/material/Alert";
@@ -12,7 +13,7 @@ import { ORDERS } from "../../generic/data/routes";
 import { useJson } from "../../generic/live/useLiveView";
 import { useState } from "react";
 import type { OrderTicketPage, OrderTicketView } from "../../generic/types/contracts";
-import { CommandLine } from "../shared/CopyButton";
+import { HoldingsImport } from "./HoldingsImport";
 import { OrderTicket } from "./OrderTicket";
 
 /** The orders section for the stored portfolio `portfolioId` of campaign `campaignId`; loads the page once per mount. */
@@ -29,27 +30,21 @@ export function Orders({ campaignId, portfolioId }: { campaignId: string; portfo
 }
 
 /**
- * The loaded page. It holds the shown `ticket` in state, seeded from the fetched page, so a later
- * write action (the confirm, TASK-222) replaces it with the ticket from its response by calling
- * `setTicket`, with no refetch.
+ * The loaded page. It holds the shown `ticket` in state, seeded from the fetched page; a confirmed
+ * import replaces it with the ticket from the response, with no refetch.
  */
 function OrdersLoaded({ page, campaignId, portfolioId }: { page: OrderTicketPage; campaignId: string; portfolioId: string }) {
   const [ticket, setTicket] = useState<OrderTicketView | null>(page.ticket);
-  void setTicket; // used by the confirm path of TASK-222
-  return ticket ? (
+  return (
     <>
-      {ticket.portfolio_id !== portfolioId && (
+      <HoldingsImport campaignId={campaignId} page={{ ...page, ticket }} onTicket={setTicket} />
+      {ticket && ticket.portfolio_id !== portfolioId && (
         <Alert severity="info" data-testid="orders-stale">
           This ticket was built for portfolio {ticket.portfolio_id}; the latest is {portfolioId}. Import the holdings
           again, or run <code>alpha-nodes orders</code>, to re-size it.
         </Alert>
       )}
-      <OrderTicket ticket={ticket} terms={page.terms} campaignId={campaignId} />
+      {ticket && <OrderTicket ticket={ticket} terms={page.terms} campaignId={campaignId} />}
     </>
-  ) : (
-    <Stack spacing={1}>
-      <Typography>No order ticket yet for this portfolio. Build one from the command line:</Typography>
-      {page.commands.map((c) => <CommandLine key={c} command={c} />)}
-    </Stack>
   );
 }

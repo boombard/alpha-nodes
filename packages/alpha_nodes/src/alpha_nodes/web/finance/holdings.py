@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict
 
 from ...portfolio import holdings_import as hi
 from ...portfolio.config import PortfolioBlock, PortfolioConfigError, load_block, read_holdings
-from ...portfolio.models import Holding, OrderTicket, PortfolioError, Quote
+from ...portfolio.models import Holding, Order, OrderTicket, PortfolioError, Quote
 from ...portfolio.store import get_portfolio, latest_ticket, save_ticket
 from .. import routes
 from ..events.sink import append_notice, notices_log_path
@@ -112,19 +112,22 @@ class DraftStore:
 # --- views ---------------------------------------------------------------------------------------
 
 
-def _shown(value: float | None, fmt: str = ",.2f", suffix: str = "") -> Shown:
-    return Shown(raw=value, display=None if value is None else format(value, fmt) + suffix)
+def _shown(value: float | None, fmt: str = ",.2f", suffix: str = "", display: str | None = None) -> Shown:
+    """`value` as a `Shown`; `display` overrides the formatted text (a value shown in another unit than its raw)."""
+    return Shown(raw=value, display=None if value is None else display or format(value, fmt) + suffix)
 
 
 def _shares(shares: float) -> str:
     return f"{shares:.4f}".rstrip("0").rstrip(".")
 
 
-def _row_view(r: hi.DraftRow) -> DraftRowView:
+def _row_view(r: hi.DraftRow, base_currency: str) -> DraftRowView:
+    # value_at_close is in the printed value's currency and unit (pence for a GBp row), or the base currency when none was printed
+    value_unit = f" {r.currency or base_currency}"
     return DraftRowView(
         name_shown=r.name_shown, quantity=r.quantity, value=_shown(r.value), currency=r.currency, row_text=r.row_text,
         symbol=r.symbol, status=r.status, matched_by=r.matched_by, note=r.note, close=_shown(r.close), gap=_shown(r.gap, ".1%"),
-        value_at_close=_shown(r.value_at_close),
+        value_at_close=_shown(r.value_at_close, ",.2f", value_unit),
     )  # fmt: skip
 
 
@@ -152,12 +155,21 @@ def build_draft_view(draft_id: str, entry: Draft, base_currency: str, members: M
     draft = entry.draft
     suggested, note = suggested_account_value(draft, entry.quotes, base_currency)
     return HoldingsDraftView(
-        draft_id=draft_id, campaign_id=entry.campaign_id, rows=[_row_view(r) for r in draft.rows],
+        draft_id=draft_id, campaign_id=entry.campaign_id, rows=[_row_view(r, base_currency) for r in draft.rows],
         cash=_shown(draft.cash), cash_currency=draft.cash_currency, account_value=_shown(draft.account_value),
         suggested_account_value=_shown(suggested), account_value_note=note, base_currency=base_currency,
         all_ok=draft.all_ok, expires_at=entry.expires_at,
         members=[SymbolOption(symbol=s, name=n) for s, n in sorted(members.items())],
     )  # fmt: skip
+
+
+def close_display(order: Order) -> str:
+    """The order's sizing close in the ticket's display unit, e.g. "455.00 GBp" (the raw close is in major units).
+
+    The multiplier is recovered from the order's own level (`level_display / level`, 100 for pence), so the close and the limit level are always in the same unit.
+    """
+    scale = round(order.level_display / order.level) if order.level else 1
+    return f"{order.close * scale:,.2f} {order.display_unit}"
 
 
 def build_ticket_view(ticket: OrderTicket, base_currency: str = "GBP") -> OrderTicketView:
@@ -174,7 +186,7 @@ def build_ticket_view(ticket: OrderTicket, base_currency: str = "GBP") -> OrderT
         OrderRowView(
             step=i, symbol=o.symbol, side=o.side, shares=o.shares, shares_display=_shares(o.shares),
             level_display=_shown(o.level_display, ",.2f", f" {o.display_unit}"), display_unit=o.display_unit,
-            expiry=o.expiry.capitalize(), offset_bps=_shown(o.offset_bps, ",.0f", " bps"), close=_shown(o.close),
+            expiry=o.expiry.capitalize(), offset_bps=_shown(o.offset_bps, ",.0f", " bps"), close=_shown(o.close, display=close_display(o)),
             flags=list(o.flags),
         )
         for i, o in enumerate(ticket.orders, start=1)

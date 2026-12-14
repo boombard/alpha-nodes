@@ -364,7 +364,7 @@ class DraftRowView(_ViewModel):
         value: the printed value of the row (in `currency`); `close` the latest close per share and `gap` the
             relative gap between the printed value and quantity x close (set when the row was checked).
         value_at_close: quantity x latest close in the value's own currency and unit (pence for a GBp row), the
-            figure the printed `value` was compared with; None for an unmatched row, a `no_quote` row, or a row
+            figure the printed `value` was compared with (its display carries the currency code); None for an unmatched row, a `no_quote` row, or a row
             with no comparable currency.
         status: `ok`, `unmatched` (no or several candidate symbols), `value_mismatch` or `no_quote`; `note` says why.
     """
@@ -437,7 +437,7 @@ class OrderRowView(_ViewModel):
     """One limit order of the ticket, in placement order (`step` counts from 1, sells first).
 
     `level_display` is what to type into the broker ticket, in `display_unit` (e.g. `GBp`); `offset_bps` is its
-    distance from `close`, the price the trade was sized at.
+    distance from `close`, the price the trade was sized at (`close.raw` in major units, `close.display` in `display_unit`).
     """
 
     step: int

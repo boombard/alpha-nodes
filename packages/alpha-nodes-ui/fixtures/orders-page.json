@@ -30,7 +30,7 @@
     },
     "close": {
      "raw": 4.55,
-     "display": "4.55"
+     "display": "455.00 GBp"
     },
     "flags": []
    },
@@ -52,7 +52,7 @@
     },
     "close": {
      "raw": 190.0,
-     "display": "190.00"
+     "display": "190.00 USD"
     },
     "flags": [
      "no range"

@@ -60,7 +60,7 @@ function orderColumns(terms: Record<string, string>, campaignId: string): GridCo
       field: "offset", headerName: "Offset", minWidth: 100, sortable: false, renderHeader: head("Offset", "offset"),
       renderCell: ({ row }) => row.offset_bps.display ?? "—",
     },
-    { field: "close", headerName: "Close", minWidth: 100, sortable: false, renderCell: ({ row }) => row.close.display ?? "—" },
+    { field: "close", headerName: "Close", minWidth: 130, sortable: false, renderCell: ({ row }) => row.close.display ?? "—" },
     { field: "expiry", headerName: "Expiry", minWidth: 80, sortable: false },
     {
       field: "flags", headerName: "Flags", flex: 1, minWidth: 140, sortable: false,

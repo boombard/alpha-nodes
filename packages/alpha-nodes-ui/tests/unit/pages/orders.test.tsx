@@ -61,6 +61,9 @@ test("the orders section shows the ticket facts and the orders in placement orde
   expect(within(grid).getByRole("link", { name: t.orders[0].symbol })).toHaveAttribute("href", `#/campaigns/${CAMPAIGN_ID}/companies/${t.orders[0].symbol}`);
   expect(within(grid).getByText(t.orders[0].level_display.display!)).toBeInTheDocument();
   expect(within(grid).getByText("no range")).toBeInTheDocument();
+  // the Close column carries the same unit as the limit level (pence for a GBp listing)
+  for (const o of t.orders) expect(o.close.display).toContain(o.display_unit);
+  expect(within(grid).getByText("455.00 GBp")).toBeInTheDocument();
 });
 
 test("shares and level copy buttons copy the plain values", async () => {
@@ -118,7 +121,7 @@ test("with no ticket the CLI commands are shown with copy buttons and there is n
   const page = loadOrdersPageEmpty();
   stubApi(page);
   const section = await openOrders();
-  expect(await within(section).findByText(/No order ticket yet for this portfolio/)).toBeInTheDocument();
+  expect(await within(section).findByText(/No order ticket yet\. /)).toBeInTheDocument();
   for (const c of page.commands) expect(within(section).getByText(c)).toBeInTheDocument();
   expect(within(section).getAllByRole("button", { name: /copy command/i })).toHaveLength(page.commands.length);
   expect(within(section).queryByRole("grid")).not.toBeInTheDocument();

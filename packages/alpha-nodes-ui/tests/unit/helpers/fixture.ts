@@ -7,8 +7,9 @@ import glossary from "../../../fixtures/glossary.json";
 import portfolio from "../../../fixtures/portfolio.json";
 import portfolioEmpty from "../../../fixtures/portfolio-empty.json";
 import ordersPage from "../../../fixtures/orders-page.json";
+import holdingsDraft from "../../../fixtures/holdings-draft.json";
 import ordersPageEmpty from "../../../fixtures/orders-page-empty.json";
-import type { OrderTicketPage, PortfolioEmpty, PortfolioView, GlossaryExport, CampaignListItem, CampaignTable, CampaignView, RunListItem, RunView } from "@/generic/types/contracts";
+import type { HoldingsDraftView, OrderTicketPage, PortfolioEmpty, PortfolioView, GlossaryExport, CampaignListItem, CampaignTable, CampaignView, RunListItem, RunView } from "@/generic/types/contracts";
 
 /** A fresh deep copy of the generated toy run (`fixtures/run-view.json`), safe for tests to mutate. */
 export function loadToyRun(): RunView {
@@ -70,4 +71,9 @@ export function loadOrdersPage(): OrderTicketPage {
 /** A fresh copy of the no-ticket orders-page fixture (`fixtures/orders-page-empty.json`: CLI commands, import disabled). */
 export function loadOrdersPageEmpty(): OrderTicketPage {
   return structuredClone(ordersPageEmpty) as unknown as OrderTicketPage;
+}
+
+/** A fresh copy of the holdings-draft fixture (`fixtures/holdings-draft.json`: one row each of ok, unmatched, value_mismatch and no_quote). */
+export function loadHoldingsDraft(): HoldingsDraftView {
+  return structuredClone(holdingsDraft) as unknown as HoldingsDraftView;
 }
