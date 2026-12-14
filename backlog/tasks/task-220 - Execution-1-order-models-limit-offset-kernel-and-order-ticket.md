@@ -4,7 +4,7 @@ title: 'Execution 1: order models, limit-offset kernel and order ticket'
 status: In Review
 assignee: []
 created_date: '2026-12-13T03:48:10Z'
-updated_date: '2026-12-13T09:47:08Z'
+updated_date: '2026-12-14T00:41:36Z'
 labels:
   - portfolio
 milestone: m-17
@@ -90,6 +90,8 @@ Consumes: `Trade`, `TradeList`, `Quote`, `PortfolioSpec`, `SkippedTrade` and the
 GATE: user signed off the m-16 MVP demo (rerun 2, 30/30/40) on 2026-12-13; cleared to start.
 
 Worker: dispatch ctx_75bf17ea1e22, worktree task-220
+
+round 2 sent: user asked for a short marimo explainer notebook of the execution model (notebooks/execution_guide.py)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
