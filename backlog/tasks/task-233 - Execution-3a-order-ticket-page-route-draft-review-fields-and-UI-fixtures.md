@@ -1,10 +1,10 @@
 ---
 id: TASK-233
 title: 'Execution 3a: order-ticket page route, draft review fields and UI fixtures'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-14T01:33:36Z'
-updated_date: '2026-12-14T01:34:04Z'
+updated_date: '2026-12-14T01:46:43Z'
 labels:
   - portfolio
   - web
@@ -313,3 +313,21 @@ Plan: TASK-222 planning session, 2026-12-14 (user: keep quantity correction; two
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_99d684977ea4, worktree task-233
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Worker summary: read-only GET /api/campaigns/{id}/orders -> OrderTicketPage (latest ticket view with base currency from its portfolio, or none; CLI commands; import_enabled/import_note; upload limits; glossary terms); draft view gains campaign members and value_at_close per row; confirm accepts per-row quantity corrections (positive, known non-skipped rows only) recorded in provenance; split_notes shared by render_ticket and build_ticket_view; glossary entries marketable-limit, limit-offset, worst-case-cash; orders fixtures, contracts.ts, routes.ts and bundle regenerated; serve_orders_demo.py (FunctionModel, seeded toy store, no key or network) for the browser reviews of TASK-234 and TASK-222. Full suite 3075 passed, 2 skipped; ruff, pyright, pnpm test/typecheck/bundle clean.
+
+Rounds: 1 (review: one trivial nit, deferred).
+Verdict: ready for human review.
+
+Open points:
+1. Nit: make_ui_fixtures._orders_fixtures has a no-op `+ timedelta(0)` (and its import); drop on a later touch.
+2. portfolio/conftest.py fixture bodies became plain functions (toy_cost_model, toy_signal_specs, toy_evidence, ...) so the demo and make_ui_fixtures can call them.
+3. import_note reuses require_credentials' message (names ANTHROPIC_API_KEY); tests expecting import_enabled script a registry.
+4. Fixtures use the placeholder config path 'campaign.yaml'; orders-page-empty's campaign_id is rewritten to the fixture campaign.
+5. make_ui_fixtures regenerates every fixture: churn in unrelated fixtures (timestamps, plus fixtures that were stale against the models: levels, draw, score). BUILD_INFO.json and test_web_contracts.py MINIMAL changes are required.
+6. Demo no_quote row comes from a seeded feed that skips one symbol for the app's sources only.
+7. Demo: `uv run python packages/alpha_nodes/tests/web/serve_orders_demo.py --port 8765`, then http://127.0.0.1:8765/#/campaigns/campaign-toy/portfolio (the screenshot PNG path is printed at start).
+<!-- SECTION:FINAL_SUMMARY:END -->
