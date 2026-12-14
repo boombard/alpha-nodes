@@ -4,7 +4,7 @@ title: 'Holdings import: read IG positions screenshots with a guard-railed Haiku
 status: In Review
 assignee: []
 created_date: '2026-12-13T03:57:17Z'
-updated_date: '2026-12-14T01:09:15Z'
+updated_date: '2026-12-14T01:09:16Z'
 labels:
   - portfolio
   - ai
@@ -84,10 +84,10 @@ Live check 2026-12-14: 8/8 rows read correctly (quantity, value), no misreads; 4
 Worker summary: `alpha-nodes holdings import IMAGES --config --campaign`: one guard-railed dev-profile (Haiku) call transcribes the IG positions rows (validator rejects a bad or non-positive quantity, a duplicate name, empty row_text, a quantity absent from row_text; bounded retries, no fallback). Matching is deterministic (alias file, normalised exact match, previous holdings; ambiguous or unknown stays unmatched, never guessed); a value cross-check (quantity x latest close, pence-aware, FX via fx_to_base, tolerance 5%) flags value_mismatch / no_quote. The user resolves unmatched rows and confirms; nothing is written without a yes. It saves the holdings YAML (loads with load_holdings), appends aliases, and writes provenance with image hashes only. It prints the account value for `orders --account-value`, or a note when it can't be worked out. lensgraph call_structured accepts image input (generic). Docs: ai-nodes.md, portfolio.md, operations.md (routine: import holdings, run orders, place sells then buys with expiry Day in market hours). Full suite 3024 passed, 2 skipped; ruff and pyright clean.
 
 Rounds: 2 (round 1: 3 quality findings (pence scaling helper, tolerance default constant, account value in a non-base currency), plus a rebase onto TASK-221 with a docs conflict resolved by keeping both sides; round 2 delta checked clean by the coordinator; rebased onto main after TASK-221 landed).
-Verdict: ready for human review; step 3 live check pending with the user.
+Verdict: ready for human review. Step 3 live check done 2026-12-14 (user-approved, dev profile, run twice, declined at y/N so nothing written): all 8 rows read with correct quantity and value, no misreads; 4 matched and passed the value check; Nucor (USD) and Anglogold Ashanti (USD) did not match until a fix (normalise_name strips a trailing bracketed currency tag, with a test); Fagron and an iShares Nikkei 225 ETF are not campaign members and stay unmatched without aliases; the screen prints no cash or account value. The worker committed the screenshot by mistake; the coordinator untracked it and the squash drops it (file kept on disk, excluded locally; never pushed).
 
 Open points:
-1. USER LIVE CHECK (step 3) pending: one dev-profile call on a real positions screenshot, run in the task-224 worktree:
+1. Live check command (done), for reference:
    `uv run alpha-nodes holdings import <shot.png> --config runs/mvp.yaml --campaign campaign-97efddc675fa --out <scratch path>.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph`
    Record misreads in the task notes; never commit the screenshot or its contents.
 2. Prompt at portfolio/prompts/holdings_screenshot.md (plain .md, no variables), not alpha_nodes/prompts/*.md.j2.
@@ -97,4 +97,5 @@ Open points:
 6. Exit codes: declined y/N exits 1 "Nothing written"; refused --yes or a failed read exits 2.
 7. Known weakness: the quantity check accepts any number in row_text (e.g. a price); the value cross-check and the user's confirmation cover it.
 8. One flake seen in test_suite_guards::test_model_requests_forbidden_everywhere (pytester under xdist); unrelated to this code per review.
+9. Held names outside the campaign members (e.g. Fagron, an ETF) can only be matched through the alias file; the screen shows no cash, so --account-value must be passed by hand.
 <!-- SECTION:FINAL_SUMMARY:END -->
