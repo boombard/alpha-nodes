@@ -29,6 +29,7 @@ from .campaign import (
 )
 from .campaign.report import progress_line, render_campaign_text, write_campaign_json
 from .config import RunConfig, RunWiring, Settings, load_object, load_sources_config
+from .db.admin import db_group
 from .db.engine import make_engine
 from .executor.base import RunAborted
 from .glossary import Glossary, GlossaryError
@@ -280,6 +281,9 @@ def glossary_command(directory: Path) -> None:
     rows = sorted(glossary.entries.values(), key=lambda e: (e.status != "draft", e.id))
     for entry in rows:
         click.echo("  ".join(part for part in (entry.status, entry.id, ", ".join(entry.fields)) if part))
+
+
+main.add_command(db_group)
 
 
 @main.group("sources")

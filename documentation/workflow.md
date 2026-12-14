@@ -9,28 +9,38 @@ A new Orca worktree starts with none of the gitignored files. `orca.yaml` runs
 `scripts/orca-setup.sh` when the worktree is created. The script runs `uv sync --frozen`
 to build a per-worktree `.venv`, runs `pnpm install` for `packages/alpha-nodes-ui`, and
 symlinks `.env` to the main checkout's copy. Together these give VS Code the interpreter
-and workspace TypeScript its settings point at. It also clones the main checkout's store
-(`.lensgraph`, APFS `cp -c`: instant, blocks shared until written) so each worktree runs
-campaigns and demos on real data without contending for DuckDB's single-writer lock or
-re-fetching from providers. The clone diverges from main and nothing is written back. It is
-skipped if the worktree already has a store, and also if a process holds one of main's
-DuckDB files for writing, since that copy could be torn: re-run the script once the run has
-finished.
+and workspace TypeScript its settings point at.
 
-Data a worker fetches into its clone is lost when converge or `finish` removes the
-worktree. So a task whose demo or verification fetches a lot (a new exchange, a long price
-history, a broad lab universe) fetches into the main checkout's store instead:
-`--store <main checkout>/.lensgraph`. Such runs take DuckDB's write lock and wait for each
-other, so run them one at a time. This rule lasts until M14 gives the source store a
-shared Postgres database (milestone m-14).
-
-**Retiring with M14 (TASK-244).** The `.lensgraph` clone and the big-fetch rule above go once
-M14 lands: every checkout then shares one source-store database, so fetched data survives the
-worktree, and a worktree gets its own run-index database (`wt_<name>`, copied from main's) plus a
-clone of main's run-output blobs and logs. The database is dropped whenever the worktree is
-removed, by any means: setup and every removal hook run `lensgraph db prune`, which drops `wt_`
-databases whose worktree no longer exists (design/core/artifact-store.md, Run index on Postgres;
-design/core/source-store.md, Storage).
+**Stores (Postgres, `docker compose up -d`).** Every checkout shares one source-store database
+(`lensgraph_sources`), so data fetched from providers survives a worktree and nothing is fetched
+twice; there is no rule about fetching into main's store. A worktree gets its own run index so
+campaigns and demos never contend with main's:
+- setup first runs `lensgraph db prune`, then writes `.env.local` (`LENSGRAPH_INDEX_DB=wt_<name>`,
+  `LENSGRAPH_RAW_BLOBS` = main's raw responses, `LENSGRAPH_SOURCES_DIVERGENCE=local_copy`) and runs
+  `lensgraph db clone-index wt_<name> --owner <worktree>`: `pg_dump | pg_restore` of main's index,
+  online, so main may be running a campaign. It also makes an APFS clone (`cp -c`) of main's
+  `.lensgraph` without `raw/`, so memo hits and old campaigns carry over. Nothing is written back.
+- setup is idempotent (`lensgraph db clone-index --claim`): a re-run keeps the database this worktree
+  already owns; a database of that name left by a worktree that is gone, or with no recorded owner,
+  is dropped and cloned afresh, never reused; one owned by another worktree that still exists (two
+  folders mapping to the same name) stops setup with a message and drops nothing. A name that the
+  folder name cannot carry exactly (upper case, `-`, `.`, over 63 bytes) gets a short hash of the
+  folder's path appended, so `task-244` and `task_244` never share a database. `.env.local` is
+  written only after the clone succeeded.
+- **Schema divergence.** If the worktree's code changes a source dataset's schema, that dataset is
+  served from the worktree's own database (`local_copy`) and main's data is untouched; main applies
+  additive changes with `lensgraph sources upgrade` after the change lands (design/core/source-store.md,
+  Schema hash and divergence).
+- If Postgres does not answer, setup warns: run `docker compose up -d` and re-run the script.
+- **Cleanup.** Each `wt_` database records its owning worktree folder; `lensgraph db prune [--dry-run]`
+  drops those whose folder is gone or no longer a worktree of this repository, whoever removed it (Orca,
+  `finish`, converge, `git worktree remove`, a deleted folder). Setup runs it, and `finish` and converge
+  run `uv run lensgraph db prune` from main after removing the worktree, which only makes it sooner.
+  Orca offers a `scripts.archive` hook, but it runs before the removal, when the worktree is still
+  registered, so a prune there would not see it: `orca.yaml` is left alone. `lensgraph db status`
+  lists the databases, their owners, orphans, databases with no owner and databases owned by another
+  repository (`foreign`); the last two are never pruned.
+  (design/core/artifact-store.md, Run index on Postgres; design/core/source-store.md, Storage.)
 
 The worktree's `.env` symlink is the sanctioned source of API keys for workers: a live
 check the task allows (for example a `dev`-profile smoke run) loads it as is, without

@@ -60,18 +60,20 @@ TASK-246). Until the switch-over (TASK-241) the code runs on `DuckDBRunIndex`, w
   cleanup is a reconciliation, not an event:
   - `lensgraph db clone-index` records the owning worktree's absolute path on the database
     (`COMMENT ON DATABASE`).
-  - A `wt_` database is **orphaned** when its recorded folder no longer exists or is no longer a
-    registered worktree of the repository (`git worktree list`). `lensgraph db prune [--dry-run]`
-    drops every orphan (ending its connections first) and prints each one. It never drops the
-    shared databases or a `wt_` database with no recorded owner; `lensgraph db status` lists those
-    and the orphans.
+  - A `wt_` database is **orphaned** when its recorded folder no longer exists, or the folder exists
+    in this repository but `git worktree list` no longer lists it. An owner folder that belongs to a
+    different repository (`git rev-parse --git-common-dir` differs) is **foreign**: this checkout
+    cannot tell whether it is live, so it is skipped. `lensgraph db prune [--dry-run]` drops every
+    orphan (ending its connections first) and prints each one. It never drops the shared databases,
+    a name without the `wt_` prefix, a foreign database, or one with no recorded owner;
+    `lensgraph db status` lists those and the orphans.
   - The sweep runs whenever a worktree is set up (`scripts/orca-setup.sh`), and from every removal
-    path that offers a hook (`finish`, converge, an Orca removal hook if Orca has one), which only
-    makes it sooner. So a database left by an unhooked removal lasts at most until the next worktree
-    is created or `db prune` runs.
-  - A new worktree reuses an existing `wt_<name>` only when its own `.env.local` already names it
-    (a re-run of setup). Otherwise the database was left by an earlier worktree of the same name,
-    so setup drops it and clones a fresh copy.
+    path that offers a hook (`finish`, converge), which only makes it sooner. So a database left by
+    an unhooked removal lasts at most until the next worktree is created or `db prune` runs.
+  - Setup claims `wt_<name>` with `lensgraph db clone-index --claim`: it keeps the database its own
+    worktree owns (a re-run), replaces one left by a gone worktree or with no owner, and refuses one
+    owned by another existing worktree. The name is the folder name when that is exact in
+    `[a-z0-9_]` and short enough, else it carries a short hash of the folder's path.
 - **Schema.** The fixed tables are an Alembic set (`index`, version table `alembic_version_index`).
   The index upgrades itself on open: it is private to its checkout, so nothing else depends on its
   old layout. Times are `TIMESTAMPTZ`, read back as aware UTC; JSON payloads are `JSONB` except

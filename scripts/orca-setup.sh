@@ -45,42 +45,48 @@ else
   warn "no .env in the main checkout ($root); live LLM checks will lack API keys."
 fi
 
-step "Store: clone the main checkout's .lensgraph"
-# Each worktree gets its own copy of the store, so workers can run campaigns and demos on
-# real data without contending for the main checkout's DuckDB locks (one writer process,
-# no readers from other processes) or re-fetching from providers. `cp -c` uses APFS
-# clonefile: instant, and blocks are shared until either side writes. The copy diverges
-# from main from then on; nothing is written back. See documentation/workflow.md.
-src="$root/.lensgraph"
-if [[ -e .lensgraph ]]; then
-  echo ".lensgraph already present; leaving it alone."
-elif [[ "$root" == "$worktree" || ! -d "$src" ]]; then
-  echo "no main-checkout store to clone; this worktree's store starts empty."
+step "Store: per-worktree run index, shared source store"
+# Every checkout shares one source-store database. A worktree gets its own run-index database
+# `wt_<name>` (copied from main's, online) and a clone of main's run-output blobs and logs, so
+# memo hits and old campaigns carry over; nothing is written back. Each database records its
+# owning worktree, and `lensgraph db prune` drops those whose worktree is gone, so the sweep
+# here (and in every removal hook) is what cleans up after however a worktree was removed.
+# See documentation/workflow.md, Worktree setup.
+if [[ "$root" == "$worktree" ]]; then
+  echo "main checkout: uses the shared databases directly."
 else
-  # A DuckDB file another process holds for writing can be mid-write, so its copy could
-  # be torn. Opening read-only fails exactly when a writer holds it.
-  locked=$(find "$src" -name '*.duckdb' -print0 | xargs -0 uv run --frozen python -c '
-import sys, duckdb
-for path in sys.argv[1:]:
-    try:
-        duckdb.connect(path, read_only=True).close()
-    except duckdb.Error:
-        print(path)
-')
-  if [[ -n "$locked" ]]; then
-    warn "not cloning the store: another process holds (or can't open)"
-    printf '  %s\n' $locked >&2
-    warn "re-run 'bash scripts/orca-setup.sh' once that campaign or run has finished."
-  else
-    rm -rf .lensgraph.partial
-    if cp -cR "$src" .lensgraph.partial 2>/dev/null; then
-      echo "Cloned $src (APFS clone)."
+  # `set -e` must not stop the script when Postgres is down: probe with `if`.
+  if uv run --frozen lensgraph db status >/dev/null 2>&1; then
+    uv run --frozen lensgraph db prune || warn "db prune failed; orphaned worktree databases remain."
+    name=$(uv run --frozen python -c 'import sys; from pathlib import Path; from lensgraph.db.admin import worktree_db_name; print(worktree_db_name(Path(sys.argv[1])))' "$worktree")
+    # Idempotent: keeps this worktree's own database (a re-run), replaces one left by a gone
+    # worktree, and fails loudly (dropping nothing) when a live worktree owns the name.
+    # `.env.local` is written only after the clone succeeded, so it never names a missing database.
+    uv run --frozen lensgraph db clone-index "$name" --owner "$worktree" --claim
+    uv run --frozen python -c 'import sys; from pathlib import Path; from lensgraph.db.admin import write_env_local; write_env_local(Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]))' "$worktree" "$name" "$root/.lensgraph/raw"
+    src="$root/.lensgraph"
+    if [[ -e .lensgraph ]]; then
+      echo ".lensgraph already present; leaving it alone."
+    elif [[ ! -d "$src" ]]; then
+      echo "no main-checkout store to clone; this worktree's store starts empty."
     else
+      # Everything but raw/ (raw provider responses stay main's). `cp -c` is an APFS clonefile:
+      # instant, blocks shared until written. Built under a temporary name and moved into place,
+      # so an interrupted copy is never mistaken for a store.
       rm -rf .lensgraph.partial
-      cp -R "$src" .lensgraph.partial
-      echo "Copied $src (clonefile unavailable: full copy)."
+      mkdir .lensgraph.partial
+      (
+        shopt -s nullglob dotglob
+        for entry in "$src"/*; do
+          [[ "$(basename "$entry")" == raw ]] && continue
+          cp -cR "$entry" .lensgraph.partial/ 2>/dev/null || cp -R "$entry" .lensgraph.partial/
+        done
+      )
+      mv .lensgraph.partial .lensgraph
+      echo "Cloned $src without raw/."
     fi
-    mv .lensgraph.partial .lensgraph
+  else
+    warn "Postgres does not answer: run 'docker compose up -d' in $root, then re-run 'bash scripts/orca-setup.sh'."
   fi
 fi
 
