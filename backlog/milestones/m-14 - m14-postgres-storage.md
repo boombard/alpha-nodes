@@ -5,6 +5,8 @@ title: "M14 Postgres storage"
 
 ## Description
 
+**Integration branch (user, 2026-12-14):** M14 is built on `boom/task-154-postgres-storage` (the `rudd` workspace), not on `main`. Workers branch from it and converge into it, one squashed `(TASK-<n>)` commit each; `main` stays on DuckDB for runs and research. The branch is rebased onto `main` only when no M14 worker is active, and lands on `main` as a whole after the demo gate (TASK-247), whose migration of main's store runs after that landing.
+
 Sketch (2026-12-09). Move the run index and the source store from DuckDB to Postgres, so a viewer, a background fetcher, concurrent runs and several campaigns can all read and write the store at once. Today a campaign or lab run holds sources.duckdb and blocks every other process (frontend.md F19), and the per-worktree store clone in orca-setup.sh only works around that for workers.
 
 Direction agreed 2026-12-09:
