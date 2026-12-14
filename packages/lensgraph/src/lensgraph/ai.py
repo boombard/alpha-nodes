@@ -26,6 +26,7 @@ from pydantic_ai import (
 )
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
 from pydantic_ai.messages import (
+    BinaryContent,
     ModelMessage,
     ModelRequest,
     ModelResponse,
@@ -232,6 +233,7 @@ async def call_structured(
     user_message: str,
     validate: Callable[[Any], Any],
     dump: Path | None = None,
+    images: Sequence[tuple[bytes, str]] = (),
 ) -> tuple[Any, dict[str, Any]]:
     """One guard-railed structured model call, shared by `AINode` and the dossier reviewer.
 
@@ -246,6 +248,10 @@ async def call_structured(
     `dump` (a file stem, see `prompt_dump_stem`) writes the exact system prompt, user message and
     output JSON schema before the call (`.system.md`, `.user.md`, `.schema.json`), and the
     validated answer after it (`.output.json`). A debug aid only: it changes no output or cache key.
+
+    `images` are (bytes, media type) pairs sent after the text message as pydantic-ai `BinaryContent`,
+    for a model that reads screenshots (design/core/ai-nodes.md, Image input). Generic: the caller's
+    system prompt and validator decide what the images mean.
     """
     profile = registry.get(profile_name)
     model = registry.model_for(profile_name)
@@ -263,8 +269,13 @@ async def call_structured(
         _write_dump(dump, "schema.json", json.dumps(output_type.model_json_schema(), indent=2))
     with capture_run_messages() as messages:
         try:
+            prompt: str | list[str | BinaryContent] = (
+                [user_message, *(BinaryContent(data=data, media_type=media) for data, media in images)]
+                if images
+                else user_message
+            )
             result = await agent.run(
-                user_message,
+                prompt,
                 usage_limits=profile.usage_limits.to_limits() if profile.usage_limits else None,
             )
         except (UnexpectedModelBehavior, UsageLimitExceeded) as exc:

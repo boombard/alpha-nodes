@@ -81,6 +81,16 @@ Policies sit behind one protocol, `PortfolioPolicy.target_weights(PolicyInputs) 
 
 A short explainer with a worked example is [notebooks/execution_guide.py](../../../notebooks/execution_guide.py) (`uv run --group notebooks marimo edit notebooks/execution_guide.py`); a change to the rules above updates it.
 
+## Holdings import (TASK-224)
+
+`alpha-nodes holdings import IMAGE... --config CONFIG --campaign ID [--out PATH] [--profile dev] [--store PATH] [--offline] [--yes]` (code: `portfolio/holdings_import.py`) fills the holdings YAML from screenshots of the IG positions screen (IG UK share dealing has no export). Decisions (user, 2026-12-13):
+
+- **The model only transcribes.** One `dev`-profile call (`lensgraph.ai.call_structured` with `images`) returns `ScreenshotPositions`: per row `name_shown`, `quantity`, `value`, `currency` and `row_text` (the row as printed, the call's citation), plus `cash`, `account_value`, `cash_currency`. The validator rejects (retry naming the field) a quantity <= 0, a duplicate `name_shown`, and an empty `row_text` or one not containing the quantity as written; exhausted retries fail the import with the last rejection, no fallback. The prompt (`portfolio/prompts/holdings_screenshot.md`) names no investor or source. These numbers size trades but never scores, and the user confirms every row, so the AI-numbers rule holds.
+- **Matching is deterministic.** In order: the alias file `holdings_aliases.yaml` (`name_shown: symbol`, beside the holdings file), then an exact match after normalising (casefold, punctuation removed, a trailing currency tag like `(USD)`, trailing legal suffixes and `class A/B` dropped) against the names of the campaign snapshot's members (`name` attr) and the symbols of the previous holdings file. Zero or several candidates is `unmatched`; nothing is guessed. A manual mapping the user types is appended to the alias file once the import is confirmed.
+- **Cross-check.** For a matched row with a printed value: quantity x latest close (the build's `_quotes`, `as_of` today) compared with the value in its currency (the quote's, or the base currency via `fx_to_base`). A gap over `--value-tolerance` (default 5 %, IG values are live and closes are not) is `value_mismatch`; a matched row with no quote (or a value in an uncomparable currency) is `no_quote`.
+- **Confirmation.** The draft is shown as a table; unmatched rows prompt for a symbol or `skip`, then a final y/N. Nothing is written without a yes. `--yes` is refused (exit 2) while any row is not `ok`.
+- **Saved.** The holdings YAML (the `load_holdings` format) goes to `--out`, default the config's `holdings:` path; rows of one symbol are summed. Provenance `<store>/holdings/<UTC time>.json` holds the checked draft, the edits, the confirmed rows, the image SHA-256s (not the images), and the call's model, tokens and rejections. The printed `account_value` (else cash + holdings at the closes) is echoed for `alpha-nodes orders --account-value`; when the screen's cash currency is set and is not the base currency, or a close is missing, no number is given, only a note.
+
 ## Deferred to M13
 
 The backtest loop, the regression blend (`R b = IC`), the own-volatility scaling arm, parametric and score-tilt policies, and the market-state overlay. No Black-Litterman, CVaR or robust risk (portfolio-optimisation-methods.md 2).

@@ -170,6 +170,15 @@ Validators raise `ModelRetry` with a precise message:
 - flags use known codes (if the lens declares a code list)
 - no data-limit claim (see Data-limit guard rail)
 
+### Image input
+
+`call_structured` takes optional `images: Sequence[tuple[bytes, str]]` (bytes, media type), sent after the
+text message as pydantic-ai `BinaryContent`. It is generic: the caller's prompt and validator say what the
+images mean, and the guard rails (profile, usage limits, retries, no fallback) are unchanged. The first user
+is the finance holdings import, which reads broker screenshots in one call
+([../finance/portfolio.md](../finance/portfolio.md), Holdings import). Provenance stores image hashes,
+never the images.
+
 ### Variants
 
 Variants let you A/B prompts via config (e.g. `quality_value: {variant: buffett_persona}`).

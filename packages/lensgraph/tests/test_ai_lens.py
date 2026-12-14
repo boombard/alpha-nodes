@@ -1261,3 +1261,28 @@ def test_render_inputs_override_is_what_the_model_sees(
     run(spec, registry, store_root=tmp_path, services={**toy_services, "profiles": profiles})
     user = "\n".join(_text_parts(profiles.model_for("test").calls[0], UserPromptPart))
     assert user.startswith("CUSTOM EVIDENCE growth_rate")
+
+
+async def test_call_structured_sends_images() -> None:
+    """`images` reach the model as `BinaryContent` parts after the text message."""
+    from lensgraph.ai import call_structured
+    from lensgraph.llm import LLMProfile, ProfileRegistry
+    from pydantic_ai.messages import BinaryContent, ModelResponse, ToolCallPart
+    from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+    seen: list[Any] = []
+
+    def answer(messages: list[Any], info: AgentInfo) -> ModelResponse:
+        seen.extend(messages[0].parts[-1].content)
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"stance": 1, "conviction": "low", "claims": [], "flags": [], "status": "ok"})])
+
+    registry = ProfileRegistry(
+        {"t": LLMProfile(name="t", model="test")}, model_overrides={"t": FunctionModel(answer)}
+    )
+    await call_structured(
+        registry=registry, profile_name="t", output_type=AIAssessmentOut, system_prompt="s",
+        user_message="read these", validate=lambda o: o, images=[(b"\x89PNGdata", "image/png")],
+    )
+    assert seen[0] == "read these"
+    assert isinstance(seen[1], BinaryContent)
+    assert seen[1].data == b"\x89PNGdata" and seen[1].media_type == "image/png"
