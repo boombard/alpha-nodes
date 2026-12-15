@@ -206,7 +206,7 @@ def campaign_config(store: StoreLocation, campaign_id: str) -> dict[str, Any]:
         index.close()
 
 
-def _guard_evidence(scores: SignalScores) -> None:
+def guard_evidence(scores: SignalScores) -> None:
     """Walk-forward guard: evidence ending on or after the formation date raises `EvidenceAfterFormation`."""
     late = [e for e in scores.evidence if e.window_end >= scores.effective_date]
     if late:
@@ -390,7 +390,7 @@ async def _build(
     """`build_portfolio`, also returning the sector of each name (the result does not store them)."""
     _check_region_caps(spec)
     scores, accepted = _load_campaign(store, campaign_id)
-    _guard_evidence(scores)
+    guard_evidence(scores)
     formation = scores.effective_date
     notes = [SURVIVORSHIP_NOTE]
     scored = [s for s in accepted if scores.score(s) is not None]

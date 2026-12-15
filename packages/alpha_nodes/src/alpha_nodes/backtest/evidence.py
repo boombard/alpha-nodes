@@ -1,7 +1,7 @@
 """Walk-forward rank-IC evidence for the portfolio backtest (design/finance/evaluation.md, Portfolio backtest).
 
 At each formation date a signal's evidence in a market is measured only from one-month returns
-that had already ended, so the live guard (`portfolio.build._guard_evidence`) passes and the
+that had already ended, so the live guard (`portfolio.build.guard_evidence`) passes and the
 backtest cannot see the future. The per-month IC series is computed once per signal and market;
 `walk_forward_evidence` then slices it at each formation date.
 """

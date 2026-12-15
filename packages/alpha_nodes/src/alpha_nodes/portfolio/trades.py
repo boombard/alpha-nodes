@@ -56,23 +56,27 @@ def _unit_value(quote: Quote) -> float:
     return quote.price * quote.fx_to_base
 
 
-def _cost_rates(quote: Quote, side: str, spec: PortfolioSpec) -> tuple[float, float]:
-    """(flat fee, proportional rate) of a trade: side and market bps plus FX bps off the base currency.
+def cost_rates(country: str, currency: str, side: str, spec: PortfolioSpec, symbol: str = "") -> tuple[float, float]:
+    """(flat fee, proportional rate) of a trade in a listing: side and market bps, plus FX bps when `currency` is not the base.
 
-    Raises `MissingCostEntry` when the cost model lacks the quote's listing country.
+    The one cost rule of the live trade list and the backtest (design/finance/portfolio.md, Trade list). The flat fee is
+    in base currency; the rate is a fraction of the trade value. Raises `MissingCostEntry` (naming `symbol`) when the
+    cost model lacks `country`.
     """
     cost = spec.cost
-    country = quote.listing_country
     try:
         bps = (cost.buy_bps if side == "buy" else cost.sell_bps)[country]
         flat = cost.flat_fee[country]
     except KeyError:
-        raise MissingCostEntry(
-            f"no cost entry for listing country {country!r} (symbol {quote.symbol})"
-        ) from None
-    if quote.currency != spec.base_currency:
+        raise MissingCostEntry(f"no cost entry for listing country {country!r} (symbol {symbol})") from None
+    if currency != spec.base_currency:
         bps += cost.fx_bps
     return flat, bps / 1e4
+
+
+def _cost_rates(quote: Quote, side: str, spec: PortfolioSpec) -> tuple[float, float]:
+    """`cost_rates` for a quote's listing."""
+    return cost_rates(quote.listing_country, quote.currency, side, spec, quote.symbol)
 
 
 def trade_cost(quote: Quote, side: str, value: float, spec: PortfolioSpec) -> float:

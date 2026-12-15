@@ -8,7 +8,7 @@ return guard); the count is reported. Nothing is written to the store and no pri
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 from typing import Literal, cast
 
@@ -206,7 +206,7 @@ def _weekly_points(frame: pd.DataFrame, end: date) -> pd.DataFrame:
     return points
 
 
-def _lookback_days(periods: int, frequency: Frequency) -> int:
+def lookback_days(periods: int, frequency: Frequency) -> int:
     """Calendar days of bars to read for `periods` returns, with margin for holidays and the first level."""
     return periods * 7 + 21 if frequency == "weekly" else math.ceil(periods * 7 / 5) + 21
 
@@ -228,38 +228,24 @@ def _period_returns(points: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     return pd.Series(values, index=points.index), pd.Series(masked, index=points.index)
 
 
-async def load_returns(
-    store: SourceStore,
+def returns_matrix(
+    bars: Mapping[str, pd.DataFrame],
     symbols: Sequence[str],
+    excluded: Mapping[str, str],
     *,
     end: date,
     periods: int,
     frequency: Frequency,
     base_currency: str,
     min_obs: int,
-    offline: bool = False,
 ) -> ReturnsMatrix:
-    """Load the last `periods` simple returns in `base_currency` for `symbols`, read-only.
+    """The `ReturnsMatrix` of the last `periods` returns from per-symbol bar frames: the pure core of `load_returns`.
 
-    `weekly` uses each symbol's last bar of the week (W-FRI) and returns between its consecutive
-    week-ends, which keeps non-synchronous closes across markets to a few hours; `daily` uses each
-    symbol's own consecutive sessions on the union calendar. A return touching a `suspect` bar is NaN
-    and counted in `suspect_masked`; `rejected` rows are never read. A symbol with fewer than `min_obs`
-    valid returns is left out and named in `excluded` with the reason, as is one without bars or fx.
-
-    Args:
-        end: last bar date used.
-        periods: number of return periods in the window (rows of `returns`).
-        offline: serve only what the store holds, never fetch.
+    `bars[symbol]` is indexed by bar date (none after `end`) with `tr`, `fxv` and `suspect` columns (see `_load_bars`);
+    `excluded` holds the symbols already left out. Weekly points, masking, gaps and the `min_obs` rule are those of
+    `load_returns`; the M13 backtest calls this directly with levels as of each formation date.
     """
-    bars, excluded = await _load_bars(
-        store,
-        symbols,
-        end - timedelta(days=_lookback_days(periods, frequency)),
-        end,
-        base_currency,
-        offline,
-    )
+    excluded = dict(excluded)
     series: dict[str, pd.Series] = {}
     masks: dict[str, pd.Series] = {}
     spans: dict[str, tuple[pd.Timestamp, pd.Timestamp]] = {}
@@ -303,6 +289,50 @@ async def load_returns(
     )
 
 
+async def load_returns(
+    store: SourceStore,
+    symbols: Sequence[str],
+    *,
+    end: date,
+    periods: int,
+    frequency: Frequency,
+    base_currency: str,
+    min_obs: int,
+    offline: bool = False,
+) -> ReturnsMatrix:
+    """Load the last `periods` simple returns in `base_currency` for `symbols`, read-only.
+
+    `weekly` uses each symbol's last bar of the week (W-FRI) and returns between its consecutive
+    week-ends, which keeps non-synchronous closes across markets to a few hours; `daily` uses each
+    symbol's own consecutive sessions on the union calendar. A return touching a `suspect` bar is NaN
+    and counted in `suspect_masked`; `rejected` rows are never read. A symbol with fewer than `min_obs`
+    valid returns is left out and named in `excluded` with the reason, as is one without bars or fx.
+
+    Args:
+        end: last bar date used.
+        periods: number of return periods in the window (rows of `returns`).
+        offline: serve only what the store holds, never fetch.
+    """
+    bars, excluded = await _load_bars(
+        store,
+        symbols,
+        end - timedelta(days=lookback_days(periods, frequency)),
+        end,
+        base_currency,
+        offline,
+    )
+    return returns_matrix(
+        bars,
+        symbols,
+        excluded,
+        end=end,
+        periods=periods,
+        frequency=frequency,
+        base_currency=base_currency,
+        min_obs=min_obs,
+    )
+
+
 async def load_levels(
     store: SourceStore,
     symbols: Sequence[str],
@@ -322,7 +352,7 @@ async def load_levels(
     bars, excluded = await _load_bars(
         store,
         symbols,
-        end - timedelta(days=_lookback_days(sessions, "daily")),
+        end - timedelta(days=lookback_days(sessions, "daily")),
         end,
         base_currency,
         offline,
