@@ -11,14 +11,15 @@ import json
 from collections.abc import Mapping
 from typing import Any, ClassVar, Final, Self
 
-import numpy as np
 from lensgraph.node import CalcNode, NodeContext
 from pydantic import model_validator
 
 from alpha_nodes.kernels.cross_section import peer_percentile
 from alpha_nodes.kernels.portfolio import blend_coefficients, composite, pool_ic, unit_score
-from alpha_nodes.peers import POOL_KEY, SCREEN_WIDE, PeerDistribution, PeerGroup
+from alpha_nodes.peers import POOL_KEY, SCREEN_WIDE, PeerDistribution
+from alpha_nodes.portfolio import scoring
 from alpha_nodes.portfolio.models import BlendSpec, SignalEvidence, SignalScores, SignalSpec
+from alpha_nodes.portfolio.scoring import score_cross_section
 
 UNKNOWN_MARKET: Final = "unknown"
 """Market of a member that is not in the price distribution (its listing country is not known to this node)."""
@@ -51,45 +52,6 @@ def _memberships(peers: PeerDistribution, *, fundamental: bool) -> dict[str, _Me
             if fundamental:
                 m.sector = key.rsplit("@", 1)[0]
     return out
-
-
-class _Percentiles:
-    """Percentile of every symbol with a value in a (group, field), computed once and cached."""
-
-    def __init__(self, peers: PeerDistribution) -> None:
-        self.peers = peers
-        self._cache: dict[tuple[str, str], dict[str, float]] = {}
-
-    def of(self, group: PeerGroup, field: str) -> dict[str, float]:
-        """`kernels.cross_section.peer_percentile` over the group's present values, member included."""
-        if field not in group.values:
-            raise ValueError(f"group {group.key} has no values for field {field}")
-        if (group.key, field) not in self._cache:
-            symbols = [s for s, v in zip(group.symbols, group.values[field], strict=True) if v is not None]
-            present = np.array([v for v in group.values[field] if v is not None], dtype=np.float64)
-            pct = peer_percentile(present[None, :])[0] if present.size else present
-            self._cache[(group.key, field)] = dict(zip(symbols, map(float, pct), strict=True))
-        return self._cache[(group.key, field)]
-
-    def rank(self, symbol: str, field: str, chain: list[str | None]) -> tuple[float, str] | None:
-        """The member's percentile and group key from the first group in `chain` with enough peers, else None.
-
-        Same group rule as `peer_rank.rank_in_chain`: a group qualifies with at least
-        `peers.min_peers` *other* members holding a value (so the member's own cross-section has
-        one more). A first key that is not a group, or a member with no value, gives None.
-        """
-        if not chain or chain[0] is None or chain[0] not in self.peers.groups:
-            return None
-        for key in chain:
-            group = self.peers.groups.get(key) if key else None
-            if group is None:
-                continue
-            pcts = self.of(group, field)
-            if symbol not in pcts:
-                return None
-            if len(pcts) - 1 >= self.peers.min_peers:
-                return pcts[symbol], group.key
-        return None
 
 
 class SignalScoresNode(CalcNode):
@@ -129,7 +91,7 @@ class SignalScoresNode(CalcNode):
         "fundamental_peers": "fundamental_peer_distribution",
     }
     output: ClassVar = SignalScores
-    code_deps: ClassVar = (peer_percentile, unit_score, blend_coefficients, pool_ic, composite)
+    code_deps: ClassVar = (peer_percentile, unit_score, blend_coefficients, pool_ic, composite, scoring)
 
     signals: list[SignalSpec]
     evidence: list[SignalEvidence]
@@ -157,6 +119,58 @@ class SignalScoresNode(CalcNode):
             sort_keys=True,
         )  # fmt: skip
 
+    @staticmethod
+    def _signal_inputs(
+        spec: SignalSpec,
+        peers: PeerDistribution,
+        member: Mapping[str, _Membership],
+        symbols: list[str],
+        markets: list[str],
+    ) -> tuple[list[float | None], list[list[str]], list[bool], list[dict[str, float]]]:
+        """Raw value, peer-group chain and "no rank" flag of every symbol for one signal.
+
+        A member's value is read from its own group in each distribution group it sits in. The
+        chain lists the `[local, wide]` groups where it holds a value, so a member with no value
+        in a group is not a peer there. A member with no value in its local group (or no local
+        group) is `unranked`: it still counts in its wide group but gets no rank, as the rank
+        rules require. `values` is the first held value (the one the member is ranked on) and the
+        last list gives each group's own stored value, as the group cross-sections read them.
+
+        A group without the signal's field raises only when it is reachable: for members of the
+        signal's markets with a local group (the old node raised on first ranking there).
+        """
+        tables: dict[str, dict[str, float | None] | None] = {}
+
+        def table(key: str) -> dict[str, float | None] | None:
+            """Symbol -> value of the signal's field in a group (built once), None if it has no such field."""
+            if key not in tables:
+                group = peers.groups[key]
+                has = spec.field in group.values
+                tables[key] = dict(zip(group.symbols, group.values[spec.field], strict=True)) if has else None
+            return tables[key]
+
+        values: list[float | None] = []
+        chains: list[list[str]] = []
+        unranked: list[bool] = []
+        per_group: list[dict[str, float]] = []
+        for symbol, market in zip(symbols, markets, strict=True):
+            where = member.get(symbol)
+            keys = [k for k in (where.local, where.wide) if k in peers.groups] if where else []
+            has_local = where is not None and where.local in peers.groups
+            reachable = has_local and (not spec.markets or market in spec.markets)
+            held: list[tuple[str, float]] = []
+            for key in keys:
+                t = table(key)
+                if t is None and reachable:
+                    raise ValueError(f"group {key} has no values for field {spec.field}")
+                if t is not None and t.get(symbol) is not None:
+                    held.append((key, t[symbol]))  # type: ignore[arg-type]
+            values.append(held[0][1] if held else None)
+            chains.append([k for k, _ in held])
+            per_group.append(dict(held))
+            unranked.append(not (has_local and held and held[0][0] == where.local))  # type: ignore[union-attr]
+        return values, chains, unranked, per_group
+
     def run(  # type: ignore[override]
         self, ctx: NodeContext, peers: PeerDistribution, fundamental_peers: PeerDistribution
     ) -> SignalScores:
@@ -167,75 +181,24 @@ class SignalScoresNode(CalcNode):
         markets = [(price[s].local if s in price else None) or UNKNOWN_MARKET for s in symbols]
         sectors = [fund[s].sector if s in fund else None for s in symbols]
 
-        ranked = {"peer_distribution": _Percentiles(peers), "fundamental_peer_distribution": _Percentiles(fundamental_peers)}
+        dists = {"peer_distribution": peers, "fundamental_peer_distribution": fundamental_peers}
         member = {"peer_distribution": price, "fundamental_peer_distribution": fund}
-        pct = np.full((len(symbols), len(self.signals)), np.nan)
-        group_keys: dict[str, list[str | None]] = {s.signal_id: [None] * len(symbols) for s in self.signals}
-        for k, spec in enumerate(self.signals):
-            for i, symbol in enumerate(symbols):
-                where = member[spec.source].get(symbol)
-                if where is None or (spec.markets and markets[i] not in spec.markets):
-                    continue
-                result = ranked[spec.source].rank(symbol, spec.field, [where.local, where.wide])
-                if result is not None:
-                    pct[i, k], group_keys[spec.signal_id][i] = result
-
-        z = np.column_stack([unit_score(pct[:, k], s.sign) for k, s in enumerate(self.signals)]) if self.signals else pct
-        z = np.where(np.isnan(pct), np.nan, z)  # keep "no rank" visible to `composite`
-        scores: list[float | None] = [None] * len(symbols)
-        weights_used: dict[str, dict[str, float]] = {}
-        for market in sorted(set(markets)):
-            b = self._coefficients(market)
-            weights_used[market] = {s.signal_id: float(b[k]) for k, s in enumerate(self.signals)}
-            rows = [i for i, m in enumerate(markets) if m == market]
-            for i, value in zip(rows, composite(z[rows], b), strict=True):
-                scores[i] = None if np.isnan(value) else float(value)
-
-        return SignalScores(
+        values, chains, unranked, group_values = {}, {}, {}, {}
+        for spec in self.signals:
+            values[spec.signal_id], chains[spec.signal_id], unranked[spec.signal_id], group_values[spec.signal_id] = self._signal_inputs(
+                spec, dists[spec.source], member[spec.source], symbols, markets
+            )
+        return score_cross_section(
             effective_date=max(peers.effective_date, fundamental_peers.effective_date),
             signals=self.signals,
             symbols=symbols,
             markets=markets,
             sectors=sectors,
-            percentiles={
-                s.signal_id: [None if np.isnan(v) else float(v) for v in pct[:, k]] for k, s in enumerate(self.signals)
-            },
-            groups=group_keys,
-            weights_used=weights_used,
-            composite=scores,
+            values=values,
+            chains=chains,
+            min_peers=peers.min_peers,
             evidence=self.evidence,
+            blend=self.blend,
+            unranked=unranked,
+            group_values=group_values,
         )
-
-    def _coefficients(self, market: str) -> np.ndarray:
-        """Blend coefficients of the signals in one market (zero where not admitted).
-
-        Each signal's IC in this market is first pooled with its admitted ICs in every evidence
-        market (`pool_ic`, `blend.pool_markets`); a market with no admitted row is never admitted
-        by pooling. Status (`prior`) stays that of the market's own row.
-        """
-        evidence_markets = sorted({e.market for e in self.evidence})
-        at = evidence_markets.index(market) if market in evidence_markets else None
-        found = {(e.signal_id, e.market): e for e in self.evidence}
-        ic, admitted, is_prior = [], [], []
-        for spec in self.signals:
-            rows = [self._admitted(found.get((spec.signal_id, m)), spec, m) for m in evidence_markets]
-            pooled = pool_ic(
-                np.array([e.ic_mean if e is not None else np.nan for e in rows]),
-                np.array([e is not None for e in rows]),
-                self.blend.pool_markets,
-            )
-            e = rows[at] if at is not None else None
-            ic.append(pooled[at] if at is not None and e is not None else np.nan)
-            admitted.append(e is not None)
-            is_prior.append(e is not None and e.status == "prior")
-        return blend_coefficients(
-            np.array(ic), np.array(admitted), np.array(is_prior),
-            weighting=self.blend.weighting, shrink_to_equal=self.blend.shrink_to_equal,
-            max_prior_weight=self.blend.max_prior_weight,
-        )  # fmt: skip
-
-    @staticmethod
-    def _admitted(e: SignalEvidence | None, spec: SignalSpec, market: str) -> SignalEvidence | None:
-        """The evidence row if it counts for this signal in this market (not unmeasured, market in `spec.markets`)."""
-        applies = not spec.markets or market in spec.markets
-        return e if e is not None and e.status != "unmeasured" and applies else None

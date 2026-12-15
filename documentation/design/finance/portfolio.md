@@ -114,7 +114,7 @@ Free data has survivorship bias, so every `PortfolioResult.notes` carries a surv
 
 ## Signal scores
 
-`signal_scores` (`alpha_nodes.nodes.signal_scores.SignalScoresNode`, TASK-208) is a shared, memoized node that turns the two peer distributions into `SignalScores`. Inputs: `peer_distribution` (price fields) and `fundamental_peer_distribution`. Params: `signals`, `evidence`, `blend` (set in the run config; signal ids unique, evidence rows one per signal and market and naming a known signal).
+`signal_scores` (`alpha_nodes.nodes.signal_scores.SignalScoresNode`, TASK-208) is a shared, memoized node that turns the two peer distributions into `SignalScores`. Inputs: `peer_distribution` (price fields) and `fundamental_peer_distribution`. Params: `signals`, `evidence`, `blend` (set in the run config; signal ids unique, evidence rows one per signal and market and naming a known signal). The ranking and blend are the pure function `alpha_nodes.portfolio.scoring.score_cross_section` (TASK-258); the node only reads values and peer-group chains from the distributions and calls it, and the backtest calls the same function, so both score identically.
 
 - **Why distributions.** It reads `PeerDistribution` values, never a lens output or a `PeerRankResult` (expected-returns.md 5.1), so the score and the lenses rely on the same deterministic nodes without reading each other's verdicts.
 - **Members.** `symbols` is the sorted union of both distributions' members. A member's **market** is its listing country (its country group in the price distribution); a member only in the fundamentals distribution has market `unknown`, which no evidence matches. Its **sector** is the sector of its fundamentals group key (None when absent).
