@@ -6,7 +6,7 @@
 the replayed finance campaign's runs, `campaign-view.json` / `campaign-table.json` that campaign's
 `CampaignView` and `CampaignTable`, `campaigns.json` its `CampaignListItem` (the list page's
 fixture, with a stalled copy added), `company-accepted.json` / `company-price-reject.json` / `company-metric-reject.json` the
-`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `portfolio.json` / `portfolio-empty.json` the `PortfolioView` of a hand-built one-name portfolio of that campaign (BP.L held, the rest not) and the `PortfolioEmpty` of a store without one, `orders-page.json` / `orders-page-empty.json` the `OrderTicketPage` with a hand-built ticket (a GBp sell, a USD buy with the `no range` flag, a skipped trade, a negative worst case) and with none (import disabled), `holdings-draft.json` a `HoldingsDraftView` with one row of each status, `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
+`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `portfolio.json` / `portfolio-empty.json` the `PortfolioView` of a hand-built one-name portfolio of that campaign (BP.L held, the rest not; OLD.L, a holding with no target, sold in full) and the `PortfolioEmpty` of a store without one, `orders-page.json` / `orders-page-empty.json` the `OrderTicketPage` with a hand-built ticket (a GBp sell, a USD buy with the `no range` flag, a skipped trade, a negative worst case) and with none (import disabled), `holdings-draft.json` a `HoldingsDraftView` with one row of each status, `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
 validates against its model (`test_ui_fixtures.py`), not byte equality: timestamps differ per build.
 """
 
@@ -114,7 +114,7 @@ def _company_fixtures(root: Path, campaign_id: str):
 
 
 def _portfolio_fixtures(root: Path, campaign_id: str):
-    """`PortfolioEmpty` first, then (after saving a hand-built portfolio of BP.L into the store) the `PortfolioView`."""
+    """`PortfolioEmpty` first, then (after saving a hand-built portfolio of BP.L, with an exit of OLD.L, into the store) the `PortfolioView`."""
     from datetime import date
 
     from alpha_nodes.portfolio.models import (
@@ -153,7 +153,10 @@ def _portfolio_fixtures(root: Path, campaign_id: str):
             solver_status="optimal", ex_ante_vol=0.2, binding=["max_weight:BP.L"],
         ),
         trades=TradeList(
-            trades=[Trade(symbol="BP.L", side="buy", shares=1000.5, price=4.5, currency="GBP", value_base=5000.0, cost_base=30.0)],
+            trades=[
+                Trade(symbol="OLD.L", side="sell", shares=40.0, price=5.0, currency="GBP", value_base=200.0, cost_base=0.0),
+                Trade(symbol="BP.L", side="buy", shares=1000.5, price=4.5, currency="GBP", value_base=5000.0, cost_base=30.0),
+            ],
             skipped=[], total_cost_base=30.0, turnover=0.1,
         ),
         evidence=[

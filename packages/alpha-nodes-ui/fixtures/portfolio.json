@@ -103,6 +103,54 @@
    }
   }
  ],
+ "trades": [
+  {
+   "symbol": "OLD.L",
+   "name": null,
+   "exit": true,
+   "trade": {
+    "side": "sell",
+    "shares": 40.0,
+    "shares_display": "40",
+    "price": {
+     "raw": 5.0,
+     "display": "5.00"
+    },
+    "currency": "GBP",
+    "value": {
+     "raw": 200.0,
+     "display": "200 GBP"
+    },
+    "cost": {
+     "raw": 0.0,
+     "display": "0.00 GBP"
+    }
+   }
+  },
+  {
+   "symbol": "BP.L",
+   "name": "BP p.l.c.",
+   "exit": false,
+   "trade": {
+    "side": "buy",
+    "shares": 1000.5,
+    "shares_display": "1000.5",
+    "price": {
+     "raw": 4.5,
+     "display": "4.50"
+    },
+    "currency": "GBP",
+    "value": {
+     "raw": 5000.0,
+     "display": "5,000 GBP"
+    },
+    "cost": {
+     "raw": 30.0,
+     "display": "30.00 GBP"
+    }
+   }
+  }
+ ],
  "not_held": [
   {
    "symbol": "ASML.AS",

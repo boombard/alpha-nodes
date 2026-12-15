@@ -278,6 +278,20 @@ class PortfolioRow(_ViewModel):
     trade: PortfolioTrade | None
 
 
+class TradeRow(_ViewModel):
+    """One order of the portfolio's trade list: a name in the target or a holding sold in full.
+
+    Args:
+        name: the snapshot's name, None for a holding outside the campaign's snapshot.
+        exit: True when the name has no target weight, so the order sells the whole holding.
+    """
+
+    symbol: str
+    name: str | None
+    exit: bool
+    trade: PortfolioTrade
+
+
 class NotHeldRow(_ViewModel):
     """An accepted name the portfolio does not hold, with why (no composite / no returns / not chosen)."""
 
@@ -329,6 +343,8 @@ class PortfolioView(_ViewModel):
     Args:
         terms: key -> glossary term id: the column headers (`weight`, `mu`, `composite`, `ic`, `volatility`) and
             the `prior_used` flag chip (`prior`).
+        trades: every order of the stored trade list in its order (sells first), exits of holdings with no
+            target weight included: `rows` covers only names with a weight, so it cannot list those sells.
         notes: the portfolio's notes verbatim (survivorship, priors, drops).
     """
 
@@ -336,6 +352,7 @@ class PortfolioView(_ViewModel):
     campaign_id: str
     summary: PortfolioSummary
     rows: list[PortfolioRow]
+    trades: list[TradeRow]
     not_held: list[NotHeldRow]
     evidence: list[EvidenceRow]
     notes: list[str]

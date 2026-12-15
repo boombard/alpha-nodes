@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "@/App";
 import type { BarSeriesOption } from "echarts/charts";
-import { groupChart, portfolioLines, sectorColors, weightChart } from "@/pages/campaign/Portfolio";
+import { groupChart, portfolioLines, sectorColors, sideLabel, weightChart } from "@/pages/campaign/Portfolio";
 import { campaignHash, CAMPAIGN_ID, loadCampaignTable, loadCampaignView, loadOrdersPageEmpty, loadPortfolio, loadPortfolioEmpty } from "../helpers/fixture";
 import { renderThemed } from "../helpers/render";
 
@@ -70,13 +70,21 @@ test("the trade list copy button copies side, shares and symbol lines", async ()
   vi.spyOn(navigator.clipboard, "writeText").mockImplementation(writeText);
   await openPortfolio();
   await user.click(await screen.findByRole("button", { name: /copy trades/i }));
-  await waitFor(() => expect(writeText).toHaveBeenCalledWith("buy, 1000.5, BP.L"));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith("sell, 40, OLD.L\nbuy, 1000.5, BP.L"));
 });
 
-test("portfolioLines lists only rows with a trade", () => {
-  const p = loadPortfolio();
-  p.rows.push({ ...p.rows[0], symbol: "XYZ", trade: null });
-  expect(portfolioLines(p.rows)).toBe("buy, 1000.5, BP.L");
+test("portfolioLines lists every trade, full exits first as stored", () => {
+  expect(portfolioLines(loadPortfolio().trades)).toBe("sell, 40, OLD.L\nbuy, 1000.5, BP.L");
+});
+
+test("the trade list shows a full exit of a holding with no target weight", async () => {
+  stubApi();
+  await openPortfolio();
+  const grid = await screen.findByRole("grid", { name: "Trades" });
+  expect(within(grid).getByText("OLD.L")).toBeInTheDocument();
+  expect(within(grid).getByText("sell (exit)")).toBeInTheDocument();
+  expect(within(grid).getByText("BP.L")).toBeInTheDocument();
+  expect(sideLabel(loadPortfolio().trades[1])).toBe("buy");
 });
 
 test("the empty state shows the build command", async () => {

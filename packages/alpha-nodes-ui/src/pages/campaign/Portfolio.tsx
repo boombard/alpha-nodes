@@ -21,7 +21,7 @@ import { glossaryHref } from "../../generic/glossary/GlossaryProvider";
 import { TermLabel } from "../../generic/glossary/TermLabel";
 import { useJson } from "../../generic/live/useLiveView";
 import type {
-  EvidenceRow, NotHeldRow, PortfolioEmpty, PortfolioRow, PortfolioView, Shown, WeightGroup,
+  EvidenceRow, NotHeldRow, PortfolioEmpty, PortfolioRow, PortfolioView, Shown, TradeRow, WeightGroup,
 } from "../../generic/types/contracts";
 import { companyHref } from "../../router";
 import { CommandLine, CopyButton } from "../shared/CopyButton";
@@ -31,10 +31,13 @@ import { Orders } from "./Orders";
 const PRIOR_FLAG = "prior_used";
 const dash = (s: Shown) => s.display ?? "—";
 
-/** The trades as broker-entry text, one "side, shares, symbol" line per held name that has an order. */
-export function portfolioLines(rows: PortfolioRow[]): string {
-  return rows.filter((r) => r.trade).map((r) => `${r.trade!.side}, ${r.trade!.shares_display}, ${r.symbol}`).join("\n");
+/** The trades as broker-entry text, one "side, shares, symbol" line per order, full exits included, in the stored order. */
+export function portfolioLines(trades: TradeRow[]): string {
+  return trades.map((t) => `${t.trade.side}, ${t.trade.shares_display}, ${t.symbol}`).join("\n");
 }
+
+/** Side as shown in the trade list: a sell of a holding with no target weight reads "sell (exit)". */
+export const sideLabel = (t: TradeRow) => (t.exit ? `${t.trade.side} (exit)` : t.trade.side);
 
 /** A flag as a chip; `prior_used` is filled and links to its glossary entry, since it marks returns resting on a prior. */
 function FlagChip({ flag, campaignId, term }: { flag: string; campaignId: string; term: string }) {
@@ -146,23 +149,23 @@ function Holdings({ view, campaignId }: { view: PortfolioView; campaignId: strin
   return <DataTable label="Holdings" columns={columns} rows={view.rows} getRowId={(r) => r.symbol} maxHeight={520} />;
 }
 
-function Trades({ rows }: { rows: PortfolioRow[] }) {
-  const traded = rows.filter((r) => r.trade);
-  const columns: GridColDef<PortfolioRow>[] = [
+/** Every order of the stored trade list, sells (full exits included) first, with a copy-as-text button. */
+function Trades({ trades }: { trades: TradeRow[] }) {
+  const columns: GridColDef<TradeRow>[] = [
     { field: "symbol", headerName: "Symbol", minWidth: 100 },
-    { field: "side", headerName: "Side", minWidth: 70, valueGetter: (_v, r) => r.trade!.side },
-    { field: "shares", headerName: "Shares", type: "number", minWidth: 100, valueGetter: (_v, r) => r.trade!.shares, renderCell: ({ row }) => row.trade!.shares_display },
-    { field: "price", headerName: "Price", type: "number", minWidth: 100, valueGetter: (_v, r) => r.trade!.price.raw, renderCell: ({ row }) => `${dash(row.trade!.price)} ${row.trade!.currency}` },
-    { field: "value", headerName: "Value", type: "number", minWidth: 120, valueGetter: (_v, r) => r.trade!.value.raw, renderCell: ({ row }) => dash(row.trade!.value) },
-    { field: "cost", headerName: "Cost", type: "number", minWidth: 110, valueGetter: (_v, r) => r.trade!.cost.raw, renderCell: ({ row }) => dash(row.trade!.cost) },
+    { field: "side", headerName: "Side", minWidth: 100, valueGetter: (_v, r) => sideLabel(r) },
+    { field: "shares", headerName: "Shares", type: "number", minWidth: 100, valueGetter: (_v, r) => r.trade.shares, renderCell: ({ row }) => row.trade.shares_display },
+    { field: "price", headerName: "Price", type: "number", minWidth: 100, valueGetter: (_v, r) => r.trade.price.raw, renderCell: ({ row }) => `${dash(row.trade.price)} ${row.trade.currency}` },
+    { field: "value", headerName: "Value", type: "number", minWidth: 120, valueGetter: (_v, r) => r.trade.value.raw, renderCell: ({ row }) => dash(row.trade.value) },
+    { field: "cost", headerName: "Cost", type: "number", minWidth: 110, valueGetter: (_v, r) => r.trade.cost.raw, renderCell: ({ row }) => dash(row.trade.cost) },
   ];
   return (
     <Stack spacing={1}>
       <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
         <Typography variant="h6" component="h2">Trade list</Typography>
-        <CopyButton text={portfolioLines(rows)} label="Copy trades" />
+        <CopyButton text={portfolioLines(trades)} label="Copy trades" />
       </Stack>
-      <DataTable label="Trades" columns={columns} rows={traded} getRowId={(r) => r.symbol} />
+      <DataTable label="Trades" columns={columns} rows={trades} getRowId={(r) => r.symbol} />
     </Stack>
   );
 }
@@ -243,7 +246,7 @@ function PortfolioBody({ view, campaignId }: { view: PortfolioView; campaignId: 
         <Typography variant="h6" component="h2">Holdings</Typography>
         <Holdings view={view} campaignId={campaignId} />
       </Stack>
-      <Trades rows={view.rows} />
+      <Trades trades={view.trades} />
       <NotHeld rows={view.not_held} />
       <Evidence rows={view.evidence} terms={view.terms} />
       {view.notes.length > 0 && (

@@ -132,7 +132,7 @@ MINIMAL: dict[type[BaseModel], Callable[[], BaseModel]] = {
     SymbolOption: lambda: SymbolOption(symbol="A", name="Alpha"),
     PortfolioEmpty: lambda: PortfolioEmpty(campaign_id="c1", command="alpha-nodes portfolio <config> --campaign c1"),
     PortfolioView: lambda: PortfolioView(
-        campaign_id="c1", rows=[], not_held=[], evidence=[], notes=[], terms={},
+        campaign_id="c1", rows=[], trades=[], not_held=[], evidence=[], notes=[], terms={},
         summary=PortfolioSummary(
             portfolio_id="p", created_at=NOW, formation_date=date(2026, 1, 1), policy="mean_variance",
             base_currency="GBP", account_value=1.0, names_held=0, ex_ante_vol=Shown(raw=None, display=None),

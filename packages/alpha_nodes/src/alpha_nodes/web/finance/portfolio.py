@@ -25,6 +25,7 @@ from .models import (
     PortfolioTrade,
     PortfolioView,
     Shown,
+    TradeRow,
     WeightGroup,
 )
 
@@ -161,6 +162,11 @@ def build_portfolio_view(campaign_id: str, store_root: Path, campaigns: Campaign
         for e in result.evidence
     ]  # fmt: skip
     return PortfolioView(
-        campaign_id=campaign_id, summary=summary, rows=rows, not_held=_not_held(result, accepted, set(weights), names),
+        campaign_id=campaign_id, summary=summary, rows=rows,
+        trades=[
+            TradeRow(symbol=t.symbol, name=names.get(t.symbol), exit=t.symbol not in weights, trade=_trade_view(t, base))
+            for t in result.trades.trades
+        ],
+        not_held=_not_held(result, accepted, set(weights), names),
         evidence=evidence, notes=list(result.notes), terms=dict(TERMS),
     )  # fmt: skip

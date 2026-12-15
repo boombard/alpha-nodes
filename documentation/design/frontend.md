@@ -571,7 +571,9 @@ come across with the code (vitest unit tests; one Playwright e2e against a serve
   a horizontal bar chart of weights coloured by sector, sector and region weight bars, the Holdings
   grid (one signed contribution column per signal; flags as chips, `prior_used` filled and linking to
   the glossary entry `information-coefficient-prior` (`terms.prior`); the symbol opens the company page), the Trade list with a "Copy trades"
-  button (text lines `side, shares, symbol`, `shares_display`, for manual entry at the broker),
+  button (text lines `side, shares, symbol`, `shares_display`, for manual entry at the broker). The Trade list reads
+  `PortfolioView.trades`, every stored order in stored order (sells first), not the Holdings rows: a holding with no
+  target weight has no row but its full sell is listed, as `sell (exit)`, and copied. Then the
   accepted names not held with reasons, the evidence grid and the notes. `PortfolioEmpty` shows the
   build command with a copy button. `EChart` registers the bar chart type.
 - **As built** (TASK-234): the Portfolio tab's **Orders** section (`pages/campaign/Orders.tsx`, `OrderTicket.tsx`)

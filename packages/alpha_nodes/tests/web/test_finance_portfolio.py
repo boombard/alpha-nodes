@@ -46,7 +46,8 @@ SIGNALS = ["mom_12_1", "earnings_yield"]
 
 
 def _result(portfolio_id: str = "p1", created: int = 1) -> PortfolioResult:
-    """AAA.L (60%) and BBB (30%) held, CCC.L scored but not chosen, DDD without composite, EEE without returns."""
+    """AAA.L (60%) and BBB (30%) held, CCC.L scored but not chosen, DDD without composite, EEE without returns;
+    OLD.L, a holding outside the snapshot, sold in full."""
     spec = PortfolioSpec(
         cost=CostModel(buy_bps={"GB": 50.0}, sell_bps={"GB": 10.0}, flat_fee={"GB": 5.0}, source="prior:toy")
     )
@@ -62,6 +63,7 @@ def _result(portfolio_id: str = "p1", created: int = 1) -> PortfolioResult:
     )  # fmt: skip
     trades = TradeList(
         trades=[
+            Trade(symbol="OLD.L", side="sell", shares=40.0, price=5.0, currency="GBP", value_base=200.0, cost_base=0.0),
             Trade(symbol="AAA.L", side="buy", shares=12.3456, price=10.0, currency="GBP", value_base=30_000.0, cost_base=155.0),
             Trade(symbol="BBB", side="buy", shares=100.0, price=150.0, currency="USD", value_base=15_000.0, cost_base=20.0),
         ],
@@ -150,6 +152,19 @@ def test_portfolio_view_rows_and_summary(store: Path, build: Callable[[], Portfo
     assert {w.label: w.weight.raw for w in s.region_weights} == {"Europe": 0.6, "Americas": 0.3}
     assert s.total_trade_cost.raw == 175.0 and s.turnover.raw == 0.9
     assert s.binding == ["max_weight:AAA.L"] and s.portfolio_id == "p1"
+
+
+def test_trade_list_includes_full_exits_in_stored_order(store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
+    """A holding with no target weight has no `rows` entry, but its sell must still be in the trade list."""
+    save_portfolio(store, _result())
+    view = _view(build)
+    assert [(t.symbol, t.trade.side, t.exit) for t in view.trades] == [
+        ("OLD.L", "sell", True), ("AAA.L", "buy", False), ("BBB", "buy", False),
+    ]
+    old = view.trades[0]
+    assert old.name is None and old.trade.shares_display == "40"
+    assert view.trades[1].name == "Alpha plc"
+    assert "OLD.L" not in {r.symbol for r in view.rows}
 
 
 def test_not_held_accepted_names_listed_with_reason(store: Path, build: Callable[[], PortfolioView | PortfolioEmpty]) -> None:
