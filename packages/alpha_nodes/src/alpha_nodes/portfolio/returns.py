@@ -95,7 +95,7 @@ def _fillable(
     return pd.DataFrame(out, index=returns.index, columns=returns.columns)
 
 
-def _usd_series(store: SourceStore, currency: str, interval: DateInterval) -> pd.Series | None:
+def usd_series(store: SourceStore, currency: str, interval: DateInterval) -> pd.Series | None:
     """Stored USD-per-unit history of `currency` (None when the store holds none)."""
     frame = store.query("fx", currency, interval).frame
     if frame.empty:
@@ -105,7 +105,7 @@ def _usd_series(store: SourceStore, currency: str, interval: DateInterval) -> pd
     return pd.Series(deduped["usd_per_unit"].to_numpy(float), index=index)
 
 
-def _usd_on(series: pd.Series | None, currency: str, dates: pd.DatetimeIndex) -> pd.Series | None:
+def usd_on(series: pd.Series | None, currency: str, dates: pd.DatetimeIndex) -> pd.Series | None:
     """USD per unit on each of `dates` (last rate within `FX_MAX_STALE_DAYS`; NaN beyond); USD is 1.0."""
     if currency == "USD":
         return pd.Series(1.0, index=dates)
@@ -166,14 +166,14 @@ async def _load_bars(
     fx_failures: dict[str, str] = {}
     if not offline and needed:
         await ensure_each(store, "fx", sorted(needed), fx_interval, fx_failures)
-    usd = {c: _usd_series(store, c, fx_interval) for c in needed}
+    usd = {c: usd_series(store, c, fx_interval) for c in needed}
     for symbol, frame in list(bars.items()):
         if currency[symbol] == base_currency:
             frame["fxv"] = 1.0
             continue
         dates = pd.DatetimeIndex(frame.index)
-        own = _usd_on(usd.get(currency[symbol]), currency[symbol], dates)
-        base = _usd_on(usd.get(base_currency), base_currency, dates)
+        own = usd_on(usd.get(currency[symbol]), currency[symbol], dates)
+        base = usd_on(usd.get(base_currency), base_currency, dates)
         missing = next(
             (c for c, s in ((currency[symbol], own), (base_currency, base)) if s is None), None
         )

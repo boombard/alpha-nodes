@@ -85,7 +85,7 @@ def _check_region_caps(spec: PortfolioSpec) -> None:
             )
 
 
-def _region(country: str, level: str = "un_region") -> str | None:
+def region_of(country: str, level: str = "un_region") -> str | None:
     """UN M49 region (or sub-region, per `level`) of a listing country; None when unknown to the geography."""
     known = countries().get(country)
     return getattr(known, level) if known is not None else None
@@ -418,7 +418,7 @@ async def _build(
         for s in symbols
         if (i := scores.index_of(s)) is not None
     }
-    present = {_region(scores.markets[scores.symbols.index(s)], spec.region_level) or UNKNOWN_REGION for s in symbols}
+    present = {region_of(scores.markets[scores.symbols.index(s)], spec.region_level) or UNKNOWN_REGION for s in symbols}
     notes += [
         f"Region cap for {r!r} ({spec.region_level}) has no names in this portfolio."
         for r in sorted(set(spec.region_caps or {}) - present)
@@ -431,7 +431,7 @@ async def _build(
         PolicyInputs(
             formation_date=formation, expected=expected, cov_monthly=cov,
             sectors=[scores.sectors[scores.symbols.index(s)] for s in symbols],
-            regions=[_region(scores.markets[scores.symbols.index(s)], spec.region_level) for s in symbols],
+            regions=[region_of(scores.markets[scores.symbols.index(s)], spec.region_level) for s in symbols],
             current=held_weight, spec=spec,
         )
     )  # fmt: skip

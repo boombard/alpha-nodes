@@ -89,6 +89,8 @@ Decisions of the M13 walk-forward backtest (user rulings 2026-12-15; plan TASK-1
 
 **Per formation date**, in order: signals (lab kernels) → peer percentiles by the live scoring function → walk-forward evidence (rank IC of past months) → composite score → candidates → expected returns `mu` → Ledoit-Wolf covariance → policy (`PortfolioPolicy`) → trades and costs → the one-month return, after which weights drift.
 
+**Panel (`backtest.panel.load_backtest_panel`).** One `load_panel` per market (zero costs, the backtest's window and tolerance), so there is no new fetch path; offline serves only the store. `formation` is the last session of each calendar month from `history_start` on the union of the markets' calendars (a month not complete at the last bar has none). `base_tr` is the daily total-return level times the base-currency value of one listing-currency unit on that date (last fx rate within the 7-day staleness window, else NaN; the currency is the bars' own, a pence quote taken as its pound, so converted once). Country and sector come from the profile, region from the country at `region_level`. A symbol in two markets raises; one with no listing country or no fx rate is a coverage exclusion. The screen is today's: historical market caps are not in free data.
+
 **No look-ahead.**
 - Evidence `window_end` is before the formation date; the live `EvidenceAfterFormation` guard enforces it. `EvidenceSpec` sets the window (expanding, or rolling with `window_months >= min_months`); fewer than `min_months` of history leaves the signal unmeasured.
 - The covariance and the dispersion inputs use data on or before the formation date.

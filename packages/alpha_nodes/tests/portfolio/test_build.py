@@ -226,12 +226,12 @@ def test_toy_markets_map_to_un_regions() -> None:
 
 
 def test_region_level_subregion_maps_gb_and_de_apart() -> None:
-    from alpha_nodes.portfolio.build import _region
+    from alpha_nodes.portfolio.build import region_of
 
-    assert _region("GB") == _region("DE") == "Europe"
-    assert (_region("GB", "un_subregion"), _region("DE", "un_subregion")) == ("Northern Europe", "Western Europe")
-    assert _region("US", "un_subregion") == "Northern America"
-    assert _region("ZZ", "un_subregion") is None
+    assert region_of("GB") == region_of("DE") == "Europe"
+    assert (region_of("GB", "un_subregion"), region_of("DE", "un_subregion")) == ("Northern Europe", "Western Europe")
+    assert region_of("US", "un_subregion") == "Northern America"
+    assert region_of("ZZ", "un_subregion") is None
 
 
 async def test_region_caps_typo_raises(
