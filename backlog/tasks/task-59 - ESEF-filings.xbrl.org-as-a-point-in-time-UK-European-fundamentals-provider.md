@@ -39,5 +39,5 @@ Research done 2026-12-15: documentation/research/esef-filings-xbrl-org.md; provi
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Landed 6a2936c0..6a2936c0 on boom/investigate-fundamentals-data-source
+Landed 50822f08..50822f08 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
