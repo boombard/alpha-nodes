@@ -10,6 +10,7 @@
   is not charged to any test (see `EXEMPT_SETUP_FIXTURES`).
 """
 
+import os
 import time
 from collections.abc import Iterator
 
@@ -55,6 +56,19 @@ def _forbid_real_model_requests() -> Iterator[None]:
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", False)
         yield
+
+
+@pytest.fixture(autouse=True)
+def _restore_environ() -> Iterator[None]:
+    """Undo whatever a test wrote to `os.environ`, so later tests in the worker start clean.
+
+    The CLI groups call `load_env()`, which loads the cwd's `.env.local` straight into `os.environ`
+    (`LENSGRAPH_INDEX_DB` and friends in a worktree); without this, the next tests in the worker inherit it.
+    """
+    snapshot = dict(os.environ)
+    yield
+    os.environ.clear()
+    os.environ.update(snapshot)
 
 
 @pytest.hookimpl(hookwrapper=True)

@@ -483,10 +483,14 @@ async def build_and_save(
 ) -> SavedPortfolio:
     """Build and store a portfolio from a campaign file: the one path of `alpha-nodes portfolio` and the auto-build.
 
-    The account's latest holdings snapshot (none: a fresh account) is the starting position. The result is saved
-    with the account id and the campaign's stored config (design/finance/portfolio.md, Build and storage).
+    The account's latest holdings snapshot (none: a fresh account) is the starting position, and its
+    `account_value`, when it has one, sizes the build (else the spec's own value stands). The portfolio id hashes
+    the spec, so it changes with that value. The result is saved with the account id and the campaign's stored
+    config (design/finance/portfolio.md, Sizing, Build and storage).
     """
     snapshot = portfolio_store.latest_holdings(account.account_id)
+    if snapshot is not None and snapshot.account_value is not None:
+        spec = spec.model_copy(update={"account_value": snapshot.account_value})
     sources = open_sources(config, store, offline=offline)
     try:
         result, sectors = await _build(

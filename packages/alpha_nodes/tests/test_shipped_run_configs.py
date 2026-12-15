@@ -112,21 +112,16 @@ def mvp_doc(request: pytest.FixtureRequest) -> dict:
     return yaml.safe_load((RUNS / request.param).read_text())
 
 
-def test_mvp_live_shares_the_mvp_setup_and_sets_its_own_account() -> None:
-    """`mvp_live.yaml` is tuned by hand (gate, quotas, budget); only the shared setup must match `mvp.yaml`."""
-    from alpha_nodes.portfolio.config import parse_block
-
+def test_mvp_live_shares_the_mvp_setup_and_portfolio_block() -> None:
+    """`mvp_live.yaml` is tuned by hand (gate, quotas, budget); the shared setup and the whole portfolio block match `mvp.yaml`."""
     pilot = yaml.safe_load((RUNS / "mvp.yaml").read_text())
     live = yaml.safe_load((RUNS / "mvp_live.yaml").read_text())
     for key in ("registry", "campaign_registry", "sources", "brief", "nodes"):
         assert live[key] == pilot[key]
     for key in ("population", "strata", "draw", "review"):
         assert live["campaign"][key] == pilot["campaign"][key]
-    block = parse_block(live)
-    assert block is not None and block.account_value == 40_000  # user, 2026-12-14
-    assert block.holdings_path(RUNS / "mvp_live.yaml") == RUNS / "holdings" / "ig.yaml"
-    trimmed = {k: v for k, v in live["portfolio"].items() if k not in ("account_value", "holdings", "execution")}
-    assert trimmed == {k: v for k, v in pilot["portfolio"].items() if k != "account_value"}
+    assert live["portfolio"] == pilot["portfolio"]
+    assert live["portfolio"]["account"] == "ig-uk"
 
 
 def test_mvp_config_is_a_ranked_nested_quota_campaign(mvp_doc: dict, tmp_path: Path) -> None:

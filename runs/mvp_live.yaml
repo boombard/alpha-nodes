@@ -1,8 +1,11 @@
 # MVP live config: runs/mvp.yaml at full budget with your holdings and the order-offset rule (2026-12-14).
 # Same screen, signals, evidence, strata and costs as runs/mvp.yaml (a test keeps the wiring equal); differences:
-#   budget max_llm_cost_usd 5 / max_evaluated 1000, portfolio.account_value 40000 (user, 2026-12-14),
+#   budget max_llm_cost_usd 5 / max_evaluated 1000,
 #   quality_value gate rejects at or below +1 (needs +2) and total_min 80 (24/24/32, still 30/30/40) for a wider pool (user, 2026-12-14),
-#   portfolio.holdings: holdings/ig.yaml (written by the IG screenshot import; gitignored), explicit execution: block (defaults).
+#   portfolio: the same block as mvp.yaml (account ig-uk), so both configs share the account's holdings snapshots and settings.
+# Holdings and size: the build trades from the ig-uk account's latest holdings snapshot and sizes from its account_value
+# (no snapshot or no value: 50,000). Put them there with
+#   uv run alpha-nodes holdings load runs/holdings/ig.yaml --account ig-uk --account-value 40000   (or the IG screenshot import)
 #   uv run alpha-nodes campaign runs/mvp_live.yaml --store <main checkout>/.lensgraph     (needs ANTHROPIC_API_KEY; builds the portfolio)
 #   uv run alpha-nodes serve --store <main checkout>/.lensgraph --config runs/mvp_live.yaml  (Portfolio tab: import holdings, order ticket)
 #   uv run alpha-nodes orders runs/mvp_live.yaml --campaign <id> --account-value <IG total> --store <main checkout>/.lensgraph
@@ -76,10 +79,8 @@ campaign:
   budget: {max_evaluated: 1000, max_llm_cost_usd: 5}
   batch_size: 20
   seed: 214
-portfolio:  # defaults of design/finance/portfolio.md; costs from research/ig-dealing-costs.md with the user's worst-case ruling (2026-12-13)
-  base_currency: GBP
-  account_value: 40000  # placeholder size for the target portfolio; the order ticket takes the IG total (--account-value)
-  holdings: holdings/ig.yaml  # relative to this file; the IG screenshot import writes it, the portfolio trades from it
+portfolio:  # optimiser defaults of design/finance/portfolio.md; broker-side settings (currency, costs, minimum trade) are the account's
+  account: ig-uk  # create once: alpha-nodes account create ig-uk --broker ig_uk_share_dealing --cost-file runs/accounts/ig-uk-cost.yaml
   policy: mean_variance
   max_weight: 0.10
   max_names: 20
@@ -88,16 +89,3 @@ portfolio:  # defaults of design/finance/portfolio.md; costs from research/ig-de
   region_caps: {Northern Europe: 0.3, Western Europe: 0.3, Northern America: 0.4}  # 30/30/40, sums to 1 (user, 2026-12-13)
   cov_frequency: weekly
   cov_window: 104
-  cost:
-    source: documentation/research/ig-dealing-costs.md (IG worst-case flat fees, user ruling 2026-12-13)
-    buy_bps: {GB: 60, DE: 15, NL: 15, AT: 15, US: 10}
-    sell_bps: {GB: 10, DE: 15, NL: 15, AT: 15, US: 10}
-    flat_fee: {GB: 8.0, DE: 0.0, NL: 0.0, AT: 0.0, US: 10.0}
-    fx_bps: 70
-    fractional: {GB: false, DE: false, NL: false, AT: false, US: false}
-  execution:  # marketable-limit offset rule; these are the ExecutionSpec defaults (design/finance/portfolio.md, Orders)
-    range_window: 20
-    range_mult: 0.5
-    min_offset_bps: 20
-    max_offset_bps: 200
-    expiry: day

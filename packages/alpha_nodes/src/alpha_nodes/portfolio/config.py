@@ -69,8 +69,9 @@ class PortfolioBlock(BaseModel):
 def compose_spec(block: PortfolioBlock, account: Account) -> PortfolioSpec:
     """The full `PortfolioSpec`: the block's optimiser fields plus the account's settings.
 
-    `account_value` stays at the spec default (tickets use the holdings snapshot's value), so `portfolio_id`,
-    a hash of the whole spec, changes when the account's copied settings do.
+    `account_value` stays at the spec default here: `build_and_save` replaces it with the latest holdings
+    snapshot's value when there is one, and `portfolio_id`, a hash of the whole spec, changes with it and
+    with the account's copied settings.
     """
     s = account.settings
     return PortfolioSpec(

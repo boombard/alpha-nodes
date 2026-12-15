@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from alpha_nodes.geography import countries
-from alpha_nodes.portfolio.build import build_and_save, build_portfolio
+from alpha_nodes.portfolio.build import build_and_save, build_portfolio, render_summary
 from alpha_nodes.portfolio.config import compose_spec, load_block
 from alpha_nodes.portfolio.models import (
     EvidenceAfterFormation,
@@ -144,6 +144,37 @@ async def test_build_and_save_starts_from_the_latest_snapshot(
     assert fresh.result.portfolio_id != held.result.portfolio_id
     assert {t.symbol for t in held.result.trades.trades if t.side == "sell"} == {"BBB.L"}
     assert {r.portfolio_id for r in portfolio_store.list_portfolios(CAMPAIGN)} == {fresh.result.portfolio_id, held.result.portfolio_id}
+
+
+async def test_build_sizes_from_latest_snapshot_value(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
+    portfolio_store: PortfolioStore,
+) -> None:
+    """The latest snapshot's `account_value` sizes the build; the portfolio id follows the spec."""
+    root = make_campaign(signal_scores)
+    config = config_file()
+    account = portfolio_store.get_account("toy")
+    spec = compose_spec(load_block(config), account)
+    portfolio_store.save_holdings(toy_snapshot(account, [], account_value=40_000.0))
+    saved = await build_and_save(config, CAMPAIGN, spec, account, portfolio_store, store=location_of(root), offline=False)
+    assert saved.result.spec.account_value == 40_000.0
+    assert saved.result.spec == spec.model_copy(update={"account_value": 40_000.0})
+    assert f"account 40,000 {spec.base_currency}" in render_summary(saved)
+
+
+async def test_build_without_snapshot_value_uses_spec_default(
+    make_campaign: Callable[..., Path], signal_scores: SignalScores, config_file: Callable[..., Path],
+    portfolio_store: PortfolioStore,
+) -> None:
+    """No snapshot, or a snapshot without a value, leaves the `PortfolioSpec` default (50,000)."""
+    root = make_campaign(signal_scores)
+    config = config_file()
+    account = portfolio_store.get_account("toy")
+    spec = compose_spec(load_block(config), account)
+    none = await build_and_save(config, CAMPAIGN, spec, account, portfolio_store, store=location_of(root), offline=False)
+    portfolio_store.save_holdings(toy_snapshot(account, [], account_value=None))
+    unvalued = await build_and_save(config, CAMPAIGN, spec, account, portfolio_store, store=location_of(root), offline=False)
+    assert none.result.spec.account_value == unvalued.result.spec.account_value == 50_000.0
 
 
 async def test_build_reads_nothing_after_formation_date(
