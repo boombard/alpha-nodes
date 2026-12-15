@@ -3,6 +3,8 @@
 scripts:
   # venv (uv), UI node_modules (pnpm), .env link, VS Code prerequisites.
   setup: bash scripts/orca-setup.sh
+  # Drops the worktree's run-index database on removal (orca worktree rm --run-hooks); never fails a removal.
+  archive: bash scripts/orca-archive.sh
 
 # Agents launched with a new worktree wait for setup, so they don't run `uv run` or
 # `pnpm` against a half-built venv or node_modules.

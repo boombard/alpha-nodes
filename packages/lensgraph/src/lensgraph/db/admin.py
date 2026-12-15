@@ -249,6 +249,14 @@ def drop_database(pg_url: str, name: str) -> bool:
     """
     if name in _shared_names():
         raise ValueError(f"refusing to drop shared database {name!r}")
+    return _drop_wt_database(pg_url, name)
+
+
+def _drop_wt_database(pg_url: str, name: str) -> bool:
+    """Drop `name` (must have the `wt_` prefix) with its connections; True if it existed.
+
+    No shared-name check: `drop_database` and `drop_own_database` each do their own.
+    """
     if not name.startswith(WORKTREE_PREFIX):
         raise ValueError(f"refusing to drop {name!r}: not a worktree database (no {WORKTREE_PREFIX!r} prefix)")
     engine = _admin_engine(pg_url)
@@ -258,6 +266,27 @@ def drop_database(pg_url: str, name: str) -> bool:
         return existed
     finally:
         engine.dispose()
+
+
+def drop_own_database(pg_url: str, worktree: Path, index_db: str) -> str | None:
+    """Drop `worktree`'s own run-index database `index_db`; the dropped name, or None if nothing to drop.
+
+    Used by Orca's archive hook (`scripts/orca-archive.sh`, see documentation/workflow.md, Cleanup),
+    which runs before the worktree is deregistered, so the prune sweep cannot see it as an orphan yet.
+    Nothing to drop: no such database, or `index_db` is not a `wt_` database (the shared index).
+    Raises `ValueError` when the recorded owner is another folder: it never drops another
+    worktree's database. A database with no recorded owner is also refused.
+    """
+    if not index_db.startswith(WORKTREE_PREFIX):
+        return None
+    owner = database_owner(pg_url, index_db)
+    if owner is None:
+        if not _database_exists(pg_url, index_db):
+            return None
+        raise ValueError(f"refusing to drop {index_db!r}: no recorded owner")
+    if owner.resolve() != worktree.resolve():
+        raise ValueError(f"refusing to drop {index_db!r}: owned by {owner}, not {worktree.resolve()}")
+    return index_db if _drop_wt_database(pg_url, index_db) else None
 
 
 def claim_index(
@@ -365,10 +394,23 @@ def clone_index_command(target: str, source: str | None, owner: Path | None, cla
 
 
 @db_group.command("drop")
-@click.argument("target")
-def drop_command(target: str) -> None:
-    """Drop database TARGET, ending its connections. Never the shared databases."""
-    existed = _guard(lambda: drop_database(Settings().pg_url, target))
+@click.argument("target", required=False)
+@click.option("--current", is_flag=True, help="Drop this worktree's own run-index database (the archive hook).")
+def drop_command(target: str | None, current: bool) -> None:
+    """Drop database TARGET, ending its connections. Never the shared databases.
+
+    With --current instead of TARGET: drop the current worktree's own `wt_` database, only if
+    it records this folder as its owner; prints `nothing to drop` when there is none.
+    """
+    if current == (target is not None):
+        raise click.UsageError("give exactly one of TARGET or --current")
+    settings = Settings()
+    if current:
+        dropped = _guard(lambda: drop_own_database(settings.pg_url, _repo_root(), settings.index_db))
+        click.echo(f"dropped {dropped}" if dropped else "nothing to drop")
+        return
+    assert target is not None
+    existed = _guard(lambda: drop_database(settings.pg_url, target))
     click.echo(f"dropped {target}" if existed else f"{target} does not exist")
 
 

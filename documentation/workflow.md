@@ -34,11 +34,14 @@ campaigns and demos never contend with main's:
 - If Postgres does not answer, setup warns: run `docker compose up -d` and re-run the script.
 - **Cleanup.** Each `wt_` database records its owning worktree folder; `lensgraph db prune [--dry-run]`
   drops those whose folder is gone or no longer a worktree of this repository, whoever removed it (Orca,
-  `finish`, converge, `git worktree remove`, a deleted folder). Setup runs it, and `finish` and converge
-  run `uv run lensgraph db prune` from main after removing the worktree, which only makes it sooner.
-  Orca offers a `scripts.archive` hook, but it runs before the removal, when the worktree is still
-  registered, so a prune there would not see it: `orca.yaml` is left alone. `lensgraph db status`
-  lists the databases, their owners, orphans, databases with no owner and databases owned by another
+  `finish`, converge, `git worktree remove`, a deleted folder). Setup runs it, so it is the guarantee.
+  Removal through Orca with hooks (the UI, or `orca worktree rm --run-hooks`) drops the database at
+  once: `orca.yaml` `scripts.archive` runs `scripts/orca-archive.sh`, which calls
+  `lensgraph db drop --current` (the worktree's own `wt_` database, only if it records this folder as
+  owner). The hook runs before the removal, while the worktree is still registered, so it drops by
+  name rather than pruning. This works only once the `scripts.archive` entry is on `main`, because
+  Orca reads `orca.yaml` from the main checkout; until then prune is the only path. If Postgres is down it warns and exits 0, never blocking the removal.
+  `lensgraph db status` lists the databases, their owners, orphans, databases with no owner and databases owned by another
   repository (`foreign`); the last two are never pruned.
   (design/core/artifact-store.md, Run index on Postgres; design/core/source-store.md, Storage.)
 

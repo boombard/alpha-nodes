@@ -17,6 +17,7 @@ from lensgraph.db.admin import (
     database_owner,
     database_state,
     drop_database,
+    drop_own_database,
     find_pg_binary,
     orphaned_databases,
     prune_databases,
@@ -111,6 +112,28 @@ def test_drop_database_terminates_connections(pg_server: str, make_wt_db):
     engine.dispose()
     assert not _exists(pg_server, name)
     assert drop_database(pg_server, name) is False
+
+
+def test_drop_own_database_drops_owned_wt_database(pg_server: str, make_wt_db, tmp_path: Path, monkeypatch):
+    name = make_wt_db(tmp_path)
+    monkeypatch.setenv("LENSGRAPH_INDEX_DB", name)  # as in a worktree's .env.local
+    assert drop_own_database(pg_server, tmp_path, name) == name
+    assert not _exists(pg_server, name)
+
+
+def test_drop_own_database_refuses_other_owner(pg_server: str, make_wt_db, tmp_path: Path):
+    name = make_wt_db(tmp_path / "other")
+    with pytest.raises(ValueError, match="owned by"):
+        drop_own_database(pg_server, tmp_path, name)
+    assert _exists(pg_server, name)
+
+
+def test_drop_own_database_skips_shared_index(pg_server: str, tmp_path: Path):
+    assert drop_own_database(pg_server, tmp_path, "lensgraph_index") is None
+
+
+def test_drop_own_database_missing_is_noop(pg_server: str, tmp_path: Path):
+    assert drop_own_database(pg_server, tmp_path, "wt_does_not_exist") is None
 
 
 def test_orphaned_when_owner_folder_deleted(pg_server: str, make_wt_db, tmp_path: Path, monkeypatch):
@@ -278,6 +301,22 @@ def test_cli_drop_removes_database(pg_env: str, make_wt_db):
     name = make_wt_db(None)
     assert _invoke("drop", name).exit_code == 0
     assert not _exists(pg_env, name)
+
+
+def test_cli_drop_current_drops_own_database(pg_env: str, make_wt_db, tmp_path: Path, monkeypatch):
+    root = _git_init(tmp_path / "wt")
+    name = make_wt_db(root)
+    monkeypatch.setenv("LENSGRAPH_INDEX_DB", name)
+    monkeypatch.chdir(root)
+    result = _invoke("drop", "--current")
+    assert result.exit_code == 0 and name in result.output and not _exists(pg_env, name)
+    assert "nothing to drop" in _invoke("drop", "--current").output
+
+
+def test_db_drop_current_and_target_are_exclusive(pg_env: str):
+    both = _invoke("drop", "wt_x", "--current")
+    neither = _invoke("drop")
+    assert both.exit_code == 2 and neither.exit_code == 2
 
 
 def test_cli_status_marks_orphans_ownerless_and_foreign(pg_env: str, make_wt_db, tmp_path: Path):
