@@ -1,10 +1,10 @@
 ---
 id: TASK-255
 title: Universe de-dup misses mixed ISIN/name duplicates (APC.DE beside AAPL)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-15T00:04:39Z'
-updated_date: '2026-12-15T02:30:31Z'
+updated_date: '2026-12-15T02:31:33Z'
 labels:
   - universe
   - bug
@@ -83,20 +83,20 @@ same normalised name) stays visible.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dedupe_listings groups listings that share an ISIN or a normalised name, including a listing with an ISIN and one without
-- [ ] #2 Test: AAPL (ISIN, XNAS, US) and APC.DE (no ISIN, XETR) keep only AAPL; ASML (US ADR) and ASML.AS keep ASML.AS
-- [ ] #3 Test: two listings with different ISINs and different names stay apart
-- [ ] #4 design/finance/universe.md rule 5 states the union grouping
-- [ ] #5 Full suite passes (uv run pytest -m ""); re-running the live campaign is left to the coordinator after landing
+- [x] #1 dedupe_listings groups listings that share an ISIN or a normalised name, including a listing with an ISIN and one without
+- [x] #2 Test: AAPL (ISIN, XNAS, US) and APC.DE (no ISIN, XETR) keep only AAPL; ASML (US ADR) and ASML.AS keep ASML.AS
+- [x] #3 Test: two listings with different ISINs and different names stay apart
+- [x] #4 design/finance/universe.md rule 5 states the union grouping
+- [x] #5 Full suite passes (uv run pytest -m ""); re-running the live campaign is left to the coordinator after landing
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -117,4 +117,6 @@ Rounds: 1. Verdict: no findings (review subagent plus a coordinator read of the 
 Open points:
 - Not done by design: the live campaign re-run that should drop APC.DE (and the second ASML) from the screen. Run after landing; until then, hold the APC.DE buy.
 - A same-name collision between two different companies would now merge them; it shows as a `duplicate_of` exclusion in the snapshot. Worth a glance at the exclusions of the re-run.
+
+Landed 41c0e59..41c0e59 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
