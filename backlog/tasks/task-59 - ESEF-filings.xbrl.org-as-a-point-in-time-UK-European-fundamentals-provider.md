@@ -1,10 +1,10 @@
 ---
 id: TASK-59
 title: ESEF / filings.xbrl.org as a point-in-time UK/European fundamentals provider
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-25T08:18:24Z'
-updated_date: '2026-12-15T04:27:30Z'
+updated_date: '2026-12-15T06:14:59Z'
 labels:
   - finance
   - sketch
@@ -24,10 +24,10 @@ Sketch from the M6 plan (TASK-13, 2026-11-25); design/finance/providers.md Known
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -35,3 +35,9 @@ Sketch from the M6 plan (TASK-13, 2026-11-25); design/finance/providers.md Known
 <!-- SECTION:NOTES:BEGIN -->
 Research done 2026-12-15: documentation/research/esef-filings-xbrl-org.md; providers.md lead updated. Verdict: not PIT for UK/DK (published null), DE/IE/CH absent, ~5 periods from FY2020/21; at best a pit_reliable=false depth source. No provider task raised.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed 6a2936c0..6a2936c0 on boom/investigate-fundamentals-data-source
+<!-- SECTION:FINAL_SUMMARY:END -->
