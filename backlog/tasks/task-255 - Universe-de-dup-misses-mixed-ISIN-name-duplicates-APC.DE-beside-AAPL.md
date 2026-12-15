@@ -1,10 +1,10 @@
 ---
 id: TASK-255
 title: Universe de-dup misses mixed ISIN/name duplicates (APC.DE beside AAPL)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-15T00:04:39Z'
-updated_date: '2026-12-15T02:20:47Z'
+updated_date: '2026-12-15T02:30:31Z'
 labels:
   - universe
   - bug
@@ -104,3 +104,17 @@ same normalised name) stays visible.
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_6deb5dc7b283, worktree task-255
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-255 summary
+
+Worker (Sonnet): `dedupe_listings` now groups listings that share a valid ISIN or a normalised name, transitively (union-find in `_group_listings`, keys from `_group_keys`; `_group_key` removed). The home-listing rule, liquidity and symbol tie-breaks are unchanged. Four new tests: AAPL/APC.DE, ASML ADR/ASML.AS, different ISINs and names stay apart, transitive group. design/finance/universe.md rule 5 rewritten. Full suite 3292 passed, 3 skipped; ruff and pyright clean.
+
+Rounds: 1. Verdict: no findings (review subagent plus a coordinator read of the source and doc diff).
+
+Open points:
+- Not done by design: the live campaign re-run that should drop APC.DE (and the second ASML) from the screen. Run after landing; until then, hold the APC.DE buy.
+- A same-name collision between two different companies would now merge them; it shows as a `duplicate_of` exclusion in the snapshot. Worth a glance at the exclusions of the re-run.
+<!-- SECTION:FINAL_SUMMARY:END -->
