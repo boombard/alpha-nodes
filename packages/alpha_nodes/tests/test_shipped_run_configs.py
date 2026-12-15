@@ -106,10 +106,27 @@ def test_m7_config_rejects_a_typo() -> None:
         build_campaign_registry().population(cfg.campaign.population)
 
 
-@pytest.fixture(scope="module")
-def mvp_doc() -> dict:
-    """`runs/mvp.yaml` parsed (TASK-214, the MVP demo config)."""
-    return yaml.safe_load((RUNS / "mvp.yaml").read_text())
+@pytest.fixture(scope="module", params=["mvp.yaml", "mvp_live.yaml"])
+def mvp_doc(request: pytest.FixtureRequest) -> dict:
+    """`runs/mvp.yaml` (TASK-214, the MVP demo config) and `runs/mvp_live.yaml` (its full-budget live copy), parsed."""
+    return yaml.safe_load((RUNS / request.param).read_text())
+
+
+def test_mvp_live_shares_the_mvp_setup_and_sets_its_own_account() -> None:
+    """`mvp_live.yaml` is tuned by hand (gate, quotas, budget); only the shared setup must match `mvp.yaml`."""
+    from alpha_nodes.portfolio.config import parse_block
+
+    pilot = yaml.safe_load((RUNS / "mvp.yaml").read_text())
+    live = yaml.safe_load((RUNS / "mvp_live.yaml").read_text())
+    for key in ("registry", "campaign_registry", "sources", "brief", "nodes"):
+        assert live[key] == pilot[key]
+    for key in ("population", "strata", "draw", "review"):
+        assert live["campaign"][key] == pilot["campaign"][key]
+    block = parse_block(live)
+    assert block is not None and block.account_value == 40_000  # user, 2026-12-14
+    assert block.holdings_path(RUNS / "mvp_live.yaml") == RUNS / "holdings" / "ig.yaml"
+    trimmed = {k: v for k, v in live["portfolio"].items() if k not in ("account_value", "holdings", "execution")}
+    assert trimmed == {k: v for k, v in pilot["portfolio"].items() if k != "account_value"}
 
 
 def test_mvp_config_is_a_ranked_nested_quota_campaign(mvp_doc: dict, tmp_path: Path) -> None:
@@ -126,10 +143,13 @@ def test_mvp_config_is_a_ranked_nested_quota_campaign(mvp_doc: dict, tmp_path: P
     population = campaigns.population(spec.population)
     assert population.selected_countries() == ["AT", "DE", "GB", "NL", "US"]  # type: ignore[attr-defined]
     assert spec.strata == ["un_subregion", "sector"]
-    assert spec.quotas.mode == "nested" and spec.quotas.total_min == 40
-    assert spec.quotas.levels[0].per_value == {"Northern Europe": 12, "Western Europe": 12, "Northern America": 16}
+    assert spec.quotas.mode == "nested"
+    per_value = spec.quotas.levels[0].per_value or {}
+    assert sum(per_value.values()) == spec.quotas.total_min  # the explicit level fills total_min exactly
+    shares = {r: n / spec.quotas.total_min for r, n in per_value.items()}
+    assert shares == pytest.approx({"Northern Europe": 0.3, "Western Europe": 0.3, "Northern America": 0.4})  # 30/30/40 (user 2026-12-13)
     assert spec.draw is not None and spec.draw.node in registry.names()
-    assert spec.budget.max_llm_cost_usd is not None and 0 < spec.budget.max_llm_cost_usd <= 10  # pilot 0.20, full run 10
+    assert spec.budget.max_llm_cost_usd is not None and 0 < spec.budget.max_llm_cost_usd <= 10  # pilot 0.20, live 5
     campaigns.policy(spec.acceptance)
     scores = SignalScoresNode(**body["nodes"]["signal_scores"])
     assert {e.market for e in scores.evidence} == {"GB", "DE", "NL", "AT", "US"}
