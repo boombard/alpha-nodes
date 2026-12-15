@@ -18,6 +18,7 @@ from typing import Any
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
+from alpha_nodes.conventions import MONTHS_PER_YEAR
 from alpha_nodes.portfolio.models import InfeasibleConstraints, OptimiserFailed
 
 UNKNOWN_SECTOR = "unknown"
@@ -28,9 +29,6 @@ UNKNOWN_REGION = "unknown"
 
 ZERO_WEIGHT = 1e-6
 """Weights below this are zeroed and the rest renormalised (solver noise, not positions)."""
-
-MONTHS_PER_YEAR = 12
-"""Annualisation of the monthly covariance for `ex_ante_vol_annual`."""
 
 _FEASIBILITY_TOLERANCE = 1e-9
 _BINDING_TOLERANCE = 1e-6

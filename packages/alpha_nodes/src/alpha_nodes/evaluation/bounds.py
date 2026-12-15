@@ -16,6 +16,7 @@ documentation/research/signal-lab-survivorship.md; design/finance/evaluation.md,
 from collections.abc import Sequence
 from typing import Literal
 
+from alpha_nodes.conventions import MONTHS_PER_YEAR
 from alpha_nodes.evaluation.models import (
     BreakEven,
     DelistGrid,
@@ -63,8 +64,6 @@ DELIST_GRID_NOTE = (
 ANCHOR = "anchor"
 """Share kind of the Eisdorfer anchor; the low cases are named by their annual rate, e.g. `0.5%/yr`."""
 
-_MONTHS_PER_YEAR = 12
-
 
 def anchor_share(bucket: Bucket, horizon: int) -> float:
     """Eisdorfer share of `bucket`'s names delisting within `horizon` months (interpolated).
@@ -82,7 +81,7 @@ def anchor_share(bucket: Bucket, horizon: int) -> float:
 
 def low_share(rate: float, horizon: int) -> float:
     """A low-case share given per year, scaled to `horizon` months by `h / 12`."""
-    return rate * horizon / _MONTHS_PER_YEAR
+    return rate * horizon / MONTHS_PER_YEAR
 
 
 def drift_cap(kind: Literal["fail", "merge"], horizon: int) -> float:

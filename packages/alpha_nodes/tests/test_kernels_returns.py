@@ -5,6 +5,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 from alpha_nodes.kernels import (
+    compound_nav,
     drawdown,
     drawdown_extent,
     equal_weight_index,
@@ -12,12 +13,14 @@ from alpha_nodes.kernels import (
     log_returns,
     long_term_reversal,
     max_drawdown,
+    per_period_rate,
     realised_volatility,
     residual_momentum,
     rolling_residual_momentum,
     rolling_skip_return,
     rolling_std,
     seasonal_return,
+    sharpe_ratio,
     simple_returns,
     skip_return,
     sma,
@@ -34,12 +37,14 @@ ALL_KERNELS: dict[str, Callable[[np.ndarray], object]] = {
     "rolling_std": lambda x: rolling_std(x, 3),
     "linreg_slope": lambda x: linreg_slope(x, 3),
     "realised_volatility": realised_volatility,
+    "sharpe_ratio": sharpe_ratio,
+    "compound_nav": compound_nav,
     "drawdown": drawdown,
     "max_drawdown": max_drawdown,
     "drawdown_extent": drawdown_extent,
 }
 # Kernels that take returns (any sign), so non-positive values are legal for them.
-SIGNED_INPUT = {"realised_volatility", "sma", "rolling_std", "linreg_slope"}
+SIGNED_INPUT = {"realised_volatility", "sharpe_ratio", "compound_nav", "sma", "rolling_std", "linreg_slope"}
 
 
 def test_total_return_index_hand_value() -> None:
@@ -311,3 +316,31 @@ def test_rolling_residual_momentum_matches_scalar_and_propagates_absence() -> No
     assert np.isnan(out[41:]).all()  # the gap's two returns sit in every window of rows 41 to 77
     clean = rolling_residual_momentum(x, m)
     assert clean[69] == pytest.approx(residual_momentum(x, m))
+
+
+def test_compound_nav_hand_value() -> None:
+    np.testing.assert_allclose(compound_nav(np.array([0.10, -0.10, 0.05])), [1.0, 1.1, 0.99, 1.0395])
+    np.testing.assert_allclose(compound_nav(np.array([])), [1.0])
+
+
+def test_compound_nav_inverts_simple_returns() -> None:
+    levels = np.array([100.0, 110.0, 99.0, 120.0])
+    np.testing.assert_allclose(compound_nav(simple_returns(levels)), levels / levels[0])
+
+
+@pytest.mark.parametrize("bad", [-1.0, -1.5])
+def test_compound_nav_rejects_total_loss(bad: float) -> None:
+    with pytest.raises(ValueError, match="greater than -1"):
+        compound_nav(np.array([0.01, bad]))
+
+
+def test_per_period_rate_hand_value() -> None:
+    assert per_period_rate(0.0, 12) == 0.0
+    assert per_period_rate(1.0, 12) == pytest.approx(2 ** (1 / 12) - 1)
+    assert (1 + per_period_rate(0.06, 12)) ** 12 == pytest.approx(1.06)
+
+
+@pytest.mark.parametrize("annual", [-1.0, np.nan, np.inf])
+def test_per_period_rate_rejects_bad_rate(annual: float) -> None:
+    with pytest.raises(ValueError, match="annual_rate"):
+        per_period_rate(annual, 12)

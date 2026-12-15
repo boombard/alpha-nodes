@@ -13,6 +13,7 @@ from alpha_nodes.kernels import (
     rolling_beta,
     rolling_beta_at,
     rolling_volatility,
+    sharpe_ratio,
 )
 
 
@@ -173,3 +174,27 @@ def test_rolling_beta_at_matches_scalar_at_each_index() -> None:
     expected = [rolling_beta(asset[: i + 1], market[: i + 1]) for i in at]
     np.testing.assert_allclose(out, expected, equal_nan=True)
     assert np.isnan(out[:2]).all()  # 252 returns need index 252
+
+
+def test_sharpe_ratio_hand_value() -> None:
+    r = np.array([0.02, 0.01, 0.03])  # mean 0.02, sample std 0.01
+    assert sharpe_ratio(r, 12) == pytest.approx(0.02 * 12 / (0.01 * np.sqrt(12)))
+    assert sharpe_ratio(r, 12, 0.005) == pytest.approx(0.015 * 12 / (0.01 * np.sqrt(12)))
+
+
+def test_sharpe_ratio_default_periods_is_trading_year() -> None:
+    r = np.array([0.001, -0.002, 0.003, 0.0])
+    assert sharpe_ratio(r) == pytest.approx(r.mean() * 252 / (r.std(ddof=1) * np.sqrt(252)))
+
+
+def test_sharpe_ratio_nan_when_short_or_constant() -> None:
+    assert np.isnan(sharpe_ratio(np.array([0.01]), 12))
+    assert np.isnan(sharpe_ratio(np.array([]), 12))
+    assert np.isnan(sharpe_ratio(np.full(12, 0.01), 12))  # constant: std is float noise
+
+
+def test_sharpe_ratio_rejects_bad_arguments() -> None:
+    with pytest.raises(ValueError, match="periods_per_year"):
+        sharpe_ratio(np.array([0.01, 0.02]), 0)
+    with pytest.raises(ValueError, match="risk_free"):
+        sharpe_ratio(np.array([0.01, 0.02]), 12, float("nan"))

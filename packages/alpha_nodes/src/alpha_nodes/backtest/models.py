@@ -22,6 +22,10 @@ if TYPE_CHECKING:
 
 _FROZEN = ConfigDict(frozen=True, extra="forbid")
 
+Tier = Literal["strong", "t3", "exploratory"]
+"""Multiple-testing verdict on an active-return p; same values as `evaluation.report.Tier` (a test pins it), redeclared
+because this module must not import `evaluation`."""
+
 
 class BacktestMarket(BaseModel):
     """One market of the backtest: its formation calendar and its universe (no costs: they come from the portfolio spec).
@@ -224,7 +228,7 @@ class PerformanceRow(BaseModel):
     active_p: float | None
     active_nu: int | None
     holm_p: float | None
-    tier: str | None
+    tier: Tier | None
 
 
 class SymbolInfo(BaseModel):

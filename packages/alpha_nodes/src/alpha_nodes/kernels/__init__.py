@@ -58,9 +58,11 @@ from alpha_nodes.kernels.portfolio import (
     unit_score,
 )
 from alpha_nodes.kernels.returns import (
+    compound_nav,
     equal_weight_index,
     log_returns,
     long_term_reversal,
+    per_period_rate,
     residual_momentum,
     rolling_residual_momentum,
     rolling_skip_return,
@@ -78,6 +80,7 @@ from alpha_nodes.kernels.risk import (
     rolling_beta,
     rolling_beta_at,
     rolling_volatility,
+    sharpe_ratio,
 )
 from alpha_nodes.kernels.rolling import linreg_slope, ma_log_slope, pct_above_ma, rolling_std, sma
 from alpha_nodes.kernels.splits import split_factor
@@ -94,6 +97,7 @@ __all__ = [
     "capitalised_value",
     "coefficient_of_variation",
     "composite",
+    "compound_nav",
     "drawdown",
     "drawdown_extent",
     "equal_weight_index",
@@ -126,6 +130,7 @@ __all__ = [
     "owner_earnings",
     "pct_above_ma",
     "peer_percentile",
+    "per_period_rate",
     "percentile_among",
     "pool_ic",
     "present_mean",
@@ -142,6 +147,7 @@ __all__ = [
     "rolling_volatility",
     "safe_ratio",
     "seasonal_return",
+    "sharpe_ratio",
     "simple_returns",
     "skip_return",
     "sma",

@@ -106,7 +106,9 @@ Decisions of the M13 walk-forward backtest (user rulings 2026-12-15; plan TASK-1
 
 **Metrics and inference.** Annualised return, volatility, Sharpe, max drawdown, annual turnover and cost per series. Active return against a benchmark is tested by the EWC t on monthly active returns; the p-values are Holm-adjusted across arms (`PerformanceRow.holm_p`, tier marker as in the lab).
 
-**Biases every report states.** Survivorship (current listings only; research/signal-lab-survivorship.md); the screen uses the current market cap; no AI gate (AI lenses are not in the backtest); price-only signals.
+Code: `backtest.metrics` (`performance`, `performance_rows`, `coverage_summary`). `performance` only orchestrates kernels (user ruling 2026-12-15, Calculation layers): `compound_nav`, `cagr`, `realised_volatility` and `sharpe_ratio` (`kernels.risk`; `FLAT_VOLATILITY` is its constant-series threshold), `per_period_rate` for the cash rate and `max_drawdown`, annualised by `conventions.MONTHS_PER_YEAR`; changing a kernel changes every caller, so the kernels are the swap point. Return is geometric, volatility the monthly sample sd x sqrt(12), Sharpe the mean monthly return over the cash rate's monthly equivalent (None at zero volatility), drawdown the NAV's from a start of 1, turnover the mean of buy and sell shares x 12, cost the mean x 12. A row against a benchmark is computed on the dates the two share. The Holm family is the defined active-return EWC p-values of all arm x benchmark rows (`Family`, `tier` from the lab); an undefined p is `exploratory`, rows alone carry no `holm_p` or `tier`.
+
+**Biases every report states** (`backtest.report.render_text`, a block that is always printed). Survivorship (current listings only; research/signal-lab-survivorship.md); the screen uses the current market cap (look-ahead in selection); price-only signals (fundamental signals not backtested); no AI gate (AI lenses are not in the backtest; candidates are the top names by composite); whole shares ignored; the cost assumptions with their source; benchmarks gross of costs.
 
 ### Storage and exploration
 

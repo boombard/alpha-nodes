@@ -13,6 +13,7 @@ from typing import ClassVar
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
+from alpha_nodes.conventions import MONTHS_PER_YEAR
 from alpha_nodes.portfolio.models import (
     PolicyInputs,
     PortfolioError,
@@ -22,8 +23,6 @@ from alpha_nodes.portfolio.models import (
 )
 from alpha_nodes.portfolio.optimise import UNKNOWN_REGION, UNKNOWN_SECTOR, optimise_mean_variance
 from alpha_nodes.portfolio.trades import MissingCostEntry
-
-MONTHS_PER_YEAR = 12
 
 
 class Listing(BaseModel):

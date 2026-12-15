@@ -63,7 +63,8 @@ def load_lab_config(path: Path) -> LabConfig:
     return LabConfig.model_validate(yaml.safe_load(path.read_text()))
 
 
-def _num(value: float | None, decimals: int, scale: float = 1.0) -> str:
+def num(value: float | None, decimals: int, scale: float = 1.0) -> str:
+    """`value * scale` to `decimals` places; `-` when undefined. Shared with the backtest report."""
     return NONE if value is None else f"{value * scale:.{decimals}f}"
 
 
@@ -247,10 +248,10 @@ def _with_t(stats: TStats, decimals: int, family: Family, scale: float = 1.0, *,
     if stats.mean is None:
         return NONE
     marker = MARKERS[tier(stats.p_ewc, family)] if marked else ""
-    return f"{_num(stats.mean, decimals, scale)} ({_num(stats.t_ewc, 2)}){marker}"
+    return f"{num(stats.mean, decimals, scale)} ({num(stats.t_ewc, 2)}){marker}"
 
 
-def _p(value: float | None) -> str:
+def p_value(value: float | None) -> str:
     """A p-value with 3 significant digits; `-` when undefined."""
     return NONE if value is None else f"{value:.3g}"
 
@@ -299,18 +300,18 @@ def _signal_table(rows: list[MetricRow], spec: LabSpec, family: Family) -> list[
         header += ["banded % (EWC t)", "banded net %", "banded buys"]
     body = [
         [
-            r.ranking, f"{r.horizon}m", r.period, _num(r.names_median, 0), _with_t(r.ic, 3, family),
-            _p(r.ic.p_ewc), NONE if r.ic.ewc_dof is None else str(r.ic.ewc_dof),
-            _num(r.ic.t_nw, 2), _p(r.ic.p_nw), NONE if r.ic.nw_lag is None else str(r.ic.nw_lag),
-            _num(r.ic.t_naive, 2), _with_t(r.spread, 2, family, 100), _with_t(r.top_excess, 2, family, 100),
-            _num(r.top_excess_net, 2, 100), _num(r.top_turnover, 2),
+            r.ranking, f"{r.horizon}m", r.period, num(r.names_median, 0), _with_t(r.ic, 3, family),
+            p_value(r.ic.p_ewc), NONE if r.ic.ewc_dof is None else str(r.ic.ewc_dof),
+            num(r.ic.t_nw, 2), p_value(r.ic.p_nw), NONE if r.ic.nw_lag is None else str(r.ic.nw_lag),
+            num(r.ic.t_naive, 2), _with_t(r.spread, 2, family, 100), _with_t(r.top_excess, 2, family, 100),
+            num(r.top_excess_net, 2, 100), num(r.top_turnover, 2),
         ]
         for r in order
     ]  # fmt: skip
     if spec.band is not None:
         for line, r in zip(body, order, strict=True):
             banded = NONE if r.banded_excess is None else _with_t(r.banded_excess, 2, family, 100, marked=False)
-            line += [banded, _num(r.banded_excess_net, 2, 100), _num(r.banded_buy_turnover, 2)]
+            line += [banded, num(r.banded_excess_net, 2, 100), num(r.banded_buy_turnover, 2)]
     return _table(header, body)
 
 
@@ -377,7 +378,7 @@ def _profile_table(profiles: list[ProfileRow], spec: LabSpec, family: Family) ->
         line = [str(k)]
         for p in periods:
             point = next((pt for pt in by_period[p].points if pt.k == k), None)
-            line += [NONE, NONE] if point is None else [_with_t(point.ic, 3, family), _num(point.cum_ic, 3)]
+            line += [NONE, NONE] if point is None else [_with_t(point.ic, 3, family), num(point.cum_ic, 3)]
         body.append(line)
     return _table(header, body)
 
@@ -395,7 +396,7 @@ def _range(values: list[float], decimals: int, scale: float = 100.0) -> str:
     """`min to max` of `values` (scaled; `-` when empty); one number when they are equal."""
     if not values:
         return NONE
-    lo, hi = _num(min(values), decimals, scale), _num(max(values), decimals, scale)
+    lo, hi = num(min(values), decimals, scale), num(max(values), decimals, scale)
     return lo if lo == hi else f"{lo} to {hi}"
 
 
@@ -411,7 +412,7 @@ def _grid_line(grid: DelistGrid, rs: GridRowSet) -> list[str]:
     none = len(rs.break_evens) - len(shares)
     return [
         grid.signal, f"{grid.horizon}m", ROW_SET_LABELS[rs.name], rs.statistic.replace("_", " "),
-        _num(rs.se, 2, 100), _range(changes, 2), _range(shares, 1), f"{none}/{len(rs.break_evens)}",
+        num(rs.se, 2, 100), _range(changes, 2), _range(shares, 1), f"{none}/{len(rs.break_evens)}",
     ]  # fmt: skip
 
 
@@ -460,8 +461,8 @@ def _multiple_testing_line(report: LabReport, family: Family) -> str:
         f"multiple testing: {family.n} tests{_unprinted_note(report)}, {len(family.distinct)} distinct "
         f"hypotheses (all period; k = 1 profile points not repeated); Holm 5 % discoveries "
         f"{family.holm_discoveries} of {family.n}, BHY (FDR 5 %) discoveries {family.bhy_discoveries} "
-        f"of {len(family.distinct)}; ** = Holm-adjusted p < 0.05 and p < {_p(P_T3)} (an upper bound, the tests are "
-        f"correlated); * = p < {_p(P_T3)}{equivalent}; unmarked = exploratory"
+        f"of {len(family.distinct)}; ** = Holm-adjusted p < 0.05 and p < {p_value(P_T3)} (an upper bound, the tests are "
+        f"correlated); * = p < {p_value(P_T3)}{equivalent}; unmarked = exploratory"
         + ("; banded t is outside the family and never marked" if report.spec.band is not None else "")
     )
 
@@ -510,7 +511,7 @@ def render_text(report: LabReport) -> str:
     if report.overlaps:
         out += ["", "== signal overlap (median per-date rank correlation; quartiles; dates) =="]
         out += [
-            f"{o.market}: {o.a} vs {o.b}: {_num(o.median, 3)} ({_num(o.q25, 3)} to {_num(o.q75, 3)}; {o.n_dates})"
+            f"{o.market}: {o.a} vs {o.b}: {num(o.median, 3)} ({num(o.q25, 3)} to {num(o.q75, 3)}; {o.n_dates})"
             for o in report.overlaps
         ]
     out += ["", "== timings =="]

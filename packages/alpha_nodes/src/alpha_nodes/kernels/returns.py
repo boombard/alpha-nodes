@@ -1,4 +1,4 @@
-"""Return kernels: simple, log, total-return index, the skip-month return and residual momentum.
+"""Return kernels: simple, log, compounded NAV, per-period rate, total-return index, the skip-month return and residual momentum.
 
 Pure numpy; conventions pinned in documentation/design/finance/lenses.md (price_behaviour,
 Pinned conventions).
@@ -15,6 +15,28 @@ def simple_returns(x: np.ndarray) -> np.ndarray:
     """Simple returns `x[1:] / x[:-1] - 1` (length n-1). `x` must be positive."""
     x = as_series(x, "x", positive=True)
     return x[1:] / x[:-1] - 1.0
+
+
+def compound_nav(returns: np.ndarray) -> np.ndarray:
+    """Net asset value of simple per-period `returns`, starting at 1.0: `nav[0] = 1`, `nav[t] = nav[t-1] * (1 + r[t-1])`.
+
+    Length n + 1 (the start level, then one level per return). Every return must be > -1 (no total loss).
+    """
+    r = as_series(returns, "returns")
+    if (r <= -1.0).any():
+        raise ValueError("returns must be greater than -1")
+    return np.concatenate([[1.0], np.cumprod(1.0 + r)])
+
+
+def per_period_rate(annual_rate: float, periods_per_year: int) -> float:
+    """Compounding-equivalent rate of one period: `(1 + annual_rate) ** (1 / periods_per_year) - 1`.
+
+    `annual_rate` must be > -1.
+    """
+    periods_per_year = check_window(periods_per_year, "periods_per_year")
+    if not np.isfinite(annual_rate) or annual_rate <= -1.0:
+        raise ValueError("annual_rate must be finite and greater than -1")
+    return float((1.0 + annual_rate) ** (1.0 / periods_per_year) - 1.0)
 
 
 def log_returns(x: np.ndarray) -> np.ndarray:

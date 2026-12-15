@@ -27,6 +27,29 @@ def realised_volatility(
     return float(r.std(ddof=ddof) * np.sqrt(periods_per_year))
 
 
+FLAT_VOLATILITY = 1e-12
+"""Per-period standard deviation at or below which a series counts as constant (float noise): no Sharpe ratio."""
+
+
+def sharpe_ratio(
+    returns: np.ndarray, periods_per_year: int = BARS_PER_YEAR, risk_free_per_period: float = 0.0
+) -> float:
+    """Annualised Sharpe ratio: `(mean(r) - rf) * ppy / (std(r, ddof=1) * sqrt(ppy))` with `rf` per period.
+
+    `nan` if fewer than two returns or the standard deviation is at most `FLAT_VOLATILITY` (a constant series).
+    """
+    r = as_series(returns, "returns")
+    periods_per_year = check_window(periods_per_year, "periods_per_year")
+    if not np.isfinite(risk_free_per_period):
+        raise ValueError("risk_free_per_period must be finite")
+    if r.size < 2:
+        return float("nan")
+    std = float(r.std(ddof=1))
+    if std <= FLAT_VOLATILITY:
+        return float("nan")
+    return float((r.mean() - risk_free_per_period) * periods_per_year / (std * np.sqrt(periods_per_year)))
+
+
 def drawdown(x: np.ndarray) -> np.ndarray:
     """Drawdown from the running peak: `x / running_max(x) - 1`, all <= 0. `x` positive."""
     x = as_series(x, "x", positive=True)
