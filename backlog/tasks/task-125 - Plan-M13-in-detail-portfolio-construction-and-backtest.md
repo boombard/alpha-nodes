@@ -1,10 +1,10 @@
 ---
 id: TASK-125
 title: 'Plan M13 in detail: portfolio construction and backtest'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T03:02:39Z'
-updated_date: '2026-12-15T02:46:27Z'
+updated_date: '2026-12-15T03:27:08Z'
 labels:
   - plan
   - sketch
@@ -38,10 +38,10 @@ Design refs: design/finance/evaluation.md (Evaluation), overview.md (goals).
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -58,4 +58,6 @@ M13 fill assumption (from TASK-220): see design/finance/portfolio.md, Orders
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Planned 2026-12-15 (with TASK-124): TASK-257..267, walk-forward portfolio backtest outside the graph. User rulings: price-only backtest (mom_12_1, season_1y; fundamentals measured separately in TASK-180), candidates = top names per region quota by composite (24/24/32) with a whole-screen switch, M12 graph as-of mode parked, reports stored as immutable JSON under <store root>/backtest/ with a frame API, a read-only web Backtests view (TASK-267). Graph: 257 -> {258, 259, 260, 262}; {258, 259, 260} -> 261 -> {264, 265}; {261, 262} -> 263 -> 267; {263, 264, 265} -> 266 (demo gate, answers TASK-231).
+
+Landed 5f28349..9a542c8 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
