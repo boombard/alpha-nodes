@@ -49,32 +49,57 @@ def _normalise_name(name: object) -> str:
     return " ".join(words)
 
 
-def _group_key(row: Mapping[str, Any]) -> tuple[str, str]:
-    """ISIN when the profile gave one, else the normalised name; a row with neither stands alone."""
+def _group_keys(row: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """The identity keys a listing carries: its valid ISIN and its non-empty normalised name (maybe none)."""
+    keys: list[tuple[str, str]] = []
     isin = row["isin"]
     if isinstance(isin, str) and isin.strip() not in ("", "-"):
-        return ("isin", isin.strip())
+        keys.append(("isin", isin.strip()))
     name = _normalise_name(row["name"])
-    return ("name", name) if name else ("symbol", str(row["symbol"]))
+    if name:
+        keys.append(("name", name))
+    return keys
+
+
+def _group_listings(rows: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Connected components of listings linked by a shared ISIN or a shared normalised name (union-find).
+
+    A listing with neither key stands alone. Order within a group follows `rows`.
+    """
+    parent = list(range(len(rows)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    first_with_key: dict[tuple[str, str], int] = {}
+    for i, row in enumerate(rows):
+        for key in _group_keys(row):
+            parent[find(i)] = find(first_with_key.setdefault(key, i))
+    groups: dict[int, list[dict[str, Any]]] = {}
+    for i, row in enumerate(rows):
+        groups.setdefault(find(i), []).append(row)
+    return list(groups.values())
 
 
 def dedupe_listings(listings: pd.DataFrame) -> tuple[pd.DataFrame, list[Exclusion]]:
     """Keep one listing per company by the home-listing rule; the dropped ones become exclusions.
 
     Pure. Input columns: symbol, name, exchange (MIC), isin, company_country (ISO alpha-2 of the issuer),
-    adv_usd. Listings group by ISIN where present, else by normalised name (the ISIN only groups;
-    it is never a join key for data). In a group of 2+ the listing whose exchange country (`mic_country`) equals
-    `company_country` is kept; with none or several such, the highest `adv_usd` among the candidates
-    (the matches if several, else all) wins, ties going to the lowest symbol. Dropped listings
-    are `Exclusion(reason="duplicate_of <symbol>")`. Returns the kept rows sorted by symbol.
+    adv_usd. Listings group when they share a valid ISIN **or** a normalised name, transitively (an
+    ISIN-less secondary line joins its company by name; an ADR with its own ISIN joins its home share by
+    name; the ISIN only groups, it is never a join key for data). In a group of 2+ the listing whose
+    exchange country (`mic_country`) equals `company_country` is kept; with none or several such, the
+    highest `adv_usd` among the candidates (the matches if several, else all) wins, ties going to the
+    lowest symbol. Dropped listings are `Exclusion(reason="duplicate_of <symbol>")`.
+    Returns the kept rows sorted by symbol. See design/finance/universe.md, rule 5.
     """
     rows = sorted(listings.to_dict("records"), key=lambda r: str(r["symbol"]))
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    for row in rows:
-        groups.setdefault(_group_key(row), []).append(row)
     dropped: list[Exclusion] = []
     dropped_symbols: set[str] = set()
-    for group in groups.values():
+    for group in _group_listings(rows):
         if len(group) < 2:
             continue
         home = [r for r in group if mic_country(str(r["exchange"])) == r["company_country"]]

@@ -114,6 +114,48 @@ def test_dedupe_leaves_unnamed_listings_alone() -> None:
     assert _kept(kept) == ["A.L", "B.L"] and dropped == []
 
 
+def test_dedupe_merges_isin_and_isinless_listing_by_name() -> None:
+    frame = _listings(
+        {"symbol": "AAPL", "name": "Apple Inc.", "isin": "US0378331005", "exchange": "XNAS",
+         "company_country": "US"},
+        {"symbol": "APC.DE", "name": "Apple Inc", "exchange": "XETR", "company_country": "US"},
+    )  # fmt: skip
+    kept, dropped = dedupe_listings(frame)
+    assert _kept(kept) == ["AAPL"]
+    assert [(e.id, e.reason) for e in dropped] == [("APC.DE", "duplicate_of AAPL")]
+
+
+def test_dedupe_merges_adr_with_home_listing_by_name() -> None:
+    frame = _listings(
+        {"symbol": "ASML", "name": "ASML Holding N.V.", "isin": "USN070592100", "exchange": "XNAS",
+         "company_country": "NL", "adv_usd": 9e9},
+        {"symbol": "ASML.AS", "name": "ASML Holding N.V.", "isin": "NL0010273215", "exchange": "XAMS",
+         "company_country": "NL"},
+    )  # fmt: skip
+    kept, _ = dedupe_listings(frame)
+    assert _kept(kept) == ["ASML.AS"]
+
+
+def test_dedupe_different_isins_and_names_stay_apart() -> None:
+    frame = _listings(
+        {"symbol": "A.L", "name": "Alpha", "isin": "GB0000000001"},
+        {"symbol": "B.L", "name": "Beta", "isin": "GB0000000002"},
+    )
+    kept, dropped = dedupe_listings(frame)
+    assert _kept(kept) == ["A.L", "B.L"] and dropped == []
+
+
+def test_dedupe_groups_transitively() -> None:
+    frame = _listings(
+        {"symbol": "A.DE", "name": "One", "isin": "GB0000000001", "exchange": "XETR", "adv_usd": 9.0},
+        {"symbol": "B.DE", "name": "Two", "isin": "GB0000000001", "exchange": "XETR", "adv_usd": 8.0},
+        {"symbol": "C.L", "name": "Two", "adv_usd": 1.0},
+    )  # fmt: skip
+    kept, dropped = dedupe_listings(frame)
+    assert _kept(kept) == ["C.L"]  # the only home (GB) listing, via the A-B ISIN and B-C name links
+    assert [e.id for e in dropped] == ["A.DE", "B.DE"]
+
+
 # ---- population ---------------------------------------------------------------------------
 
 _PROFILE_BASE: dict[str, Any] = {
