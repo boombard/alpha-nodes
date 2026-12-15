@@ -1,14 +1,14 @@
 ---
-id: TASK-255
-title: 'M14.21 Lab speed: faster Postgres source-store reads for panel loads'
+id: DRAFT-1
+title: 'Lab speed: faster Postgres source-store reads for panel loads'
 status: To Do
 assignee: []
 created_date: '2026-12-14T23:50:48Z'
+updated_date: '2026-12-15T00:02:15Z'
 labels:
   - core
   - storage
   - performance
-milestone: m-14
 dependencies:
   - TASK-246
 ordinal: 241000
@@ -17,7 +17,7 @@ ordinal: 241000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Part of milestone m-14 (Postgres storage). Signal-lab panel loads got 1.5 to 1.8 times slower when the source store moved from DuckDB to Postgres (TASK-245, documentation/research/2026-12-14-panel-load-postgres.md): GB warm went from 8.7 s to 13.2 s, DE from 4.6 to 6.6 s, US from 2.5 to 4.5 s. The server is not the cost. About 70 % of the time is in Python: `PostgresSourceStore._read` makes one Row object per bar, and `_frame` builds the DataFrame from row tuples and then fixes up the dtypes. There are also about 8 statements per symbol (`_has_facts` plus `_read`, per dataset). A naive batched read across symbols was slower, so the target is per-symbol read cost, not batching.
+Follow-up to milestone m-14 (Postgres storage). Signal-lab panel loads got 1.5 to 1.8 times slower when the source store moved from DuckDB to Postgres (TASK-245, documentation/research/2026-12-14-panel-load-postgres.md): GB warm went from 8.7 s to 13.2 s, DE from 4.6 to 6.6 s, US from 2.5 to 4.5 s. The server is not the cost. About 70 % of the time is in Python: `PostgresSourceStore._read` makes one Row object per bar, and `_frame` builds the DataFrame from row tuples and then fixes up the dtypes. There are also about 8 statements per symbol (`_has_facts` plus `_read`, per dataset). A naive batched read across symbols was slower, so the target is per-symbol read cost, not batching.
 
 Goal: load times back to DuckDB's or better, with byte-identical query results and no signature changes.
 
@@ -55,3 +55,9 @@ Changing the storage layout or indexes, a DuckDB or Parquet query engine, cachin
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Deferred 2026-12-15 by the user (not important now); taken out of m-14 and moved to drafts. The measured gap: documentation/research/2026-12-14-panel-load-postgres.md.
+<!-- SECTION:NOTES:END -->
