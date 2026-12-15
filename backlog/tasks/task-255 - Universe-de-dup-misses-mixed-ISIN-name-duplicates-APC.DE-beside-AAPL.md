@@ -4,6 +4,7 @@ title: Universe de-dup misses mixed ISIN/name duplicates (APC.DE beside AAPL)
 status: To Do
 assignee: []
 created_date: '2026-12-15T00:04:39Z'
+updated_date: '2026-12-15T02:20:04Z'
 labels:
   - universe
   - bug
@@ -37,6 +38,49 @@ SPCX/0SPC.L. In the live campaign ASML and ASML.AS were both accepted (two slots
 Group listings that share either an ISIN or a normalised name (union-find over both keys), then apply the home-listing
 rule as now. Every merge is already recorded as an exclusion in the snapshot, so a wrong merge (two companies with the
 same normalised name) stays visible.
+
+## Files
+
+- packages/alpha_nodes/src/alpha_nodes/universe.py
+- packages/alpha_nodes/tests/test_universe.py
+- documentation/design/finance/universe.md
+
+## Interfaces
+
+- Consumes: nothing new.
+- Produces: `dedupe_listings(listings: pd.DataFrame) -> tuple[pd.DataFrame, list[Exclusion]]`, signature and output
+  contract unchanged (kept rows sorted by symbol, `Exclusion(reason="duplicate_of <symbol>")`, sorted by id). Only the
+  grouping changes.
+
+## Steps
+
+1. TDD, in `test_universe.py` beside the existing `test_dedupe_*` tests, using the `_listings` helper:
+   - `test_dedupe_merges_isin_and_isinless_listing_by_name`: AAPL (name "Apple Inc.", ISIN US0378331005, XNAS,
+     company_country US) and APC.DE (name "Apple Inc", no ISIN, XETR, company_country US): kept == ["AAPL"],
+     dropped == [("APC.DE", "duplicate_of AAPL")].
+   - `test_dedupe_merges_adr_with_home_listing_by_name`: ASML (name "ASML Holding N.V.", ISIN USN070592100, XNAS,
+     company_country NL) and ASML.AS (same name, ISIN NL0010273215, XAMS, company_country NL): kept == ["ASML.AS"].
+   - `test_dedupe_different_isins_and_names_stay_apart`: two listings with different ISINs and different names: both kept,
+     no exclusions.
+   - `test_dedupe_groups_transitively`: A (ISIN I1, name N1), B (ISIN I1, name N2), C (no ISIN, name N2): one group of
+     three, the home-listing rule picks one.
+   Run them and see them fail (all but the "stay apart" one).
+2. Replace the single-key grouping with a union-find (or connected components) over the keys each row has: its valid
+   ISIN and its non-empty normalised name. A row with neither stays alone (as `("symbol", ...)` does today). Keep the
+   home-listing choice, liquidity tie-break and symbol tie-break exactly as they are. Keep `_group_key` only if still
+   used; otherwise remove it. Docstrings of `dedupe_listings` and any helper state the union rule.
+3. All existing `test_dedupe_*` tests and `test_top_n_by_mcap_applies_after_floors_and_dedupe` still pass unchanged.
+4. Update design/finance/universe.md rule 5: listings group when they share a valid ISIN **or** a normalised name
+   (transitively); say why (an ISIN-less secondary line and ADRs with their own ISIN), and that a wrong name merge stays
+   visible as a `duplicate_of` exclusion in the snapshot.
+5. `uv run ruff check`, `uv run pyright`, `uv run pytest -m ""`.
+
+## Out of scope
+
+- Rule 4 (`primary_listing` lookup for profiles with a sector): not changed here.
+- Re-running the live campaign: the coordinator/user does that after landing (live LLM, costs money); the worker
+  never runs a live campaign.
+- Any manual alias or exception list for name collisions.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -45,7 +89,7 @@ same normalised name) stays visible.
 - [ ] #2 Test: AAPL (ISIN, XNAS, US) and APC.DE (no ISIN, XETR) keep only AAPL; ASML (US ADR) and ASML.AS keep ASML.AS
 - [ ] #3 Test: two listings with different ISINs and different names stay apart
 - [ ] #4 design/finance/universe.md rule 5 states the union grouping
-- [ ] #5 Full suite passes (uv run pytest -m ""); the live campaign is re-run and APC.DE is gone from the screen
+- [ ] #5 Full suite passes (uv run pytest -m ""); re-running the live campaign is left to the coordinator after landing
 <!-- AC:END -->
 
 ## Definition of Done
