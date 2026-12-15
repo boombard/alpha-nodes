@@ -166,3 +166,27 @@ def to_base_returns(local: np.ndarray, fx: np.ndarray) -> np.ndarray:
     if a.shape != f.shape:
         raise ValueError(f"local and fx must have the same shape, got {a.shape} and {f.shape}")
     return (1.0 + a) * (1.0 + f) - 1.0
+
+
+def trailing_mean(
+    x: np.ndarray, end: int, window: int | None, min_n: int
+) -> tuple[float, float, int]:
+    """Mean, standard error and count of the finite values of `x[:end]` (the last `window` of them if given).
+
+    Nothing at or after index `end` is read, which is what keeps a walk-forward estimate free of
+    look-ahead (design/finance/evaluation.md, Portfolio backtest). The standard error is
+    `std(ddof=1) / sqrt(n)`. With `n < min_n` (or `n < 2`) the mean and error are NaN; the count is
+    still returned.
+    """
+    if end < 0:
+        raise ValueError(f"end must be >= 0, got {end}")
+    if window is not None and window <= 0:
+        raise ValueError(f"window must be positive, got {window}")
+    v = np.asarray(x, dtype=np.float64)[:end]
+    v = v[np.isfinite(v)]
+    if window is not None:
+        v = v[-window:]
+    n = int(v.size)
+    if n < max(min_n, 2):
+        return float("nan"), float("nan"), n
+    return float(v.mean()), float(v.std(ddof=1) / np.sqrt(n)), n

@@ -54,6 +54,7 @@ from alpha_nodes.kernels.portfolio import (
     pool_ic,
     return_dispersion,
     to_base_returns,
+    trailing_mean,
     unit_score,
 )
 from alpha_nodes.kernels.returns import (
@@ -148,5 +149,6 @@ __all__ = [
     "sum_ratio",
     "to_base_returns",
     "total_return_index",
+    "trailing_mean",
     "unit_score",
 ]

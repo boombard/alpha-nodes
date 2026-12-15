@@ -9,6 +9,7 @@ from alpha_nodes.kernels import (
     pool_ic,
     return_dispersion,
     to_base_returns,
+    trailing_mean,
     unit_score,
 )
 from sklearn.covariance import LedoitWolf
@@ -190,3 +191,21 @@ def test_pool_ic_ignores_non_positive_admitted_ic_and_no_admitted_returns_input(
 def test_pool_ic_rejects_pool_outside_unit_interval(pool):
     with pytest.raises(ValueError, match="pool"):
         pool_ic(np.array([0.01]), np.array([True]), pool)
+
+
+def test_trailing_mean_ignores_values_at_or_after_end() -> None:
+    x = np.array([1.0, 3.0, 5.0, 1e9, -1e9])
+    mean, se, n = trailing_mean(x, 3, None, 2)
+    assert (mean, n) == (3.0, 3)
+    assert se == pytest.approx(np.std([1.0, 3.0, 5.0], ddof=1) / np.sqrt(3))
+
+
+def test_trailing_mean_rolling_window() -> None:
+    x = np.array([100.0, np.nan, 1.0, 2.0, 3.0, 4.0])
+    mean, _, n = trailing_mean(x, 6, 3, 2)  # the last 3 finite values: 2, 3, 4
+    assert (mean, n) == (3.0, 3)
+
+
+def test_trailing_mean_below_min_n_is_nan() -> None:
+    mean, se, n = trailing_mean(np.array([1.0, np.nan, 2.0]), 3, None, 3)
+    assert np.isnan(mean) and np.isnan(se) and n == 2
