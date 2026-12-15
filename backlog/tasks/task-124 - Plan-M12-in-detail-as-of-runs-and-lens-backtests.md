@@ -1,10 +1,10 @@
 ---
 id: TASK-124
 title: 'Plan M12 in detail: as-of runs and lens backtests'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-08T03:02:39Z'
-updated_date: '2026-12-15T02:43:34Z'
+updated_date: '2026-12-15T03:27:06Z'
 labels:
   - plan
   - sketch
@@ -43,10 +43,10 @@ Design refs: design/finance/evaluation.md (Evaluation, Prices and point-in-time)
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -61,4 +61,6 @@ TASK-186 (crash conditions on proper market indices, research) is in m-12: fold 
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Planned 2026-12-15 together with M13 (TASK-125). User rulings: M12's lens-graph as-of mode is parked; the walk-forward backtest runs outside the graph in M13 (TASK-257..266) and its consistency with the live pipeline comes from the shared scoring function (TASK-258); lens evaluation moves to the deferred forward evaluation of live campaigns (doc-1, Next priorities). No M12 tasks created.
+
+Landed 5f28349..9a542c8 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
