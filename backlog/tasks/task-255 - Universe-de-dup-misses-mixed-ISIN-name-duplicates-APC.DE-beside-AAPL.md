@@ -1,10 +1,10 @@
 ---
 id: TASK-255
 title: Universe de-dup misses mixed ISIN/name duplicates (APC.DE beside AAPL)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15T00:04:39Z'
-updated_date: '2026-12-15T02:20:04Z'
+updated_date: '2026-12-15T02:20:47Z'
 labels:
   - universe
   - bug
@@ -98,3 +98,9 @@ same normalised name) stays visible.
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_6deb5dc7b283, worktree task-255
+<!-- SECTION:NOTES:END -->
