@@ -131,6 +131,34 @@ Plan tasks (label `plan`) are done by the coordinator. Each one creates that mil
 detailed tasks and re-points the next plan task's dependency at the milestone's final task.
 This is rolling-wave planning: only the next one or two milestones are ever detailed.
 
+## Next priorities (agreed 2026-12-15, after M14)
+
+Goal: more confidence in the stock recommendations. Today `mu` rests on one weak measured
+signal (`mom_12_1`, post-2009 IC near zero in the US), `season_1y` measured for GB only, two
+fundamental signals on prior ICs, and an AI panel whose value is untested. No test covers the
+whole chain (score -> `mu` -> optimiser -> trade list).
+
+1. **TASK-255** (de-dup misses mixed ISIN/name duplicates). Correctness: it changes real orders.
+2. **Plan M12/M13 (TASK-124, TASK-125) around a walk-forward backtest** of the deterministic
+   path: monthly as-of portfolios from signal scores, against `top_n_equal` and an equal-weight
+   screen, after IG costs. Read it as an upper bound (survivorship-biased free data). This is
+   what settles the method: IC blend against ridge FM (research/factor-regression.md 3), the
+   covariance arms (same note, 5), even against uneven continental books (TASK-231).
+3. **Measure the fundamental-signal ICs** (TASK-180, US via EDGAR), plus a check against
+   forward *returns*, not only next-year fundamentals, so half of `mu` is no longer on priors.
+4. **Regional lab runs (TASK-230)** only where the backtest shows they would change the
+   outcome. Expect small, noisy ICs; use them to choose pooled against per-market ICs.
+5. **Forward evaluation of live runs: deferred until the method is frozen.** A live record
+   while the method changes mixes methods. Nothing to build now, but keep every monthly live
+   campaign (verdicts of rejected candidates included), portfolio and ticket: they are the
+   only clean test of the AI lenses (no look-ahead), evaluated later grouped by method version.
+   Open check: confirm the run index and PortfolioStore keep what that needs (config hash,
+   formation date, rejected candidates' verdicts).
+
+Optimiser tweaks come last: research/mvp-continental-weight.md shows weights are decided
+mostly by the ordering of `mu` (gaps of about 1 bp a month), so tuning the optimiser
+rearranges noise until `mu` is better supported.
+
 Interfaces cross task boundaries in exactly the places each task's **Interfaces** block
 names. If an implementer needs a name another task doesn't produce, they stop and ask the
 coordinator rather than invent it.
