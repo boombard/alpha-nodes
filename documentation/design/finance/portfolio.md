@@ -94,6 +94,8 @@ A short explainer with a worked example is [notebooks/execution_guide.py](../../
 
 ## Deferred to M13
 
+The backtest's design (outside the graph, per-month steps, no look-ahead, storage) is in [evaluation.md](evaluation.md), Portfolio backtest.
+
 The backtest loop, the regression blend (`R b = IC`), the own-volatility scaling arm, parametric and score-tilt policies, and the market-state overlay. No Black-Litterman, CVaR or robust risk (portfolio-optimisation-methods.md 2).
 
 ## Survivorship
@@ -142,7 +144,7 @@ Free data has survivorship bias, so every `PortfolioResult.notes` carries a surv
 
 `alpha_nodes.portfolio.optimise.optimise_mean_variance` (TASK-209) is a thin cvxpy model of the one problem, our own code (library-evaluation-portfolio.md 6); skfolio and scipy SLSQP are test oracles only. M13's backtest calls the same function each month.
 
-Problem: maximise `mu'w - risk_aversion * w'Sigma w - c_buy'(w - w0)^+ - c_sell'(w0 - w)^+` subject to `sum(w) = 1`, `0 <= w <= max_weight`, `sum(w[sector]) <= sector_cap` per sector when set, and `sum(w[region]) <= region_cap` per region when set. `mu` and `Sigma` share one period (monthly); `w0` is the current weights (zeros for a fresh account, and it may sum to less than one); costs are fractions per name by listing country. The flat fee is not in the QP: the trade list applies it as a minimum trade. A sector (or region) of None is its own group `"unknown"` for the cap. Sector and region caps are one helper applied to two label vectors (`optimise._group_constraints`, `_check_group_room`, `_group_binding`); `regions` and `region_cap` are optional arguments of `optimise_mean_variance` and `check_feasible`, and `region_cap` needs `regions`. `ex_ante_vol_annual = sqrt(12 w'Sigma w)`.
+Problem: maximise `mu'w - risk_aversion * w'Sigma w - c_buy'(w - w0)^+ - c_sell'(w0 - w)^+` subject to `sum(w) = 1`, `0 <= w <= max_weight` (`PortfolioSpec.max_weight` is in (0, 1]), `sum(w[sector]) <= sector_cap` per sector when set, and `sum(w[region]) <= region_cap` per region when set. `mu` and `Sigma` share one period (monthly); `w0` is the current weights (zeros for a fresh account, and it may sum to less than one); costs are fractions per name by listing country. The flat fee is not in the QP: the trade list applies it as a minimum trade. A sector (or region) of None is its own group `"unknown"` for the cap. Sector and region caps are one helper applied to two label vectors (`optimise._group_constraints`, `_check_group_room`, `_group_binding`); `regions` and `region_cap` are optional arguments of `optimise_mean_variance` and `check_feasible`, and `region_cap` needs `regions`. `ex_ante_vol_annual = sqrt(12 w'Sigma w)`.
 
 - **Risk term.** `sum_squares(L'w)` with `L` from `numpy.linalg.cholesky(Sigma)`, never `scipy.linalg.cholesky(lower=True)` (scipy#26388 returns a non-triangular factor on some builds). If `Sigma` is not positive definite a ridge starting at 1e-10 of the mean variance, growing tenfold, is added until it factors.
 - **Name limit.** Two-pass heuristic, not optimal cardinality: solve over every name; if more than `max_names` weights are non-zero, keep the largest `max_names` and re-solve on that set (the Cholesky factor is recomputed for the subset). Names dropped in pass 2 are sold in full; that cost does not depend on the weights, so pass 2 leaves it out. `binding` then includes `max_names`. True cardinality (MIP) is out of scope.

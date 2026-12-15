@@ -1,4 +1,4 @@
-"""Import boundaries: the lens path and the CLI never import the evaluation lab, the web app and lenses never import cvxpy (documentation/design/overview.md, D20).
+"""Import boundaries: the lens path and the CLI never import the evaluation lab, the web app and lenses never import cvxpy; of the backtest the lens path imports nothing and the web app only `backtest.models` and `backtest.storage` (documentation/design/overview.md, D20).
 
 Each check starts a fresh interpreter, so the module is `e2e`.
 """
@@ -45,3 +45,45 @@ def test_cvxpy_not_imported_by_web_or_lenses():
     )
     done = subprocess.run([sys.executable, "-c", code], check=False, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+def _backtest_modules_loaded(roots: list[str]) -> subprocess.CompletedProcess[str]:
+    """Import every module under `roots`, then print the loaded `alpha_nodes.backtest*` modules, one `BT:<name>` line each."""
+    code = textwrap.dedent(f"""
+        import importlib, pkgutil, sys
+        for name in {roots!r}:
+            mod = importlib.import_module(name)
+            if hasattr(mod, "__path__"):
+                for info in pkgutil.walk_packages(mod.__path__, name + "."):
+                    importlib.import_module(info.name)
+        print("\\n".join("BT:" + m for m in sorted(sys.modules) if m.startswith("alpha_nodes.backtest")))
+    """)
+    return subprocess.run([sys.executable, "-c", code], check=False, capture_output=True, text=True)
+
+
+def _loaded(result: subprocess.CompletedProcess[str]) -> set[str]:
+    return {line[3:] for line in result.stdout.splitlines() if line.startswith("BT:")}
+
+
+def test_lens_path_never_imports_backtest() -> None:
+    """Registry, campaigns, lenses and nodes load no `alpha_nodes.backtest` module at all."""
+    result = _backtest_modules_loaded([m for m in LENS_PATH if m != "alpha_nodes.web"])
+    assert result.returncode == 0, result.stderr
+    assert _loaded(result) == set()
+
+
+def test_web_imports_only_backtest_models_and_storage() -> None:
+    """The web app may load `backtest.models` and `backtest.storage`, never the loop, the panel or cvxpy."""
+    result = _backtest_modules_loaded(["alpha_nodes.web"])
+    assert result.returncode == 0, result.stderr
+    allowed = {
+        "alpha_nodes.backtest",
+        "alpha_nodes.backtest.models",
+        "alpha_nodes.backtest.storage",
+    }
+    assert _loaded(result) <= allowed
+
+
+def test_cli_import_does_not_load_backtest_loop() -> None:
+    code = "import sys, alpha_nodes.cli; sys.exit(any(m.startswith('alpha_nodes.backtest') for m in sys.modules))"
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0

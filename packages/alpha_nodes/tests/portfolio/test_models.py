@@ -187,6 +187,13 @@ def test_policy_inputs_rejects_bad_cov_shape(
                      regions=[None, None], current={}, spec=portfolio_spec)  # fmt: skip
 
 
+def test_max_weight_in_unit_interval(portfolio_spec: PortfolioSpec) -> None:
+    assert PortfolioSpec(cost=portfolio_spec.cost, max_weight=1).max_weight == 1
+    for bad in (0, -0.1, 1.01, 2):
+        with pytest.raises(ValidationError):
+            PortfolioSpec(cost=portfolio_spec.cost, max_weight=bad)
+
+
 def test_region_cap_must_be_positive(portfolio_spec: PortfolioSpec) -> None:
     assert portfolio_spec.model_copy(update={"region_cap": 0.6}).region_cap == 0.6
     for bad in (0.0, -0.1):

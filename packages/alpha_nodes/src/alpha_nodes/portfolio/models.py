@@ -194,7 +194,8 @@ class PortfolioSpec(_Frozen):
     base_currency: str = "GBP"
     account_value: float = 50_000
     policy: Literal["mean_variance", "top_n_equal"] = "mean_variance"
-    max_weight: float = 0.10
+    max_weight: float = Field(default=0.10, gt=0, le=1)
+    """Cap on one name's weight, in (0, 1]."""
     max_names: int = 20
     sector_cap: float | None = 0.25
     region_cap: float | None = Field(default=None, gt=0)

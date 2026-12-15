@@ -9,7 +9,7 @@ Evaluation answers three questions, each with its own milestone. All three sit o
 | Layer | Question | Milestone |
 |---|---|---|
 | Signal lab | Does a signal, computed with our kernels, predict returns in a market: by horizon, period and peer group, after costs? | M9 |
-| Lens backtest | Do as-of panel runs reproduce the lab, with no look-ahead, and do lens and panel stances rank candidates? | M12 |
+| Lens backtest | Do as-of panel runs reproduce the lab, with no look-ahead, and do lens and panel stances rank candidates? | M12 (parked 2026-12-15: the backtest is M13's, outside the graph; lens evaluation moves to the forward evaluation of live campaigns) |
 | Portfolio backtest | From accepted universes to a long-only optimised portfolio: return, risk, turnover and costs against a benchmark? Contracts and the one-formation-date MVP step: [portfolio.md](portfolio.md) | M13 |
 
 - **Shared foundations**, built once: a point-in-time price panel from the source store, forward returns, a peer-rank kernel, and metrics (rank IC with overlap-robust t-stats, quantile spreads, decay). The lens backtest evaluates stances with the lab's metrics, not a second evaluation module.
@@ -78,3 +78,36 @@ Evaluation answers three questions, each with its own milestone. All three sit o
 - **The text report** (`evaluation.report.render_text`, to stdout; see it for layout) must state: the header with the formation line and the multiple-testing line (N, the distinct-hypothesis count, the Holm and BHY discovery counts, and the tier marker legend: `**` = Holm-adjusted p < 0.05 and p < 0.0027, `*` = p < 0.0027 with its EWC-t equivalent at the reported `nu`, unmarked = exploratory; the correlated-tests upper-bound caveat); per market its coverage (suspect bars as a total and by reason, `PanelCoverage.suspect_reasons`); a summary block for the market ranking with IC, spread and top excess (each with its EWC t, every t cell marked by *Multiple testing*) for `all` and each period, and a `flag` column that reads `disagree` when, in any period, exactly one of the IC and the spread has `p_ewc < 0.05` (`DISAGREE_P`, a display threshold, not a significance rule; the multiple-testing bar is the tier markers) or both do with opposite signs (top excess does not enter the flag); one table per signal (ranking x horizon x period: IC with EWC t, p, `nu`, NW t and fixed-b p, lag, naive t, spread, top excess, net, turnover, and with `lab.band` the banded columns); the one-month horizon profile (market ranking) per signal (see *Horizon profile*); then timings and notes. The JSON also carries the values the text omits.
 - The `LabReport` JSON is written to `--out`, default `<store>/lab/<config stem>-<created_at as YYYYmmddTHHMMSSZ>.json`, and its path is printed last.
 - The M9 demo is one config, `runs/m9_lab.yaml` (GB and DE screens and the 99 pinned US large caps), on the shared store. `runs/lab_us_broad.yaml` runs the lab on the top 1000 US listings by market cap (`top_n_by_mcap`) beside the pinned 99 (TASK-140; results in `documentation/research/signal-lab-us-broad.md`). Shared stores from before the holiday filler-bar fix need cleaning (operations.md, Recipes).
+
+## Portfolio backtest
+
+Decisions of the M13 walk-forward backtest (user rulings 2026-12-15; plan TASK-125 and TASK-124; contracts `alpha_nodes.backtest.models`, TASK-257). Research: research/expected-returns.md (2.1 pipeline, 2.2 arms, 2.3 rulings), research/factor-regression.md (3, 5).
+
+**Purpose.** Show what the live portfolio step (portfolio.md) would have returned, net of costs, if run every month on past data: return, risk, turnover and cost against benchmarks, for several arms (variants of blend, candidates or portfolio settings).
+
+**Outside the graph (D20).** It runs on the signal lab's price panels (`BacktestPanel`), not through the lens graph; M12's graph as-of mode is parked. It reuses the live scoring function, kernels and policies, so the live portfolio is one formation date of this loop. `alpha_nodes.backtest` is research tooling: the lens path never imports it, the web app imports only `backtest.models` and `backtest.storage`, and never the loop, the panel or cvxpy (boundary test).
+
+**Per formation date**, in order: signals (lab kernels) → peer percentiles by the live scoring function → walk-forward evidence (rank IC of past months) → composite score → candidates → expected returns `mu` → Ledoit-Wolf covariance → policy (`PortfolioPolicy`) → trades and costs → the one-month return, after which weights drift.
+
+**No look-ahead.**
+- Evidence `window_end` is before the formation date; the live `EvidenceAfterFormation` guard enforces it. `EvidenceSpec` sets the window (expanding, or rolling with `window_months >= min_months`); fewer than `min_months` of history leaves the signal unmeasured.
+- The covariance and the dispersion inputs use data on or before the formation date.
+- Candidates, scores and weights at a date use nothing later; the return is over the month after it.
+
+**Price-only, and why.** The long backtest uses `mom_12_1` and `season_1y` only. The fundamental signals have no point-in-time history in free data (no paid data, 2026-12-09), so their evidence is measured separately (TASK-180) and does not enter the backtest.
+
+**Candidates by region quota, and why.** Each month's candidates are the top names per region by composite (`CandidateSpec`, quota 24/24/32 like the live campaign, regions at `PortfolioSpec.region_level`), so the backtest sees the set the live campaign would hand the portfolio step. A whole-screen mode (`mode="screen"`) skips the quota; an arm may switch between them.
+
+**Costs.** `CostModel` bps by listing country, FX bps on a non-base currency, a flat fee against an account value scaled with NAV, and `min_trade_value` below which a trade is skipped. Whole shares are ignored (weights are continuous). Cost is a fraction of NAV in `MonthRecord.cost`; `cash_rate_annual` is the return on the cash weight.
+
+**Benchmarks.** `screen_equal`: equal weight over the whole screen. `candidates_equal`: equal weight over the month's candidates. Both rebalance monthly at no cost.
+
+**Metrics and inference.** Annualised return, volatility, Sharpe, max drawdown, annual turnover and cost per series. Active return against a benchmark is tested by the EWC t on monthly active returns; the p-values are Holm-adjusted across arms (`PerformanceRow.holm_p`, tier marker as in the lab).
+
+**Biases every report states.** Survivorship (current listings only; research/signal-lab-survivorship.md); the screen uses the current market cap; no AI gate (AI lenses are not in the backtest); price-only signals.
+
+### Storage and exploration
+
+User ruling 2026-12-15. One immutable `BacktestReport` JSON per run, under `<store root>/backtest/<config stem>-<UTC time>.json` (no database tables). Demo runs use the main checkout's store. `backtest.storage` lists and loads reports. The report's `id` is `bt-` plus the first 12 hex of the content hash of (spec, created_at). A report is explored through its three frames, the one exploration API for marimo notebooks and the finance app's Backtests view: `returns_frame()` (date, series, kind, gross, net, cost, turnovers, nav), `weights_frame()` (date, arm, symbol, weight, previous_weight, trade, composite, listing_country, region, sector) and `performance_frame()` (one row per series and benchmark pair). Pandas is imported inside those methods only, so loading a report stays light.
+
+Model rules worth knowing: `BacktestMarket` follows `MarketSpec`'s universe rules (exactly one of population/symbols) by delegating to it, and `BacktestSpec` checks signal fields against the lab's `SignalName` by lazy import, so importing `backtest.models` loads neither `evaluation` nor `cvxpy`. An arm's overrides must give a valid `PortfolioSpec`.
