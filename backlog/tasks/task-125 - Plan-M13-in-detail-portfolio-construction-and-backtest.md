@@ -4,7 +4,7 @@ title: 'Plan M13 in detail: portfolio construction and backtest'
 status: In Review
 assignee: []
 created_date: '2026-12-08T03:02:39Z'
-updated_date: '2026-12-15T02:43:34Z'
+updated_date: '2026-12-15T02:46:27Z'
 labels:
   - plan
   - sketch
@@ -57,5 +57,5 @@ M13 fill assumption (from TASK-220): see design/finance/portfolio.md, Orders
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Planned 2026-12-15 (with TASK-124): TASK-257..266, walk-forward portfolio backtest outside the graph. User rulings: price-only backtest (mom_12_1, season_1y; fundamentals measured separately in TASK-180), candidates = top names per region quota by composite (24/24/32) with a whole-screen switch, M12 graph as-of mode parked. Graph: 257 -> {258, 259, 260, 262}; {258, 259, 260} -> 261 -> {264, 265}; {261, 262} -> 263; {263, 264, 265} -> 266 (demo gate, answers TASK-231).
+Planned 2026-12-15 (with TASK-124): TASK-257..267, walk-forward portfolio backtest outside the graph. User rulings: price-only backtest (mom_12_1, season_1y; fundamentals measured separately in TASK-180), candidates = top names per region quota by composite (24/24/32) with a whole-screen switch, M12 graph as-of mode parked, reports stored as immutable JSON under <store root>/backtest/ with a frame API, a read-only web Backtests view (TASK-267). Graph: 257 -> {258, 259, 260, 262}; {258, 259, 260} -> 261 -> {264, 265}; {261, 262} -> 263 -> 267; {263, 264, 265} -> 266 (demo gate, answers TASK-231).
 <!-- SECTION:FINAL_SUMMARY:END -->
