@@ -1,10 +1,10 @@
 ---
 id: TASK-125
 title: 'Plan M13 in detail: portfolio construction and backtest'
-status: To Do
+status: In Review
 assignee: []
 created_date: '2026-12-08T03:02:39Z'
-updated_date: '2026-12-13T09:47:14Z'
+updated_date: '2026-12-15T02:43:34Z'
 labels:
   - plan
   - sketch
@@ -53,3 +53,9 @@ TASK-219 (2026-12-13): execution uses Day marketable limits (TASK-220/221), so t
 
 M13 fill assumption (from TASK-220): see design/finance/portfolio.md, Orders
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Planned 2026-12-15 (with TASK-124): TASK-257..266, walk-forward portfolio backtest outside the graph. User rulings: price-only backtest (mom_12_1, season_1y; fundamentals measured separately in TASK-180), candidates = top names per region quota by composite (24/24/32) with a whole-screen switch, M12 graph as-of mode parked. Graph: 257 -> {258, 259, 260, 262}; {258, 259, 260} -> 261 -> {264, 265}; {261, 262} -> 263; {263, 264, 265} -> 266 (demo gate, answers TASK-231).
+<!-- SECTION:FINAL_SUMMARY:END -->

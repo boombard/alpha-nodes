@@ -1,10 +1,10 @@
 ---
 id: TASK-124
 title: 'Plan M12 in detail: as-of runs and lens backtests'
-status: To Do
+status: In Review
 assignee: []
 created_date: '2026-12-08T03:02:39Z'
-updated_date: '2026-12-11T01:17:44Z'
+updated_date: '2026-12-15T02:43:34Z'
 labels:
   - plan
   - sketch
@@ -56,3 +56,9 @@ Ruling (user, 2026-12-11, from TASK-176): M12 backtests the AI momentum_context 
 
 TASK-186 (crash conditions on proper market indices, research) is in m-12: fold it into the M12 plan before the momentum_context backtest, since it may change the lens's market-state inputs and force a re-probe.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Planned 2026-12-15 together with M13 (TASK-125). User rulings: M12's lens-graph as-of mode is parked; the walk-forward backtest runs outside the graph in M13 (TASK-257..266) and its consistency with the live pipeline comes from the shared scoring function (TASK-258); lens evaluation moves to the deferred forward evaluation of live campaigns (doc-1, Next priorities). No M12 tasks created.
+<!-- SECTION:FINAL_SUMMARY:END -->
