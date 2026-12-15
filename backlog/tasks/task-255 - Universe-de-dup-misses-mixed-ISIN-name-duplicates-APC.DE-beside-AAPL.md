@@ -41,9 +41,7 @@ same normalised name) stays visible.
 
 ## Files
 
-- packages/alpha_nodes/src/alpha_nodes/universe.py
-- packages/alpha_nodes/tests/test_universe.py
-- documentation/design/finance/universe.md
+- Modify: `packages/alpha_nodes/src/alpha_nodes/universe.py`, `packages/alpha_nodes/tests/test_universe.py`, `documentation/design/finance/universe.md` (rule 5)
 
 ## Interfaces
 
