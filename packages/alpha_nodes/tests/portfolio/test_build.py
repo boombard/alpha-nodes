@@ -6,9 +6,17 @@ The fixtures here (`toy_sources`, `make_campaign`, `build_spec`) are reused by t
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
 import pytest
 from alpha_nodes.geography import countries
-from alpha_nodes.portfolio.build import build_and_save, build_portfolio, render_summary
+from alpha_nodes.kernels.portfolio import ledoit_wolf, ledoit_wolf_single_index, pca_covariance
+from alpha_nodes.portfolio.build import (
+    build_and_save,
+    build_portfolio,
+    expected_returns,
+    monthly_covariance,
+    render_summary,
+)
 from alpha_nodes.portfolio.config import compose_spec, load_block
 from alpha_nodes.portfolio.models import (
     EvidenceAfterFormation,
@@ -43,7 +51,7 @@ async def test_build_end_to_end_toy_campaign(
     assert result.trades.trades and all(t.side == "buy" for t in result.trades.trades)
     assert any("Survivorship" in n for n in result.notes)
     assert any(n.startswith("prior used: earnings_yield in GB") for n in result.notes)
-    assert result.expected.scale > 0
+    assert result.expected.scale == pytest.approx(result.expected.scale) and result.expected.scale > 0  # pyright: ignore[reportOperatorIssue]
 
 
 async def test_formation_date_is_scores_effective_date(
@@ -260,3 +268,51 @@ async def test_region_caps_known_but_absent_region_is_noted(
     result = await build(make_campaign(signal_scores), spec, toy_sources(seed_feed()))
     assert any("'Asia'" in n and "no names" in n for n in result.notes)
     assert not any("'Europe'" in n and "no names" in n for n in result.notes)
+
+
+@pytest.fixture
+def window() -> np.ndarray:
+    """A complete `(T=40, N=6)` weekly returns window."""
+    return np.random.default_rng(3).standard_normal((40, 6)) * 0.02
+
+
+def test_default_cov_estimator_unchanged(build_spec: PortfolioSpec, window: np.ndarray) -> None:
+    assert build_spec.cov_estimator == "ledoit_wolf" and build_spec.mu_scale == "dispersion"
+    cov, _ = monthly_covariance(window, build_spec)
+    assert np.array_equal(cov, ledoit_wolf(window)[0] * 52 / 12)
+
+
+def test_cov_estimator_switch_dispatches(build_spec: PortfolioSpec, window: np.ndarray) -> None:
+    month = 52 / 12
+    si = monthly_covariance(window, build_spec.model_copy(update={"cov_estimator": "single_index"}))[0]
+    assert np.array_equal(si, ledoit_wolf_single_index(window, window.mean(axis=1))[0] * month)
+    pca = build_spec.model_copy(update={"cov_estimator": "pca", "pca_factors": 2})
+    assert np.array_equal(monthly_covariance(window, pca)[0], pca_covariance(window, 2) * month)
+    capped = build_spec.model_copy(update={"cov_estimator": "pca", "pca_factors": 99})
+    assert np.array_equal(monthly_covariance(window, capped)[0], pca_covariance(window, 6) * month)
+
+
+def test_pca_factors_must_be_positive(build_spec: PortfolioSpec) -> None:
+    with pytest.raises(ValueError):
+        PortfolioSpec(**{**build_spec.model_dump(), "pca_factors": 0})
+
+
+def test_own_vol_scale_per_name(signal_scores: SignalScores, build_spec: PortfolioSpec, window: np.ndarray) -> None:
+    _, vol = monthly_covariance(window, build_spec)
+    np.testing.assert_allclose(vol, window.std(axis=0, ddof=1) * np.sqrt(52 / 12))
+    symbols = [s for s, c in zip(signal_scores.symbols, signal_scores.composite, strict=True) if c is not None][:3]
+    flat = expected_returns(signal_scores, symbols, 0.05)
+    own = expected_returns(signal_scores, symbols, list(vol[:3]))
+    assert own.scale == list(vol[:3]) and flat.scale == 0.05
+    np.testing.assert_allclose(own.mu, [v * c for v, c in zip(vol[:3], own.composite, strict=True)])
+    for sid, parts in own.contributions.items():
+        np.testing.assert_allclose(parts, [p * v / 0.05 for p, v in zip(flat.contributions[sid], vol[:3], strict=True)])
+    with pytest.raises(ValueError, match="one scale per symbol"):
+        expected_returns(signal_scores, symbols, [0.1])
+
+
+def test_default_mu_scale_unchanged(signal_scores: SignalScores) -> None:
+    symbols = [s for s, c in zip(signal_scores.symbols, signal_scores.composite, strict=True) if c is not None][:3]
+    res = expected_returns(signal_scores, symbols, 0.04)
+    assert res.scale == 0.04
+    np.testing.assert_allclose(res.mu, [0.04 * c for c in res.composite])

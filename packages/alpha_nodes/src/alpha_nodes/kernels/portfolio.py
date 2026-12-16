@@ -156,6 +156,84 @@ def ledoit_wolf(returns: np.ndarray) -> tuple[np.ndarray, float]:
     return (1.0 - shrinkage) * emp + shrinkage * mu * np.eye(p), shrinkage
 
 
+def _checked_returns(returns: np.ndarray, name: str) -> np.ndarray:
+    """`returns` as a finite `(T, N)` float array with `T >= 2`, else `ValueError` (shared by the covariance kernels)."""
+    x = np.asarray(returns, dtype=np.float64)
+    if x.ndim != 2:
+        raise ValueError(f"returns must be 2-D (T, N), got {x.ndim}-D")
+    if not np.isfinite(x).all():
+        raise ValueError("returns must not contain NaN or inf")
+    if x.shape[0] < 2:
+        raise ValueError(f"{name} needs T >= 2 observations, got T={x.shape[0]}")
+    return x
+
+
+def ledoit_wolf_single_index(returns: np.ndarray, market: np.ndarray) -> tuple[np.ndarray, float]:
+    """Ledoit-Wolf (2003) covariance shrunk towards the single-index (market-model) target, and the shrinkage.
+
+    `returns` is `(T, N)` without NaN; `market` is the `(T,)` market return series (the design uses the equal-weighted
+    mean of the names in the window). Both are mean-centred. The target has the sample variances on the diagonal and
+    `cov(i, m) cov(j, m) / var(m)` off it; the intensity is the paper's `kappa / T` clipped to [0, 1].
+    A constant market series (zero variance) has no index to shrink towards: the sample covariance, shrinkage 0.
+    Raises `ValueError` on a bad shape, NaN/inf or `T < 2`. Estimator choice: design/finance/portfolio.md, Covariance.
+    """
+    x = _checked_returns(returns, "ledoit_wolf_single_index")
+    m = np.asarray(market, dtype=np.float64)
+    t = x.shape[0]
+    if m.shape != (t,) or not np.isfinite(m).all():
+        raise ValueError(f"market must be a finite ({t},) series aligned with returns, got shape {m.shape}")
+    x = x - x.mean(axis=0)
+    m = m - m.mean()
+    sample = x.T @ x / t
+    cov_m = x.T @ m / t
+    var_m = float(m @ m) / t
+    if var_m <= 0.0:
+        return sample, 0.0
+    prior = np.outer(cov_m, cov_m) / var_m
+    np.fill_diagonal(prior, np.diag(sample))
+    y = x**2
+    phi_mat = y.T @ y / t - 2.0 * (x.T @ x) * sample / t + sample**2
+    phi = float(phi_mat.sum())
+    temp = x * m[:, None]
+    v1 = y.T @ temp / t - cov_m[:, None] * sample
+    roff1 = float((v1 * cov_m[None, :]).sum() - (np.diag(v1) * cov_m).sum()) / var_m
+    v3 = temp.T @ temp / t - var_m * sample
+    cc = np.outer(cov_m, cov_m)
+    roff3 = float((v3 * cc).sum() - (np.diag(v3) * cov_m**2).sum()) / var_m**2
+    rho = float(np.trace(phi_mat)) + 2.0 * roff1 - roff3
+    gamma = float(np.linalg.norm(sample - prior, "fro") ** 2)
+    if gamma <= 0.0:
+        return sample, 0.0
+    shrinkage = float(max(0.0, min(1.0, (phi - rho) / gamma / t)))
+    return shrinkage * prior + (1.0 - shrinkage) * sample, shrinkage
+
+
+def pca_covariance(returns: np.ndarray, k: int) -> np.ndarray:
+    """Statistical-factor covariance: the top `k` principal components of the sample plus a diagonal specific variance.
+
+    `returns` is `(T, N)` without NaN, mean-centred (ddof 0, like `ledoit_wolf`). The factor part is
+    `sum_{j<=k} lambda_j v_j v_j'`; each name's specific variance is its sample variance minus the factor part's
+    diagonal, floored at 1e-8 of the sample variance so the result is positive definite even when `N > T`.
+    With `k == N` the factor part is the whole sample, so the result is the sample covariance (up to that floor,
+    which only binds on an exact-zero residual). `1 <= k <= N` else `ValueError`.
+    Estimator choice: design/finance/portfolio.md, Covariance.
+    """
+    x = _checked_returns(returns, "pca_covariance")
+    t, n = x.shape
+    if not 1 <= k <= n:
+        raise ValueError(f"k must be in [1, {n}], got {k}")
+    x = x - x.mean(axis=0)
+    sample = x.T @ x / t
+    values, vectors = np.linalg.eigh(sample)
+    top = np.argsort(values)[::-1][:k]
+    lam = np.clip(values[top], 0.0, None)
+    loadings = vectors[:, top] * np.sqrt(lam)
+    factor = loadings @ loadings.T
+    var = np.diag(sample)
+    specific = np.maximum(var - np.diag(factor), 1e-8 * var)
+    return factor + np.diag(specific)
+
+
 def to_base_returns(local: np.ndarray, fx: np.ndarray) -> np.ndarray:
     """Base-currency return `(1 + r_local)(1 + r_fx) - 1`.
 

@@ -6,6 +6,8 @@ from alpha_nodes.kernels import (
     blend_coefficients,
     composite,
     ledoit_wolf,
+    ledoit_wolf_single_index,
+    pca_covariance,
     pool_ic,
     return_dispersion,
     to_base_returns,
@@ -209,3 +211,74 @@ def test_trailing_mean_rolling_window() -> None:
 def test_trailing_mean_below_min_n_is_nan() -> None:
     mean, se, n = trailing_mean(np.array([1.0, np.nan, 2.0]), 3, None, 3)
     assert np.isnan(mean) and np.isnan(se) and n == 2
+
+
+def _one_factor(t: int, n: int, seed: int = 0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Simulated one-factor returns `(T, N)`, the equal-weighted market series and the true covariance."""
+    rng = np.random.default_rng(seed)
+    beta = rng.uniform(0.5, 1.5, n)
+    spec_sd = rng.uniform(0.01, 0.03, n)
+    factor_sd = 0.02
+    truth = factor_sd**2 * np.outer(beta, beta) + np.diag(spec_sd**2)
+    returns = rng.standard_normal((t, 1)) * factor_sd * beta + rng.standard_normal((t, n)) * spec_sd
+    return returns, returns.mean(axis=1), truth
+
+
+def test_single_index_target_recovers_one_factor_structure() -> None:
+    errs_shrunk, errs_sample = [], []
+    for seed in range(5):
+        returns, market, truth = _one_factor(t=60, n=40, seed=seed)
+        cov, _ = ledoit_wolf_single_index(returns, market)
+        xc = returns - returns.mean(axis=0)
+        sample = xc.T @ xc / len(xc)
+        errs_shrunk.append(np.linalg.norm(cov - truth, "fro"))
+        errs_sample.append(np.linalg.norm(sample - truth, "fro"))
+    assert np.mean(errs_shrunk) < np.mean(errs_sample)
+
+
+@pytest.mark.parametrize("shape", [(60, 40), (200, 5), (30, 60)])
+def test_single_index_shrinkage_in_unit_interval(shape: tuple[int, int]) -> None:
+    returns, market, _ = _one_factor(*shape)
+    cov, shrinkage = ledoit_wolf_single_index(returns, market)
+    assert 0.0 <= shrinkage <= 1.0
+    assert cov.shape == (shape[1], shape[1])
+    np.testing.assert_allclose(cov, cov.T, atol=1e-15)
+
+
+def test_single_index_rejects_bad_input() -> None:
+    returns, market, _ = _one_factor(20, 4)
+    with pytest.raises(ValueError, match="market"):
+        ledoit_wolf_single_index(returns, market[:-1])
+    with pytest.raises(ValueError, match="NaN"):
+        ledoit_wolf_single_index(np.where(returns > 1e9, 0, np.nan), market)
+    with pytest.raises(ValueError, match="T >= 2"):
+        ledoit_wolf_single_index(returns[:1], market[:1])
+
+
+@pytest.mark.parametrize("k", [1, 3, 8])
+def test_pca_covariance_positive_definite(k: int) -> None:
+    returns, _, _ = _one_factor(t=30, n=50)  # N > T: the sample is singular
+    cov = pca_covariance(returns, k)
+    np.testing.assert_allclose(cov, cov.T, atol=1e-15)
+    assert np.linalg.eigvalsh(cov).min() > 0
+
+
+def test_pca_covariance_k_equal_n_is_sample() -> None:
+    returns, _, _ = _one_factor(t=100, n=6)
+    xc = returns - returns.mean(axis=0)
+    sample = xc.T @ xc / len(xc)
+    cov = pca_covariance(returns, 6)
+    np.testing.assert_allclose(cov, sample, atol=1e-12)
+
+
+def test_pca_covariance_keeps_sample_variances_on_the_diagonal() -> None:
+    returns, _, _ = _one_factor(t=80, n=12)
+    sample_var = returns.var(axis=0)
+    np.testing.assert_allclose(np.diag(pca_covariance(returns, 2)), sample_var, rtol=1e-9)
+
+
+def test_pca_covariance_rejects_bad_k() -> None:
+    returns, _, _ = _one_factor(t=30, n=5)
+    for k in (0, 6):
+        with pytest.raises(ValueError, match="k"):
+            pca_covariance(returns, k)

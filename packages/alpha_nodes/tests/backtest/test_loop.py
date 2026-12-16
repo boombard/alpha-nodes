@@ -171,8 +171,8 @@ def test_no_lookahead(synthetic_backtest_panel: BacktestPanel, policy: str) -> N
     portfolio = spec.portfolio
     assert loop._dispersion_at(pa, pivot, portfolio) == loop._dispersion_at(pb, pivot, portfolio)
     symbols = list(panel.base_tr.columns)
-    ka, cova, _ = loop._covariance_at(pa, pivot, symbols, portfolio)
-    kb, covb, _ = loop._covariance_at(pb, pivot, symbols, portfolio)
+    ka, cova, _, _ = loop._covariance_at(pa, pivot, symbols, portfolio)
+    kb, covb, _, _ = loop._covariance_at(pb, pivot, symbols, portfolio)
     assert ka == kb and len(ka) == len(symbols)
     np.testing.assert_array_equal(cova, covb)
 
@@ -425,7 +425,7 @@ def test_month_the_policy_cannot_run_keeps_drifted_weights(
     elif case == "dispersion":
         monkeypatch.setattr(loop, "_dispersion_at", after_two(loop._dispersion_at, lambda *a, **k: float("nan")))
     elif case == "covariance":
-        empty = lambda *a, **k: ([], np.zeros((0, 0)), [])
+        empty = lambda *a, **k: ([], np.zeros((0, 0)), np.zeros(0), [])
         monkeypatch.setattr(loop, "_covariance_at", after_two(loop._covariance_at, empty))
     else:
         exc = InfeasibleConstraints("no portfolio") if case == "infeasible" else OptimiserFailed("solver stalled")
@@ -456,7 +456,7 @@ def test_weekly_covariance_matches_plain_resample_with_partial_current_week(
     t = _mid_week_pivot(panel)
     day = cast(pd.Timestamp, panel.formation[t])
     symbols = list(panel.base_tr.columns)
-    kept, cov, notes = loop._covariance_at(loop._prepare(panel, spec), t, symbols, spec.portfolio)
+    kept, cov, _, notes = loop._covariance_at(loop._prepare(panel, spec), t, symbols, spec.portfolio)
     assert kept == symbols and not notes
     np.testing.assert_allclose(cov, _weekly_oracle(panel, symbols, day, spec.portfolio.cov_window))
 
@@ -475,7 +475,7 @@ def test_closed_market_week_is_zero_filled_but_a_longer_gap_drops_the_name(
         base = panel.base_tr.copy()
         base.loc[(weeks >= first) & (weeks < first + n_weeks), GB_NAME] = np.nan
         prep = loop._prepare(panel.model_copy(update={"base_tr": base}), spec)
-        kept, _, notes = loop._covariance_at(prep, t, list(base.columns), spec.portfolio)
+        kept, _, _, notes = loop._covariance_at(prep, t, list(base.columns), spec.portfolio)
         return kept, notes
 
     kept, notes = closed(1)
@@ -522,3 +522,60 @@ def test_benchmark_candidates_equal(
     assert bench.returns[i] == pytest.approx(expected)
     with pytest.raises(ValueError, match="unknown benchmark"):
         benchmark_series(panel, spec, "nope")
+
+
+def test_default_cov_estimator_and_mu_scale_unchanged(synthetic_backtest_panel: BacktestPanel) -> None:
+    """Naming the defaults explicitly changes nothing: same months, weights and returns as the base run."""
+    default = run_arm(synthetic_backtest_panel, make_spec(), ArmSpec(name="base"))
+    explicit = make_spec(cov_estimator="ledoit_wolf", mu_scale="dispersion", pca_factors=3)
+    named = run_arm(synthetic_backtest_panel, explicit, ArmSpec(name="base"))
+    assert [m.weights for m in named.months] == [m.weights for m in default.months]
+    assert [m.net_return for m in named.months] == [m.net_return for m in default.months]
+
+
+@pytest.mark.parametrize("estimator", ["single_index", "pca"])
+def test_cov_estimator_switch_changes_loop_covariance(
+    synthetic_backtest_panel: BacktestPanel, estimator: str
+) -> None:
+    panel = synthetic_backtest_panel
+    base, other = make_spec(), make_spec(cov_estimator=estimator, pca_factors=2)
+    t = _mid_week_pivot(panel)
+    symbols = list(panel.base_tr.columns)
+    _, cov_lw, _, _ = loop._covariance_at(loop._prepare(panel, base), t, symbols, base.portfolio)
+    _, cov, _, _ = loop._covariance_at(loop._prepare(panel, other), t, symbols, other.portfolio)
+    assert cov.shape == cov_lw.shape and not np.allclose(cov, cov_lw)
+    assert np.linalg.eigvalsh(cov).min() > 0
+
+
+def test_loop_own_vol_scale_uses_trailing_volatility(synthetic_backtest_panel: BacktestPanel) -> None:
+    panel, spec = synthetic_backtest_panel, make_spec()
+    t = _mid_week_pivot(panel)
+    day = cast(pd.Timestamp, panel.formation[t])
+    symbols = list(panel.base_tr.columns)
+    _, _, vol, _ = loop._covariance_at(loop._prepare(panel, spec), t, symbols, spec.portfolio)
+    weekly = panel.base_tr.loc[:day, symbols].resample("W-FRI").last().pct_change().iloc[1:].tail(spec.portfolio.cov_window)
+    np.testing.assert_allclose(vol, weekly.std(ddof=1).to_numpy() * np.sqrt(52 / 12))
+
+
+def test_loop_passes_the_mu_scale_the_spec_names(
+    synthetic_backtest_panel: BacktestPanel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`own_vol` hands the policy one scale per name; the default hands it the single dispersion."""
+
+    def scales(**portfolio) -> list:
+        seen: list = []
+        real = loop.expected_returns
+
+        def spy(scores, symbols, scale):
+            seen.append((len(symbols), scale))
+            return real(scores, symbols, scale)
+
+        monkeypatch.setattr(loop, "expected_returns", spy)
+        spec = make_spec(**portfolio)
+        run_arm(synthetic_backtest_panel, spec, spec.arms[0])
+        return seen
+
+    for n, scale in scales(mu_scale="own_vol"):
+        assert len(scale) == n and all(v > 0 for v in scale)
+    assert all(isinstance(scale, float) for _, scale in scales())
+

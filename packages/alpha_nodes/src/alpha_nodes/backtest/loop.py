@@ -32,13 +32,13 @@ from alpha_nodes.backtest.models import (
 from alpha_nodes.conventions import MONTHS_PER_YEAR
 from alpha_nodes.evaluation.signals import compute_signal, sample_levels
 from alpha_nodes.kernels import peer_percentile
-from alpha_nodes.kernels.portfolio import ledoit_wolf, return_dispersion
+from alpha_nodes.kernels.portfolio import return_dispersion
 from alpha_nodes.peers import POOL_KEY
 from alpha_nodes.portfolio.build import (
-    COV_TO_MONTHLY,
     MIN_OBS_FRACTION,
     expected_returns,
     guard_evidence,
+    monthly_covariance,
 )
 from alpha_nodes.portfolio.models import (
     DROPPED_NOTE,
@@ -215,8 +215,8 @@ def _dispersion_at(prep: _Prepared, t: int, portfolio: PortfolioSpec) -> float:
 
 def _covariance_at(
     prep: _Prepared, t: int, symbols: Sequence[str], portfolio: PortfolioSpec
-) -> tuple[list[str], np.ndarray, list[str]]:
-    """Step 3b: kept symbols, their monthly Ledoit-Wolf covariance and a note per dropped symbol.
+) -> tuple[list[str], np.ndarray, np.ndarray, list[str]]:
+    """Step 3b: kept symbols, their monthly covariance (`cov_estimator`), their monthly volatilities and a note per dropped symbol.
 
     The live rule on levels up to `t` only: each symbol's own bars are turned into weekly (W-FRI, the current week
     cut at `t`) or daily returns by `returns_matrix`, the last `cov_window` of them; `ReturnsMatrix.complete()`
@@ -249,9 +249,9 @@ def _covariance_at(
         if s not in kept
     ]
     if not kept:
-        return [], np.zeros((0, 0)), notes
-    cov, _ = ledoit_wolf(complete[kept].to_numpy(dtype=float))
-    return kept, cov * COV_TO_MONTHLY[portfolio.cov_frequency], notes
+        return [], np.zeros((0, 0)), np.zeros(0), notes
+    cov, vol = monthly_covariance(complete[kept].to_numpy(dtype=float), portfolio)
+    return kept, cov, vol, notes
 
 
 class _Trading(BaseModel):
@@ -374,20 +374,23 @@ def run_arm(panel: BacktestPanel, spec: BacktestSpec, arm: ArmSpec) -> ArmSeries
         solver_status: str | None = None
         binding: list[str] = []
         target: dict[str, float] | None = None
-        dispersion = _dispersion_at(prep, t, portfolio) if candidates else float("nan")
+        needs_dispersion = portfolio.mu_scale == "dispersion"
+        dispersion = _dispersion_at(prep, t, portfolio) if candidates and needs_dispersion else float("nan")
         if not candidates:
             notes.append("no candidates: weights kept")
-        elif not np.isfinite(dispersion):
+        elif needs_dispersion and not np.isfinite(dispersion):
             notes.append("return dispersion undefined: weights kept")
         else:
-            kept, cov, cov_notes = _covariance_at(prep, t, list(candidates), portfolio)
+            kept, cov, vol, cov_notes = _covariance_at(prep, t, list(candidates), portfolio)
             notes += cov_notes
             if not kept:
                 notes.append("no candidate has a full covariance window: weights kept")
             else:
                 inputs = PolicyInputs(
                     formation_date=scores.effective_date,
-                    expected=expected_returns(scores, kept, dispersion),
+                    expected=expected_returns(
+                        scores, kept, vol.tolist() if portfolio.mu_scale == "own_vol" else dispersion
+                    ),
                     cov_monthly=cov,
                     sectors=[panel.sector.get(s) for s in kept],
                     regions=[panel.region.get(s) for s in kept],

@@ -28,7 +28,13 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from alpha_nodes.evaluation.panel import ensure_each
 from alpha_nodes.geography import countries
-from alpha_nodes.kernels.portfolio import ledoit_wolf, return_dispersion, unit_score
+from alpha_nodes.kernels.portfolio import (
+    ledoit_wolf,
+    ledoit_wolf_single_index,
+    pca_covariance,
+    return_dispersion,
+    unit_score,
+)
 from alpha_nodes.money import fx_factor
 from alpha_nodes.portfolio.accounts import Account
 from alpha_nodes.portfolio.config import DRAW_NODE, PortfolioConfigError, read_document
@@ -97,10 +103,14 @@ def _active(scores: SignalScores, signal_id: str, market: str) -> bool:
     return not spec.markets or market in spec.markets
 
 
-def expected_returns(scores: SignalScores, symbols: Sequence[str], dispersion: float) -> ExpectedReturns:
+def expected_returns(
+    scores: SignalScores, symbols: Sequence[str], dispersion: float | Sequence[float]
+) -> ExpectedReturns:
     """Monthly expected returns `mu = dispersion * composite` of `symbols`, with each signal's share.
 
-    `contributions[signal_id][i]` is `dispersion * b * z` for the name's market coefficient `b` and
+    `dispersion` is one scale for all names (`PortfolioSpec.mu_scale="dispersion"`) or a sequence with one scale per
+    symbol (`"own_vol"`: each name's trailing monthly volatility); `ExpectedReturns.scale` records which.
+    `contributions[signal_id][i]` is `scale_i * b * z` for the name's market coefficient `b` and
     unit score `z` (a missing rank scores 0), so they sum to `mu[i]`. Flags per name: `prior_used`
     (a signal with prior evidence carries weight), `no_rank:<signal_id>` (weighted signal, no
     percentile) and `ic_unmeasured:<signal_id>` (applicable signal with no weight in its market).
@@ -112,11 +122,18 @@ def expected_returns(scores: SignalScores, symbols: Sequence[str], dispersion: f
         if i is None or scores.composite[i] is None:
             raise ValueError(f"{symbol} has no composite score")
         rows.append(i)
+    if isinstance(dispersion, (int, float)):
+        scale: float | list[float] = float(dispersion)
+        per_name = [scale] * len(rows)
+    else:
+        scale = per_name = [float(d) for d in dispersion]
+        if len(per_name) != len(rows):
+            raise ValueError(f"need one scale per symbol: {len(per_name)} scales for {len(rows)} symbols")
     prior = {(e.signal_id, e.market) for e in scores.evidence if e.status == "prior"}
     contributions: dict[str, list[float]] = {s.signal_id: [] for s in scores.signals}
     flags: list[list[str]] = []
     coverage: list[int] = []
-    for i in rows:
+    for k, i in enumerate(rows):
         market = scores.markets[i]
         weights = scores.weights_used.get(market, {})
         flag: list[str] = []
@@ -125,7 +142,7 @@ def expected_returns(scores: SignalScores, symbols: Sequence[str], dispersion: f
             pct = scores.percentiles[spec.signal_id][i]
             b = weights.get(spec.signal_id, 0.0)
             z = unit_score(np.array([np.nan if pct is None else pct]), spec.sign)[0]
-            contributions[spec.signal_id].append(float(dispersion * b * z))
+            contributions[spec.signal_id].append(float(per_name[k] * b * z))
             if b > 0:
                 covered += pct is not None
                 if pct is None:
@@ -140,10 +157,10 @@ def expected_returns(scores: SignalScores, symbols: Sequence[str], dispersion: f
     return ExpectedReturns(
         formation_date=scores.effective_date,
         symbols=list(symbols),
-        mu=[dispersion * c for c in composite],
+        mu=[d * c for d, c in zip(per_name, composite, strict=True)],
         composite=composite,
         contributions=contributions,
-        scale=dispersion,
+        scale=scale,
         coverage=coverage,
         flags=dict(zip(symbols, flags, strict=True)),
     )
@@ -231,10 +248,28 @@ async def _dispersion(
     return d
 
 
+def monthly_covariance(returns: np.ndarray, spec: PortfolioSpec) -> tuple[np.ndarray, np.ndarray]:
+    """Monthly covariance by `spec.cov_estimator`, and each name's trailing monthly volatility.
+
+    `returns` is the complete `(T, N)` window at `spec.cov_frequency`. The single-index target's market series is the
+    equal-weighted mean return of the names in the window; PCA keeps `min(spec.pca_factors, N)` factors. The volatility
+    (`mu_scale="own_vol"`) is the plain sample standard deviation of each name's returns, scaled to a month like the
+    covariance. Shared by the build and the backtest loop (design/finance/portfolio.md, Covariance).
+    """
+    if spec.cov_estimator == "single_index":
+        cov, _ = ledoit_wolf_single_index(returns, returns.mean(axis=1))
+    elif spec.cov_estimator == "pca":
+        cov = pca_covariance(returns, min(spec.pca_factors, returns.shape[1]))
+    else:
+        cov, _ = ledoit_wolf(returns)
+    to_month = COV_TO_MONTHLY[spec.cov_frequency]
+    return cov * to_month, np.std(returns, axis=0, ddof=1) * math.sqrt(to_month)
+
+
 async def _covariance(
     sources: SourceStore, symbols: list[str], formation: date, spec: PortfolioSpec, offline: bool
-) -> tuple[list[str], np.ndarray, list[str]]:
-    """Kept symbols, their monthly Ledoit-Wolf covariance and a note per dropped symbol."""
+) -> tuple[list[str], np.ndarray, np.ndarray, list[str]]:
+    """Kept symbols, their monthly covariance (`spec.cov_estimator`), their monthly volatilities and a note per dropped symbol."""
     matrix = await load_returns(
         sources, symbols, end=formation, periods=spec.cov_window, frequency=spec.cov_frequency,
         base_currency=spec.base_currency, min_obs=math.ceil(MIN_OBS_FRACTION * spec.cov_window),
@@ -246,8 +281,8 @@ async def _covariance(
     notes += [DROPPED_NOTE.format(symbol=s, why=NO_RETURNS_GAPS_WHY) for s in symbols if s not in kept and s not in matrix.excluded]
     if not kept:
         raise PortfolioError("no accepted name has enough price history for the covariance")
-    cov, _ = ledoit_wolf(complete[kept].to_numpy(float))
-    return kept, cov * COV_TO_MONTHLY[spec.cov_frequency], notes
+    cov, vol = monthly_covariance(complete[kept].to_numpy(float), spec)
+    return kept, cov, vol, notes
 
 
 async def _quotes(
@@ -397,10 +432,10 @@ async def _build(
     notes += [DROPPED_NOTE.format(symbol=s, why=NO_COMPOSITE_WHY) for s in accepted if s not in scored]
     if not scored:
         raise PortfolioError(f"campaign {campaign_id} accepted no name with a composite score")
-    dispersion = await _dispersion(sources, scores, spec, offline)
-    symbols, cov, cov_notes = await _covariance(sources, scored, formation, spec, offline)
+    dispersion = await _dispersion(sources, scores, spec, offline) if spec.mu_scale == "dispersion" else math.nan
+    symbols, cov, vol, cov_notes = await _covariance(sources, scored, formation, spec, offline)
     notes += cov_notes
-    expected = expected_returns(scores, symbols, dispersion)
+    expected = expected_returns(scores, symbols, vol.tolist() if spec.mu_scale == "own_vol" else dispersion)
     notes += _prior_notes(scores, expected)
 
     quotes, quote_notes, _ = await _quotes(

@@ -53,6 +53,9 @@ class PortfolioBlock(BaseModel):
     risk_aversion: float = 1.0
     cov_frequency: Literal["weekly", "daily"] = "weekly"
     cov_window: int = 104
+    cov_estimator: Literal["ledoit_wolf", "single_index", "pca"] = "ledoit_wolf"
+    pca_factors: int = Field(default=5, ge=1)
+    mu_scale: Literal["dispersion", "own_vol"] = "dispersion"
     dispersion_windows: int = 12
     dispersion_window_sessions: int = 21
 

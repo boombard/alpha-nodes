@@ -159,6 +159,8 @@ class ExpectedReturns(_Frozen):
     `mu` is a monthly decimal return; `contributions[signal_id][i]` is that signal's part of `mu[i]`;
     `coverage` counts the signals that ranked each name; `flags` per symbol are from
     `prior_used`, `no_rank:<signal_id>`, `ic_unmeasured:<signal_id>`.
+    `scale` is what `composite` was multiplied by: one cross-sectional dispersion (`mu_scale="dispersion"`), or
+    one value per symbol, aligned with `symbols` (`mu_scale="own_vol"`: each name's trailing monthly volatility).
     """
 
     formation_date: date
@@ -166,7 +168,7 @@ class ExpectedReturns(_Frozen):
     mu: list[float]
     composite: list[float]
     contributions: dict[str, list[float]]
-    scale: float
+    scale: float | list[float]
     coverage: list[int]
     flags: dict[str, list[str]]
 
@@ -208,6 +210,14 @@ class PortfolioSpec(_Frozen):
     risk_aversion: float = 1.0
     cov_frequency: Literal["weekly", "daily"] = "weekly"
     cov_window: int = 104
+    cov_estimator: Literal["ledoit_wolf", "single_index", "pca"] = "ledoit_wolf"
+    """Covariance estimator: Ledoit-Wolf towards a constant-variance target (the live default), towards the single-index
+    target, or a PCA factor model. A backtest arm until M13.10 rules (design/finance/portfolio.md, Covariance)."""
+    pca_factors: int = Field(default=5, ge=1)
+    """Principal factors kept by `cov_estimator="pca"` (capped at the number of names)."""
+    mu_scale: Literal["dispersion", "own_vol"] = "dispersion"
+    """What multiplies the composite to give `mu`: one cross-sectional dispersion for all names, or each name's own
+    trailing monthly volatility (Grinold's form). A backtest arm until M13.10 rules (design/finance/portfolio.md, Expected returns)."""
     dispersion_windows: int = 12
     dispersion_window_sessions: int = 21
     min_trade_value: float = 500.0
