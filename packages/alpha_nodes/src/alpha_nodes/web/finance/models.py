@@ -12,6 +12,7 @@ from lensgraph.charts import LineChart
 from lensgraph.verdict import DossierReview
 from pydantic import Field, PositiveFloat
 
+from ...backtest.models import PerformanceRow
 from ...portfolio.models import CostModel, ExecutionSpec
 from ..views.models import CandidateView, CitedView, SourceNote, _ViewModel
 
@@ -366,6 +367,68 @@ class PortfolioEmpty(_ViewModel):
     kind: Literal["empty"] = "empty"
     campaign_id: str
     command: str
+
+
+# --- backtests (design/frontend.md, Views) ---------------------------------------------------------------------------
+
+
+class BacktestListItem(_ViewModel):
+    """One stored backtest report in the list: enough to pick one (`start` and `end` are formation dates)."""
+
+    id: str
+    config_name: str
+    created_at: datetime
+    arms: list[str]
+    start: date
+    end: date
+
+
+class BacktestListView(_ViewModel):
+    """`GET /api/backtests`: the stored reports, newest first."""
+
+    items: list[BacktestListItem]
+
+
+class HoldingsPosition(_ViewModel):
+    """One symbol in an arm's month: the weight after trading, the trade that got there, and its region and sector."""
+
+    symbol: str
+    weight: float
+    trade: float
+    region: str | None
+    sector: str | None
+
+
+class HoldingsMonth(_ViewModel):
+    """An arm's holdings at one formation date; a symbol sold in full shows with weight 0."""
+
+    date: date
+    positions: list[HoldingsPosition]
+
+
+class BacktestView(_ViewModel):
+    """`GET /api/backtests/{id}`: one stored report as the Backtests page shows it, built from the report's frames.
+
+    Args:
+        performance: the report's performance rows as stored.
+        nav: series (every arm and benchmark) -> (formation date, net NAV from 1.0).
+        drawdown: same shape: NAV over its running peak minus 1 (0 or negative).
+        holdings: arm -> its months, oldest first.
+        notes: the report's notes.
+        biases: the biases and cost assumptions every report states, always shown.
+    """
+
+    id: str
+    config_name: str
+    created_at: datetime
+    start: date
+    end: date
+    performance: list[PerformanceRow]
+    nav: dict[str, list[tuple[date, float]]]
+    drawdown: dict[str, list[tuple[date, float]]]
+    holdings: dict[str, list[HoldingsMonth]]
+    notes: list[str]
+    biases: list[str]
 
 
 # --- write actions: holdings import and the order ticket (design/frontend.md, Server and Views) ---------------------

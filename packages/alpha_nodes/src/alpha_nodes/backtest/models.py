@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from alpha_nodes.portfolio.models import BlendSpec, PortfolioSpec, SignalSpec
+from alpha_nodes.portfolio.models import BlendSpec, CostModel, PortfolioSpec, SignalSpec
 from alpha_nodes.universe import ListingScreen
 
 if TYPE_CHECKING:
@@ -366,3 +366,43 @@ class BacktestReport(BaseModel):
         return pd.DataFrame(
             [r.model_dump() for r in self.rows], columns=list(PerformanceRow.model_fields)
         )
+
+
+STANDING_BIASES = [
+    (
+        "Survivorship: universes are current listings, so names that were delisted are missing "
+        "(research/signal-lab-survivorship.md); the sign of the net bias is unknown."
+    ),
+    "The screen uses today's market cap (`top_n_by_mcap`): look-ahead in selection.",
+    "Price-only signals: fundamental signals are not backtested (no point-in-time history in free data).",
+    "There is no AI gate: candidates are the top names by composite.",
+    "Whole shares are ignored: weights are continuous.",
+]
+"""The biases every backtest report states whatever the run (design/finance/evaluation.md, Biases every report states)."""
+BENCHMARK_BIAS = "Benchmarks are gross of costs and rebalance monthly at no cost."
+
+
+def cost_line(cost: CostModel) -> str:
+    """One cost model in a line: bps ranges by listing country, fees, FX and source."""
+
+    def span(d: dict[str, float]) -> str:
+        return f"{min(d.values()):g}-{max(d.values()):g}" if d else "-"
+
+    return (
+        f"buy {span(cost.buy_bps)} bps, sell {span(cost.sell_bps)} bps by listing country, flat fee "
+        f"{span(cost.flat_fee)} per trade, FX {cost.fx_bps:g} bps (source: {cost.source})"
+    )
+
+
+def report_biases(report: BacktestReport) -> list[str]:
+    """The biases and assumptions of `report`, one plain line each: the standing biases, one cost line per distinct
+    cost model (naming its arms) and the benchmark note. Shared by the text report and the web Backtests view,
+    so both state the same thing; lives here (not in `report`) so the web needs no `evaluation` import."""
+    costs: dict[str, list[str]] = {}
+    for arm in report.arms:
+        costs.setdefault(cost_line(arm.portfolio.cost), []).append(arm.arm)
+    return [
+        *STANDING_BIASES,
+        *(f"Costs ({', '.join(names)}): {line}." for line, names in costs.items()),
+        BENCHMARK_BIAS,
+    ]

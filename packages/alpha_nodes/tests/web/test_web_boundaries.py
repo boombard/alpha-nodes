@@ -41,3 +41,14 @@ def test_generic_web_modules_import_no_finance() -> None:
             if outside_web or module.startswith("alpha_nodes.web.finance"):
                 offenders.append((path.name, module))
     assert offenders == []
+
+
+def test_backtests_view_imports_only_backtest_models_and_storage() -> None:
+    """The Backtests view reads stored reports: no `cvxpy`, lab or loop through `alpha_nodes.backtest`."""
+    imported = _imported_modules(WEB_ROOT / "finance" / "backtests.py")
+    backtest = {m for m in imported if m.startswith("alpha_nodes.backtest")}
+    submodules = ("alpha_nodes.backtest.models", "alpha_nodes.backtest.storage")
+    # `from alpha_nodes.backtest.models import X` also lists `alpha_nodes.backtest.models.X`; the bare package is fine
+    allowed = lambda m: m == "alpha_nodes.backtest" or any(m == s or m.startswith(f"{s}.") for s in submodules)
+    offenders = {m for m in backtest if not allowed(m)}
+    assert offenders == set()

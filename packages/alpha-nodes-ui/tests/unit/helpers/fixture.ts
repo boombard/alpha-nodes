@@ -7,10 +7,12 @@ import glossary from "../../../fixtures/glossary.json";
 import portfolio from "../../../fixtures/portfolio.json";
 import portfolioEmpty from "../../../fixtures/portfolio-empty.json";
 import ordersPage from "../../../fixtures/orders-page.json";
+import backtests from "../../../fixtures/backtests.json";
+import backtest from "../../../fixtures/backtest.json";
 import accounts from "../../../fixtures/accounts.json";
 import holdingsDraft from "../../../fixtures/holdings-draft.json";
 import ordersPageEmpty from "../../../fixtures/orders-page-empty.json";
-import type { AccountView, HoldingsDraftView, OrderTicketPage, PortfolioEmpty, PortfolioView, GlossaryExport, CampaignListItem, CampaignTable, CampaignView, RunListItem, RunView } from "@/generic/types/contracts";
+import type { AccountView, BacktestListView, BacktestView, HoldingsDraftView, OrderTicketPage, PortfolioEmpty, PortfolioView, GlossaryExport, CampaignListItem, CampaignTable, CampaignView, RunListItem, RunView } from "@/generic/types/contracts";
 
 /** A fresh deep copy of the generated toy run (`fixtures/run-view.json`), safe for tests to mutate. */
 export function loadToyRun(): RunView {
@@ -82,4 +84,14 @@ export function loadHoldingsDraft(): HoldingsDraftView {
 /** A fresh copy of the accounts fixture (`fixtures/accounts.json`: `fixture`, the orders page's account, and `isa`). */
 export function loadAccounts(): AccountView[] {
   return structuredClone(accounts) as unknown as AccountView[];
+}
+
+/** A fresh copy of the backtests list fixture (`fixtures/backtests.json`: one stored report). */
+export function loadBacktests(): BacktestListView {
+  return structuredClone(backtests) as unknown as BacktestListView;
+}
+
+/** A fresh copy of the backtest fixture (`fixtures/backtest.json`: two arms, a benchmark, 18 months, three symbols). */
+export function loadBacktest(): BacktestView {
+  return structuredClone(backtest) as unknown as BacktestView;
 }

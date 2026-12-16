@@ -25,6 +25,8 @@ from alpha_nodes.web.finance import CONTRACT_MODELS, contract_schema, schema_has
 from alpha_nodes.web.finance.models import (
     AccountUpdate,
     AccountView,
+    BacktestListView,
+    BacktestView,
     CampaignTable,
     CompanyHeader,
     CompanyView,
@@ -139,6 +141,10 @@ MINIMAL: dict[type[BaseModel], Callable[[], BaseModel]] = {
         execution=ExecutionSpec(), created_at=NOW, updated_at=NOW),
     AccountUpdate: lambda: AccountUpdate(
         name="toy", broker="ig", base_currency="GBP", min_trade_value=500.0, cost=COST, execution=ExecutionSpec()),
+    BacktestListView: lambda: BacktestListView(items=[]),
+    BacktestView: lambda: BacktestView(
+        id="bt-1", config_name="c", created_at=NOW, start=date(2026, 1, 1), end=date(2026, 2, 1), performance=[],
+        nav={"base": [(date(2026, 1, 1), 1.0)]}, drawdown={}, holdings={}, notes=[], biases=[]),
     PortfolioEmpty: lambda: PortfolioEmpty(campaign_id="c1", command="alpha-nodes portfolio <config> --campaign c1"),
     PortfolioView: lambda: PortfolioView(
         campaign_id="c1", rows=[], trades=[], not_held=[], evidence=[], notes=[], terms={},

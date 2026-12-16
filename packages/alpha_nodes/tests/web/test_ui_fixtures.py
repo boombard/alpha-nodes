@@ -7,6 +7,8 @@ import pytest
 from alpha_nodes.web import routes
 from alpha_nodes.web.finance.models import (
     AccountView,
+    BacktestListView,
+    BacktestView,
     CampaignTable,
     CompanyView,
     HoldingsDraftView,
@@ -30,6 +32,8 @@ MODELS: dict[str, type[BaseModel] | TypeAdapter] = {
     "portfolio-empty": PortfolioEmpty,
     "orders-page": OrderTicketPage,
     "orders-page-empty": OrderTicketPage,
+    "backtests": BacktestListView,
+    "backtest": BacktestView,
     "accounts": TypeAdapter(list[AccountView]),
     "holdings-draft": HoldingsDraftView,
     "company-accepted": CompanyView,

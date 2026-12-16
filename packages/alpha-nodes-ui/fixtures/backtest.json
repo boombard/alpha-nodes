@@ -1,0 +1,1382 @@
+{
+ "id": "bt-792a65136be7",
+ "config_name": "demo",
+ "created_at": "2026-12-15T12:00:00Z",
+ "start": "2010-01-28",
+ "end": "2011-06-28",
+ "performance": [
+  {
+   "series": "base",
+   "versus": "screen_equal",
+   "months": 18,
+   "ann_return": 0.12,
+   "ann_vol": 0.15,
+   "sharpe": 0.8,
+   "max_drawdown": -0.08,
+   "ann_turnover": 2.4,
+   "ann_cost": 0.01,
+   "active_mean": 0.002,
+   "active_t": 1.4,
+   "active_p": 0.17,
+   "active_nu": 17,
+   "holm_p": 0.3,
+   "tier": null
+  },
+  {
+   "series": "tight",
+   "versus": "screen_equal",
+   "months": 18,
+   "ann_return": 0.09,
+   "ann_vol": 0.15,
+   "sharpe": 0.6,
+   "max_drawdown": -0.06,
+   "ann_turnover": 2.4,
+   "ann_cost": 0.01,
+   "active_mean": 0.002,
+   "active_t": 1.4,
+   "active_p": 0.17,
+   "active_nu": 17,
+   "holm_p": 0.3,
+   "tier": null
+  }
+ ],
+ "nav": {
+  "base": [
+   [
+    "2010-01-28",
+    1.03
+   ],
+   [
+    "2010-02-28",
+    1.0094
+   ],
+   [
+    "2010-03-28",
+    1.024541
+   ],
+   [
+    "2010-04-28",
+    1.06552264
+   ],
+   [
+    "2010-05-28",
+    1.0015912815999999
+   ],
+   [
+    "2010-06-28",
+    1.021623107232
+   ],
+   [
+    "2010-07-28",
+    1.0318393383043198
+   ],
+   [
+    "2010-08-28",
+    1.0163617482297551
+   ],
+   [
+    "2010-09-28",
+    1.0417707919354988
+   ],
+   [
+    "2010-10-28",
+    1.0730239156935637
+   ],
+   [
+    "2010-11-28",
+    1.030102959065821
+   ],
+   [
+    "2010-12-28",
+    1.0507050182471376
+   ],
+   [
+    "2011-01-28",
+    1.061212068429609
+   ],
+   [
+    "2011-02-28",
+    1.0983544908246452
+   ],
+   [
+    "2011-03-28",
+    1.0654038560999057
+   ],
+   [
+    "2011-04-28",
+    1.086711933221904
+   ],
+   [
+    "2011-05-28",
+    1.1030126122202324
+   ],
+   [
+    "2011-06-28",
+    1.09198248609803
+   ]
+  ],
+  "tight": [
+   [
+    "2010-01-28",
+    1.024
+   ],
+   [
+    "2010-02-28",
+    1.007616
+   ],
+   [
+    "2010-03-28",
+    1.0197073920000002
+   ],
+   [
+    "2010-04-28",
+    1.0523380285440003
+   ],
+   [
+    "2010-05-28",
+    1.0018258031738883
+   ],
+   [
+    "2010-06-28",
+    1.0178550160246704
+   ],
+   [
+    "2010-07-28",
+    1.0259978561528678
+   ],
+   [
+    "2010-08-28",
+    1.0136858818790333
+   ],
+   [
+    "2010-09-28",
+    1.033959599516614
+   ],
+   [
+    "2010-10-28",
+    1.0587746299050127
+   ],
+   [
+    "2010-11-28",
+    1.0248938417480522
+   ],
+   [
+    "2010-12-28",
+    1.0412921432160211
+   ],
+   [
+    "2011-01-28",
+    1.0496224803617493
+   ],
+   [
+    "2011-02-28",
+    1.0790119098118782
+   ],
+   [
+    "2011-03-28",
+    1.053115623976393
+   ],
+   [
+    "2011-04-28",
+    1.0699654739600153
+   ],
+   [
+    "2011-05-28",
+    1.0828050596475356
+   ],
+   [
+    "2011-06-28",
+    1.0741426191703554
+   ]
+  ],
+  "screen_equal": [
+   [
+    "2010-01-28",
+    1.018
+   ],
+   [
+    "2010-02-28",
+    1.005784
+   ],
+   [
+    "2010-03-28",
+    1.0148360559999998
+   ],
+   [
+    "2010-04-28",
+    1.0391921213439999
+   ],
+   [
+    "2010-05-28",
+    1.0017812049756158
+   ],
+   [
+    "2010-06-28",
+    1.0138025794353231
+   ],
+   [
+    "2010-07-28",
+    1.019885394911935
+   ],
+   [
+    "2010-08-28",
+    1.0107064263577277
+   ],
+   [
+    "2010-09-28",
+    1.0258670227530935
+   ],
+   [
+    "2010-10-28",
+    1.0443326291626491
+   ],
+   [
+    "2010-11-28",
+    1.0192686460627456
+   ],
+   [
+    "2010-12-28",
+    1.0314998698154985
+   ],
+   [
+    "2011-01-28",
+    1.0376888690343915
+   ],
+   [
+    "2011-02-28",
+    1.0594803352841136
+   ],
+   [
+    "2011-03-28",
+    1.0404096892489996
+   ],
+   [
+    "2011-04-28",
+    1.0528946055199875
+   ],
+   [
+    "2011-05-28",
+    1.0623706569696674
+   ],
+   [
+    "2011-06-28",
+    1.0559964330278493
+   ]
+  ]
+ },
+ "drawdown": {
+  "base": [
+   [
+    "2010-01-28",
+    0.0
+   ],
+   [
+    "2010-02-28",
+    -0.019999999999999907
+   ],
+   [
+    "2010-03-28",
+    -0.005300000000000082
+   ],
+   [
+    "2010-04-28",
+    0.0
+   ],
+   [
+    "2010-05-28",
+    -0.06000000000000005
+   ],
+   [
+    "2010-06-28",
+    -0.041200000000000014
+   ],
+   [
+    "2010-07-28",
+    -0.031612000000000084
+   ],
+   [
+    "2010-08-28",
+    -0.046137819999999996
+   ],
+   [
+    "2010-09-28",
+    -0.022291265500000268
+   ],
+   [
+    "2010-10-28",
+    0.0
+   ],
+   [
+    "2010-11-28",
+    -0.04000000000000015
+   ],
+   [
+    "2010-12-28",
+    -0.02080000000000004
+   ],
+   [
+    "2011-01-28",
+    -0.011008000000000018
+   ],
+   [
+    "2011-02-28",
+    0.0
+   ],
+   [
+    "2011-03-28",
+    -0.030000000000000138
+   ],
+   [
+    "2011-04-28",
+    -0.010600000000000054
+   ],
+   [
+    "2011-05-28",
+    0.0
+   ],
+   [
+    "2011-06-28",
+    -0.010000000000000009
+   ]
+  ],
+  "tight": [
+   [
+    "2010-01-28",
+    0.0
+   ],
+   [
+    "2010-02-28",
+    -0.015999999999999903
+   ],
+   [
+    "2010-03-28",
+    -0.0041919999999998625
+   ],
+   [
+    "2010-04-28",
+    0.0
+   ],
+   [
+    "2010-05-28",
+    -0.04800000000000004
+   ],
+   [
+    "2010-06-28",
+    -0.03276800000000002
+   ],
+   [
+    "2010-07-28",
+    -0.025030144000000032
+   ],
+   [
+    "2010-08-28",
+    -0.03672978227200008
+   ],
+   [
+    "2010-09-28",
+    -0.017464377917440155
+   ],
+   [
+    "2010-10-28",
+    0.0
+   ],
+   [
+    "2010-11-28",
+    -0.03200000000000003
+   ],
+   [
+    "2010-12-28",
+    -0.01651199999999997
+   ],
+   [
+    "2011-01-28",
+    -0.008644095999999934
+   ],
+   [
+    "2011-02-28",
+    0.0
+   ],
+   [
+    "2011-03-28",
+    -0.024000000000000132
+   ],
+   [
+    "2011-04-28",
+    -0.008384000000000169
+   ],
+   [
+    "2011-05-28",
+    0.0
+   ],
+   [
+    "2011-06-28",
+    -0.008000000000000007
+   ]
+  ],
+  "screen_equal": [
+   [
+    "2010-01-28",
+    0.0
+   ],
+   [
+    "2010-02-28",
+    -0.01200000000000001
+   ],
+   [
+    "2010-03-28",
+    -0.0031080000000002217
+   ],
+   [
+    "2010-04-28",
+    0.0
+   ],
+   [
+    "2010-05-28",
+    -0.03600000000000003
+   ],
+   [
+    "2010-06-28",
+    -0.02443200000000012
+   ],
+   [
+    "2010-07-28",
+    -0.018578592000000116
+   ],
+   [
+    "2010-08-28",
+    -0.027411384672000105
+   ],
+   [
+    "2010-09-28",
+    -0.012822555442080219
+   ],
+   [
+    "2010-10-28",
+    0.0
+   ],
+   [
+    "2010-11-28",
+    -0.02399999999999991
+   ],
+   [
+    "2010-12-28",
+    -0.012288000000000077
+   ],
+   [
+    "2011-01-28",
+    -0.006361728000000011
+   ],
+   [
+    "2011-02-28",
+    0.0
+   ],
+   [
+    "2011-03-28",
+    -0.017999999999999905
+   ],
+   [
+    "2011-04-28",
+    -0.006215999999999999
+   ],
+   [
+    "2011-05-28",
+    0.0
+   ],
+   [
+    "2011-06-28",
+    -0.006000000000000116
+   ]
+  ]
+ },
+ "holdings": {
+  "base": [
+   {
+    "date": "2010-01-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.6,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.2,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-02-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": -0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.3,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.2,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-03-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.6,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.2,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-04-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": -0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.3,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.2,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-05-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.6,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.2,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-06-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": -0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.3,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.2,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-07-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.6,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.2,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-08-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": -0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.3,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.2,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-09-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.6,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.2,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-10-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": -0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.3,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.2,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-11-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.6,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.2,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-12-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": -0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.3,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.2,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2011-01-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.6,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.2,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2011-02-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": -0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.3,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.2,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2011-03-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.6,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.2,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2011-04-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": -0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.3,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.2,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2011-05-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.6,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.2,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2011-06-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": -0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.3,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.2,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   }
+  ],
+  "tight": [
+   {
+    "date": "2010-01-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.4,
+      "trade": -0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.3,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Financials"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.1,
+      "trade": 0.1,
+      "region": "Europe",
+      "sector": null
+     }
+    ]
+   },
+   {
+    "date": "2010-02-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.19999999999999998,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.3,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-03-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.4,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.3,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.1,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": null
+     }
+    ]
+   },
+   {
+    "date": "2010-04-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.19999999999999998,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.3,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-05-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.4,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.3,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.1,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": null
+     }
+    ]
+   },
+   {
+    "date": "2010-06-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.19999999999999998,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.3,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-07-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.4,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.3,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.1,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": null
+     }
+    ]
+   },
+   {
+    "date": "2010-08-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.19999999999999998,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.3,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-09-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.4,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.3,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.1,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": null
+     }
+    ]
+   },
+   {
+    "date": "2010-10-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.19999999999999998,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.3,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2010-11-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.4,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.3,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.1,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": null
+     }
+    ]
+   },
+   {
+    "date": "2010-12-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.19999999999999998,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.3,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2011-01-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.4,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.3,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.1,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": null
+     }
+    ]
+   },
+   {
+    "date": "2011-02-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.19999999999999998,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.3,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2011-03-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.4,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.3,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.1,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": null
+     }
+    ]
+   },
+   {
+    "date": "2011-04-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.19999999999999998,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.3,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   },
+   {
+    "date": "2011-05-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.4,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.3,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": "Financials"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.1,
+      "trade": 0.0,
+      "region": "Europe",
+      "sector": null
+     }
+    ]
+   },
+   {
+    "date": "2011-06-28",
+    "positions": [
+     {
+      "symbol": "AAA.L",
+      "weight": 0.5,
+      "trade": 0.09999999999999998,
+      "region": "Europe",
+      "sector": "Energy"
+     },
+     {
+      "symbol": "CCC.L",
+      "weight": 0.3,
+      "trade": 0.19999999999999998,
+      "region": "Europe",
+      "sector": null
+     },
+     {
+      "symbol": "BBB.L",
+      "weight": 0.0,
+      "trade": -0.3,
+      "region": "Europe",
+      "sector": "Financials"
+     }
+    ]
+   }
+  ]
+ },
+ "notes": [
+  "base: 2 months were solved with a relaxed constraint"
+ ],
+ "biases": [
+  "Survivorship: universes are current listings, so names that were delisted are missing (research/signal-lab-survivorship.md); the sign of the net bias is unknown.",
+  "The screen uses today's market cap (`top_n_by_mcap`): look-ahead in selection.",
+  "Price-only signals: fundamental signals are not backtested (no point-in-time history in free data).",
+  "There is no AI gate: candidates are the top names by composite.",
+  "Whole shares are ignored: weights are continuous.",
+  "Costs (base, tight): buy 50-50 bps, sell 10-10 bps by listing country, flat fee 5-5 per trade, FX 0 bps (source: prior:fixture).",
+  "Benchmarks are gross of costs and rebalance monthly at no cost."
+ ]
+}

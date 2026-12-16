@@ -84,6 +84,14 @@ def test_web_imports_only_backtest_models_and_storage() -> None:
     assert _loaded(result) <= allowed
 
 
-def test_cli_import_does_not_load_backtest_loop() -> None:
-    code = "import sys, alpha_nodes.cli; sys.exit(any(m.startswith('alpha_nodes.backtest') for m in sys.modules))"
+def test_cli_import_loads_only_backtest_models_and_storage() -> None:
+    """The web app (loaded by the CLI) may read stored reports, never run them: no loop, panel, `evaluation` or `cvxpy`."""
+    code = (
+        "import sys, alpha_nodes.cli\n"
+        "allowed = {'alpha_nodes.backtest', 'alpha_nodes.backtest.models', 'alpha_nodes.backtest.storage'}\n"
+        "bad = [m for m in sys.modules if (m.startswith('alpha_nodes.backtest') and m not in allowed)\n"
+        "       or m == 'cvxpy' or m.split('.')[:2] == ['alpha_nodes', 'evaluation']]\n"
+        "print(bad)\n"
+        "sys.exit(bool(bad))"
+    )
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0

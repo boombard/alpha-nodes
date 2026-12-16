@@ -1,0 +1,15 @@
+{
+ "items": [
+  {
+   "id": "bt-792a65136be7",
+   "config_name": "demo",
+   "created_at": "2026-12-15T12:00:00Z",
+   "arms": [
+    "base",
+    "tight"
+   ],
+   "start": "2010-01-28",
+   "end": "2011-06-28"
+  }
+ ]
+}

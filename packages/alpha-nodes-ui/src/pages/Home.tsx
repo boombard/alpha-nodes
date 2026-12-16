@@ -18,7 +18,7 @@ import { fmtCost } from "../generic/format";
 import { useJson } from "../generic/live/useLiveView";
 import { SourceChip } from "../generic/SourceChip";
 import type { CampaignListItem, RunListItem } from "../generic/types/contracts";
-import { campaignHref, summaryHref } from "../router";
+import { backtestsHref, campaignHref, summaryHref } from "../router";
 
 const dash = (v: string | null) => v ?? "—";
 
@@ -83,7 +83,10 @@ export function HomePage() {
   );
   return (
     <Stack spacing={2}>
-      <Typography variant="h5" component="h1">Campaigns</Typography>
+      <Stack direction="row" sx={{ alignItems: "baseline", justifyContent: "space-between" }}>
+        <Typography variant="h5" component="h1">Campaigns</Typography>
+        <Link href={backtestsHref()}>Backtests</Link>
+      </Stack>
       {error ? <Alert severity="error">Could not load the campaigns: {error}</Alert>
         : !data ? <Typography sx={{ p: 2 }}>Loading…</Typography>
         : <DataTable label="Campaigns" columns={CAMPAIGN_COLUMNS} rows={rows} footer maxHeight={640} />}

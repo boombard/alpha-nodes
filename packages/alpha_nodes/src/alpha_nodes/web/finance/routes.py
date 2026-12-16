@@ -17,11 +17,14 @@ from .. import routes
 from ..server.access import StoreAccess, UnknownId, check_id
 from ..server.glossary import glossary_for
 from ..views import field_terms
+from .backtests import build_backtest_list, load_backtest_view
 from .company import build_company_view
 from .holdings import account_view, holdings_router
 from .models import (
     AccountUpdate,
     AccountView,
+    BacktestListView,
+    BacktestView,
     CampaignTable,
     CompanyView,
     PortfolioEmpty,
@@ -76,6 +79,18 @@ def finance_router(
         # finish time cannot key it. The read is one small query.
         with access.campaign(campaign_id) as (reader, _, _, _):
             return build_portfolio_view(campaign_id, access.location, reader, portfolios.store)
+
+    @router.get(routes.BACKTESTS)
+    def backtests() -> BacktestListView:
+        return build_backtest_list(root)
+
+    @router.get(routes.BACKTEST)
+    def backtest(backtest_id: str) -> BacktestView:
+        check_id(backtest_id)
+        try:
+            return load_backtest_view(root, backtest_id)
+        except KeyError:
+            raise UnknownId(backtest_id) from None
 
     def account_of(account_id: str) -> AccountView:
         check_id(account_id)

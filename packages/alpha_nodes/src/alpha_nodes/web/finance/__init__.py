@@ -17,6 +17,8 @@ from .holdings import build_ticket_view
 from .models import (
     AccountUpdate,
     AccountView,
+    BacktestListView,
+    BacktestView,
     CampaignTable,
     CompanyView,
     HoldingsConfirmRequest,
@@ -53,7 +55,7 @@ __all__ = [
 CONTRACT_MODELS: tuple[type[BaseModel], ...] = (
     *schema.GENERIC_MODELS, CampaignTable, CompanyView, PortfolioView, PortfolioEmpty,
     HoldingsDraftView, HoldingsConfirmRequest, OrderTicketView, OrderTicketPage, SymbolOption,
-    AccountView, AccountUpdate,
+    AccountView, AccountUpdate, BacktestListView, BacktestView,
 )
 
 

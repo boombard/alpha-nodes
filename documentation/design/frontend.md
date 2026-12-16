@@ -334,6 +334,17 @@ alongside raw values for sorting.
   confirm will use (`?account=<id or name>`, else the portfolio's account, else the store's only one; None when that is ambiguous; an unknown one is a 404; TASK-251); `import_enabled` and `import_note` whether the in-app import can run
   and the first reason it cannot (no stored portfolio for the campaign, a missing `dev` credential);
   `max_images` and `max_image_mb` the upload limits; `terms` the glossary ids of the ticket headers.
+- **`BacktestListView` and `BacktestView`** (finance, TASK-267), at `GET /api/backtests` (`routes.BACKTESTS`, stored reports
+  newest first: `BacktestListItem` id, config name, creation time, arm names, first and last formation date) and
+  `GET /api/backtests/{backtest_id}` (`routes.BACKTEST`; an unknown id is a 404): the Backtests view, read-only (it never runs a
+  backtest). `web/finance/backtests.py` reads stored `BacktestReport`s through `backtest.storage` and builds the view from the
+  report's frames (`returns_frame`, `weights_frame`), not the spec; the web imports only `backtest.models` and `backtest.storage`
+  (a boundary test pins it), so it carries its own copy of the biases text (a test pins it to `backtest.report`). `performance` is the
+  stored `PerformanceRow`s; `nav` and `drawdown` map every arm and benchmark to (formation date, net NAV from 1.0 / NAV over its
+  running peak minus 1); `holdings` maps each arm to its months, each a list of `HoldingsPosition` (symbol, weight after trading, trade,
+  region, sector; a symbol sold in full shows weight 0); `notes` the report's notes; `biases` the standing biases, one cost line per
+  distinct cost model and the benchmark note, always shown. UI: `#/backtests` (list) and `#/backtests/<id>` (biases block,
+  performance table, NAV chart with a log-scale toggle, drawdown chart, arm picker with a month slider over that arm's holdings and trades).
 - **`PortfolioView`** (finance, TASK-212), per campaign at `GET /api/campaigns/{campaign_id}/portfolio`:
   the latest stored `PortfolioResult` (design/finance/portfolio.md) formatted for the app, read from
   the `portfolios` table (`PortfolioStore`; before M14 `<store>/portfolios/<campaign>/`) and the campaign's snapshot attrs only, so the server never

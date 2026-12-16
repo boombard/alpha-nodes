@@ -31,3 +31,5 @@ CAMPAIGN_GLOSSARY = "/api/campaigns/{campaign_id}/glossary"
 """GlossaryExport: the campaign's snapshot or the current one; header `X-Glossary-Origin` says which."""
 RUN_GLOSSARY = "/api/runs/{run_id}/glossary"
 """GlossaryExport: the run's sidecar snapshot or the current one; same `X-Glossary-Origin` header."""
+BACKTESTS = "/api/backtests"  # BacktestListView (stored backtest reports, newest first)
+BACKTEST = "/api/backtests/{backtest_id}"  # BacktestView

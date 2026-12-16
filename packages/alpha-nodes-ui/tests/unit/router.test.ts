@@ -1,5 +1,5 @@
 import { EMPTY_LIST } from "@/generic/listState";
-import { campaignHref, candidateHref, companyHref, graphHref, homeHref, parseHash, routeList, summaryHref } from "@/router";
+import { backtestHref, backtestsHref, campaignHref, candidateHref, companyHref, graphHref, homeHref, parseHash, routeList, summaryHref } from "@/router";
 
 test("run routes parse and round trip with the list state", () => {
   expect(parseHash("")).toEqual({ page: "home" });
@@ -40,4 +40,11 @@ test("companyHref addresses a company under its campaign and carries the list st
   const list = { ...EMPTY_LIST, presets: ["rejected"] };
   expect(companyHref("c1", "VOD.L")).toBe("#/campaigns/c1/companies/VOD.L");
   expect(companyHref("c1", "VOD.L", list)).toBe("#/campaigns/c1/companies/VOD.L?preset=rejected");
+});
+
+test("backtest routes parse and round trip", () => {
+  expect(parseHash("#/backtests")).toEqual({ page: "backtests" });
+  expect(parseHash("#/backtests/bt-1")).toEqual({ page: "backtest", backtestId: "bt-1" });
+  expect(parseHash(backtestsHref())).toEqual({ page: "backtests" });
+  expect(parseHash(backtestHref("bt 1"))).toEqual({ page: "backtest", backtestId: "bt 1" });
 });

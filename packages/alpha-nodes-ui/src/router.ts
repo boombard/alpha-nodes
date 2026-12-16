@@ -1,7 +1,7 @@
 /**
  * Hash routing (works without server fallbacks): `#/` (home: campaigns, and runs outside
  * campaigns), `#/campaigns/<id>[/overview|companies|portfolio|runs|cost]` (a campaign), `#/runs/<run_id>`
- * (summary and candidate list), `#/runs/<run_id>/graph` and `#/runs/<run_id>/candidate/<id>`, and the glossary: `#/glossary[/<term>]` `#/campaigns/<id>/glossary[/<term>]` and
+ * (summary and candidate list), `#/backtests` and `#/backtests/<id>` (stored backtests), `#/runs/<run_id>/graph` and `#/runs/<run_id>/candidate/<id>`, and the glossary: `#/glossary[/<term>]` `#/campaigns/<id>/glossary[/<term>]` and
  * `#/runs/<run_id>/glossary[/<term>]` (hrefs are built by `generic/glossary`'s `glossaryHref`). The
  * summary, candidate and campaign routes carry a list's state in the hash query
  * (`generic/listState.ts`); the campaign's list state is its companies table's. The company page
@@ -26,6 +26,8 @@ export type CompanyTab = (typeof COMPANY_TABS)[number];
 /** A parsed location. */
 export type Route =
   | { page: "home" }
+  | { page: "backtests" }
+  | { page: "backtest"; backtestId: string }
   | { page: "glossary"; campaignId?: string; runId?: string; term?: string }
   | { page: "campaign"; campaignId: string; tab: CampaignTab; list: ListState }
   | { page: "company"; campaignId: string; candidate: string; tab: CompanyTab; list: ListState }
@@ -41,6 +43,7 @@ function glossaryRoute(scope: { campaignId?: string; runId?: string }, term?: st
 export function parseHash(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?", 2);
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === "backtests" && parts.length <= 2) return parts[1] ? { page: "backtest", backtestId: parts[1] } : { page: "backtests" };
   if (parts[0] === "glossary" && parts.length <= 2) return glossaryRoute({}, parts[1]);
   if (parts[0] === "campaigns" && parts[1] && parts[2] === "glossary" && parts.length <= 4) {
     return glossaryRoute({ campaignId: parts[1] }, parts[3]);
@@ -80,6 +83,16 @@ const runBase = (runId: string) => `#/runs/${encodeURIComponent(runId)}`;
 /** Href of home. */
 export function homeHref(): string {
   return "#/";
+}
+
+/** Href of the Backtests list. */
+export function backtestsHref(): string {
+  return "#/backtests";
+}
+
+/** Href of one stored backtest's page. */
+export function backtestHref(id: string): string {
+  return `#/backtests/${encodeURIComponent(id)}`;
 }
 
 const campaignBase = (id: string) => `#/campaigns/${encodeURIComponent(id)}`;

@@ -29,6 +29,8 @@ import { RunSummaryPage } from "./pages/RunSummary";
 import { CompanyPage } from "./pages/company/CompanyPage";
 import { CampaignPage } from "./pages/campaign/CampaignPage";
 import { GlossaryPage } from "./pages/Glossary";
+import { BacktestListPage } from "./pages/backtests/BacktestList";
+import { BacktestPage } from "./pages/backtests/BacktestPage";
 import { HomePage } from "./pages/Home";
 import { hasFailures, reviewFlagCount } from "./pages/presets";
 import { candidateHref, graphHref, homeHref, routeList, summaryHref, useRoute, type Route } from "./router";
@@ -108,6 +110,8 @@ export function App() {
       </GlossaryProvider>
     );
   }
+  if (route.page === "backtests") return <BacktestListPage />;
+  if (route.page === "backtest") return <BacktestPage key={route.backtestId} id={route.backtestId} />;
   if (route.page === "campaign") {
     return (
       <GlossaryProvider key={route.campaignId} scope={{ campaignId: route.campaignId }}>

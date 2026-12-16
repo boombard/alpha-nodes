@@ -6,7 +6,7 @@
 the replayed finance campaign's runs, `campaign-view.json` / `campaign-table.json` that campaign's
 `CampaignView` and `CampaignTable`, `campaigns.json` its `CampaignListItem` (the list page's
 fixture, with a stalled copy added), `company-accepted.json` / `company-price-reject.json` / `company-metric-reject.json` the
-`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `portfolio.json` / `portfolio-empty.json` the `PortfolioView` of a hand-built one-name portfolio of that campaign (BP.L held, the rest not; OLD.L, a holding with no target, sold in full) and the `PortfolioEmpty` of a store without one, `orders-page.json` / `orders-page-empty.json` the `OrderTicketPage` with a hand-built ticket (a GBp sell, a USD buy with the `no range` flag, a skipped trade, a negative worst case) and with none (import disabled), `accounts.json` the `AccountView`s of two accounts (`fixture`, the orders page's, and `isa` with a fractional US entry), `holdings-draft.json` a `HoldingsDraftView` with one row of each status, `glossary.json` the finance glossary export, `routes.json` the API path table. Python checks each fixture
+`CompanyView`s of BP.L (accepted), SAP.DE (rejected at the price gate) and VOD.L (metric gate), `portfolio.json` / `portfolio-empty.json` the `PortfolioView` of a hand-built one-name portfolio of that campaign (BP.L held, the rest not; OLD.L, a holding with no target, sold in full) and the `PortfolioEmpty` of a store without one, `orders-page.json` / `orders-page-empty.json` the `OrderTicketPage` with a hand-built ticket (a GBp sell, a USD buy with the `no range` flag, a skipped trade, a negative worst case) and with none (import disabled), `accounts.json` the `AccountView`s of two accounts (`fixture`, the orders page's, and `isa` with a fractional US entry), `holdings-draft.json` a `HoldingsDraftView` with one row of each status, `glossary.json` the finance glossary export, `backtests.json` / `backtest.json` the `BacktestListView` and `BacktestView` of a hand-built two-arm, 18-month report saved in a temp store (`python make_ui_fixtures.py backtests` rewrites only these two), `routes.json` the API path table. Python checks each fixture
 validates against its model (`test_ui_fixtures.py`), not byte equality: timestamps differ per build.
 """
 
@@ -285,6 +285,93 @@ def _account_fixtures() -> list:
     ]
 
 
+def _backtest_fixtures() -> tuple:
+    """The `BacktestListView` and `BacktestView` of a hand-built report (two arms, a benchmark, 18 months, three symbols).
+
+    Saved with `save_backtest` into a temp store and read back through the view builders, with a pinned creation time
+    so the file is stable.
+    """
+    from datetime import date
+
+    from alpha_nodes.backtest.models import (
+        ArmSeries,
+        ArmSpec,
+        BacktestMarket,
+        BacktestReport,
+        BacktestSpec,
+        BenchmarkSeries,
+        CandidateSpec,
+        CoverageSummary,
+        EvidenceSpec,
+        MonthRecord,
+        PerformanceRow,
+        SymbolInfo,
+    )  # fmt: skip
+    from alpha_nodes.backtest.storage import save_backtest
+    from alpha_nodes.portfolio.models import BlendSpec, CostModel, PortfolioSpec, SignalSpec
+    from alpha_nodes.web.finance.backtests import build_backtest_list, load_backtest_view
+
+    cost = CostModel(buy_bps={"GB": 50.0}, sell_bps={"GB": 10.0}, flat_fee={"GB": 5.0}, source="prior:fixture")
+    portfolio = PortfolioSpec(cost=cost)
+    spec = BacktestSpec(
+        markets=[BacktestMarket(name="GB", calendar_mic="XLON", symbols=["AAA.L", "BBB.L", "CCC.L"])],
+        history_start=date(2005, 1, 1), start=date(2010, 1, 1),
+        signals=[SignalSpec(signal_id="mom", source="peer_distribution", field="mom_12_1")],
+        min_peers=5, evidence=EvidenceSpec(), blend=BlendSpec(),
+        candidates=CandidateSpec(mode="quota", per_region={"Europe": 24}), portfolio=portfolio,
+        arms=[ArmSpec(name="base"), ArmSpec(name="tight", portfolio_overrides={"max_weight": 0.07})],
+    )  # fmt: skip
+    dates = [date(2010 + (m // 12), m % 12 + 1, 28) for m in range(18)]
+    wiggle = [0.03, -0.02, 0.015, 0.04, -0.06, 0.02, 0.01, -0.015, 0.025, 0.03, -0.04, 0.02, 0.01, 0.035, -0.03, 0.02, 0.015, -0.01]
+
+    def months(scale: float, weights: dict[str, float]) -> list[MonthRecord]:
+        return [
+            MonthRecord(
+                formation_date=d, weights=weights if i % 2 == 0 else {"AAA.L": 0.5, "CCC.L": 0.3},
+                previous_weights={"AAA.L": 0.5, "BBB.L": 0.2} if i == 0 else weights,
+                candidates={"AAA.L": 0.9, "BBB.L": 0.4, "CCC.L": 0.2}, cash=0.2, n_candidates=3, buy_turnover=0.1,
+                sell_turnover=0.1, cost=0.001, gross_return=scale * w + 0.001, net_return=scale * w, binding=["max_weight"],
+                solver_status="optimal",
+            )
+            for i, (d, w) in enumerate(zip(dates, wiggle, strict=True))
+        ]  # fmt: skip
+
+    def arm(name: str, scale: float, weights: dict[str, float]) -> ArmSeries:
+        blend, candidates, resolved = spec.resolved(next(a for a in spec.arms if a.name == name))
+        return ArmSeries(arm=name, blend=blend, candidates=candidates, portfolio=resolved, months=months(scale, weights))
+
+    def row(series: str, ret: float, dd: float) -> PerformanceRow:
+        return PerformanceRow(
+            series=series, versus="screen_equal", months=18, ann_return=ret, ann_vol=0.15, sharpe=ret / 0.15,
+            max_drawdown=dd, ann_turnover=2.4, ann_cost=0.01, active_mean=0.002, active_t=1.4, active_p=0.17,
+            active_nu=17, holm_p=0.3, tier=None,
+        )  # fmt: skip
+
+    report = BacktestReport(
+        config_name="demo", spec=spec, created_at=datetime(2026, 12, 15, 12, tzinfo=UTC),
+        arms=[arm("base", 1.0, {"AAA.L": 0.6, "BBB.L": 0.2}), arm("tight", 0.8, {"AAA.L": 0.4, "BBB.L": 0.3, "CCC.L": 0.1})],
+        benchmarks=[BenchmarkSeries(name="screen_equal", dates=dates, returns=[0.6 * w for w in wiggle])],
+        rows=[row("base", 0.12, -0.08), row("tight", 0.09, -0.06)],
+        symbols={
+            "AAA.L": SymbolInfo(listing_country="GB", region="Europe", sector="Energy", currency="GBP", market="GB"),
+            "BBB.L": SymbolInfo(listing_country="GB", region="Europe", sector="Financials", currency="GBP", market="GB"),
+            "CCC.L": SymbolInfo(listing_country="GB", region="Europe", sector=None, currency="GBP", market="GB"),
+        },
+        coverage=[CoverageSummary(market="GB", members=3, excluded={"no_prices": 0}, late_starts=0)],
+        notes=["base: 2 months were solved with a relaxed constraint"],
+    )  # fmt: skip
+    with tempfile.TemporaryDirectory() as tmp:
+        save_backtest(report, Path(tmp))
+        return build_backtest_list(Path(tmp)), load_backtest_view(Path(tmp), report.id)
+
+
+def _write_backtests(out: Path) -> None:
+    """Write `backtests.json` and `backtest.json`."""
+    listing, view = _backtest_fixtures()
+    (out / "backtests.json").write_text(listing.model_dump_json(indent=1) + "\n")
+    (out / "backtest.json").write_text(view.model_dump_json(indent=1) + "\n")
+
+
 def main(out: Path = OUT) -> None:
     """Build the toy and finance stores in temp dirs and write the three fixture files."""
     from alpha_nodes.glossary import FINANCE_GLOSSARY_DIR
@@ -339,6 +426,7 @@ def main(out: Path = OUT) -> None:
     write("accounts", json.dumps([a.model_dump(mode="json") for a in _account_fixtures()], indent=1))
     write("holdings-draft", holdings_draft.model_dump_json(indent=1))
     write("glossary", glossary.model_dump_json(indent=1))
+    _write_backtests(out)
     write("campaigns", json.dumps([c.model_dump(mode="json") for c in campaigns], indent=1))
     write(
         "routes",
@@ -350,4 +438,7 @@ def main(out: Path = OUT) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["backtests"]:
+        _write_backtests(OUT)
+    else:
+        main()
