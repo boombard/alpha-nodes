@@ -29,6 +29,7 @@ index below says what every file covers.
   `uv run --group notebooks marimo edit notebooks/quality_value_guide.py`; a change to those conventions or flag
   thresholds updates it in the same change (`test_quality_value_guide_notebook.py` checks what it can).
 - [notebooks/execution_guide.py](../notebooks/execution_guide.py): a short marimo explainer of the execution model (marketable Day limits, the limit offset, the order ticket and worst-case cash) on synthetic numbers; `test_execution_guide_notebook.py` runs it.
+- [notebooks/backtest_guide.py](../notebooks/backtest_guide.py): a marimo explainer of the walk-forward portfolio backtest: the monthly pipeline, walk-forward evidence, costs, every arm, the three covariance estimators and the own-volatility `mu`, benchmarks, how to read the report (EWC t, Holm tiers) and the biases block, all through the real backtest code on seeded synthetic data; `test_backtest_guide_notebook.py` runs it.
 - [notebooks/portfolio_guide.py](../notebooks/portfolio_guide.py): a marimo notebook that explains the M13
   portfolio-construction recommendations (research/expected-returns.md and its two companion notes) with
   toy examples and sliders, for the person ruling on R1 to R7. Open it with

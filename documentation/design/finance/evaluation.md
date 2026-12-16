@@ -83,7 +83,7 @@ Evaluation answers three questions, each with its own milestone. All three sit o
 
 Decisions of the M13 walk-forward backtest (user rulings 2026-12-15; plan TASK-125 and TASK-124; contracts `alpha_nodes.backtest.models`, TASK-257). Research: research/expected-returns.md (2.1 pipeline, 2.2 arms, 2.3 rulings), research/factor-regression.md (3, 5).
 
-**Purpose.** Show what the live portfolio step (portfolio.md) would have returned, net of costs, if run every month on past data: return, risk, turnover and cost against benchmarks, for several arms (variants of blend, candidates or portfolio settings).
+**Purpose.** Show what the live portfolio step (portfolio.md) would have returned, net of costs, if run every month on past data: return, risk, turnover and cost against benchmarks, for several arms (variants of blend, candidates or portfolio settings). `notebooks/backtest_guide.py` is the marimo explainer of all of this for a human reader (seeded synthetic data through the real backtest code; a change to the loop, arms, report columns or biases block updates it in the same change; `test_backtest_guide_notebook.py` runs it).
 
 **Outside the graph (D20).** It runs on the signal lab's price panels (`BacktestPanel`), not through the lens graph; M12's graph as-of mode is parked. It reuses the live scoring function, kernels and policies, so the live portfolio is one formation date of this loop. `alpha_nodes.backtest` is research tooling: the lens path never imports it, the web app imports only `backtest.models` and `backtest.storage`, and never the loop, the panel or cvxpy (boundary test).
 
