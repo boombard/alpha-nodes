@@ -1,7 +1,7 @@
 """Loader of the backtest's multi-market panel (design/finance/evaluation.md, Portfolio backtest).
 
 Builds a `BacktestPanel` from the lab's per-market price panels (`evaluation.panel.load_panel`, so no new fetch
-path) plus what the portfolio step needs across markets: listing country and sector from the profile, region at
+path) plus what the portfolio step needs across markets: listing country (of the profile's exchange MIC) and sector from the profile, region at
 `PortfolioSpec.region_level`, the trading currency, daily total-return levels in the base currency, and one
 formation calendar. Everything is read through the source store; offline serves only what it holds. Historical
 market caps are not in free data, so the screen is today's (the report says so).
@@ -20,6 +20,7 @@ from alpha_nodes.backtest.inputs import BacktestPanel
 from alpha_nodes.backtest.models import BacktestSpec
 from alpha_nodes.evaluation.models import CostSpec, LabSpec, MarketSpec, PanelExclusion, PricePanel
 from alpha_nodes.evaluation.panel import ensure_each, load_panel, month_end_sessions
+from alpha_nodes.nodes.peer_rank import profile_country
 from alpha_nodes.portfolio.build import region_of
 from alpha_nodes.portfolio.returns import FX_MAX_STALE_DAYS, usd_on, usd_series
 from alpha_nodes.units import to_major
@@ -136,7 +137,7 @@ async def load_backtest_panel(
         for symbol in panel.tr.columns:
             market_of[symbol] = name
             profile = store.query("profile", symbol).frame
-            code = None if profile.empty else profile.iloc[-1]["country"]
+            code = profile_country(profile)  # the listing exchange's country, as the live rank nodes (not the domicile)
             ccy = _trading_currency(store, symbol, interval)
             if not isinstance(code, str):
                 drops[name][symbol] = "no listing country"

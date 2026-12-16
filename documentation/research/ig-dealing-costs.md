@@ -22,8 +22,8 @@
 - **Manual FX conversion** (not the default): UK GBP 3, US 3 cents per share with a USD 15 minimum; no EU rate given.
 - Rates are quoted as valid up to a GBP 25,000 trade consideration.
 - No dependence on account type (GIA, ISA, JISA, SIPP: "no commission or annual fees" per the summarised pages) and no subscription found.
-- **Conflict, and a cost risk:** the US shares guide says US trades are free only with 3 or more US trades in the previous calendar month, otherwise GBP 10 per trade. The help article has no such rule. The comparison page snippet has the same shape for UK and US (free or GBP 3 on 3+ trades a month; otherwise GBP 8 UK, GBP 10 US). Both sources point to a trade-frequency rule, so the GBP 0 default-setting claim is **unconfirmed for low-frequency months, for UK as well as US trades**.
-- **Worst case:** GBP 10 per US order, which is 20 bps on a GBP 5,000 order and 100 bps on a GBP 1,000 order (UK worst case GBP 8 per order). It applies to the first live batch (no prior month at all) and to any month after a US-light month (fewer than 3 US orders). The user holds few positions and trades one monthly batch, so this is plausible, not an edge case. **GBP 0 is the optimistic choice, not the conservative one.**
+- **Conflict, and a cost risk:** the US shares guide says US trades are free only with 3 or more US trades in the previous calendar month, otherwise GBP 10 per trade. The help article has no such rule. The comparison page snippet has the same shape for UK and US (free or GBP 3 on 3+ trades a month; otherwise GBP 8 UK, GBP 10 US). Both sources point to a trade-frequency rule, so the GBP 0 default-setting claim is **unconfirmed for low-frequency months, for UK as well as US trades**. **Settled 2026-12-16: real fills show commission 0 (see "Checked against real fills" below), so the frequency rule did not apply.**
+- **Worst case:** GBP 10 per US order, which is 20 bps on a GBP 5,000 order and 100 bps on a GBP 1,000 order (UK worst case GBP 8 per order). It applies to the first live batch (no prior month at all) and to any month after a US-light month (fewer than 3 US orders). The user holds few positions and trades one monthly batch, so this is plausible, not an edge case. **GBP 0 is the optimistic choice, not the conservative one.** **Settled 2026-12-16: the worst case did not occur; the "Checked against real fills" section below confirms GBP 0 and supersedes the optimistic-versus-conservative reading.**
 - **Tier for this user:** the default instant-FX setting, GBP 0 on every venue, so `flat_fee` is 0. The GBP 0 US rate holds only under the 3-trade rule above.
 
 ## 2. FX conversion
@@ -76,15 +76,24 @@ portfolio:
       NL: 15
       AT: 15
       US: 10             # plus about 0.005 bps Section 31 fee (published, ignored)
-    flat_fee:            # published: GBP 0 commission, default instant-FX setting
+    flat_fee:            # published GBP 0 commission, default instant-FX setting; confirmed by real fills (user ruling 2026-12-16, supersedes the worst-case 8.0 / 10.0 of 2026-12-13)
       GB: 0.0
       DE: 0.0
       NL: 0.0
       AT: 0.0
-      US: 0.0            # optimistic: GBP 10 per order if fewer than 3 US orders in the prior month or first batch (conflicting pages)
-      # sensitivity: US: 10.0 when fewer than 3 US orders the prior month (UK worst case 8.0 on the same kind of rule)
+      US: 0.0            # confirmed by real fills 2026-12-16 (commission 0 on every order, first batch included); the GBP 10 / GBP 8 worst case did not occur
     fx_bps: 70           # published 0.7 % on the converted amount (0.5 % on one page); "per side" is this note's reading, applied to buys and sells, round trip 140 bps
 ```
 
 **Published:** GBP 0 commission (default FX setting), 0.7 % FX fee, 50 bps UK SDRT on buys, PTM levy not reached, custody and platform fees free.
-**Assumed:** every spread, zero tax on DE/NL/AT, and GBP 0 commission on UK and US trades. That last one is unconfirmed for low-frequency months: both the US guide and the comparison page point to a trade-frequency rule, with worst cases GBP 10 per US order and GBP 8 per UK order.
+**Assumed:** every spread and zero tax on DE/NL/AT. GBP 0 commission on UK and US trades, first assumed unconfirmed for low-frequency months (the US guide and the comparison page pointed to a trade-frequency rule, worst cases GBP 10 per US order and GBP 8 per UK order), is **confirmed by real fills, first batch included** ("Checked against real fills (2026-12-16)").
+
+## Checked against real fills (2026-12-16)
+
+The user's first live batch at IG UK (14-15 Dec 2026: 9 US buys, 5 EUR buys on XETR, XAMS and XWBO, GB buys and sells, 2 US sells; 29 fills) was checked against this note.
+
+- **Commission is 0 on every fill**, including the first batch, which has no prior month of trades. So the trade-frequency rule (GBP 10 per US order, GBP 8 per UK order) did not apply: `flat_fee` is 0 for every country (user ruling 2026-12-16, replacing the worst-case ruling of 2026-12-13).
+- **UK stamp duty reserve tax 0.5 % on buys is confirmed**: a GBP 3,651.48 buy was charged 18.26 and a GBP 422.63 buy 2.11. AIM shares are SDRT-exempt (the AIM buys had charges 0). That exemption is not modelled, so `buy_bps` GB (60) overstates the cost of AIM names by 50 bps.
+- **US sells** carried a regulatory charge of 0.07 and 0.13 (the SEC fee), negligible and still ignored.
+- **FX markup is not itemised** but is built into the conversion rate. Against the 1-minute yfinance mid, USD buys paid +72 to +73 bps, the EUR buy +71 bps, and a USD sell received -69 bps, so about 70-73 bps per side. `fx_bps: 70` is confirmed.
+- Spreads (the bps in the CostModel block) are still assumed; this check does not measure them separately from the FX markup.

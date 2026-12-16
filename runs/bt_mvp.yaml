@@ -6,7 +6,7 @@
 # The account's settings are copied as plain values (GBP, 40000, the ig-uk costs of runs/accounts/ig-uk-cost.yaml):
 # a backtest reads no account. Candidates: the live campaign's region quotas (24/24/32) at un_subregion.
 # Evidence is walk-forward: each month's IC evidence uses only past months (expanding window, 36 months to be measured).
-# One arm (`base`); M13.10 adds the comparison arms. The first run downloads about 25 years of prices for the screen.
+# `base` plus the M13.10 comparison arms. The first run downloads about 25 years of prices for the screen.
 sources:
   catalog: alpha_nodes.catalog:CATALOG
   providers:
@@ -56,12 +56,26 @@ backtest:
     cov_frequency: weekly
     cov_window: 104
     cost:  # runs/accounts/ig-uk-cost.yaml, copied (a test keeps them equal)
-      source: documentation/research/ig-dealing-costs.md (IG worst-case flat fees, user ruling 2026-12-13)
+      source: documentation/research/ig-dealing-costs.md (flat fees 0 from real fills, user ruling 2026-12-16, supersedes the worst-case ruling of 2026-12-13)
       buy_bps: {GB: 60, DE: 15, NL: 15, AT: 15, US: 10}
       sell_bps: {GB: 10, DE: 15, NL: 15, AT: 15, US: 10}
-      flat_fee: {GB: 8.0, DE: 0.0, NL: 0.0, AT: 0.0, US: 10.0}
+      flat_fee: {GB: 0.0, DE: 0.0, NL: 0.0, AT: 0.0, US: 0.0}
       fx_bps: 70
       fractional: {GB: false, DE: false, NL: false, AT: false, US: false}
-  arms:
+  arms:  # each arm changes one thing from `base` (M13.10; research/m13-backtest.md)
     - name: base
+    - {name: top_n_equal, portfolio_overrides: {policy: top_n_equal}}
+    - {name: max_weight_0.07, portfolio_overrides: {max_weight: 0.07}}
+    - {name: region_caps_none, portfolio_overrides: {region_caps: null}}
+    - {name: screen_candidates, candidates: {mode: screen}}
+    - {name: pool_0, blend: {weighting: ic, shrink_to_equal: 0.25, max_prior_weight: 0.4, pool_markets: 0.0}}
+    - {name: pool_1, blend: {weighting: ic, shrink_to_equal: 0.25, max_prior_weight: 0.4, pool_markets: 1.0}}
+    - {name: equal_blend, blend: {weighting: equal, shrink_to_equal: 0.25, max_prior_weight: 0.4, pool_markets: 0.5}}
+    - {name: ridge_0.1, blend: {weighting: ridge, ridge_lambda: 0.1, shrink_to_equal: 0.25, max_prior_weight: 0.4, pool_markets: 0.5}}
+    - {name: ridge_1, blend: {weighting: ridge, ridge_lambda: 1.0, shrink_to_equal: 0.25, max_prior_weight: 0.4, pool_markets: 0.5}}
+    - {name: ridge_10, blend: {weighting: ridge, ridge_lambda: 10.0, shrink_to_equal: 0.25, max_prior_weight: 0.4, pool_markets: 0.5}}
+    - {name: cov_single_index, portfolio_overrides: {cov_estimator: single_index}}
+    - {name: cov_pca5, portfolio_overrides: {cov_estimator: pca, pca_factors: 5}}
+    - {name: own_vol, portfolio_overrides: {mu_scale: own_vol}}
+    - {name: rolling_60, evidence: {window: rolling, window_months: 60, min_months: 36}}
   benchmarks: [screen_equal, candidates_equal]

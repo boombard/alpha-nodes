@@ -619,3 +619,24 @@ def test_ridge_arm_runs(synthetic_backtest_panel: BacktestPanel, base_run: ArmSe
     assert series.blend.weighting == "ridge"
     assert len(series.months) == len(base_run.months)
     assert all(np.isfinite(m.net_return) for m in series.months)
+
+
+def test_arm_evidence_override_reaches_the_scoring_step(
+    synthetic_backtest_panel: BacktestPanel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An arm's evidence window replaces the spec's for that arm only; other arms keep the spec's."""
+    seen: list[EvidenceSpec] = []
+    real = loop.walk_forward_evidence
+
+    def spy(series, formation, t, name, evidence):
+        seen.append(evidence)
+        return real(series, formation, t, name, evidence)
+
+    monkeypatch.setattr(loop, "walk_forward_evidence", spy)
+    rolling = EvidenceSpec(window="rolling", window_months=4, min_months=3)
+    spec = make_spec([ArmSpec(name="rolling", evidence=rolling)])
+    run_arm(synthetic_backtest_panel, spec, spec.arms[0])
+    assert seen and all(e == rolling for e in seen)
+    seen.clear()
+    run_arm(synthetic_backtest_panel, spec, ArmSpec(name="base"))
+    assert seen and all(e == spec.evidence for e in seen)

@@ -96,7 +96,8 @@ def test_bt_mvp_matches_live_config() -> None:
     assert spec.portfolio.cost == cost
     quota = live["campaign"]["quotas"]["levels"][0]["per_value"]
     assert spec.candidates.per_region == quota and spec.portfolio.region_level == "un_subregion"
-    assert [a.name for a in spec.arms] == ["base"]
+    assert spec.arms[0].name == "base"  # then the M13.10 comparison arms, each differing from base
+    assert len({a.name for a in spec.arms}) == len(spec.arms) == 15
 
 
 async def test_run_backtest_without_months_raises(

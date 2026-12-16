@@ -357,7 +357,7 @@ def _equal_return(ret: np.ndarray, members: np.ndarray, cash_monthly: float) -> 
 def run_arm(panel: BacktestPanel, spec: BacktestSpec, arm: ArmSpec) -> ArmSeries:
     """One arm's walk-forward run: monthly portfolios from `spec.start` to the last formation date with a following month.
 
-    The arm's blend, candidates and portfolio settings are `spec.resolved(arm)`. At each date the loop scores, picks
+    The arm's blend, candidates and portfolio settings are `spec.resolved(arm)`; its `evidence`, if set, replaces the spec's. At each date the loop scores, picks
     candidates, builds mu and the covariance, asks the policy for target weights, trades from the drifted weights
     (`_apply_trades`), and earns the next month's return: `sum w_i r_i + cash * cash_rate_annual / 12` gross, less the
     cost. Weights drift as `w (1 + r) / (1 + gross)` while NAV compounds by `1 + gross - cost`, so the cost
@@ -366,6 +366,8 @@ def run_arm(panel: BacktestPanel, spec: BacktestSpec, arm: ArmSpec) -> ArmSeries
     solve) keeps the drifted weights and records why. Whole shares are ignored.
     """
     blend, candidate_spec, portfolio = spec.resolved(arm)
+    if arm.evidence is not None:  # the arm's own evidence window (only the scoring step reads it)
+        spec = spec.model_copy(update={"evidence": arm.evidence})
     prep = _prepare(panel, spec)
     col = {s: j for j, s in enumerate(prep.symbols)}
     listings = {

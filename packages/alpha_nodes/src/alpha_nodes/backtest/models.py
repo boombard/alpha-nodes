@@ -95,6 +95,7 @@ class ArmSpec(BaseModel):
     name: str
     blend: BlendSpec | None = None
     candidates: CandidateSpec | None = None
+    evidence: EvidenceSpec | None = None  # walk-forward evidence window; None = the spec's
     portfolio_overrides: dict[str, Any] = {}  # `PortfolioSpec` fields to replace
 
 

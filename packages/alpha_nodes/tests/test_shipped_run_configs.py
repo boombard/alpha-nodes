@@ -183,8 +183,7 @@ def test_ig_cost_file_follows_the_ig_rulings() -> None:
     from alpha_nodes.portfolio.models import CostModel
 
     cost = CostModel.model_validate(yaml.safe_load((RUNS / "accounts" / "ig-uk-cost.yaml").read_text()))
-    assert cost.flat_fee["GB"] == 8.0 and cost.flat_fee["US"] == 10.0  # worst-case ruling 2026-12-13
-    assert all(cost.flat_fee[c] == 0.0 for c in ("DE", "NL", "AT"))
+    assert all(fee == 0.0 for fee in cost.flat_fee.values())  # real fills showed commission 0 (user ruling 2026-12-16)
     assert not any(cost.fractional[c] for c in ("GB", "DE", "NL", "AT", "US"))  # IG UK takes whole shares only (user, 2026-12-14)
     assert cost.fx_bps == 70
 

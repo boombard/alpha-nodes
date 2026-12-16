@@ -69,6 +69,17 @@ async def test_region_and_country_from_profile(seeded: Seeded, spec: BacktestSpe
     assert panel.sector == {"AAA.L": "Energy", "PEN.L": "Utilities", "USA": "Information Technology"}
 
 
+async def test_listing_country_is_the_exchange_country_not_the_domicile(
+    seeded: Seeded, spec: BacktestSpec
+) -> None:
+    """A US-listed company domiciled in Bermuda (profile country BM, exchange XNYS) is a US listing."""
+    store, feed = seeded
+    feed.profiles["USA"]["country"] = "BM"
+    panel = await load_backtest_panel(_spec(spec, GB, US), store)
+    assert panel.listing_country["USA"] == "US"
+    assert panel.region["USA"] == "Americas"
+
+
 async def test_symbol_in_two_markets_raises(seeded: Seeded, spec: BacktestSpec) -> None:
     store, _ = seeded
     twin = BacktestMarket(name="GB2", calendar_mic="XLON", symbols=["AAA.L"])
