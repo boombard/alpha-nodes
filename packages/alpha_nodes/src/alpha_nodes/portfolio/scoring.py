@@ -12,7 +12,13 @@ from datetime import date
 import numpy as np
 
 from alpha_nodes.kernels.cross_section import peer_percentile
-from alpha_nodes.kernels.portfolio import blend_coefficients, composite, pool_ic, unit_score
+from alpha_nodes.kernels.portfolio import (
+    blend_coefficients,
+    composite,
+    pool_ic,
+    ridge_coefficients,
+    unit_score,
+)
 from alpha_nodes.portfolio.models import BlendSpec, SignalEvidence, SignalScores, SignalSpec
 
 
@@ -48,13 +54,18 @@ def _admitted(e: SignalEvidence | None, spec: SignalSpec, market: str) -> Signal
 
 
 def _coefficients(
-    market: str, signals: Sequence[SignalSpec], evidence: Sequence[SignalEvidence], blend: BlendSpec
+    market: str,
+    signals: Sequence[SignalSpec],
+    evidence: Sequence[SignalEvidence],
+    blend: BlendSpec,
+    corr: np.ndarray | None = None,
 ) -> np.ndarray:
     """Blend coefficients of the signals in one market (zero where not admitted).
 
     Each signal's IC in this market is first pooled with its admitted ICs in every evidence
     market (`pool_ic`, `blend.pool_markets`); a market with no admitted row is never admitted
-    by pooling. Status (`prior`) stays that of the market's own row.
+    by pooling. Status (`prior`) stays that of the market's own row. For `ridge` the pooled ICs go
+    through `ridge_coefficients` with `corr` first; shrink and prior cap then apply as for the IC blend.
     """
     evidence_markets = sorted({e.market for e in evidence})
     at = evidence_markets.index(market) if market in evidence_markets else None
@@ -71,9 +82,15 @@ def _coefficients(
         ic.append(pooled[at] if at is not None and e is not None else np.nan)
         admitted.append(e is not None)
         is_prior.append(e is not None and e.status == "prior")
+    ic_arr, admitted_arr = np.array(ic), np.array(admitted)
+    weighting = blend.weighting
+    if weighting == "ridge":
+        if corr is None:
+            raise ValueError(f"weighting 'ridge' needs a score correlation (`corr`) for market {market!r}")
+        ic_arr, weighting = ridge_coefficients(ic_arr, corr, blend.ridge_lambda, admitted_arr), "ic"
     return blend_coefficients(
-        np.array(ic), np.array(admitted), np.array(is_prior),
-        weighting=blend.weighting, shrink_to_equal=blend.shrink_to_equal, max_prior_weight=blend.max_prior_weight,
+        ic_arr, admitted_arr, np.array(is_prior),
+        weighting=weighting, shrink_to_equal=blend.shrink_to_equal, max_prior_weight=blend.max_prior_weight,
     )  # fmt: skip
 
 
@@ -91,6 +108,7 @@ def score_cross_section(
     blend: BlendSpec,
     unranked: Mapping[str, Sequence[bool]] | None = None,
     group_values: Mapping[str, Sequence[Mapping[str, float]]] | None = None,
+    corr: Mapping[str, np.ndarray] | None = None,
 ) -> SignalScores:
     """Peer percentile per signal and member, then the per-market blend and composite.
 
@@ -104,6 +122,9 @@ def score_cross_section(
     (a fundamentals member with no region group, which still sits in the wider screen group).
     `group_values[signal_id][i][label]` is the member's value in that group where it differs from
     `values` (the stored value of each peer group is read as is, never assumed equal across groups).
+    `corr[market]` is the `(K, K)` time-averaged cross-sectional correlation of the signals' unit
+    scores in that market (signal order as `signals`); required for every market when
+    `blend.weighting == "ridge"` (the backtest supplies it, `walk_forward_corr`), else ignored.
 
     Per market the coefficients are `blend_coefficients` over the market's evidence (`pool_ic`
     first, `blend.pool_markets`); a signal without admitted evidence there has weight 0 and is still
@@ -131,7 +152,7 @@ def score_cross_section(
     scores: list[float | None] = [None] * n
     weights_used: dict[str, dict[str, float]] = {}
     for market in sorted(set(markets)):
-        b = _coefficients(market, signals, evidence, blend)
+        b = _coefficients(market, signals, evidence, blend, corr.get(market) if corr is not None else None)
         weights_used[market] = {s.signal_id: float(b[k]) for k, s in enumerate(signals)}
         rows = [i for i, m in enumerate(markets) if m == market]
         for i, value in zip(rows, composite(z[rows], b), strict=True):

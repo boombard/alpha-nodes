@@ -98,9 +98,12 @@ class SignalEvidence(_Frozen):
 
 
 class BlendSpec(_Frozen):
-    """How signals are combined: IC-proportional or equal, shrunk to equal, with a cap on prior-IC weight."""
+    """How signals are combined: IC-proportional, equal or ridge, shrunk to equal, with a cap on prior-IC weight."""
 
-    weighting: Literal["equal", "ic"] = "ic"
+    weighting: Literal["equal", "ic", "ridge"] = "ic"
+    """`ridge` (backtest only) is the ridge Fama-MacBeth blend `(R + lambda I)^-1 IC`; the live node rejects it."""
+    ridge_lambda: float = Field(default=1.0, gt=0)
+    """Ridge penalty on the score correlation matrix (used only when `weighting == "ridge"`)."""
     shrink_to_equal: float = Field(default=0.25, ge=0, le=1)
     max_prior_weight: float = Field(default=0.4, ge=0, le=1)
     pool_markets: float = Field(default=0.0, ge=0, le=1)

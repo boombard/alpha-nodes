@@ -260,7 +260,11 @@ def test_skipped_sells_scale_the_buys_so_cash_stays_non_negative() -> None:
     portfolio = PortfolioSpec(min_trade_value=500.0, cost=COST)  # 1 % of a 50 000 NAV
     listings = {s: Listing(country="GB", currency="GBP") for s in ("A", "B")}
     trading = loop._apply_trades(
-        {"A": 0.60, "B": 0.30}, {"A": 0.595, "B": 0.405}, nav=50_000.0, portfolio=portfolio, listings=listings
+        {"A": 0.60, "B": 0.30},
+        {"A": 0.595, "B": 0.405},
+        nav=50_000.0,
+        portfolio=portfolio,
+        listings=listings,
     )
     assert trading.weights["A"] == pytest.approx(0.60)  # the 0.5 % sell is below the minimum
     assert trading.weights["B"] == pytest.approx(0.30 + 0.105 * (0.105 - 0.005) / 0.105)  # = 0.40
@@ -271,9 +275,12 @@ def test_skipped_sells_scale_the_buys_so_cash_stays_non_negative() -> None:
 
 
 def test_missing_cost_entry_still_raises(synthetic_backtest_panel: BacktestPanel) -> None:
-    gb_only = CostModel(buy_bps={"GB": 50.0}, sell_bps={"GB": 10.0}, flat_fee={"GB": 5.0}, source="test")
+    gb_only = CostModel(
+        buy_bps={"GB": 50.0}, sell_bps={"GB": 10.0}, flat_fee={"GB": 5.0}, source="test"
+    )
     spec = make_spec(
-        [ArmSpec(name="top", portfolio_overrides={"policy": "top_n_equal", "max_names": 6})], cost=gb_only
+        [ArmSpec(name="top", portfolio_overrides={"policy": "top_n_equal", "max_names": 6})],
+        cost=gb_only,
     )
     with pytest.raises(MissingCostEntry, match="'US'"):
         run_arm(synthetic_backtest_panel, spec, spec.arms[0])
@@ -316,7 +323,9 @@ def test_weights_drift_with_returns_and_costs(
     d0 = m1.formation_date
     d1 = next_date(panel, d0)
     r_gb, r_us = month_return(panel, GB_NAME, d0, d1), month_return(panel, US_NAME, d0, d1)
-    cost1 = 0.4 * 50e-4 + 0.2 * (5 + 30) * 1e-4 + (5.0 + 8.0) / 50_000  # buys, US with fx bps, two flat fees
+    cost1 = (
+        0.4 * 50e-4 + 0.2 * (5 + 30) * 1e-4 + (5.0 + 8.0) / 50_000
+    )  # buys, US with fx bps, two flat fees
     gross = 0.4 * r_gb + 0.2 * r_us + 0.4 * 0.005  # cash earns 6 % / 12
     assert m1.cost == pytest.approx(cost1) and cost1 == pytest.approx(0.00296)
     assert m1.gross_return == pytest.approx(gross)
@@ -362,7 +371,9 @@ def test_name_without_next_bar_exits_at_its_last_bar(
     d1 = next_date(panel, d0)
     r_us = month_return(panel, US_NAME, d0, d1)
     assert any(GB_NAME in n and "exited at its last bar" in n for n in m.notes)
-    assert m.gross_return == pytest.approx(0.4 * 0.0 + 0.2 * r_us + m.cash * 0.005)  # zero move after the last bar
+    assert m.gross_return == pytest.approx(
+        0.4 * 0.0 + 0.2 * r_us + m.cash * 0.005
+    )  # zero move after the last bar
     assert GB_NAME not in nxt.previous_weights  # dropped from the drifted weights...
     assert nxt.previous_weights[US_NAME] == pytest.approx(0.2 * (1 + r_us) / (1 + m.gross_return))
     assert 1 - sum(nxt.previous_weights.values()) > 0.7  # ...its proceeds are cash
@@ -423,12 +434,18 @@ def test_month_the_policy_cannot_run_keeps_drifted_weights(
     if case == "candidates":
         monkeypatch.setattr(loop, "_candidates", after_two(loop._candidates, lambda *a, **k: {}))
     elif case == "dispersion":
-        monkeypatch.setattr(loop, "_dispersion_at", after_two(loop._dispersion_at, lambda *a, **k: float("nan")))
+        monkeypatch.setattr(
+            loop, "_dispersion_at", after_two(loop._dispersion_at, lambda *a, **k: float("nan"))
+        )
     elif case == "covariance":
         empty = lambda *a, **k: ([], np.zeros((0, 0)), np.zeros(0), [])
         monkeypatch.setattr(loop, "_covariance_at", after_two(loop._covariance_at, empty))
     else:
-        exc = InfeasibleConstraints("no portfolio") if case == "infeasible" else OptimiserFailed("solver stalled")
+        exc = (
+            InfeasibleConstraints("no portfolio")
+            if case == "infeasible"
+            else OptimiserFailed("solver stalled")
+        )
         monkeypatch.setattr(
             loop, "policy_for", after_two(loop.policy_for, lambda *a, **k: Raising(exc))
         )
@@ -442,7 +459,9 @@ def test_month_the_policy_cannot_run_keeps_drifted_weights(
         assert any(note in n for n in m.notes)
 
 
-def _weekly_oracle(panel: BacktestPanel, symbols: list[str], day: pd.Timestamp, window: int) -> np.ndarray:
+def _weekly_oracle(
+    panel: BacktestPanel, symbols: list[str], day: pd.Timestamp, window: int
+) -> np.ndarray:
     """Monthly Ledoit-Wolf covariance from plain pandas: W-FRI last bars up to `day` (the partial week ends at `day`)."""
     weekly = panel.base_tr.loc[:day, symbols].resample("W-FRI").last()
     returns = weekly.pct_change().iloc[1:].tail(window)
@@ -456,7 +475,9 @@ def test_weekly_covariance_matches_plain_resample_with_partial_current_week(
     t = _mid_week_pivot(panel)
     day = cast(pd.Timestamp, panel.formation[t])
     symbols = list(panel.base_tr.columns)
-    kept, cov, _, notes = loop._covariance_at(loop._prepare(panel, spec), t, symbols, spec.portfolio)
+    kept, cov, _, notes = loop._covariance_at(
+        loop._prepare(panel, spec), t, symbols, spec.portfolio
+    )
     assert kept == symbols and not notes
     np.testing.assert_allclose(cov, _weekly_oracle(panel, symbols, day, spec.portfolio.cov_window))
 
@@ -524,7 +545,9 @@ def test_benchmark_candidates_equal(
         benchmark_series(panel, spec, "nope")
 
 
-def test_default_cov_estimator_and_mu_scale_unchanged(synthetic_backtest_panel: BacktestPanel) -> None:
+def test_default_cov_estimator_and_mu_scale_unchanged(
+    synthetic_backtest_panel: BacktestPanel,
+) -> None:
     """Naming the defaults explicitly changes nothing: same months, weights and returns as the base run."""
     default = run_arm(synthetic_backtest_panel, make_spec(), ArmSpec(name="base"))
     explicit = make_spec(cov_estimator="ledoit_wolf", mu_scale="dispersion", pca_factors=3)
@@ -547,13 +570,22 @@ def test_cov_estimator_switch_changes_loop_covariance(
     assert np.linalg.eigvalsh(cov).min() > 0
 
 
-def test_loop_own_vol_scale_uses_trailing_volatility(synthetic_backtest_panel: BacktestPanel) -> None:
+def test_loop_own_vol_scale_uses_trailing_volatility(
+    synthetic_backtest_panel: BacktestPanel,
+) -> None:
     panel, spec = synthetic_backtest_panel, make_spec()
     t = _mid_week_pivot(panel)
     day = cast(pd.Timestamp, panel.formation[t])
     symbols = list(panel.base_tr.columns)
     _, _, vol, _ = loop._covariance_at(loop._prepare(panel, spec), t, symbols, spec.portfolio)
-    weekly = panel.base_tr.loc[:day, symbols].resample("W-FRI").last().pct_change().iloc[1:].tail(spec.portfolio.cov_window)
+    weekly = (
+        panel.base_tr.loc[:day, symbols]
+        .resample("W-FRI")
+        .last()
+        .pct_change()
+        .iloc[1:]
+        .tail(spec.portfolio.cov_window)
+    )
     np.testing.assert_allclose(vol, weekly.std(ddof=1).to_numpy() * np.sqrt(52 / 12))
 
 
@@ -579,3 +611,11 @@ def test_loop_passes_the_mu_scale_the_spec_names(
         assert len(scale) == n and all(v > 0 for v in scale)
     assert all(isinstance(scale, float) for _, scale in scales())
 
+
+def test_ridge_arm_runs(synthetic_backtest_panel: BacktestPanel, base_run: ArmSeries) -> None:
+    """A ridge blend runs through the loop on walk-forward score correlations."""
+    spec = make_spec([ArmSpec(name="ridge", blend=BlendSpec(weighting="ridge", ridge_lambda=1.0))])
+    series = run_arm(synthetic_backtest_panel, spec, spec.arms[0])
+    assert series.blend.weighting == "ridge"
+    assert len(series.months) == len(base_run.months)
+    assert all(np.isfinite(m.net_return) for m in series.months)

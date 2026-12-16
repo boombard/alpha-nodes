@@ -66,6 +66,31 @@ def blend_coefficients(
     return b
 
 
+def ridge_coefficients(ic: np.ndarray, corr: np.ndarray, lam: float, admitted: np.ndarray) -> np.ndarray:
+    """Ridge Fama-MacBeth blend coefficients `(R + lam I)^-1 IC` over the admitted signals; zero elsewhere.
+
+    With unit-variance scores the cross-sectional regression slope is `R^-1 IC` (`R` the score
+    correlation); `lam > 0` shrinks it towards the IC-proportional blend (large `lam`: `b ~ IC / lam`),
+    `lam = 0` is the plain regression blend. Signs are fixed in advance: a coefficient whose sign
+    differs from its IC's (or is zero) is set to 0, as the IC blend never flips a sign; the solve is
+    not repeated without the zeroed signals. `ic` and `admitted` are `(K,)`, `corr` is `(K, K)`; a NaN
+    IC is not admitted. `lam < 0` raises `ValueError`. See design/finance/portfolio.md, Signal scores
+    (ridge blend, backtest only).
+    """
+    if lam < 0:
+        raise ValueError(f"lam must be >= 0, got {lam}")
+    ic_arr = np.asarray(ic, dtype=np.float64)
+    r = np.asarray(corr, dtype=np.float64)
+    keep = np.asarray(admitted, dtype=bool) & np.isfinite(ic_arr)
+    b = np.zeros(ic_arr.shape, dtype=np.float64)
+    if not keep.any():
+        return b
+    sub = r[np.ix_(keep, keep)] + lam * np.eye(int(keep.sum()))
+    solved = np.linalg.lstsq(sub, ic_arr[keep], rcond=None)[0]
+    b[keep] = np.where(solved * ic_arr[keep] > 0, solved, 0.0)
+    return b
+
+
 def pool_ic(ic: np.ndarray, admitted: np.ndarray, pool: float) -> np.ndarray:
     """Partially pool one signal's ICs across markets: `ic' = (1 - pool) ic + pool mean(ic)`.
 

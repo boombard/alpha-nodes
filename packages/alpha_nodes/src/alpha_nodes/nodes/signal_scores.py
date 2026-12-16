@@ -15,7 +15,13 @@ from lensgraph.node import CalcNode, NodeContext
 from pydantic import model_validator
 
 from alpha_nodes.kernels.cross_section import peer_percentile
-from alpha_nodes.kernels.portfolio import blend_coefficients, composite, pool_ic, unit_score
+from alpha_nodes.kernels.portfolio import (
+    blend_coefficients,
+    composite,
+    pool_ic,
+    ridge_coefficients,
+    unit_score,
+)
 from alpha_nodes.peers import POOL_KEY, SCREEN_WIDE, PeerDistribution
 from alpha_nodes.portfolio import scoring
 from alpha_nodes.portfolio.models import BlendSpec, SignalEvidence, SignalScores, SignalSpec
@@ -91,7 +97,7 @@ class SignalScoresNode(CalcNode):
         "fundamental_peers": "fundamental_peer_distribution",
     }
     output: ClassVar = SignalScores
-    code_deps: ClassVar = (peer_percentile, unit_score, blend_coefficients, pool_ic, composite, scoring)
+    code_deps: ClassVar = (peer_percentile, unit_score, blend_coefficients, pool_ic, ridge_coefficients, composite, scoring)
 
     signals: list[SignalSpec]
     evidence: list[SignalEvidence]
@@ -108,6 +114,10 @@ class SignalScoresNode(CalcNode):
             raise ValueError(f"evidence for unknown signals: {sorted(unknown)}")
         if len(set(keys)) != len(keys):
             raise ValueError("at most one evidence row per signal and market")
+        if self.blend.weighting == "ridge":
+            raise ValueError(
+                "blend weighting 'ridge' is backtest-only: a live run has no score history to estimate the correlation"
+            )
         return self
 
     def memo_salt(self, services: Mapping[str, Any]) -> str:

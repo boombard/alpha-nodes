@@ -87,3 +87,33 @@ def walk_forward_evidence(
             )
         )  # fmt: skip
     return out
+
+
+MIN_CORR_NAMES = 5
+"""Fewest names with every signal scored for a formation row to enter the score correlation."""
+
+
+def walk_forward_corr(z: Mapping[str, np.ndarray], t: int, spec: EvidenceSpec) -> np.ndarray:
+    """Time-averaged cross-sectional correlation of the signals' unit scores in one market, from rows before `t`.
+
+    `z[signal_id]` is `(formation x symbols)` of one market's unit scores (NaN = unranked), signals in
+    mapping order. The result is `(K, K)`: the mean over formation rows `s < t` (the last
+    `spec.window_months` when rolling, as for the IC evidence) of that row's correlation matrix over the
+    names scored on every signal. A row with fewer than `MIN_CORR_NAMES` such names, or a constant
+    signal, is skipped; with no usable row the result is the identity (nothing known about the
+    correlation). Scores at row `s` use only data known at `s`, so rows `< t` never look ahead.
+    This is the `R` of the ridge blend (`kernels.portfolio.ridge_coefficients`; design/finance/portfolio.md,
+    Signal scores).
+    """
+    arrays = np.stack([np.asarray(a, dtype=np.float64) for a in z.values()])  # (K, rows, names)
+    rows = range(min(max(t, 0), arrays.shape[1]))
+    if spec.window == "rolling" and spec.window_months is not None:
+        rows = rows[-spec.window_months :]
+    mats = []
+    for s in rows:
+        block = arrays[:, s, :]
+        block = block[:, np.isfinite(block).all(axis=0)]
+        if block.shape[1] < MIN_CORR_NAMES or (block.std(axis=1) == 0).any():
+            continue
+        mats.append(np.corrcoef(block))
+    return np.mean(mats, axis=0) if mats else np.eye(arrays.shape[0])

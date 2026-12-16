@@ -10,6 +10,7 @@ from alpha_nodes.kernels import (
     pca_covariance,
     pool_ic,
     return_dispersion,
+    ridge_coefficients,
     to_base_returns,
     trailing_mean,
     unit_score,
@@ -282,3 +283,41 @@ def test_pca_covariance_rejects_bad_k() -> None:
     for k in (0, 6):
         with pytest.raises(ValueError, match="k"):
             pca_covariance(returns, k)
+
+
+# --- ridge_coefficients (TASK-265) ---
+
+RIDGE_CORR = np.array([[1.0, 0.5, 0.0], [0.5, 1.0, 0.0], [0.0, 0.0, 1.0]])
+RIDGE_IC = np.array([0.04, 0.02, 0.03])
+ALL = np.array([True, True, True])
+
+
+def test_ridge_large_lambda_tends_to_ic_proportional() -> None:
+    b = ridge_coefficients(RIDGE_IC, RIDGE_CORR, 1e9, ALL)
+    assert b / b.sum() == pytest.approx(RIDGE_IC / RIDGE_IC.sum(), rel=1e-6)
+
+
+def test_ridge_zero_lambda_is_regression_blend() -> None:
+    """With lambda 0 the coefficients solve `R b = IC` (the Fama-MacBeth slope on unit scores)."""
+    ic = np.array([0.04, 0.03, 0.03])
+    b = ridge_coefficients(ic, RIDGE_CORR, 0.0, ALL)
+    assert RIDGE_CORR @ b == pytest.approx(ic)
+    assert b == pytest.approx([0.1 / 3, 0.04 / 3, 0.03])
+
+
+def test_ridge_never_flips_sign() -> None:
+    """A highly correlated weak signal would get a negative regression coefficient; it is set to 0."""
+    corr = np.array([[1.0, 0.9], [0.9, 1.0]])
+    ic = np.array([0.04, 0.01])
+    assert (np.linalg.solve(corr, ic) < 0).any()
+    b = ridge_coefficients(ic, corr, 0.0, np.array([True, True]))
+    assert b[1] == 0.0 and b[0] > 0
+    assert (b * ic >= 0).all()
+
+
+def test_ridge_zero_outside_admitted_and_validates_lambda() -> None:
+    b = ridge_coefficients(RIDGE_IC, RIDGE_CORR, 1.0, np.array([True, False, True]))
+    assert b[1] == 0.0 and b[0] > 0 and b[2] > 0
+    assert not ridge_coefficients(RIDGE_IC, RIDGE_CORR, 1.0, np.zeros(3, dtype=bool)).any()
+    with pytest.raises(ValueError):
+        ridge_coefficients(RIDGE_IC, RIDGE_CORR, -1.0, ALL)

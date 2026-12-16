@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from alpha_nodes.backtest.evidence import ic_series, walk_forward_evidence
+from alpha_nodes.backtest.evidence import ic_series, walk_forward_corr, walk_forward_evidence
 from alpha_nodes.backtest.models import EvidenceSpec
 from alpha_nodes.evaluation.metrics import _series, tstats
 from alpha_nodes.evaluation.models import CostSpec, LabSpec, MarketSpec
@@ -98,3 +98,31 @@ def test_ic_se_is_the_ewc_standard_error_of_the_window(panel, ic) -> None:
     assert ev.ic_se == pytest.approx(tstats(pd.Series(window), 1).se_ewc)
     (rolling,) = _evidence(ic, panel, t, window="rolling", window_months=24, min_months=12)
     assert rolling.ic_se == pytest.approx(tstats(pd.Series(window[-24:]), 1).se_ewc)
+
+
+def test_walk_forward_corr_uses_rows_before_t(panel) -> None:
+    """The correlation at `t` is the mean over rows `< t` of the per-row correlation; later rows change nothing."""
+    rng = np.random.default_rng(0)
+    rows, names = len(panel.formation), 30
+    base = rng.normal(size=(rows, names))
+    z = {"a": base, "b": 0.6 * base + 0.8 * rng.normal(size=(rows, names)), "c": rng.normal(size=(rows, names))}
+    spec = EvidenceSpec(min_months=3)
+    t = 40
+    corr = walk_forward_corr(z, t, spec)
+    expected = np.mean([np.corrcoef([z[k][s] for k in z]) for s in range(t)], axis=0)
+    assert corr.shape == (3, 3)
+    assert corr == pytest.approx(expected)
+    assert corr[0, 1] > 0.4 and np.allclose(np.diag(corr), 1.0)
+    shaken = {k: np.where(np.arange(rows)[:, None] >= t, rng.normal(size=v.shape), v) for k, v in z.items()}
+    assert walk_forward_corr(shaken, t, spec) == pytest.approx(corr)
+
+
+def test_walk_forward_corr_skips_thin_rows_and_respects_rolling_window() -> None:
+    rng = np.random.default_rng(1)
+    z = {"a": rng.normal(size=(20, 25)), "b": rng.normal(size=(20, 25))}
+    z["a"][8, :] = np.nan  # a row with no scores contributes nothing
+    spec = EvidenceSpec(window="rolling", window_months=4, min_months=3)
+    corr = walk_forward_corr(z, 10, spec)
+    expected = np.mean([np.corrcoef(z["a"][s], z["b"][s])[0, 1] for s in (6, 7, 9)])
+    assert corr[0, 1] == pytest.approx(expected)
+    assert walk_forward_corr(z, 0, spec) == pytest.approx(np.eye(2))  # no rows before t: no correlation known

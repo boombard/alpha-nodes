@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict
 
-from alpha_nodes.backtest.evidence import ic_series, walk_forward_evidence
+from alpha_nodes.backtest.evidence import ic_series, walk_forward_corr, walk_forward_evidence
 from alpha_nodes.backtest.inputs import BacktestPanel
 from alpha_nodes.backtest.models import (
     ArmSeries,
@@ -32,7 +32,7 @@ from alpha_nodes.backtest.models import (
 from alpha_nodes.conventions import MONTHS_PER_YEAR
 from alpha_nodes.evaluation.signals import compute_signal, sample_levels
 from alpha_nodes.kernels import peer_percentile
-from alpha_nodes.kernels.portfolio import return_dispersion
+from alpha_nodes.kernels.portfolio import return_dispersion, unit_score
 from alpha_nodes.peers import POOL_KEY
 from alpha_nodes.portfolio.build import (
     MIN_OBS_FRACTION,
@@ -75,6 +75,7 @@ class _Prepared(BaseModel):
     markets: list[str]  # market name of each symbol
     values: dict[str, np.ndarray]  # signal_id -> (formation x symbols)
     ic: dict[str, dict[str, np.ndarray]]  # market -> signal_id -> IC per formation row
+    unit: dict[str, dict[str, np.ndarray]]  # market -> signal_id -> unit scores (formation x market symbols), NaN unranked
     levels: np.ndarray  # daily base-currency levels, (days x symbols)
     days: np.ndarray  # datetime64[D] of each daily row
     last_pos: np.ndarray
@@ -107,13 +108,14 @@ def _prepare(panel: BacktestPanel, spec: BacktestSpec) -> _Prepared:
     formation = panel.formation
     values = {s.signal_id: np.full((len(formation), n), np.nan) for s in spec.signals}
     ic: dict[str, dict[str, np.ndarray]] = {}
+    unit: dict[str, dict[str, np.ndarray]] = {}
     for name, market_panel in panel.panels.items():
         cols = [col[s] for s in market_panel.tr.columns if s in col]
         names = [symbols[j] for j in cols]
         levels = _on_formation(sample_levels(market_panel, spec.bar_tolerance_days), formation)[
             names
         ]
-        ic[name] = {}
+        ic[name], unit[name] = {}, {}
         raw: dict[str, np.ndarray] = {}
         for signal in spec.signals:
             if signal.field not in raw:
@@ -124,11 +126,13 @@ def _prepare(panel: BacktestPanel, spec: BacktestSpec) -> _Prepared:
             ic[name][signal.signal_id] = ic_series(
                 peer_percentile(signal.sign * sig), levels.to_numpy(dtype=float)
             )
+            pct = peer_percentile(sig)  # market-wide ranking, as for the IC
+            unit[name][signal.signal_id] = np.where(np.isnan(pct), np.nan, unit_score(pct, signal.sign))
     level_values = panel.base_tr.to_numpy(dtype=float)
     rows = np.arange(len(level_values))[:, None]
     last_pos = np.maximum.accumulate(np.where(np.isfinite(level_values), rows, -1), axis=0)
     return _Prepared(
-        panel=panel, spec=spec, symbols=symbols, markets=markets, values=values, ic=ic,
+        panel=panel, spec=spec, symbols=symbols, markets=markets, values=values, ic=ic, unit=unit,
         levels=level_values, days=panel.base_tr.index.to_numpy().astype("datetime64[D]"),
         last_pos=last_pos,
     )  # fmt: skip
@@ -166,6 +170,11 @@ def _scores_at(prep: _Prepared, t: int, blend: BlendSpec) -> SignalScores:
     evidence: list[SignalEvidence] = []
     for name, series in prep.ic.items():
         evidence += walk_forward_evidence(series, formation, t, name, spec.evidence)
+    corr = (
+        {name: walk_forward_corr(z, t, spec.evidence) for name, z in prep.unit.items()}
+        if blend.weighting == "ridge"
+        else None
+    )
     values = {
         sid: [None if np.isnan(v) else float(v) for v in arr[t]] for sid, arr in prep.values.items()
     }
@@ -173,7 +182,7 @@ def _scores_at(prep: _Prepared, t: int, blend: BlendSpec) -> SignalScores:
     result = score_cross_section(
         effective_date=_day(formation, t), signals=spec.signals, symbols=prep.symbols,
         markets=prep.markets, sectors=[panel.sector.get(s) for s in prep.symbols], values=values,
-        chains=chains, min_peers=spec.min_peers, evidence=evidence, blend=blend,
+        chains=chains, min_peers=spec.min_peers, evidence=evidence, blend=blend, corr=corr,
     )  # fmt: skip
     guard_evidence(result)
     return result

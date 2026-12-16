@@ -209,3 +209,45 @@ def test_group_values_override_the_member_value_per_group() -> None:
 def test_group_values_none_equals_values_only() -> None:
     kw = {"values": {"a": [1.0, None, 3.0, 4.0]}, "chains": {"a": [["GB"]] * 4}}
     assert _score([A], **kw) == _score([A], group_values={"a": [{}] * 4}, **kw)  # type: ignore[arg-type]
+
+
+# --- ridge weighting (TASK-265) ---
+
+RIDGE = BlendSpec(weighting="ridge", ridge_lambda=1e-9, shrink_to_equal=0.0, max_prior_weight=1.0)
+
+
+def _two_signal_inputs():
+    chain = [["GB"]] * 6
+    values = {"a": [float(i) for i in range(6)], "b": [float(i) for i in range(6)]}
+    return values, {"a": chain, "b": chain}
+
+
+def test_ridge_blend_uses_market_correlation() -> None:
+    """`weights_used` are the ridge coefficients of the market's correlation, then shrink and cap as for IC."""
+    values, chains = _two_signal_inputs()
+    ev = [_ev("a", "GB", 0.04), _ev("b", "GB", 0.03)]
+    corr = np.array([[1.0, 0.5], [0.5, 1.0]])
+    out = score_cross_section(
+        effective_date=DAY, signals=[A, B], symbols=[f"s{i}" for i in range(6)], markets=["GB"] * 6,
+        sectors=[None] * 6, values=values, chains=chains, min_peers=2, evidence=ev, blend=RIDGE,
+        corr={"GB": corr},
+    )  # fmt: skip
+    expected = np.linalg.solve(corr, [0.04, 0.03])
+    assert [out.weights_used["GB"][k] for k in ("a", "b")] == pytest.approx(list(expected), rel=1e-6)
+
+
+def test_ridge_needs_correlation_for_every_market() -> None:
+    values, chains = _two_signal_inputs()
+    with pytest.raises(ValueError, match="corr"):
+        _score([A, B], values, chains, evidence=[_ev("a", "GB", 0.04)], blend=RIDGE)
+
+
+def test_node_rejects_ridge_weighting() -> None:
+    """The live node has no score history to estimate the correlation: a setup error."""
+    with pytest.raises(ValueError, match="ridge"):
+        SignalScoresNode(signals=[A], evidence=[], blend=BlendSpec(weighting="ridge"))
+
+
+def test_ridge_lambda_must_be_positive() -> None:
+    with pytest.raises(ValueError):
+        BlendSpec(weighting="ridge", ridge_lambda=0.0)
