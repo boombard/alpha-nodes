@@ -4,10 +4,11 @@ title: 'Distilled quality screen: deterministic replica of the quality_value gat
 status: To Do
 assignee: []
 created_date: '2026-12-16T01:12:32Z'
-updated_date: '2026-12-16T01:13:55Z'
+updated_date: '2026-12-16T02:16:20Z'
 labels:
   - quality_value
   - research
+milestone: m-18
 dependencies: []
 priority: medium
 ordinal: 256000

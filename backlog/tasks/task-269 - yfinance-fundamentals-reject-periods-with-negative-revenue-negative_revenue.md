@@ -4,11 +4,12 @@ title: 'yfinance fundamentals: reject periods with negative revenue (negative_re
 status: To Do
 assignee: []
 created_date: '2026-12-16T01:12:30Z'
-updated_date: '2026-12-16T01:13:55Z'
+updated_date: '2026-12-16T02:16:19Z'
 labels:
   - fundamentals
   - providers
   - bug
+milestone: m-18
 dependencies: []
 priority: high
 ordinal: 254000

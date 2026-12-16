@@ -4,10 +4,11 @@ title: quality_value cross_statement prompt variant
 status: To Do
 assignee: []
 created_date: '2026-12-16T01:12:31Z'
-updated_date: '2026-12-16T01:13:55Z'
+updated_date: '2026-12-16T02:16:20Z'
 labels:
   - quality_value
   - ai-nodes
+milestone: m-18
 dependencies:
   - TASK-268
   - TASK-269
