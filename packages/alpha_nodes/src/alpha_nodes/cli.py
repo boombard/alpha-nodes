@@ -1,12 +1,12 @@
-"""The `alpha-nodes` command line (click): run, campaign, portfolio, orders, holdings import/load, account, lab and serve.
+"""The `alpha-nodes` command line (click): run, campaign, portfolio, orders, holdings import/load, account, lab, backtest and serve.
 
 `run` and `campaign` are the lensgraph commands (one implementation, `lensgraph.cli.execute_run` /
 `execute_campaign`) with the events observer attached and a glossary snapshot written per run and
 campaign, so the local app can show them live. They write no static report. `campaign` also builds
 the portfolio when its YAML has a `portfolio:` block (the same helper as `portfolio`; lensgraph's own
 `campaign` knows nothing of portfolios), `portfolio` builds one from a finished campaign and `orders` turns a stored one into the trading-day order ticket and `holdings import` reads broker screenshots into the account's holdings (one guard-railed model call, then user confirmation) and `holdings load` records a holdings YAML. `lab` runs a signal-lab
-config and prints its text report (the evaluation package is imported only inside the command, so
-`serve` does not load it). `serve` starts the app over a store. See
+config and prints its text report, and `backtest` runs a portfolio-backtest config the same way (the evaluation and
+backtest packages are imported only inside the commands, so `serve` does not load them). `serve` starts the app over a store. See
 documentation/design/frontend.md, How campaigns get run with events.
 """
 
@@ -606,6 +606,66 @@ def lab_command(config: Path, store: Path | None, out: Path | None, offline: boo
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report.model_dump_json(indent=2))
     click.echo("")
+    click.echo(str(path))
+
+
+@main.command("backtest")
+@click.argument("config", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--store", type=click.Path(path_type=Path),
+    help="Store root (default: LENSGRAPH_STORE_ROOT, else .lensgraph).",
+)
+@click.option(
+    "--out", type=click.Path(path_type=Path),
+    help="Where to write the BacktestReport JSON (default: <store>/backtest/<config stem>-<UTC time>.json).",
+)
+@click.option("--offline", is_flag=True, help="Never call a provider; use only what the store holds.")
+def backtest_command(config: Path, store: Path | None, out: Path | None, offline: bool) -> None:
+    """Run the portfolio-backtest YAML CONFIG: print the text report, save the JSON, print its id and path last.
+
+    The report is saved with `backtest.storage` under the store root, or at `--out`. Exit 2 with the message on a
+    config or wiring error.
+    """
+    import asyncio
+
+    import yaml
+    from lensgraph.cli import CliError
+    from lensgraph.graph import ParamsError
+    from lensgraph.sources import build_source_store
+    from pydantic import ValidationError
+
+    from .backtest.report import render_text
+    from .backtest.run import load_backtest_config, run_backtest
+    from .backtest.storage import save_backtest
+
+    try:
+        backtest_config = load_backtest_config(config)
+    except (OSError, yaml.YAMLError, ValidationError) as exc:
+        raise CliError(f"{config}: {exc}".replace("\n", " ")) from exc
+    location = store_location(store)
+    try:
+        source_store = build_source_store(backtest_config.sources, location, offline=offline or None)
+    except ParamsError as exc:
+        raise CliError(str(exc)) from exc
+    try:
+        report = asyncio.run(
+            run_backtest(backtest_config.backtest, source_store, offline=offline or backtest_config.sources.offline)
+        )
+    except ValueError as exc:
+        raise CliError(str(exc)) from exc
+    finally:
+        source_store.close()
+    report = report.model_copy(update={"config_name": config.stem})
+    click.echo(f"config: {config}")
+    click.echo(render_text(report))
+    if out is None:
+        path = save_backtest(report, location.root)
+    else:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(report.model_dump_json(indent=2))
+        path = out
+    click.echo("")
+    click.echo(f"id: {report.id}")
     click.echo(str(path))
 
 

@@ -124,6 +124,20 @@ def test_mvp_live_shares_the_mvp_setup_and_portfolio_block() -> None:
     assert live["portfolio"]["account"] == "ig-uk"
 
 
+def test_bt_mvp_wiring_matches_the_live_config() -> None:
+    """`runs/bt_mvp.yaml` (M13.7) shares the live config's source wiring and runs the live strategy's signals and portfolio
+    (the full field-by-field comparison is `backtest/test_run.py::test_bt_mvp_matches_live_config`)."""
+    from alpha_nodes.backtest.run import load_backtest_config
+
+    config = load_backtest_config(RUNS / "bt_mvp.yaml")
+    live = yaml.safe_load((RUNS / "mvp_live.yaml").read_text())
+    assert config.sources.catalog == live["sources"]["catalog"]
+    assert all(config.sources.providers[d] == live["sources"]["providers"][d] for d in config.sources.providers)
+    block = live["portfolio"]
+    assert config.backtest.portfolio.region_caps == block["region_caps"]
+    assert config.backtest.portfolio.max_names == block["max_names"]
+
+
 def test_mvp_config_is_a_ranked_nested_quota_campaign(mvp_doc: dict, tmp_path: Path) -> None:
     from alpha_nodes.nodes.signal_scores import SignalScoresNode
     from alpha_nodes.portfolio.config import check_draw, parse_block

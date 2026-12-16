@@ -1,0 +1,67 @@
+# Portfolio backtest of the MVP live strategy (M13.7; design/finance/evaluation.md, Portfolio backtest).
+#   uv run alpha-nodes backtest runs/bt_mvp.yaml --store <main checkout>/.lensgraph   [--out PATH] [--offline]
+# The screen, the two price signals, the blend and the portfolio block are those of runs/mvp_live.yaml (a test keeps
+# them equal): one market per country (live screen: GB, DE, NL, AT, US with top_n_by_mcap {US: 500}), mom_12_1 and
+# season_1y (GB only); the fundamental signals are not backtested (no point-in-time history in free data).
+# The account's settings are copied as plain values (GBP, 40000, the ig-uk costs of runs/accounts/ig-uk-cost.yaml):
+# a backtest reads no account. Candidates: the live campaign's region quotas (24/24/32) at un_subregion.
+# Evidence is walk-forward: each month's IC evidence uses only past months (expanding window, 36 months to be measured).
+# One arm (`base`); M13.10 adds the comparison arms. The first run downloads about 25 years of prices for the screen.
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    listings: [yfinance]
+    prices: [yfinance]
+    profile: [yfinance]
+    fx: [yfinance]
+backtest:
+  markets:
+    - name: GB
+      calendar_mic: XLON
+      population: {countries: [GB], broker: ig_uk_share_dealing, min_mcap_usd: 3.0e8, min_adv_usd: 1.0e6}
+    - name: DE
+      calendar_mic: XETR
+      population: {countries: [DE], broker: ig_uk_share_dealing, min_mcap_usd: 3.0e8, min_adv_usd: 1.0e6}
+    - name: NL
+      calendar_mic: XAMS
+      population: {countries: [NL], broker: ig_uk_share_dealing, min_mcap_usd: 3.0e8, min_adv_usd: 1.0e6}
+    - name: AT
+      calendar_mic: XWBO
+      population: {countries: [AT], broker: ig_uk_share_dealing, min_mcap_usd: 3.0e8, min_adv_usd: 1.0e6}
+    - name: US
+      calendar_mic: XNYS
+      population: {countries: [US], broker: ig_uk_share_dealing, min_mcap_usd: 3.0e8, min_adv_usd: 1.0e6}
+      top_n_by_mcap: 500  # the live screen's top_n_by_mcap: {US: 500}
+  history_start: 2000-01-01
+  start: 2010-01-31
+  min_peers: 30  # the peer node's default (peers.MIN_PEERS_DEFAULT), as in the live config
+  signals:
+    - {signal_id: mom_12_1, source: peer_distribution, field: mom_12_1}
+    - {signal_id: season_1y, source: peer_distribution, field: season_1y, markets: [GB]}
+  evidence: {window: expanding, min_months: 36}
+  blend: {weighting: ic, shrink_to_equal: 0.25, max_prior_weight: 0.4, pool_markets: 0.5}
+  candidates:
+    mode: quota
+    per_region: {Northern Europe: 24, Western Europe: 24, Northern America: 32}
+  portfolio:
+    base_currency: GBP
+    account_value: 40000
+    min_trade_value: 500.0  # the account default
+    policy: mean_variance
+    max_weight: 0.10
+    max_names: 20
+    sector_cap: 0.25
+    region_level: un_subregion  # GB = Northern Europe, DE/NL/AT = Western Europe, US = Northern America
+    region_caps: {Northern Europe: 0.3, Western Europe: 0.3, Northern America: 0.4}
+    cov_frequency: weekly
+    cov_window: 104
+    cost:  # runs/accounts/ig-uk-cost.yaml, copied (a test keeps them equal)
+      source: documentation/research/ig-dealing-costs.md (IG worst-case flat fees, user ruling 2026-12-13)
+      buy_bps: {GB: 60, DE: 15, NL: 15, AT: 15, US: 10}
+      sell_bps: {GB: 10, DE: 15, NL: 15, AT: 15, US: 10}
+      flat_fee: {GB: 8.0, DE: 0.0, NL: 0.0, AT: 0.0, US: 10.0}
+      fx_bps: 70
+      fractional: {GB: false, DE: false, NL: false, AT: false, US: false}
+  arms:
+    - name: base
+  benchmarks: [screen_equal, candidates_equal]
