@@ -1,0 +1,88 @@
+---
+id: TASK-268
+title: 'Metric-major tables: tell the model rows carry their own scale'
+status: To Do
+assignee: []
+created_date: '2026-12-16T01:12:30Z'
+updated_date: '2026-12-16T01:13:54Z'
+labels:
+  - lensgraph
+  - ai-nodes
+  - bug
+dependencies: []
+priority: medium
+ordinal: 253000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+## Problem
+
+An indexed frame renders metric-major (design/core/ai-nodes.md, Rendering): one row per field, and a scale suffix shared
+by a row's cells (`m`, `bn`) is hoisted into that row's `unit` cell (`_hoist_suffix` in
+`packages/lensgraph/src/lensgraph/context.py`). Rows of one table can therefore carry different scales (`USD bn` for
+total assets, `USD m` for total liabilities). In the 2026-12-15 live run the `quality_value` model read this as figures
+that do not reconcile and raised `accounting_concern` on it ("total liabilities are stated in USD m while total assets
+and equity are in USD bn", MNTN.L; also FEML.L, PHP.L, SUPR.L, IPO.L, LGEN.L, STJ.L), lowering their stances. Evidence:
+documentation/research/quality-value-claims-audit.md, accounting_concern.
+
+## Fix
+
+When the rows of one metric-major table carry more than one distinct hoisted scale, add one note line under the
+"One column per ..." line telling the model that each row has its own scale, shown in its `unit` cell, and that values
+on different rows are compared only after applying it. Generic wording: no finance terms (lensgraph rule). Tables
+whose rows share one scale (or have none) render exactly as now.
+
+## Files
+
+- Modify: `packages/lensgraph/src/lensgraph/context.py` (`_transposed_body`)
+- Test: `packages/lensgraph/tests/test_context.py`
+- Modify: `documentation/design/core/ai-nodes.md` (Rendering, the metric-major bullet)
+
+## Interfaces
+
+- Consumes: nothing new.
+- Produces: no signature change. Rendered text of metric-major tables with mixed row scales gains one note line
+  (exported constant `MIXED_SCALE_NOTE: str` in `lensgraph.context`, so tests and lenses can match it).
+
+## Steps
+
+1. TDD in `test_context.py`, beside the existing metric-major tests:
+   - `test_metric_major_mixed_row_scales_adds_scale_note`: an indexed frame with two money columns, one whose cells all
+     format with `bn` and one with `m`: the rendered table contains `MIXED_SCALE_NOTE` once, directly after the
+     "One column per" line.
+   - `test_metric_major_single_scale_has_no_scale_note`: both columns format with `bn`: no note; the text is otherwise
+     unchanged from today.
+   - A row whose cells do not share a suffix (not hoisted) does not count as a scale.
+   Run and see the first fail.
+2. In `_transposed_body`, collect the non-empty `scale` of each row; when more than one distinct value, insert
+   `MIXED_SCALE_NOTE` after the first line. Docstring states the rule.
+3. Update the ai-nodes.md Rendering bullet (one sentence). Note there that the change alters rendered text, so it
+   invalidates cached verdicts of lenses with indexed frames (memo salt), which is intended.
+4. `uv run ruff check`, `uv run pyright`, `uv run pytest -m ""`.
+
+## Out of scope
+
+- Changing the scale choice itself (one common scale per table was rejected: small values such as `7k` would print as
+  `0.000007bn`).
+- Prompt changes in `quality_value` (TASK-270) and data defects such as negative revenue (TASK-269).
+- Re-running any live campaign (coordinator, after landing).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A metric-major table whose rows hoist two or more distinct scales carries `MIXED_SCALE_NOTE` once, after the "One column per" line
+- [ ] #2 A table with one shared scale or none renders exactly as before (test)
+- [ ] #3 lensgraph stays free of finance terms; design/core/ai-nodes.md Rendering describes the note
+- [ ] #4 Full suite passes (`uv run pytest -m ""`)
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
