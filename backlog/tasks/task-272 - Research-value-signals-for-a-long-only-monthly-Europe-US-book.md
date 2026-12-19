@@ -4,7 +4,7 @@ title: 'Research: value signals for a long-only monthly Europe + US book'
 status: In Review
 assignee: []
 created_date: '2026-12-16T02:15:53Z'
-updated_date: '2026-12-19T09:12:49Z'
+updated_date: '2026-12-19T09:14:39Z'
 labels:
   - research
   - valuation
@@ -124,22 +124,23 @@ full-text round review sent: 4 findings
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-272 summary: value-signals research note
 
-Worker summary: wrote documentation/research/value-signals.md. It answers questions 1-7 from the evidence, rates each source's credibility, and then compares the evidence with our implementation (sections 6 and 6.1). It gives a verdict per value measure and lists 11 proposed M18 follow-up tasks (section 8). It also adds the research README index row. The glossary entries earnings-yield, owner-earnings-yield, pe and price-to-value all stay draft. No code, config or backlog changes. Checks: pytest -m "" 3476 passed in round 1; the quick run passed 3390 in the later docs-only rounds; ruff and pyright clean.
+Worker summary: wrote documentation/research/value-signals.md. It answers questions 1-7 from the evidence, rates each source's credibility, and then compares the evidence with our implementation (sections 6 and 6.1). It gives a verdict per value measure and lists 11 proposed M18 follow-up tasks (section 8). It also adds the research README index row. The glossary entries earnings-yield, owner-earnings-yield, pe and price-to-value all stay draft, because no source supports our single-year net income / market-cap convention. No code, config or backlog changes. Checks: pytest -m "" 3476 passed, ruff and pyright clean (full-text round); the later rounds were docs-only and passed the quick run.
 
 Key findings:
 - Value since 2007 is about zero on Ken French data. Europe HML: 7.7%/yr (t 2.6) before, 1.1% (t 0.45) after. US HML: 6.0% before, -0.9% after.
 - UK value since 2007 is not established: AQR HML FF +4.58% (t 1.74), HML Devil +3.20% (t 0.93), Northumbria -2.09% (t -0.70).
 - The earnings_yield prior IC is unsupported: its values are copies of the roic_pretax_mean priors (runs/mvp_live.yaml:51-60).
-- In Hou et al. Table 4, Ep is one of the weaker price ratios by t, but the ratios were not tested against each other.
-- Q7, added at the user's request (comparing value measures against each other): the US B/M, E/P, CF/P and D/P spreads correlate 0.73-0.92, so they are largely one bet. A three-ratio composite has about 8% lower volatility than B/M over the full sample and about 15% lower after 2007. After 2007 every spread and the composite is negative and not significant. AQR's 20% stability gain probably comes mostly from its five-year reversal measure. The check is portfolio-level, so it cannot show what a stock-level composite would do (proposed task 10).
-- Our measures: pe = 1/earnings_yield and price_to_value = 0.075/owner_earnings_yield. Only the two yields are ranked within sector, and only earnings_yield feeds signal_scores. Only the lab arm and a computed context flag for quality_value can validate a cross-measure comparison; AI output never feeds scoring.
+- Ep is one of the weaker price ratios in Hou et al. Table 4 (the ratios were not tested against each other). In Loughran-Wellman, EM is on a par with B/M, not better, and beats E/P only in the US.
+- Costs (Novy-Marx-Velikov Table 3): value 0.47 gross, 0.42 %/m net. Value plus profitability: 0.82 gross, 0.77 net (net alpha 0.49, t 3.93). These are US spreads only; stamp duty and FX are not covered.
+- Arnott et al.: revaluation explains two-thirds of HML variance. After 2007 every value definition underperformed: B/P -5.4%/yr, 5-year averaged E/P -2.2% (t -0.93, indistinguishable from zero). It is not shown that our single-year earnings_yield is less exposed.
+- Q7, added at the user's request (comparing value measures against each other): averaging value ratios buys stability only. The ratios correlate 0.73-0.92; the composite has 8% lower volatility than B/M over the full sample and 15% lower after 2007, and none of it is significant after 2007. Conditioning value on profitability or quality is supported in the US and moderately in Europe: Novy-Marx 2013 finds a value spread of 0.68 %/m among profitable firms against 0.41 unconditionally; the value plus profitability strategy survives costs; the evidence uses gross profits-to-assets, not roic_pretax_mean. Proposed task 4 (value within quality) is now the best-evidenced follow-up.
+- Fama-French international, 1990-2015: Europe HML 0.33 %/m (t 2.40), RMW 0.40 (t 4.70); big-stock value in Europe is weaker (t 1.14).
 
-Rounds: 3 initial rounds (7, then 3, then 0 findings) and a user round on Q7 (4 findings, then 0). Verdict: approved by review.
+Rounds: 3 initial rounds; a user round on Q7 (4 findings, then 0); a user round on six full-text papers (4 findings, then 0). Verdict: approved by review.
 
 Open points for the human:
 - The 11 proposed follow-up tasks (note section 8): the user chose not to create any yet.
-- Several papers were read only from abstracts or summaries (Novy-Marx-Velikov, Loughran-Wellman, Arnott et al., Piotroski-So, Sloan); the EV and low-turnover conclusions are marked provisional. The coordinator gave the user a list of papers whose full texts would help; adding them to Zotero would allow a further round.
-- The French checks test book-to-market and portfolio spreads, not earnings yield at stock level.
+- Still read only from abstracts or summaries: Lev-Srivastava, Sloan, Piotroski-So, Walkshaeusl, FF1998. No paper gives a Europe-only after-cost test.
+- The French checks are portfolio-level, not a stock-level earnings_yield test.
 - The AQR workbook has no explicit research licence. The data was kept in /tmp; only the code is embedded in the note.
-- The glossary entries stay draft. Our E/P differs from Hou's Ep in three ways: net income instead of earnings before extraordinary items, negative yields kept, and the price date instead of end-of-year market equity. Task 9 proposes aligning these conventions or finding a source for them.
 <!-- SECTION:FINAL_SUMMARY:END -->
