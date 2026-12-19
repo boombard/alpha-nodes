@@ -4,7 +4,7 @@ title: 'Research: value signals for a long-only monthly Europe + US book'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T02:15:53Z'
-updated_date: '2026-12-19T06:56:12Z'
+updated_date: '2026-12-19T07:03:32Z'
 labels:
   - research
   - valuation
@@ -107,4 +107,6 @@ No code, config, run or backlog changes. Free sources and free factor data only 
 Worker: dispatch ctx_94c8a5835359, worktree task-272
 
 round 1 sent: 7 findings
+
+round 2 sent: 3 findings
 <!-- SECTION:NOTES:END -->
