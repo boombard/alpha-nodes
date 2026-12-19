@@ -193,6 +193,24 @@ class CostModel(_Frozen):
     source: str
 
 
+class TurnoverControl(_Frozen):
+    """Turnover control of a backtest arm: how far each month's trades go towards the target weights.
+
+    Backtest only; the live trade list does not apply it (design/finance/portfolio.md, Turnover control). The
+    defaults trade all the way to the target, which is the live behaviour exactly.
+    """
+
+    band: float = Field(default=0.0, ge=0)
+    """Rebalance band: a name whose target and drifted weights differ by less than this is not traded (a full exit always is). 0 = off."""
+    fraction: float = Field(default=1.0, gt=0, le=1)
+    """Partial rebalance: each trade moves this fraction of the way from the drifted weight to the target."""
+
+    @property
+    def is_off(self) -> bool:
+        """True for the defaults: no band, full moves."""
+        return self.band == 0.0 and self.fraction == 1.0
+
+
 class PortfolioSpec(_Frozen):
     """Everything configurable about one portfolio run: account, constraints, policy, covariance and costs."""
 

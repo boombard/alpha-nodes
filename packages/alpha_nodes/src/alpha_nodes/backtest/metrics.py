@@ -39,6 +39,8 @@ from alpha_nodes.kernels.risk import max_drawdown
 if TYPE_CHECKING:
     from alpha_nodes.evaluation.models import PanelCoverage
 
+BASE_ARM = "base"
+"""Name of the arm the other arms are tested against (design/finance/evaluation.md, Portfolio backtest)."""
 
 
 def coverage_summary(coverage: PanelCoverage) -> CoverageSummary:
@@ -115,15 +117,26 @@ def _aligned(dates: Sequence[date], other: BenchmarkSeries) -> tuple[list[int], 
 def performance_rows(
     arms: Sequence[ArmSeries], benchmarks: Sequence[BenchmarkSeries], spec: BacktestSpec
 ) -> list[PerformanceRow]:
-    """Every arm alone and against each benchmark, then every benchmark alone.
+    """Every arm alone, against each benchmark and against the `base` arm, then every benchmark alone.
 
-    Against-benchmark rows are computed on the dates the two series share. The active-return EWC p-values of all
-    arm x benchmark rows form one Holm family: `holm_p` is the adjusted p and `tier` the lab's verdict (`strong`,
-    `t3` or `exploratory`; an undefined p is exploratory). Rows alone have neither. Arms report one-way turnover,
-    the mean of the buy and sell shares. `spec.cash_rate_annual` is the Sharpe's cash rate.
+    Against rows are computed on the dates the two series share. The active-return EWC p-values of all
+    arm x benchmark rows form one Holm family, those of the arm-vs-`base` rows (`family="arm"`, one per non-base
+    arm; none when no arm is named `base`) a second: `holm_p` is the adjusted p within the family and `tier` the lab's verdict
+    (`strong`, `t3` or `exploratory`; an undefined p is exploratory). Rows alone have neither. Arms report one-way
+    turnover, the mean of the buy and sell shares. `spec.cash_rate_annual` is the Sharpe's cash rate.
     """
     rows: list[PerformanceRow] = []
     cash = spec.cash_rate_annual
+    base_arm = next((a for a in arms if a.arm == BASE_ARM), None)
+    base = (
+        None
+        if base_arm is None
+        else BenchmarkSeries(
+            name=BASE_ARM,
+            dates=[m.formation_date for m in base_arm.months],
+            returns=[m.net_return for m in base_arm.months],
+        )
+    )
     for arm in arms:
         dates = [m.formation_date for m in arm.months]
         net = [m.net_return for m in arm.months]
@@ -132,31 +145,37 @@ def performance_rows(
         rows.append(
             performance(arm.arm, net, turnover=turnover, costs=costs, cash_rate_annual=cash)
         )
-        for bench in benchmarks:
-            keep, other = _aligned(dates, bench)
-            rows.append(
-                performance(
-                    arm.arm,
-                    [net[i] for i in keep],
-                    versus=(bench.name, other),
-                    turnover=[turnover[i] for i in keep],
-                    costs=[costs[i] for i in keep],
-                    cash_rate_annual=cash,
-                )
+        for other_series, family in [(b, "benchmark") for b in benchmarks] + (
+            [(base, "arm")] if base is not None and arm.arm != BASE_ARM else []
+        ):
+            keep, other = _aligned(dates, other_series)
+            row = performance(
+                arm.arm,
+                [net[i] for i in keep],
+                versus=(other_series.name, other),
+                turnover=[turnover[i] for i in keep],
+                costs=[costs[i] for i in keep],
+                cash_rate_annual=cash,
             )
+            rows.append(row.model_copy(update={"family": family}))
     rows.extend(performance(b.name, b.returns, cash_rate_annual=cash) for b in benchmarks)
     return _with_holm(rows)
 
 
 def _with_holm(rows: list[PerformanceRow]) -> list[PerformanceRow]:
-    """`rows` with `holm_p` and `tier` set on the against-benchmark rows, the family being their defined p-values."""
-    family = Family(pvalues=tuple(r.active_p for r in rows if r.active_p is not None))
+    """`rows` with `holm_p` and `tier` set on the against rows, each `family` being its own Holm family of defined p-values."""
+    families = {
+        kind: Family(
+            pvalues=tuple(r.active_p for r in rows if r.family == kind and r.active_p is not None)
+        )
+        for kind in ("benchmark", "arm")
+    }
     out: list[PerformanceRow] = []
     for row in rows:
         if row.versus is None:
             out.append(row)
         else:
-            p = row.active_p
+            p, family = row.active_p, families[row.family]
             out.append(
                 row.model_copy(
                     update={

@@ -60,6 +60,13 @@ Policies sit behind one protocol, `PortfolioPolicy.target_weights(PolicyInputs) 
 - Turnover = sum of |trade value| / (2 x account value). `cash_left(...)` reports the base-currency cash after the trades and their costs. A held symbol with no quote counts as zero value, which understates holdings (and so overstates cash), not cash itself.
 - `load_holdings(path)` reads a YAML list of `{symbol, shares}`. With M14 it is only the reader for `alpha-nodes holdings load`; holdings are account snapshots (Accounts and storage).
 
+## Turnover control
+
+Backtest only (TASK-283); the live trade list above is a separate code path (whole shares, quotes) and does not apply it. `portfolio.models.TurnoverControl` (`band`, `fraction`), a field of `BacktestSpec` and an `ArmSpec` override, deliberately not a `PortfolioSpec` field so the live config, stored portfolio ids and web contracts are unchanged. Off by default (`band` = 0, `fraction` = 1, which reproduce the plain behaviour exactly), meant as backtest arms (research/m13-holdout.md):
+- **Full exits.** A name leaving the target (target 0, held) is always sold in full, band or fraction. Without this a partial rebalance never reaches zero: the first holdout run of `partial_0.5` held about 55 names (about 300 over the full period) and its low turnover and cost were mostly that dust (research/m13-holdout.md, section 4).
+- **Rebalance band.** A name whose target and drifted weights differ by less than the band (weight fraction, `>= 0`) is not traded.
+- **Partial rebalance.** Each other trade moves `fraction` (in (0, 1]) of the way from the drifted weight to the target. The band is judged on the full gap first; `min_trade_value` then applies to the resulting move.
+
 ## Orders
 
 `order_ticket(trades, quotes, bars, spec, execution, as_of) -> OrderTicket` (`alpha_nodes.portfolio.orders`) turns the trade list into the orders the user types into the IG UK share dealing ticket (decisions, user, 2026-12-13). `Order` sits on top of a `Trade` and never replaces it: `Trade.price` stays the close the trade was sized at. Quantity is always shares (`Trade.shares`, fractional for fractional countries); value mode is not used.

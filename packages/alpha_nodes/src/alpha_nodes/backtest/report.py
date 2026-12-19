@@ -66,12 +66,13 @@ def render_text(report: BacktestReport) -> str:
     """The report as text: header, performance table, notes per arm, then the Biases and assumptions block.
 
     The header gives the period, months, markets, arms, benchmarks and the number of tests (the active-return
-    p-values of the Holm family). Table cells are percentages; an arm against a benchmark shows the mean monthly
+    p-values of each Holm family: arm x benchmark rows, and arm-vs-`base` rows). Table cells are percentages; an arm against a benchmark or `base` shows the mean monthly
     active return with its EWC t, marked `**` (Holm-adjusted p < 0.05 and p < 0.0027), `*` (p < 0.0027) or nothing
     (exploratory; marker rules as the lab's). Undefined values print as `-`.
     """
     dates = sorted({m.formation_date for a in report.arms for m in a.months})
-    tests = sum(r.active_p is not None for r in report.rows)
+    tests = sum(r.active_p is not None and r.family == "benchmark" for r in report.rows)
+    arm_tests = sum(r.active_p is not None and r.family == "arm" for r in report.rows)
     lines = [
         f"Backtest {report.id} ({report.config_name}), created {report.created_at:%Y-%m-%d %H:%M} UTC",
         f"period: {dates[0] if dates else NONE} to {dates[-1] if dates else NONE}, {len(dates)} months",
@@ -79,8 +80,8 @@ def render_text(report: BacktestReport) -> str:
         f"arms: {', '.join(a.arm for a in report.arms)}",
         f"benchmarks: {', '.join(b.name for b in report.benchmarks) or NONE}",
         (
-            f"{tests} tests (active-return EWC p, Holm over arm x benchmark rows; ** = Holm-adjusted p < {FWER} and "
-            f"p < {P_T3:.3g}, * = p < {P_T3:.3g}, unmarked = exploratory)"
+            f"{tests} arm-vs-benchmark and {arm_tests} arm-vs-base tests (active-return EWC p, Holm within each of "
+            f"the two families; ** = Holm-adjusted p < {FWER} and p < {P_T3:.3g}, * = p < {P_T3:.3g}, unmarked = exploratory)"
         ),
         "",
         *_performance_table(report.rows),

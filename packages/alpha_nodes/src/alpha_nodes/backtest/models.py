@@ -14,7 +14,13 @@ from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from alpha_nodes.portfolio.models import BlendSpec, CostModel, PortfolioSpec, SignalSpec
+from alpha_nodes.portfolio.models import (
+    BlendSpec,
+    CostModel,
+    PortfolioSpec,
+    SignalSpec,
+    TurnoverControl,
+)
 from alpha_nodes.universe import ListingScreen
 
 if TYPE_CHECKING:
@@ -97,6 +103,7 @@ class ArmSpec(BaseModel):
     candidates: CandidateSpec | None = None
     evidence: EvidenceSpec | None = None  # walk-forward evidence window; None = the spec's
     portfolio_overrides: dict[str, Any] = {}  # `PortfolioSpec` fields to replace
+    turnover: TurnoverControl | None = None  # turnover control; None = the spec's
 
 
 def _lab_signal_names() -> frozenset[str]:
@@ -128,6 +135,7 @@ class BacktestSpec(BaseModel):
     blend: BlendSpec
     candidates: CandidateSpec
     portfolio: PortfolioSpec
+    turnover: TurnoverControl = TurnoverControl()  # base turnover control (off by default); arms may override it
     arms: list[ArmSpec]
     benchmarks: list[Literal["screen_equal", "candidates_equal"]] = ["screen_equal"]
     cash_rate_annual: float = 0.0  # return on the cash weight
@@ -138,6 +146,10 @@ class BacktestSpec(BaseModel):
             {**self.portfolio.model_dump(), **arm.portfolio_overrides}
         )
         return arm.blend or self.blend, arm.candidates or self.candidates, portfolio
+
+    def turnover_for(self, arm: ArmSpec) -> TurnoverControl:
+        """The turnover control `arm` runs with: its own, else the spec's."""
+        return arm.turnover or self.turnover
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -194,6 +206,7 @@ class ArmSeries(BaseModel):
     blend: BlendSpec
     candidates: CandidateSpec
     portfolio: PortfolioSpec
+    turnover: TurnoverControl = TurnoverControl()  # a report stored before M13.13 has none: off
     months: list[MonthRecord]
 
 
@@ -210,13 +223,16 @@ class BenchmarkSeries(BaseModel):
 class PerformanceRow(BaseModel):
     """Summary statistics of one series, optionally against another (`versus`) with the active-return test.
 
-    `active_*` is the EWC t on monthly active returns; `holm_p` is Holm-adjusted across arms. Undefined statistics are None.
+    `active_*` is the EWC t on monthly active returns; `holm_p` is Holm-adjusted within the row's `family`.
+    Undefined statistics are None.
     """
 
     model_config = _FROZEN
 
     series: str
     versus: str | None
+    family: Literal["benchmark", "arm"] = "benchmark"
+    """What `versus` is: a benchmark, or the `base` arm (arm-vs-base rows). Each is its own Holm family."""
     months: int
     ann_return: float
     ann_vol: float
@@ -255,11 +271,16 @@ class CoverageSummary(BaseModel):
     late_starts: int
 
 
+def _spec_json(spec: BacktestSpec) -> str:
+    """The spec JSON the report id hashes. Turnover control is left out while it is off everywhere, so a spec that
+    does not use it (every report stored before M13.13) keeps its id."""
+    off = spec.turnover.is_off and all(a.turnover is None for a in spec.arms)
+    return spec.model_dump_json(exclude={"turnover": True, "arms": {"__all__": {"turnover"}}} if off else None)
+
+
 def report_id(spec: BacktestSpec, created_at: datetime) -> str:
     """`bt-` + first 12 hex of the SHA-256 of the spec JSON and the creation time."""
-    digest = hashlib.sha256(
-        f"{spec.model_dump_json()}|{created_at.isoformat()}".encode()
-    ).hexdigest()
+    digest = hashlib.sha256(f"{_spec_json(spec)}|{created_at.isoformat()}".encode()).hexdigest()
     return f"bt-{digest[:12]}"
 
 

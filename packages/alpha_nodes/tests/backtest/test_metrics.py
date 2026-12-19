@@ -136,6 +136,64 @@ def test_holm_over_arm_benchmark_rows(spec: BacktestSpec):
     assert next(r for r in versus if r.series == "none").tier == "exploratory"
 
 
+def _arms_vs_base(spec: BacktestSpec) -> tuple[list[ArmSeries], np.ndarray]:
+    rng = np.random.default_rng(11)
+    base = rng.normal(0.005, 0.02, 48)
+    arms = [_arm(spec, "base", list(base))] + [
+        _arm(spec, name, list(base + rng.normal(edge, 0.01, 48)))
+        for name, edge in (("strong", 0.02), ("mild", 0.004), ("none", 0.0))
+    ]
+    return arms, base
+
+
+def test_arm_vs_base_rows_follow_each_arm(spec: BacktestSpec):
+    arms, _ = _arms_vs_base(spec)
+    rows = performance_rows(arms, [_bench("b", [0.0] * 48)], spec)
+    keys = [(r.series, r.versus) for r in rows if r.series != "b"]
+    assert keys == [
+        ("base", None), ("base", "b"),
+        ("strong", None), ("strong", "b"), ("strong", "base"),
+        ("mild", None), ("mild", "b"), ("mild", "base"),
+        ("none", None), ("none", "b"), ("none", "base"),
+    ]  # fmt: skip
+    assert {r.family for r in rows if r.versus == "base"} == {"arm"}
+    assert {r.family for r in rows if r.versus == "b"} == {"benchmark"}
+
+
+def test_arm_vs_base_matches_tstats_of_the_difference(spec: BacktestSpec):
+    arms, base = _arms_vs_base(spec)
+    rows = performance_rows(arms, [], spec)
+    strong = next(a for a in arms if a.arm == "strong")
+    diff = np.array([m.net_return for m in strong.months]) - base
+    expected = tstats(pd.Series(diff), horizon=1)
+    row = next(r for r in rows if (r.series, r.versus) == ("strong", "base"))
+    assert row.active_mean == pytest.approx(expected.mean)
+    assert row.active_t == pytest.approx(expected.t_ewc)
+    assert row.active_p == pytest.approx(expected.p_ewc)
+
+
+def test_arm_vs_base_holm_maps_back_to_the_arms_and_is_its_own_family(spec: BacktestSpec):
+    arms, _ = _arms_vs_base(spec)
+    rows = performance_rows(arms, [_bench("b", list(np.linspace(-0.01, 0.01, 48)))], spec)
+    versus = [r for r in rows if r.versus == "base"]
+    assert [r.series for r in versus] == ["strong", "mild", "none"]  # input order, not sorted-p order
+    ps = [r.active_p for r in versus]
+    assert all(p is not None for p in ps)
+    defined = [p for p in ps if p is not None]
+    adjusted = holm_adjusted(defined)
+    order = sorted(range(len(defined)), key=lambda i: defined[i])
+    for rank, i in enumerate(order):
+        assert versus[i].holm_p == pytest.approx(adjusted[rank])  # each arm gets its own adjusted p
+    assert versus[0].tier == "strong"
+    bench_rows = [r for r in rows if r.family == "benchmark" and r.versus is not None]
+    assert len(bench_rows) == 4  # benchmark family untouched by the arm comparisons
+
+
+def test_no_base_arm_means_no_arm_rows(spec: BacktestSpec):
+    rows = performance_rows([_arm(spec, "a", [0.01, 0.02, 0.0])], [], spec)
+    assert [(r.series, r.versus) for r in rows] == [("a", None)]
+
+
 def test_coverage_summary_counts_exclusions_by_reason():
     coverage = PanelCoverage(
         market="GB", members=10, with_prices=7,

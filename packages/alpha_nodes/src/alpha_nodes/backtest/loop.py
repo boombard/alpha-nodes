@@ -50,11 +50,15 @@ from alpha_nodes.portfolio.models import (
     PortfolioSpec,
     SignalEvidence,
     SignalScores,
+    TurnoverControl,
 )
 from alpha_nodes.portfolio.policies import Listing, policy_for
 from alpha_nodes.portfolio.returns import lookback_days, returns_matrix
 from alpha_nodes.portfolio.scoring import score_cross_section
 from alpha_nodes.portfolio.trades import cost_rates
+
+NO_TURNOVER_CONTROL = TurnoverControl()
+"""Turnover control off: trade all the way to the target (the live behaviour)."""
 
 EPS = 1e-12
 """Weight changes and weights below this are treated as zero."""
@@ -275,6 +279,23 @@ class _Trading(BaseModel):
     notes: list[str]
 
 
+def _controlled(before: float, after: float, turnover: TurnoverControl) -> float:
+    """The weight a name is traded towards once turnover control is applied (design/finance/portfolio.md, Turnover control).
+
+    A name leaving the target (target 0, held) is always sold in full, so no residual tail of ever-smaller
+    positions builds up; otherwise a gap under `band` (judged on the full gap to the target) means no
+    trade, and any other name moves `fraction` of the way. Defaults return `after` unchanged.
+    """
+    if turnover.is_off:
+        return after
+    if after <= EPS and before > EPS:
+        return after
+    gap = after - before
+    if abs(gap) < turnover.band:
+        return before
+    return before + turnover.fraction * gap
+
+
 def _apply_trades(
     drifted: Mapping[str, float],
     target: Mapping[str, float],
@@ -282,9 +303,12 @@ def _apply_trades(
     nav: float,
     portfolio: PortfolioSpec,
     listings: Mapping[str, Listing],
+    turnover: TurnoverControl = NO_TURNOVER_CONTROL,
 ) -> _Trading:
     """Step 5: trade from the drifted weights towards `target` with the cost formula and the minimum trade.
 
+    Turnover control (`_controlled`: rebalance band, partial rebalance; `turnover`) first replaces each name's target by the
+    weight it is traded towards; the minimum trade then applies to that move.
     A trade below `min_trade_value / nav` is not made (the drifted weight stays and the policy weight is noted)
     unless it is a full exit. Each trade made costs `|delta| * rate + flat_fee / nav`, with the live rule's `rate` and
     `flat_fee` from `trades.cost_rates` (`MissingCostEntry` if the country has no entry); this function only scales to NAV. Skipped sells
@@ -295,7 +319,7 @@ def _apply_trades(
     made: dict[str, float] = {}
     notes: list[str] = []
     for s in sorted(set(drifted) | set(target)):
-        before, after = drifted.get(s, 0.0), target.get(s, 0.0)
+        before, after = drifted.get(s, 0.0), _controlled(drifted.get(s, 0.0), target.get(s, 0.0), turnover)
         delta = after - before
         if abs(delta) < EPS:
             final[s] = before
@@ -357,7 +381,7 @@ def _equal_return(ret: np.ndarray, members: np.ndarray, cash_monthly: float) -> 
 def run_arm(panel: BacktestPanel, spec: BacktestSpec, arm: ArmSpec) -> ArmSeries:
     """One arm's walk-forward run: monthly portfolios from `spec.start` to the last formation date with a following month.
 
-    The arm's blend, candidates and portfolio settings are `spec.resolved(arm)`; its `evidence`, if set, replaces the spec's. At each date the loop scores, picks
+    The arm's blend, candidates and portfolio settings are `spec.resolved(arm)` and its turnover control `spec.turnover_for(arm)`; its `evidence`, if set, replaces the spec's. At each date the loop scores, picks
     candidates, builds mu and the covariance, asks the policy for target weights, trades from the drifted weights
     (`_apply_trades`), and earns the next month's return: `sum w_i r_i + cash * cash_rate_annual / 12` gross, less the
     cost. Weights drift as `w (1 + r) / (1 + gross)` while NAV compounds by `1 + gross - cost`, so the cost
@@ -366,6 +390,7 @@ def run_arm(panel: BacktestPanel, spec: BacktestSpec, arm: ArmSpec) -> ArmSeries
     solve) keeps the drifted weights and records why. Whole shares are ignored.
     """
     blend, candidate_spec, portfolio = spec.resolved(arm)
+    turnover = spec.turnover_for(arm)
     if arm.evidence is not None:  # the arm's own evidence window (only the scoring step reads it)
         spec = spec.model_copy(update={"evidence": arm.evidence})
     prep = _prepare(panel, spec)
@@ -427,7 +452,7 @@ def run_arm(panel: BacktestPanel, spec: BacktestSpec, arm: ArmSpec) -> ArmSeries
             )
         else:
             trading = _apply_trades(
-                drifted, target, nav=nav, portfolio=portfolio, listings=listings
+                drifted, target, nav=nav, portfolio=portfolio, listings=listings, turnover=turnover
             )
         notes += trading.notes
         weights = trading.weights
@@ -459,7 +484,8 @@ def run_arm(panel: BacktestPanel, spec: BacktestSpec, arm: ArmSpec) -> ArmSeries
             s: w * (1.0 + max(ret[col[s]], -1.0)) / (1.0 + gross) for s, w in weights.items() if stays[s]
         }
     return ArmSeries(
-        arm=arm.name, blend=blend, candidates=candidate_spec, portfolio=portfolio, months=months
+        arm=arm.name, blend=blend, candidates=candidate_spec, portfolio=portfolio, turnover=turnover,
+        months=months,
     )
 
 

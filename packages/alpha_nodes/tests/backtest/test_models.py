@@ -13,8 +13,10 @@ from alpha_nodes.backtest.models import (
     CandidateSpec,
     EvidenceSpec,
     MonthRecord,
+    _spec_json,
+    report_id,
 )
-from alpha_nodes.portfolio.models import SignalSpec
+from alpha_nodes.portfolio.models import SignalSpec, TurnoverControl
 from pydantic import ValidationError
 
 from .conftest import month
@@ -153,3 +155,27 @@ def test_models_import_no_evaluation_or_cvxpy() -> None:
     finally:
         sys.modules.clear()
         sys.modules.update(saved)
+
+
+@pytest.mark.parametrize("fields", [{"band": -0.01}, {"fraction": 0.0}, {"fraction": 1.5}])
+def test_turnover_control_is_validated(fields: dict) -> None:
+    with pytest.raises(ValidationError):
+        TurnoverControl(**fields)
+
+
+def test_turnover_control_defaults_are_off(spec: BacktestSpec) -> None:
+    assert spec.turnover.is_off and spec.turnover_for(spec.arms[0]).is_off
+    assert not TurnoverControl(band=0.01).is_off and not TurnoverControl(fraction=0.5).is_off
+
+
+def test_arm_turnover_overrides_the_spec(spec: BacktestSpec) -> None:
+    arm = ArmSpec(name="partial", turnover=TurnoverControl(fraction=0.5))
+    assert spec.turnover_for(arm) == TurnoverControl(fraction=0.5)
+
+
+def test_report_id_ignores_unused_turnover_control(spec: BacktestSpec, report: BacktestReport) -> None:
+    """A spec that does not use turnover control hashes as before M13.13, so stored reports still load."""
+    assert "turnover" not in _spec_json(spec)
+    used = spec.model_copy(update={"arms": [*spec.arms, ArmSpec(name="b", turnover=TurnoverControl(band=0.01))]})
+    assert '"turnover"' in _spec_json(used)
+    assert report_id(used, report.created_at) != report_id(spec, report.created_at)

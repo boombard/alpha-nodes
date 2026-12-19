@@ -26,6 +26,7 @@ from alpha_nodes.portfolio.models import (
     PortfolioSpec,
     SignalSpec,
     TargetWeights,
+    TurnoverControl,
 )
 from alpha_nodes.portfolio.policies import Listing
 from alpha_nodes.portfolio.trades import MissingCostEntry
@@ -640,3 +641,80 @@ def test_arm_evidence_override_reaches_the_scoring_step(
     seen.clear()
     run_arm(synthetic_backtest_panel, spec, ArmSpec(name="base"))
     assert seen and all(e == spec.evidence for e in seen)
+
+
+def _control_trades(**turnover) -> loop._Trading:
+    """A fixed drifted -> target move under the turnover settings `turnover` (min trade 0, GB names)."""
+    spec = PortfolioSpec(min_trade_value=0.0, cost=COST)
+    listings = {s: Listing(country="GB", currency="GBP") for s in ("A", "B", "C", "D")}
+    return loop._apply_trades(
+        {"A": 0.20, "B": 0.10, "D": 0.05}, {"A": 0.205, "B": 0.14, "C": 0.10},
+        nav=50_000.0, portfolio=spec, listings=listings, turnover=TurnoverControl(**turnover),
+    )  # fmt: skip
+
+
+def test_turnover_control_defaults_change_nothing() -> None:
+    plain = _control_trades()
+    named = _control_trades(band=0.0, fraction=1.0)
+    assert named == plain
+    assert plain.weights == {"A": 0.205, "B": 0.14, "C": 0.10}
+
+
+def test_band_skips_small_gaps_but_not_full_exits() -> None:
+    trading = _control_trades(band=0.02)
+    assert trading.weights["A"] == pytest.approx(0.20)  # gap 0.005 < band: no trade
+    assert trading.weights["B"] == pytest.approx(0.14)  # gap 0.04 >= band: full move
+    assert trading.weights["C"] == pytest.approx(0.10)
+    assert "D" not in trading.weights  # D is exited in full
+    small_exit = loop._apply_trades(
+        {"D": 0.01}, {}, nav=50_000.0,
+        portfolio=PortfolioSpec(min_trade_value=0.0, cost=COST), turnover=TurnoverControl(band=0.02),
+        listings={"D": Listing(country="GB", currency="GBP")},
+    )  # fmt: skip
+    assert small_exit.weights == {}  # a full exit is never held back by the band
+
+
+def test_partial_rebalance_moves_a_fraction_of_the_way() -> None:
+    trading = _control_trades(fraction=0.5)
+    assert trading.weights["A"] == pytest.approx(0.2025)
+    assert trading.weights["B"] == pytest.approx(0.12)
+    assert trading.weights["C"] == pytest.approx(0.05)
+    assert "D" not in trading.weights  # an exit is made in full, not halved (no tail of residual positions)
+    assert trading.buy_turnover == pytest.approx(0.0025 + 0.02 + 0.05)
+    assert trading.sell_turnover == pytest.approx(0.05)
+
+
+def test_band_and_fraction_combine_band_first() -> None:
+    trading = _control_trades(band=0.02, fraction=0.5)
+    assert trading.weights["A"] == pytest.approx(0.20)  # the band is judged on the full gap
+    assert trading.weights["B"] == pytest.approx(0.12)
+
+
+def test_turnover_control_lowers_turnover_in_a_run(synthetic_backtest_panel: BacktestPanel) -> None:
+    def turnover(**control) -> float:
+        spec = make_spec().model_copy(update={"turnover": TurnoverControl(**control)})
+        series = run_arm(synthetic_backtest_panel, spec, ArmSpec(name="base"))
+        return sum(m.buy_turnover + m.sell_turnover for m in series.months)
+
+    assert turnover(fraction=0.5) < turnover()
+
+
+def test_turnover_arm_override_reaches_the_loop(synthetic_backtest_panel: BacktestPanel) -> None:
+    arm = ArmSpec(name="partial", turnover=TurnoverControl(fraction=0.5))
+    spec = make_spec(arms=[ArmSpec(name="base"), arm])
+    via_arm = run_arm(synthetic_backtest_panel, spec, arm)
+    direct_spec = make_spec().model_copy(update={"turnover": TurnoverControl(fraction=0.5)})
+    direct = run_arm(synthetic_backtest_panel, direct_spec, ArmSpec(name="partial"))
+    assert [m.weights for m in via_arm.months] == [m.weights for m in direct.months]
+    assert via_arm.turnover == TurnoverControl(fraction=0.5)
+
+
+def test_explicit_turnover_defaults_reproduce_the_base_run(
+    synthetic_backtest_panel: BacktestPanel, base_run: ArmSeries
+) -> None:
+    named = run_arm(
+        synthetic_backtest_panel,
+        make_spec().model_copy(update={"turnover": TurnoverControl(band=0.0, fraction=1.0)}),
+        ArmSpec(name="base"),
+    )
+    assert [m.model_dump() for m in named.months] == [m.model_dump() for m in base_run.months]

@@ -78,4 +78,8 @@ backtest:
     - {name: cov_pca5, portfolio_overrides: {cov_estimator: pca, pca_factors: 5}}
     - {name: own_vol, portfolio_overrides: {mu_scale: own_vol}}
     - {name: rolling_60, evidence: {window: rolling, window_months: 60, min_months: 36}}
+    # M13.13 turnover control (backtest only; design/finance/portfolio.md, Turnover control)
+    - {name: band_0.01, turnover: {band: 0.01}}
+    - {name: band_0.02, turnover: {band: 0.02}}
+    - {name: partial_0.5, turnover: {fraction: 0.5}}
   benchmarks: [screen_equal, candidates_equal]

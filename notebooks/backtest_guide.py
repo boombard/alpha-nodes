@@ -838,6 +838,13 @@ def _(P_T3, mo):
                 of all arm x benchmark rows form one **Holm family**: `holm_p` is the adjusted p and `tier` the verdict:
                 `**` strong (Holm p < 0.05 **and** p < {P_T3:.4f}), `*` (p < {P_T3:.4f}, the t > 3 bar for a new factor)
                 or nothing (exploratory).
+
+                Each arm other than `base` is also tested **against `base`** (`family == "arm"`, `versus == "base"`): the
+                mean monthly difference of net returns on the shared months, its EWC t and p. Those rows are a Holm family of
+                their own, since "is this change better than `base`" is a different question from "does it beat the
+                benchmark". Arms can also set a **turnover control** (`TurnoverControl`: a rebalance `band` that skips
+                small trades and a `fraction` that moves only part of the way to the target); both are off by default and
+                backtest-only.
                 """
     )
     return

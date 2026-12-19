@@ -10,6 +10,7 @@ from alpha_nodes.backtest import run as run_module
 from alpha_nodes.backtest.inputs import BacktestPanel
 from alpha_nodes.backtest.models import ArmSpec, BacktestSpec
 from alpha_nodes.backtest.run import BacktestConfig, load_backtest_config, run_backtest
+from alpha_nodes.portfolio.models import TurnoverControl
 from pydantic import ValidationError
 
 from .test_loop import make_spec
@@ -46,7 +47,7 @@ async def test_run_backtest_one_row_per_arm_and_benchmark(
     assert [b.name for b in report.benchmarks] == ["screen_equal", "candidates_equal"]
     assert {(r.series, r.versus) for r in report.rows} == {
         ("base", None), ("base", "screen_equal"), ("base", "candidates_equal"),
-        ("tight", None), ("tight", "screen_equal"), ("tight", "candidates_equal"),
+        ("tight", None), ("tight", "screen_equal"), ("tight", "candidates_equal"), ("tight", "base"),
         ("screen_equal", None), ("candidates_equal", None),
     }  # fmt: skip
     assert report.created_at == _Clock().now()
@@ -91,13 +92,19 @@ def test_bt_mvp_matches_live_config() -> None:
     assert block is not None
     own = spec.portfolio.model_dump(exclude={"account_value", "base_currency", "min_trade_value", "cost"})
     assert own == block.model_dump(exclude={"account"})
+    assert spec.turnover.is_off
     assert (spec.portfolio.base_currency, spec.portfolio.account_value) == ("GBP", 40000)
     cost = CostModel.model_validate(yaml.safe_load((RUNS / "accounts" / "ig-uk-cost.yaml").read_text()))
     assert spec.portfolio.cost == cost
     quota = live["campaign"]["quotas"]["levels"][0]["per_value"]
     assert spec.candidates.per_region == quota and spec.portfolio.region_level == "un_subregion"
+    turnover = {a.name: a.turnover for a in spec.arms if a.turnover is not None}
+    assert turnover == {
+        "band_0.01": TurnoverControl(band=0.01), "band_0.02": TurnoverControl(band=0.02),
+        "partial_0.5": TurnoverControl(fraction=0.5),
+    }  # fmt: skip
     assert spec.arms[0].name == "base"  # then the M13.10 comparison arms, each differing from base
-    assert len({a.name for a in spec.arms}) == len(spec.arms) == 15
+    assert len({a.name for a in spec.arms}) == len(spec.arms) == 18
 
 
 async def test_run_backtest_without_months_raises(
@@ -110,3 +117,15 @@ async def test_run_backtest_without_months_raises(
     spec = make_spec().model_copy(update={"start": date(2090, 1, 1)})
     with pytest.raises(ValueError, match="no months"):
         await run_backtest(spec, _Store())  # type: ignore[arg-type]
+
+
+def test_bt_holdout_differs_from_bt_mvp_only_in_window_and_arms() -> None:
+    """The holdout config is `bt_mvp.yaml` with the last 60 formations and the pre-registered arms."""
+    mvp = load_backtest_config(RUNS / "bt_mvp.yaml").backtest
+    holdout = load_backtest_config(RUNS / "bt_holdout.yaml").backtest
+    same = {"start", "arms"}
+    assert holdout.model_dump(exclude=same) == mvp.model_dump(exclude=same)
+    assert holdout.start == date(2021, 11, 1)
+    assert [a.name for a in holdout.arms] == ["base", "equal_blend", "band_0.01", "band_0.02", "partial_0.5"]
+    by_name = {a.name: a for a in mvp.arms}
+    assert all(a == by_name[a.name] for a in holdout.arms)  # each holdout arm is the full-run arm

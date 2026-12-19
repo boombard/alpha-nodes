@@ -47,3 +47,19 @@ def test_report_states_biases(text: str, line: str):
 def test_biases_block_is_present_for_any_report(report: BacktestReport):
     bare = report.model_copy(update={"rows": [], "coverage": [], "notes": []})
     assert "Biases and assumptions" in render_text(bare)
+
+
+def test_arm_vs_base_rows_in_text_and_frame(report: BacktestReport):
+    arm_row = report.rows[0].model_copy(
+        update={
+            "series": "tight", "versus": "base", "family": "arm", "active_mean": 0.004,
+            "active_t": 2.5, "active_p": 0.01, "active_nu": 5, "holm_p": 0.02, "tier": "exploratory",
+        }
+    )  # fmt: skip
+    with_arm = report.model_copy(update={"rows": [*report.rows, arm_row]})
+    text = render_text(with_arm)
+    assert "tight vs base" in text
+    assert "arm-vs-base" in text.split("Biases and assumptions")[0]
+    frame = with_arm.performance_frame()
+    assert list(frame["family"]) == ["benchmark", "arm"]
+    assert frame.loc[1, "holm_p"] == pytest.approx(0.02)
