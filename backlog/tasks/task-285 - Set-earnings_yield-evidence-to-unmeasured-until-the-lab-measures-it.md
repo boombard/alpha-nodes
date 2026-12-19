@@ -1,0 +1,53 @@
+---
+id: TASK-285
+title: Set earnings_yield evidence to unmeasured until the lab measures it
+status: To Do
+assignee: []
+created_date: '2026-12-19T10:03:39Z'
+labels:
+  - finance
+  - valuation
+milestone: m-18
+dependencies:
+  - TASK-272
+priority: high
+ordinal: 270000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+From TASK-272 (research/value-signals.md, section 8 task 1; user 2026-12-19). The `earnings_yield` evidence rows are `prior` with IC values copied from the `roic_pretax_mean` priors (`prior:mvp-2026-12-12`). No measurement supports them, and the value evidence since 2007 is about zero in our markets. Because value is anti-correlated with momentum, the prior pulls the blend away from momentum names, which do have measured ICs, and it moves `mu` directly. Mark the rows `unmeasured` (weight 0 in the blend) until a lab run measures them (the value lab run task).
+
+## Files
+
+- Modify: `runs/mvp.yaml`, `runs/mvp_live.yaml`, `runs/mvp_warmup.yaml` (the five `earnings_yield` evidence rows each: `status: unmeasured`, source naming `research/value-signals.md`)
+- Modify: `packages/alpha_nodes/tests/test_shipped_run_configs.py` (assert that no `earnings_yield` row is admitted in the MVP configs)
+- Modify: `documentation/design/finance/portfolio.md` (the MVP signals line: `earnings_yield` is unmeasured, with the reason and a link to the note)
+
+Do not edit the run logs in `documentation/research/` (mvp-demo.md and the others record what was run at the time).
+
+## Steps
+
+1. Read design/finance/portfolio.md (Evidence, `blend_coefficients`) and section 2 and section 8 of research/value-signals.md.
+2. Write the test first: in each MVP config, `earnings_yield` evidence is `unmeasured` and gets weight 0 from the blend (use the existing config fixture).
+3. Change the rows in the three configs. Keep the `signal_scores` signal entry, so the rank is still computed and shown.
+4. Update the portfolio.md line.
+5. `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The earnings_yield evidence rows in mvp.yaml, mvp_live.yaml and mvp_warmup.yaml are unmeasured, sourced to research/value-signals.md
+- [ ] #2 A test asserts earnings_yield gets weight 0 in the MVP configs' blend
+- [ ] #3 design/finance/portfolio.md MVP signals line updated
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+<!-- DOD:END -->
