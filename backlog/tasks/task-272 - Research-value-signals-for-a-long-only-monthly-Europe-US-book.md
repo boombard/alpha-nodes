@@ -4,7 +4,7 @@ title: 'Research: value signals for a long-only monthly Europe + US book'
 status: To Do
 assignee: []
 created_date: '2026-12-16T02:15:53Z'
-updated_date: '2026-12-16T02:16:18Z'
+updated_date: '2026-12-19T06:44:53Z'
 labels:
   - research
   - valuation
@@ -65,6 +65,23 @@ implementation after.
 - Glossary entries upgraded to `verified` where the sources support the definition.
 - Proposed backlog tasks (in M18) for the user to approve: for example signal changes, lab runs, the prior IC for
   `earnings_yield`, or dropping fields. No code or config change in this task.
+
+## Files
+
+- Create: `documentation/research/value-signals.md` (note in the research README template shape; the proposed M18 follow-up tasks go in a final section: title, what to change, which files)
+- Modify: `documentation/research/README.md` (index row)
+- Modify: `packages/alpha_nodes/src/alpha_nodes/glossary/earnings-yield.md`, `owner-earnings-yield.md`, `pe.md`, `price-to-value.md` (status `verified` and sources only where the evidence supports the definition)
+
+No code, config, run or backlog changes. Free sources and free factor data only (Ken French, AQR); no sign-ins, no personal details in searches.
+
+## Steps
+
+1. Read documentation/research/README.md (Writing a research task, Note template), research/sector-relative-quality.md, research/expected-returns.md, research/ig-dealing-costs.md, and the `quality_value` section of design/finance/lenses.md.
+2. Run `/lens-research` on the value measures. Answer Questions 1-6 from the evidence first (quant-research: credible sources, reliability judged per source, quick checks on free factor data where useful), before reading our implementation.
+3. Then extract the spec as implemented (`alpha_nodes.nodes.valuation_calcs`, the sector ranks, `runs/mvp_live.yaml` evidence block, the `quality_value` stance rule) with `file:line` references, and write the gap table.
+4. Write the note with a tradability verdict per value measure for this book and a verdict on the prior IC `earnings_yield` carries in `mu`; add the README index row.
+5. Upgrade the glossary entries the sources support, then run `uv run pytest packages/alpha_nodes/tests/test_glossary_finance.py packages/lensgraph/tests/test_glossary.py`.
+6. List the proposed M18 follow-up tasks in the note (the coordinator creates them after the user approves). Run `uv run pytest`, `uv run ruff check`, `uv run pyright`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
