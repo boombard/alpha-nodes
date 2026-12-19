@@ -1,10 +1,10 @@
 ---
 id: TASK-272
 title: 'Research: value signals for a long-only monthly Europe + US book'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T02:15:53Z'
-updated_date: '2026-12-19T06:44:53Z'
+updated_date: '2026-12-19T06:47:17Z'
 labels:
   - research
   - valuation
@@ -100,3 +100,9 @@ No code, config, run or backlog changes. Free sources and free factor data only 
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_94c8a5835359, worktree task-272
+<!-- SECTION:NOTES:END -->
