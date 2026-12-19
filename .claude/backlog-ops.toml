@@ -35,3 +35,4 @@ review = ["building-pydantic-ai-agents"]
 "m-16" = ["m-11", "m-15"]  # MVP: only finished milestones; not m-12, m-13 or m-14
 "m-17" = ["m-16"]  # order ticket: after the MVP only; not m-12, m-13 or m-14
 "m-14" = ["m-11"]
+"m-18" = []  # value research: standalone, waits for nothing
