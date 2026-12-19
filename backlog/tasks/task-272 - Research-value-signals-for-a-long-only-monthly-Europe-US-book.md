@@ -4,7 +4,7 @@ title: 'Research: value signals for a long-only monthly Europe + US book'
 status: In Review
 assignee: []
 created_date: '2026-12-16T02:15:53Z'
-updated_date: '2026-12-19T07:04:11Z'
+updated_date: '2026-12-19T08:49:30Z'
 labels:
   - research
   - valuation
@@ -109,6 +109,8 @@ Worker: dispatch ctx_94c8a5835359, worktree task-272
 round 1 sent: 7 findings
 
 round 2 sent: 3 findings
+
+user round sent: add Q7 on cross-value-measure interactions
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
