@@ -1,10 +1,10 @@
 ---
 id: TASK-272
 title: 'Research: value signals for a long-only monthly Europe + US book'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-16T02:15:53Z'
-updated_date: '2026-12-19T07:03:32Z'
+updated_date: '2026-12-19T07:04:11Z'
 labels:
   - research
   - valuation
@@ -110,3 +110,22 @@ round 1 sent: 7 findings
 
 round 2 sent: 3 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-272 summary: value-signals research note
+
+Worker summary: wrote documentation/research/value-signals.md. It answers questions 1-6 from the evidence, rates each source's credibility, and then compares the evidence with our implementation. It gives a verdict per value measure and lists 9 proposed M18 follow-up tasks (section 8). It also adds the research README index row. The glossary entries earnings-yield, owner-earnings-yield, pe and price-to-value all stay draft. No code, config or backlog changes. Checks: pytest -m "" 3476 passed, 3 skipped; ruff and pyright clean (round 1; later rounds changed only docs).
+
+Key findings: on Ken French data, value has been flat since 2007. Europe HML: 7.7%/yr (t 2.6) before, 1.1% (t 0.45) after. US HML: 6.0% before, -0.9% after. UK HML since 2007 is not established: AQR HML FF +4.58% (t 1.74), HML Devil +3.20% (t 0.93), Northumbria -2.09% (t -0.70). Value is strongly negatively correlated with profitability and with momentum. The earnings_yield prior IC has no support: its values are copies of the roic_pretax_mean priors (runs/mvp_live.yaml:51-60). In Hou et al. Table 4, Ep is among the weaker price ratios by t, but the ratios were not tested against each other.
+
+Rounds: 3 (7 findings, then 3, then none). Verdict: approved by review.
+
+Open points for the human:
+- The 9 proposed follow-up tasks (note section 8) need your approval before the coordinator creates them in M18.
+- Arnott et al., Novy-Marx-Velikov (the PDF has no text layer), Loughran-Wellman and Fama-French 1998 were read only from abstracts or secondary sources. The EV and low-turnover conclusions are marked provisional.
+- The French check tests book-to-market, not earnings yield.
+- The AQR workbook has no explicit research licence. The data was kept in /tmp; only the code is embedded in the note.
+- The glossary entries stay draft. Our E/P differs from Hou's Ep in three ways: net income instead of earnings before extraordinary items, negative yields kept, and the price date instead of end-of-year market equity. Task 9 proposes aligning these conventions or finding a source for them.
+<!-- SECTION:FINAL_SUMMARY:END -->
