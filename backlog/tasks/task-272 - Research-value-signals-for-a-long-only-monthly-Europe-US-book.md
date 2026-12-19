@@ -4,7 +4,7 @@ title: 'Research: value signals for a long-only monthly Europe + US book'
 status: In Review
 assignee: []
 created_date: '2026-12-16T02:15:53Z'
-updated_date: '2026-12-19T08:49:30Z'
+updated_date: '2026-12-19T08:54:21Z'
 labels:
   - research
   - valuation
@@ -111,6 +111,8 @@ round 1 sent: 7 findings
 round 2 sent: 3 findings
 
 user round sent: add Q7 on cross-value-measure interactions
+
+Q7 round review sent: 4 findings
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
