@@ -25,7 +25,9 @@ So the work is split into:
   and context. They never produce a metric or score that feeds a calculation. An AI lens's
   ordinal *stance* and *conviction* are judgements, not metrics. Aggregators and campaign
   acceptance policies may combine them, which is the point of verdicts. Calc nodes and
-  deterministic lenses may not consume them.
+  deterministic lenses may not consume them. The rule is about calculating figures: AI judgement
+  may set allocation parameters such as a sector or country cap or a target proportion, with its
+  reasons and cited inputs recorded (user ruling 2026-12-20).
 - **AI output must pass a schema check** and a **citation check**: every claim cites input
   ids that were actually supplied to that AI node.
 - On failure the system **retries with the validation error, then fails loudly**. It never

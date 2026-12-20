@@ -11,8 +11,8 @@ Starts with an evidence review (TASK-284 research). Build tasks follow only from
 
 Design constraints from the 2026-12-19 discussion with the user (coordinator session on TASK-272):
 
-- AI never sets numbers that shape the book. This covers caps as well as scores (the hard rule in CLAUDE.md).
-- A macro view moves `mu` or caps automatically only if a backtest arm over point-in-time macro data improves results out of sample after costs.
+- AI never calculates financial figures; those come from deterministic calcs. AI judgement may set allocation parameters such as caps or proportions (user ruling 2026-12-20). Such a setting records its reasons, cited inputs and an expiry, and the report shows what each binding cap costs in `mu`.
+- A deterministic macro rule moves `mu` or caps automatically only if a backtest arm over point-in-time macro data improves results out of sample after costs. AI-set parameters cannot be replayed over history without look-ahead, so they are judged on the cost reporting and their record going forward.
 - Lenses assess the candidate. Macro is run-level context, so it is not a lens. A candidate-level rate sensitivity component in a deterministic lens would fit.
 - A user macro view is an explicit ruling: in the brief priorities, or as a portfolio cap override with reason, source and expiry.
 

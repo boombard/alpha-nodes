@@ -32,8 +32,10 @@ Finance app: `uv run alpha-nodes serve`. Signal lab guide (marimo notebook, `not
 
 Hard rules (see `documentation/design/overview.md` for why):
 - `lensgraph` must never import `alpha_nodes` or contain finance concepts.
-- AI nodes never produce numbers used in scoring. Their output must pass schema and
-  citation validation, or fail. No placeholder fallbacks.
+- AI nodes never produce numbers used in scoring: financial figures (ROIC, P/E, yields, ranks)
+  come from deterministic calcs, never from a model. AI judgement may set allocation parameters
+  such as caps or proportions, with reasons and cited inputs recorded (user ruling 2026-12-20).
+  Their output must pass schema and citation validation, or fail. No placeholder fallbacks.
 - Lenses never depend on other lenses' verdicts.
 - Tests never hit the network or a real LLM (fake providers; pydantic-ai `TestModel`/`FunctionModel`).
 - Tests stay cheap: share expensive state in module/session fixtures; campaign replays, notebooks

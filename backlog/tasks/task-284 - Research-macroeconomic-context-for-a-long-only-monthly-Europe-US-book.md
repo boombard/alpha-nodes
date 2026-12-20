@@ -4,6 +4,7 @@ title: 'Research: macroeconomic context for a long-only monthly Europe + US book
 status: To Do
 assignee: []
 created_date: '2026-12-19T10:00:40Z'
+updated_date: '2026-12-20T01:47:14Z'
 labels:
   - research
   - macro
@@ -29,7 +30,7 @@ Research task (M21, user 2026-12-19). Write it with the project skill `/lens-res
 - **Data:** free only. Macro series come out late and are revised, so any historical test needs point-in-time vintages (for example ALFRED for the US; Europe less clear). Free factor returns exist (Ken French regional factors, AQR) for quick checks. The M13 backtest has arms and is price-only.
 - **Related:** research/value-signals.md (TASK-272) covers value premia since 2007, the duration argument for value against growth, and the look-ahead problem of replaying a model over history (its question 6).
 - **Design rules that bound the answer:**
-  - AI never produces numbers used in scoring, and this extends to portfolio caps.
+  - AI never calculates financial figures (ROIC, P/E, yields and the like come from deterministic calcs). AI judgement may set allocation parameters such as a sector or country cap, with its reasons and cited inputs recorded (user ruling 2026-12-20).
   - Lenses never see the brief, and assess the candidate rather than the market.
   - The reviewer can demote but never promote, and can read run-level context inputs.
 
@@ -40,7 +41,7 @@ Research task (M21, user 2026-12-19). Write it with the project skill `/lens-res
 3. Is the evidence stronger for forecasting returns, or for managing risk (limiting exposure to a sensitivity such as interest rates, or to a country or sector)? What does each require?
 4. How should a macro view enter a long-only book of about 20 names rebalanced monthly, if at all? Any mechanism is in scope, including none. Examples: expected returns, position or group limits, risk estimates, reporting only, or a human decision. How does each interact with turnover, concentration and the existing caps?
 5. How well can a stock's or the book's sensitivity to macro factors (rates, growth, country risk) be measured from free data? How does where a company is listed compare with where it earns its revenue, as a measure of country exposure?
-6. Should AI judgement of macro conditions play any role, given the look-ahead problem of replaying a model over history and the rule that AI never sets numbers that shape the book?
+6. Should AI judgement of macro conditions play any role, for example proposing or setting caps or proportions from macro data? How can such a judgement be audited and evaluated, given the look-ahead problem of replaying a model over history?
 
 ## Then, our implementation (after the questions)
 

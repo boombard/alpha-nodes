@@ -1,6 +1,6 @@
 # AI nodes and model profiles
 
-Guard rails for nodes that call an LLM (`AINode`): citations, data limits, context assembly, rendering, output validators and variants; and the model profiles, credentials, usage limits and output caps. Hard rule: AI nodes never produce numbers used in scoring.
+Guard rails for nodes that call an LLM (`AINode`): citations, data limits, context assembly, rendering, output validators and variants; and the model profiles, credentials, usage limits and output caps. Hard rule: AI nodes never produce numbers used in scoring: financial figures (ROIC, P/E, yields, ranks) come from deterministic calcs, never from a model. AI judgement may set allocation parameters such as caps or proportions, with reasons and cited inputs recorded (user ruling 2026-12-20).
 
 ## AI nodes (guard rails)
 
