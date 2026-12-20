@@ -3,10 +3,10 @@ id: TASK-287
 title: >-
   Blend diagnostics: does the quality_value gate or the evidence floor undo the
   value-momentum blend?
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-19T10:03:41Z'
-updated_date: '2026-12-20T02:42:20Z'
+updated_date: '2026-12-20T02:42:42Z'
 labels:
   - research
   - quality_value
@@ -74,3 +74,24 @@ round 1 sent: 5 findings
 
 round 2 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-287 adds the research note documentation/research/blend-gate-diagnostics.md and an index row in documentation/research/README.md. It changes no code or config. The full test run passed on round 1 (3495 passed, 3 skipped), and ruff and pyright are clean.
+
+Findings (campaign-63cadca9b6cd, 532 stage-2 candidates, repeated on campaign-9b692f76a07c):
+- The quality_value gate does not reject expensive momentum more than other names: 9 of 59 pass against 56 of 381 (Fisher p 0.85).
+- The gate tracks the ROIC rank: pass rates are 0/0/5/17/39 % by ROIC quintile. It acts as a hard profitability cut on top of the blend's ROIC leg.
+- The evidence floor rejects 1 of the 68 gate passers (AMC.L). On its own it would reject most mixed-stance names, but the gate already removes them.
+- Signal rank correlations per market run from -0.28 to +0.38, so ic weighting is adequate. A ridge sketch changes at most 3 of the top 20 per market.
+- Follow-ups A to D are proposed in section 6. No tasks were created.
+
+Review: 3 rounds. Round 1 had 5 findings: the quintile bin convention, totals that didn't reconcile, veto flags missing from floor-alone, an inconsistent ROIC share range, and a hardcoded path and DSN with credentials. Round 2 had 2 stale "38 %" figures. All are resolved. Verdict: ready for human review.
+
+Open points (rulings to check):
+- The two campaigns are near-repeats, so the repeat run is not independent evidence. The note says so.
+- The worker read the main checkout's Postgres index and blobs read-only, because the worktree DB is empty.
+- The ridge sketch uses one current cross-section correlation matrix and raw prior ICs. It is not time-averaged.
+- The analysis script is embedded in section 8 of the note and is not in the repo. It reads LENSGRAPH_INDEX_DSN and BLOB_ROOT from the environment.
+<!-- SECTION:FINAL_SUMMARY:END -->
