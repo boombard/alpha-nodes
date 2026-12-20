@@ -144,5 +144,5 @@ Open points for the human:
 - The French checks are portfolio-level, not a stock-level earnings_yield test.
 - The AQR workbook has no explicit research licence. The data was kept in /tmp; only the code is embedded in the note.
 
-Landed 09d2cad6..09d2cad6 on boom/value-research
+Landed 048be758..048be758 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
