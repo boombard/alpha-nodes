@@ -37,3 +37,4 @@ review = ["building-pydantic-ai-agents"]
 "m-14" = ["m-11"]
 "m-18" = []  # value research: standalone, waits for nothing
 "m-21" = []  # macro research: standalone, waits for nothing
+"m-19" = []  # accounts: builds on the order ticket and holdings, already landed; not the m-18 value work
