@@ -1,10 +1,10 @@
 ---
 id: TASK-272
 title: 'Research: value signals for a long-only monthly Europe + US book'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-16T02:15:53Z'
-updated_date: '2026-12-19T09:14:39Z'
+updated_date: '2026-12-20T01:50:44Z'
 labels:
   - research
   - valuation
@@ -86,19 +86,19 @@ No code, config, run or backlog changes. Free sources and free factor data only 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Research note answers questions 1-6 from credible sources, each source's reliability judged, before comparing with our implementation
-- [ ] #2 Verdict per value measure for a long-only monthly retail Europe + US book, and on the prior IC `earnings_yield` carries in `mu`
-- [ ] #3 Glossary entries upgraded where supported; research index row added
-- [ ] #4 Follow-up tasks proposed in M18; no code or config changed
+- [x] #1 Research note answers questions 1-6 from credible sources, each source's reliability judged, before comparing with our implementation
+- [x] #2 Verdict per value measure for a long-only monthly retail Europe + US book, and on the prior IC `earnings_yield` carries in `mu`
+- [x] #3 Glossary entries upgraded where supported; research index row added
+- [x] #4 Follow-up tasks proposed in M18; no code or config changed
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -143,4 +143,6 @@ Open points for the human:
 - Still read only from abstracts or summaries: Lev-Srivastava, Sloan, Piotroski-So, Walkshaeusl, FF1998. No paper gives a Europe-only after-cost test.
 - The French checks are portfolio-level, not a stock-level earnings_yield test.
 - The AQR workbook has no explicit research licence. The data was kept in /tmp; only the code is embedded in the note.
+
+Landed 09d2cad6..09d2cad6 on boom/value-research
 <!-- SECTION:FINAL_SUMMARY:END -->
