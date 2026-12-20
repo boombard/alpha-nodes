@@ -3,9 +3,10 @@ id: TASK-287
 title: >-
   Blend diagnostics: does the quality_value gate or the evidence floor undo the
   value-momentum blend?
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-19T10:03:41Z'
+updated_date: '2026-12-20T02:32:44Z'
 labels:
   - research
   - quality_value
@@ -63,3 +64,9 @@ A throwaway analysis script may live outside the repo. Embed the code in the not
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_f7df3219e89f, worktree task-287
+<!-- SECTION:NOTES:END -->
