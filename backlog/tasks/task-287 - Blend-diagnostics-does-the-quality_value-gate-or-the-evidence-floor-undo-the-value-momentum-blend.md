@@ -3,10 +3,10 @@ id: TASK-287
 title: >-
   Blend diagnostics: does the quality_value gate or the evidence floor undo the
   value-momentum blend?
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-19T10:03:41Z'
-updated_date: '2026-12-20T02:42:42Z'
+updated_date: '2026-12-21T01:18:59Z'
 labels:
   - research
   - quality_value
@@ -50,19 +50,19 @@ A throwaway analysis script may live outside the repo. Embed the code in the not
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Gate pass rates by momentum and earnings-yield rank quintile, with counts
-- [ ] #2 Floor rejections by lens stance sign pattern
-- [ ] #3 Spearman rank correlations of the live signals per market, and top-20 overlap of the blend against each signal
-- [ ] #4 Follow-ups proposed; no code or config changed
+- [x] #1 Gate pass rates by momentum and earnings-yield rank quintile, with counts
+- [x] #2 Floor rejections by lens stance sign pattern
+- [x] #3 Spearman rank correlations of the live signals per market, and top-20 overlap of the blend against each signal
+- [x] #4 Follow-ups proposed; no code or config changed
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -94,4 +94,6 @@ Open points (rulings to check):
 - The worker read the main checkout's Postgres index and blobs read-only, because the worktree DB is empty.
 - The ridge sketch uses one current cross-section correlation matrix and raw prior ICs. It is not time-averaged.
 - The analysis script is embedded in section 8 of the note and is not in the repo. It reads LENSGRAPH_INDEX_DSN and BLOB_ROOT from the environment.
+
+Landed 99766f04..99766f04 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
