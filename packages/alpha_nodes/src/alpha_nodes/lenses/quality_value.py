@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import pandas as pd
-from lensgraph.ai import AINode
+from lensgraph.ai import _JINJA, CITE_RULE, DATA_LIMIT_RULE, AINode
 from lensgraph.context import render_context, unavailable_inputs
 from lensgraph.lens import DepthRequirement, LensAssessment
 from lensgraph.node import NodeContext
@@ -47,6 +47,15 @@ DILUTION_THRESHOLD = 0.03
 """`share_count_cagr` above this (3%/yr, about 10% over three years) raises `dilution`.
 
 See design/finance/lenses.md, `quality_value`, Flag triggers."""
+
+INTEREST_COVER_MIN = 3.0
+"""`interest_cover` below this raises `high_leverage` (rendered into the prompts; the quality screen reuses it)."""
+
+LOSS_YEARS_MAX = 0
+"""More loss years than this raises `inconsistent_earnings` (the prompts say "`LOSS_YEARS_MAX` + 1 or more")."""
+
+FCF_CONVERSION_MIN = 0.5
+"""`fcf_conversion` below this (with positive earnings) raises `low_cash_conversion`."""
 
 QUALITY_VALUE_EXCLUDED_INDUSTRIES: tuple[str, ...] = FINANCIAL_INDUSTRIES
 """Canonical industries `quality_value` abstains on by default.
@@ -228,6 +237,32 @@ class QualityValue(AINode):
                 cites=["cash_generation.share_count_cagr"],
             )
         ]
+
+    def _system_prompt(self) -> str:
+        """The base system prompt with the flag cut-offs rendered into the template from the module constants.
+
+        The templates print each cut-off as a variable (`interest_cover_min`, `loss_years_min`, `fcf_conversion_min`,
+        `dilution_max_pct`), so every figure has one definition; the base node's own render does not know them.
+        The rendered text is what the prompt hash and memo key see, so changing a constant changes both.
+        """
+        self._check_bound()
+        cutoffs = {
+            "interest_cover_min": f"{INTEREST_COVER_MIN:g}",
+            "loss_years_min": f"{LOSS_YEARS_MAX + 1:g}",
+            "fcf_conversion_min": f"{FCF_CONVERSION_MIN:g}",
+            "dilution_max_pct": f"{DILUTION_THRESHOLD:.0%}",
+        }
+        codes = sorted(self.flag_codes) if self.flag_codes is not None else None
+        template = _JINJA.from_string(self._template_path().read_text())
+        prompt = template.render(lens=self.lens_name, flag_codes=codes, max_claims=self.max_claims, **cutoffs)
+        prompt = (
+            f"{prompt.rstrip()}\n\n{CITE_RULE}\n\n{DATA_LIMIT_RULE}\n\nAnswer limits: at most {self.max_claims} claims, each claim text "
+            f"at most {self.max_claim_chars} characters, at most "
+            f"{self.max_data_notes} data notes."
+        )
+        if self.use_glossary and self._dictionary:
+            prompt = f"{prompt.rstrip()}\n\n{self._dictionary}"
+        return prompt
 
     async def assess(  # type: ignore[override]
         self, ctx: NodeContext, citables: frozenset[str], **inputs: Any

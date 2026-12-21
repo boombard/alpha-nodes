@@ -101,6 +101,8 @@ What that judgement is, from the 35 disagreements with the best rule:
 
 No disagreement turned on the business description or a moat argument.
 
+**Reproduced by script (2026-12-21).** `packages/alpha_nodes/scripts/compare_quality_screen.py` (TASK-271) reproduces this on the main store. `campaign-63cadca9b6cd`: 468 screened, 0 skipped, kappa 0.70; screen pass/gate pass 55, screen pass/gate fail 24, screen fail/gate pass 13, screen fail/gate fail 376. `campaign-9b692f76a07c`: 443 screened, 0 skipped, kappa 0.66; confusion 48 / 22 / 17 / 356. Mean stance with a veto is -0.69 and -0.67, without a veto 1.09 in both.
+
 ## Conclusions
 
 1. The lens reads like a checklist. The prompt sets one up, the stance rewards quality only, and

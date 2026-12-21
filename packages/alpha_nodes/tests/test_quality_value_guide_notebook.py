@@ -15,7 +15,12 @@ pytest.importorskip(
     "altair", reason="altair is in the `notebooks` group: uv sync --group notebooks"
 )
 
-from alpha_nodes.lenses.quality_value import DILUTION_THRESHOLD
+from alpha_nodes.lenses.quality_value import (
+    DILUTION_THRESHOLD,
+    FCF_CONVERSION_MIN,
+    INTEREST_COVER_MIN,
+    LOSS_YEARS_MAX,
+)
 from alpha_nodes.metrics import (
     BalanceSheetResult,
     CapitalReturnsResult,
@@ -30,9 +35,6 @@ pytestmark = pytest.mark.e2e  # runs the notebook
 
 REPO = Path(__file__).resolve().parents[3]
 GUIDE = REPO / "notebooks" / "quality_value_guide.py"
-PROMPT = (
-    Path(__file__).resolve().parents[1] / "src" / "alpha_nodes" / "prompts" / "quality_value.md.j2"
-)
 RESULT_MODELS = {
     "profitability": ProfitabilityResult,
     "capital_returns": CapitalReturnsResult,
@@ -90,20 +92,13 @@ def test_glossary_ids_exist(run: tuple[Any, dict[str, Any]]) -> None:
     assert {f"{f}_rank" for f in FUNDAMENTAL_PEER_FIELDS} <= set(ids)
 
 
-def _prompt_number(prompt: str, pattern: str) -> float:
-    """The number captured by `pattern` in the lens prompt (fails if the prompt no longer says it)."""
-    match = re.search(pattern, prompt)
-    assert match, pattern
-    return float(match[1])
-
-
-def test_flag_thresholds_match_the_prompt(run: tuple[Any, dict[str, Any]]) -> None:
-    """The guide's flag triggers are the ones the lens prompt states (the lens code, for computed `dilution`)."""
-    prompt, defs = PROMPT.read_text(), run[1]
-    assert _prompt_number(prompt, r"`interest_cover` below (\d+)") == defs["HIGH_LEVERAGE_COVER"]
+def test_flag_thresholds_match_the_lens_constants(run: tuple[Any, dict[str, Any]]) -> None:
+    """The guide's flag triggers are the lens constants that the prompt and the quality screen render and use."""
+    defs = run[1]
+    assert defs["HIGH_LEVERAGE_COVER"] == INTEREST_COVER_MIN
     assert defs["DILUTION_CAGR"] == DILUTION_THRESHOLD
-    assert _prompt_number(prompt, r"`loss_years` of (\d+)") == defs["LOSS_YEARS_MIN"]
-    assert _prompt_number(prompt, r"`fcf_conversion` below ([\d.]+)") == defs["LOW_CONVERSION"]
+    assert defs["LOSS_YEARS_MIN"] == LOSS_YEARS_MAX + 1
+    assert defs["LOW_CONVERSION"] == FCF_CONVERSION_MIN
 
 
 def test_steady_and_cyclical_companies_differ_as_taught(run: tuple[Any, dict[str, Any]]) -> None:

@@ -708,3 +708,44 @@ async def test_rank_cite_suffix_still_hinted_by_the_guard_rail(make_model):
 def test_template_says_not_a_shortfall_note_does_not_lower_conviction(variant):
     prompt = bound(QualityValue(profile="test", variant=variant))._system_prompt()
     assert 'marked "not a shortfall"' in prompt and "does not lower it" in prompt
+
+
+PROMPT_SHA256 = {
+    "default": "5dad86919e33968a020a6f1d341240a222d6eefd2aeacb6b1f91e4b39db2d15c",
+    "buffett_persona": "c899c50ce2607a45d87442b1b7ebf8c3ae038babf61ee9f897c10828e2689c2c",
+    "cross_statement": "5feb05670934405c854e1204a5359c15429dee2af4ad77cff621390c32db0770",
+}
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_rendered_prompt_is_unchanged_by_threshold_constants(variant):
+    """Rendering the flag cut-offs from constants keeps the prompt byte-identical, so memo keys do not move."""
+    import hashlib
+
+    assert hashlib.sha256(system_prompt(variant).encode()).hexdigest() == PROMPT_SHA256[variant]
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_system_prompt_override_matches_base_assembly(variant, tmp_path, monkeypatch):
+    """Drift guard: the override's copied assembly equals the base `AINode._system_prompt` on the same template.
+
+    The template's cut-off placeholders are replaced by the constants as text, so the base can render it
+    unaided; if the base gains a rule the override misses, the two differ.
+    """
+    from alpha_nodes.lenses import quality_value as qv
+    from lensgraph.ai import AINode
+
+    lens = bound(QualityValue(profile="test", variant=variant))
+    text = lens._template_path().read_text()
+    for name, value in {
+        "interest_cover_min": f"{qv.INTEREST_COVER_MIN:g}",
+        "loss_years_min": f"{qv.LOSS_YEARS_MAX + 1:g}",
+        "fcf_conversion_min": f"{qv.FCF_CONVERSION_MIN:g}",
+        "dilution_max_pct": f"{qv.DILUTION_THRESHOLD:.0%}",
+    }.items():
+        text = text.replace("{{ " + name + " }}", value)
+    assert "{{ interest_cover_min" not in text
+    path = tmp_path / "template.md.j2"
+    path.write_text(text)
+    monkeypatch.setattr(QualityValue, "_template_path", lambda self: path)
+    assert AINode._system_prompt(lens) == lens._system_prompt()
