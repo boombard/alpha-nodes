@@ -1,10 +1,10 @@
 ---
 id: TASK-270
 title: quality_value cross_statement prompt variant
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-16T01:12:31Z'
-updated_date: '2026-12-21T03:42:29Z'
+updated_date: '2026-12-21T03:47:23Z'
 labels:
   - quality_value
   - ai-nodes
@@ -114,3 +114,20 @@ MRK, WST, EOG (rule-vs-model disagreements); LLY, GWW, ROST (clean high quality)
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_47b3f0d34226, worktree task-270
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-270: quality_value cross_statement prompt variant
+
+Worker summary: added QualityValue.variants["cross_statement"], a template that copies the default and adds four instructions on reading across statements and spotting data errors. Added runs/qv_cross_statement.yaml (20 candidates, the mvp_live fundamental_peer_distribution screen), a paragraph in lenses.md and comparison steps in operations.md. The variant is covered by the variant parametrisation, the neutrality and no-news tests, and a memo-salt/prompt-hash test. No live LLM call was made. Worker checks: pytest -m "" 3526 passed, 3 skipped; ruff and pyright clean.
+
+Rounds: 1. Verdict: NO FINDINGS.
+
+Open points (rulings, all accepted by review):
+- The yaml has no peer_distribution block, because build_plan rejects stray params for a node the quality_value-only panel does not use. Ranks still match the live run (a test asserts the fundamental_peer_distribution params equal mvp_live.yaml).
+- The template is a copy of the default, not a Jinja include. A test keeps the Principles section and flag list identical.
+- The variant run config is generated with sed in the operator steps (same pattern as m6), not committed. The sed replacement uses a GNU-style `\n`, which BSD sed on macOS may not expand. Check the generated file on first use.
+- test_shipped_run_configs.py (outside the Files list) gained one test, as step 3 requires.
+- The ranks test condition changed from `variant == default` to `variant != buffett_persona`.
+<!-- SECTION:FINAL_SUMMARY:END -->
