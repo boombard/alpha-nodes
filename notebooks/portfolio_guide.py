@@ -305,7 +305,6 @@ def _(alt, mo):
             [mo.ui.table(df, selection=None, page_size=20), mo.md(f"*Source: {source}.*")]
         )
 
-    X_NAMES = alt.Axis(labelAngle=0)
     return figure, quoted_table
 
 
