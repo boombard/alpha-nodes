@@ -1,10 +1,10 @@
 ---
 id: TASK-271
 title: 'Distilled quality screen: deterministic replica of the quality_value gate'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-16T01:12:32Z'
-updated_date: '2026-12-21T03:48:13Z'
+updated_date: '2026-12-21T03:53:19Z'
 labels:
   - quality_value
   - research
@@ -115,3 +115,21 @@ enters `mu` or any score (the screen is a gate, like the AI gate it copies).
 
 Worker: dispatch ctx_ba6ba35294cc, worktree task-271
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-271: distilled quality screen, a deterministic replica of the quality_value gate (stacked on TASK-270)
+
+Worker summary: added alpha_nodes/quality_screen.py with vetoes, floors and the boundary and None rules. QualityScreenParams defaults match the lens, and DILUTION_THRESHOLD is imported from the lens. The module also holds the agreement helpers (confusion matrix, Cohen's kappa) and gate_threshold. Added scripts/compare_quality_screen.py, which compares the screen with the stored quality_value verdicts of a campaign and prints counts, the confusion matrix, kappa, stance by veto and the disagreements. lenses.md and operations.md were updated, with 13 new tests. Checks: the worker's pytest -m "" gave 3546 passed (before a small typing fix; the test file reran clean). The reviewer reran test_quality_screen.py (20 passed), ruff and pyright: all clean.
+
+Rounds: 1. Verdict: NO FINDINGS.
+
+Open points:
+- Step 6 is not done: the coordinator or human still has to run compare_quality_screen.py on the stored campaigns (needs the real Postgres store). The script has no test of its own, so that first run is its first real test.
+- The interest_cover 3, fcf_conversion 0.5 and loss_years cut-offs exist in code only in QualityScreenParams, since the lens states them only in its prompt templates. They can drift if the prompts change.
+- The comparison covers only candidates that reached quality_value. Abstained and not-ok verdicts are excluded, although the live gate rejects abstentions.
+- The script takes the first ok verdict per candidate across runs, and counts candidates with missing input blobs as skipped.
+- The gate threshold is found by searching the stored config for a lens_gate on quality_value; when there is none, --pass-stance applies.
+- The helpers are public in quality_screen.py rather than private to the script, so tests can import them.
+<!-- SECTION:FINAL_SUMMARY:END -->
