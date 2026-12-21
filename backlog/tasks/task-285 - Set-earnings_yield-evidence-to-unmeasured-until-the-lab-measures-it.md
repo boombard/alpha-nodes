@@ -1,10 +1,10 @@
 ---
 id: TASK-285
 title: Set earnings_yield evidence to unmeasured until the lab measures it
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-19T10:03:39Z'
-updated_date: '2026-12-21T02:16:05Z'
+updated_date: '2026-12-21T02:28:46Z'
 labels:
   - finance
   - valuation
@@ -58,3 +58,17 @@ Do not edit the run logs in `documentation/research/` (mvp-demo.md and the other
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_35c236db9d3e, worktree task-285
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-285: earnings_yield evidence rows in runs/mvp.yaml, mvp_live.yaml and mvp_warmup.yaml are set to unmeasured (ic_mean 0.0, source citing research/value-signals.md). The signal is still computed and ranked, but gets no blend weight in any market. The portfolio.md MVP signals line is updated.
+
+Worker summary: all 3 ACs met. The new test test_mvp_earnings_yield_is_unmeasured_and_gets_no_blend_weight covers the 3 configs: no row admitted, coefficient 0 in every market, and the signal still listed. Full suite 3498 passed, 3 skipped; ruff and pyright clean.
+
+Rounds: 1 (no findings). Verdict: approve.
+
+Open points (deferred rulings):
+- ic_mean on the unmeasured rows is 0.0, matching backtest/evidence.py. The value is never read, because _admitted skips unmeasured rows.
+- The test calls the private scoring._admitted and scoring._coefficients, since there is no public per-market coefficient API. Cost if wrong: a small test edit if those names change.
+<!-- SECTION:FINAL_SUMMARY:END -->
