@@ -84,7 +84,7 @@ def _(BaseModel, os):
         if FAST
         else Sizes(draws=4000, covariance_reps=16, names=30, months=18, oos_months=3000)
     )
-    return FAST, SIZES, Sizes
+    return (SIZES,)
 
 
 @app.cell
@@ -273,7 +273,6 @@ def _(minimize, np, peer_percentile):
         return w
 
     return (
-        SQRT12,
         cap_weights,
         ledoit_wolf,
         skip_small,
@@ -307,35 +306,32 @@ def _(alt, mo):
         )
 
     X_NAMES = alt.Axis(labelAngle=0)
-    return X_NAMES, figure, quoted_table
+    return figure, quoted_table
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        # Portfolio construction guide (M13)
+    mo.md(r"""
+    # Portfolio construction guide (M13)
 
-        This guide is for the person who will **rule** on the M13 recommendations. It explains what
-        the three research notes propose, one step at a time, with a small example you can move.
+    This guide is for the person who will **rule** on the M13 recommendations. It explains what
+    the three research notes propose, one step at a time, with a small example you can move.
 
-        - **Toy examples are illustrative.** They run on seeded synthetic data and small solvers
-          written for this guide (scipy SLSQP). `cvxpy` is *not* installed in the workspace; M13's
-          real optimiser is not built yet. The toys show the *mechanism*, not the size of any
-          effect on real data.
-        - **Real-data figures are quoted tables**, each with the note named. Nothing here reads the
-          store or the network.
-        - Where the repo has a kernel (`peer_percentile`, `realised_volatility`) the guide imports it.
+    - **Toy examples are illustrative.** They run on seeded synthetic data and small solvers
+      written for this guide (scipy SLSQP). `cvxpy` is *not* installed in the workspace; M13's
+      real optimiser is not built yet. The toys show the *mechanism*, not the size of any
+      effect on real data.
+    - **Real-data figures are quoted tables**, each with the note named. Nothing here reads the
+      store or the network.
+    - Where the repo has a kernel (`peer_percentile`, `realised_volatility`) the guide imports it.
 
-        Notes: `documentation/research/expected-returns.md` (the main one),
-        `library-evaluation-portfolio.md`, `portfolio-optimisation-methods.md`.
+    Notes: `documentation/research/expected-returns.md` (the main one),
+    `library-evaluation-portfolio.md`, `portfolio-optimisation-methods.md`.
 
-        **Contents.** 1 Pipeline, 2 Scores, 3 Grinold and R1, 4 Scale invariance, 5 IC uncertainty
-        and R2, 6 Blending, R3/R4 and low-risk signals (R8), 7 The optimiser, 8 Costs and turnover and R7, 9 Market state
-        and R6, 10 What we leave out, 11 Alternatives ranked, 12 The rulings checklist.
-        """
-    )
-    return
+    **Contents.** 1 Pipeline, 2 Scores, 3 Grinold and R1, 4 Scale invariance, 5 IC uncertainty
+    and R2, 6 Blending, R3/R4 and low-risk signals (R8), 7 The optimiser, 8 Costs and turnover and R7, 9 Market state
+    and R6, 10 What we leave out, 11 Alternatives ranked, 12 The rulings checklist.
+    """)
 
 
 @app.cell
@@ -386,7 +382,6 @@ def _(mo):
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -450,7 +445,6 @@ def _(alt, figure, mo, np, outlier, pd, unit_score):
             mo.ui.table(_df.round(3), selection=None),
         ]
     )
-    return
 
 
 @app.cell
@@ -502,7 +496,18 @@ def _(D_GB, IC_WHOLE, mo):
 
 
 @app.cell
-def _(IC_WHOLE, alt, figure, lam3, mo, np, pd, quoted_table, solve_mv, stats, toy_universe):
+def _(
+    IC_WHOLE,
+    alt,
+    figure,
+    lam3,
+    mo,
+    pd,
+    quoted_table,
+    solve_mv,
+    stats,
+    toy_universe,
+):
     UNI = toy_universe(100, seed=11)
     _mu_disp = IC_WHOLE * UNI["vol"].mean() * UNI["z"]
     _mu_own = IC_WHOLE * UNI["vol"] * UNI["z"]
@@ -642,6 +647,94 @@ def _(IC_WHOLE, alt, figure, lam3, mo, np, pd, quoted_table, solve_mv, stats, to
 
 
 @app.cell
+def _(IC_WHOLE, UNI, mo, np, pd):
+    _returns = np.array([0.04, -0.02, 0.10, 0.01, -0.07, 0.15, 0.03, -0.12])
+    _scores = np.array([-1.2, -0.5, 0.3, 0.6, -0.9, 1.5, 0.1, 0.8])
+    _names = list("ABCDEFGH")
+    _d = float(_returns.std(ddof=1))
+    _df = pd.DataFrame(
+        {
+            "name": _names,
+            "1-month return": _returns,
+            "deviation from mean": _returns - _returns.mean(),
+            "score z": _scores,
+            "mu = IC x D x z": IC_WHOLE * _d * _scores,
+        }
+    )
+    mo.vstack(
+        [
+            mo.md(
+                r"""
+        ### Worked example: how the dispersion D is calculated
+
+        **D is the cross-sectional standard deviation of raw 1-month returns on one date.** It is one
+        number per date, and every name is scaled by it. Take eight names on one date: subtract the
+        mean return, square the deviations, average them (dividing by `n - 1`), and take the square root.
+
+        With the real GB panel you do this on every date and average the results; that average is the
+        note's `D` = 0.0939 (`D_GB`, quoted from expected-returns.md 4.2, not computed in this guide).
+        """
+            ),
+            mo.ui.table(_df.round(4), selection=None),
+            mo.md(
+                f"Mean return **{_returns.mean():.1%}**, so **D = {_d:.3f}** ({_d:.1%} a month). With IC "
+                f"{IC_WHOLE}, a name with score +1.5 gets mu = {IC_WHOLE * _d * 1.5:.2%} a month and a name with "
+                f"score -1.2 gets {IC_WHOLE * _d * -1.2:.2%}. **Every name uses the same D**: two names with "
+                f"the same score get the same mu, however volatile each is. Own-volatility scaling would replace "
+                f"D by each name's own volatility.\n\n"
+                f"*In the interactive toy above, D is stood in for by `UNI['vol'].mean()` "
+                f"({UNI['vol'].mean():.3f}) instead of being computed from simulated returns.*"
+            ),
+        ]
+    )
+
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ### Why Grinold's rule: the justification
+
+    **The statistical part: it is a regression slope.** Let `z` be a score with mean 0 and variance 1,
+    and `r` the next return with standard deviation $\sigma$. The IC is $\text{IC} = \text{corr}(z, r)$.
+    The best linear forecast of `r` given `z` is
+
+    $$E[r \mid z] = \frac{\text{cov}(z, r)}{\text{var}(z)}\, z = \text{corr}(z, r)\,\frac{\sigma_r}{\sigma_z}\, z = \text{IC} \cdot \sigma \cdot z$$
+
+    Because `z` has unit variance, the slope is $\text{IC} \times \sigma$. If `z` and `r` are jointly
+    normal this is the exact conditional expectation; otherwise it is the best linear fit. This is why
+    section 2 maps percentiles to `z = (pct - 0.5) * sqrt(12)`: it gives the unit variance the formula
+    assumes. The Fama-MacBeth toy in section 6 shows the same identity numerically: with one signal the
+    OLS slope is exactly IC x D.
+
+    **The economic part: which sigma.** The algebra says $\sigma$ must be the standard deviation of
+    whatever the IC was measured against. That is the pairing rule above (Qian and Hua, 2004): an IC on
+    raw returns pairs with the dispersion of raw returns (`D`, our default); an IC on volatility-scaled
+    returns pairs with each stock's own volatility. Grinold's own argument for per-stock volatility is
+    that skill is roughly the same for every stock, so a stock with twice the volatility has twice the
+    alpha for the same score, i.e. every name gets the same information ratio. His "alpha eating"
+    warning is the practical side: if alphas are not proportional to volatility, the optimiser quietly
+    tilts to calm names (same alpha, less risk), and he asks that tilt to be a deliberate choice.
+
+    **Where it is weak.**
+
+    - It assumes the IC is the same for every name; that is an assumption, not something the data showed.
+    - It is linear, so it ignores any non-linear link between score and return.
+    - A rank IC applied to fat-tailed returns overstates the Pearson slope (see the toy in section 6).
+    - The IC is very noisy (monthly sd about 0.17), so `IC x sigma` is only as good as the IC estimate
+      (section 5).
+    - On the real GB data the two readings could not be told apart at matched portfolio volatility, so
+      the choice rests on the pairing logic, not on a performance difference.
+
+    The absolute scale matters less than it looks: without costs, scaling mu is the same as changing
+    lambda (section 4). What matters most is the *relative* scale across names and signals.
+    """)
+
+    return
+
+
+@app.cell
 def _(mo):
     scale4 = mo.ui.slider(
         -2, 2, step=0.5, value=1.0, label="scale of mu: 2 to the power", show_value=True
@@ -742,7 +835,6 @@ def _(
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -920,7 +1012,6 @@ def _(
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -1158,7 +1249,6 @@ def _(
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -1249,7 +1339,6 @@ def _(alt, figure, mo, pd, quoted_table):
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -1315,7 +1404,6 @@ def _(SIZES, mo, np, pd, stats):
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -1479,7 +1567,6 @@ def _(
             mo.ui.table(_tab.round(4), selection=None),
         ]
     )
-    return
 
 
 @app.cell
@@ -1540,7 +1627,6 @@ def _(
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -1783,7 +1869,6 @@ def _(
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -1822,7 +1907,6 @@ def _(mo):
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -1872,7 +1956,6 @@ def _(alt, figure, mo, pd, quoted_table):
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -1918,7 +2001,6 @@ def _(mo, pd, quoted_table):
             quoted_table(_managed, "expected-returns.md 7, `spikes/m13-portfolio/vol_managed_check.py`; ranges over the four window and step settings"),
         ]
     )
-    return
 
 
 @app.cell
@@ -2029,7 +2111,6 @@ def _(SIZES, alt, dist10, figure, level10, mo, np, pd, stats, tail10):
             ),
         ]
     )
-    return
 
 
 @app.cell
@@ -2181,21 +2262,17 @@ def _(
             ),
         ]
     )
-    return
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        <a id="sec-12"></a>
-        ## 12. The rulings, as a checklist
+    mo.md(r"""
+    <a id="sec-12"></a>
+    ## 12. The rulings, as a checklist
 
-        Tick what you accept. Each item has the recommendation and a one-line reason. Ticking only
-        counts here on this page (nothing is saved); it is a reading aid, not a decision record.
-        """
-    )
-    return
+    Tick what you accept. Each item has the recommendation and a one-line reason. Ticking only
+    counts here on this page (nothing is saved); it is a reading aid, not a decision record.
+    """)
 
 
 @app.cell
@@ -2304,28 +2381,24 @@ def _(boxes, mo):
     mo.md(
         f"**Accepted so far: {sum(boxes.value)} of {len(boxes.value)}.** Anything unticked is left for discussion."
     )
-    return
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        r"""
-        ### What would change the verdict (expected-returns.md 10)
+    mo.md(r"""
+    ### What would change the verdict (expected-returns.md 10)
 
-        - A walk-forward backtest of the four policy arms with asymmetric costs: if equal-weight top-N with a
-          band or a parametric policy is within noise of the optimiser net of costs, the simpler policy wins.
-        - The own-volatility arm walk-forward and in more markets: a clear net gain per unit of risk moves the R1 default to
-          own volatility (with the IC measured on volatility-scaled returns).
-        - A lab test of the low-risk signals and an IC split by market state (R8, R6).
-        - Measured value and quality ICs with point-in-time data, and measured score correlations.
-        - A reliable transfer-coefficient estimate for a 15 to 30 name capped book.
+    - A walk-forward backtest of the four policy arms with asymmetric costs: if equal-weight top-N with a
+      band or a parametric policy is within noise of the optimiser net of costs, the simpler policy wins.
+    - The own-volatility arm walk-forward and in more markets: a clear net gain per unit of risk moves the R1 default to
+      own volatility (with the IC measured on volatility-scaled returns).
+    - A lab test of the low-risk signals and an IC split by market state (R8, R6).
+    - Measured value and quality ICs with point-in-time data, and measured score correlations.
+    - A reliable transfer-coefficient estimate for a 15 to 30 name capped book.
 
-        All figures from the spike are in sample and survivorship-biased. This guide's toys show mechanisms;
-        they are not evidence about returns.
-        """
-    )
-    return
+    All figures from the spike are in sample and survivorship-biased. This guide's toys show mechanisms;
+    they are not evidence about returns.
+    """)
 
 
 if __name__ == "__main__":
