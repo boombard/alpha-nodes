@@ -4,7 +4,7 @@ title: 'yfinance fundamentals: reject periods with negative revenue (negative_re
 status: In Progress
 assignee: []
 created_date: '2026-12-16T01:12:30Z'
-updated_date: '2026-12-21T02:16:04Z'
+updated_date: '2026-12-21T02:24:03Z'
 labels:
   - fundamentals
   - providers
@@ -93,4 +93,6 @@ A yfinance fundamentals period with `revenue < 0` becomes a `rejected` row with 
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_fe1e10b4f154, worktree task-269
+
+round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
