@@ -1,10 +1,10 @@
 ---
 id: TASK-268
 title: 'Metric-major tables: tell the model rows carry their own scale'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-16T01:12:30Z'
-updated_date: '2026-12-21T02:24:19Z'
+updated_date: '2026-12-21T03:19:22Z'
 labels:
   - lensgraph
   - ai-nodes
@@ -73,19 +73,19 @@ whose rows share one scale (or have none) render exactly as now.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A metric-major table whose rows hoist two or more distinct scales carries `MIXED_SCALE_NOTE` once, after the "One column per" line
-- [ ] #2 A table with one shared scale or none renders exactly as before (test)
-- [ ] #3 lensgraph stays free of finance terms; design/core/ai-nodes.md Rendering describes the note
-- [ ] #4 Full suite passes (`uv run pytest -m ""`)
+- [x] #1 A metric-major table whose rows hoist two or more distinct scales carries `MIXED_SCALE_NOTE` once, after the "One column per" line
+- [x] #2 A table with one shared scale or none renders exactly as before (test)
+- [x] #3 lensgraph stays free of finance terms; design/core/ai-nodes.md Rendering describes the note
+- [x] #4 Full suite passes (`uv run pytest -m ""`)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -110,4 +110,6 @@ Verdict: approve.
 Open points (deferred rulings):
 - "Scale" means the hoisted suffix text, so a table that mixes a `%` row with a `bn` row also gets the note. This follows the task wording literally. Cost if wrong: the note shows on more tables than needed, which is harmless but invalidates more cached verdicts.
 - No memo salt bump. Lens.memo_salt already hashes the source of context.py via _renderer_fingerprint, so every lens that renders context gets a new memo key, which is a wider invalidation than the doc's "lenses with indexed frames". The next run re-asks the model for all context-rendering lenses.
+
+Landed 485e0796..485e0796 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
