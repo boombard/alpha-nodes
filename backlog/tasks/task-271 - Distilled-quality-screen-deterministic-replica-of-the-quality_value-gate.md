@@ -4,12 +4,15 @@ title: 'Distilled quality screen: deterministic replica of the quality_value gat
 status: To Do
 assignee: []
 created_date: '2026-12-16T01:12:32Z'
-updated_date: '2026-12-16T02:16:20Z'
+updated_date: '2026-12-21T01:12:06Z'
 labels:
   - quality_value
   - research
 milestone: m-18
-dependencies: []
+dependencies:
+  - TASK-268
+  - TASK-269
+  - TASK-270
 priority: medium
 ordinal: 256000
 ---
@@ -104,3 +107,9 @@ enters `mu` or any score (the screen is a gate, like the AI gate it copies).
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21 (user): this task now depends on TASK-268, TASK-269 and TASK-270. Fix the quality_value lens inputs first and decide on the cross_statement variant, so that the screen is compared with the gate the lens will actually run. Step 6 changes: after landing, run the comparison on a new live campaign made after those fixes (and after TASK-285), not on campaign-63cadca9b6cd or campaign-9b692f76a07c. Those two still serve as a check that the screen reproduces the audit's kappa of about 0.70. Support from TASK-287 (documentation/research/blend-gate-diagnostics.md, section 3): the gate's pass rate follows the ROIC rank quintile (0/0/5/17/39 %), with a correlation of 0.63 between stance and ROIC rank. On the same post-fix campaign, rerun the TASK-287 script (its section 8) to repeat the gate and floor measurement (follow-up C).
+<!-- SECTION:NOTES:END -->
