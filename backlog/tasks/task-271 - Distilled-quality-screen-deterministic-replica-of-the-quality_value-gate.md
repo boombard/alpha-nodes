@@ -4,7 +4,7 @@ title: 'Distilled quality screen: deterministic replica of the quality_value gat
 status: In Review
 assignee: []
 created_date: '2026-12-16T01:12:32Z'
-updated_date: '2026-12-21T04:14:00Z'
+updated_date: '2026-12-21T04:17:56Z'
 labels:
   - quality_value
   - research
@@ -127,15 +127,18 @@ round 4 sent: 1 finding (override/base drift test)
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 TASK-271: distilled quality screen, a deterministic replica of the quality_value gate (stacked on TASK-270)
 
-Worker summary: added alpha_nodes/quality_screen.py with vetoes, floors and the boundary and None rules. QualityScreenParams defaults match the lens, and DILUTION_THRESHOLD is imported from the lens. The module also holds the agreement helpers (confusion matrix, Cohen's kappa) and gate_threshold. Added scripts/compare_quality_screen.py, which compares the screen with the stored quality_value verdicts of a campaign and prints counts, the confusion matrix, kappa, stance by veto and the disagreements. lenses.md and operations.md were updated, with 13 new tests. Checks: the worker's pytest -m "" gave 3546 passed (before a small typing fix; the test file reran clean). The reviewer reran test_quality_screen.py (20 passed), ruff and pyright: all clean.
+Worker summary: added alpha_nodes/quality_screen.py with vetoes, floors and the boundary and None rules, plus agreement helpers (confusion matrix, Cohen's kappa) and gate_threshold. Added scripts/compare_quality_screen.py, which compares the screen with a campaign's stored quality_value verdicts. lenses.md and operations.md updated.
 
-Rounds: 1. Verdict: NO FINDINGS.
+User-ruled change (round 2): the flag cut-offs have one definition. INTEREST_COVER_MIN, LOSS_YEARS_MAX, FCF_CONVERSION_MIN and DILUTION_THRESHOLD are constants in lenses/quality_value.py. QualityValue._system_prompt renders them into all three templates (default, buffett_persona, cross_statement), and QualityScreenParams uses them as its defaults. The rendered prompts are byte-identical to before; a pinned sha256 test, checked against the pre-change templates, proves it. A drift test checks the override against the base AINode._system_prompt; the reviewer confirmed it fails when the base gains a rule. lensgraph is unchanged from main. test_flag_thresholds_match_the_lens_constants (notebook guide) compares the notebook's definitions with the constants.
+
+Step 6 (run by the coordinator on the main store, 2026-12-21): campaign-63cadca9b6cd: 468 screened, kappa 0.70, confusion 55/24/13/376. campaign-9b692f76a07c: 443 screened, kappa 0.66, confusion 48/22/17/356. These reproduce the note and are recorded in research/quality-value-claims-audit.md.
+
+Checks: pytest -m "" 3552 passed, 3 skipped; ruff and pyright clean.
+
+Rounds: 4. Round 1: no findings. Round 2: the user ruling on cut-offs plus step 6. Round 3: removed an AINode.prompt_vars hook the worker had added to lensgraph, because it changed every AI lens's code_version and so would have made every stored AI verdict a cache miss. Round 4: added the drift test. Verdict: no open findings.
 
 Open points:
-- Step 6 is not done: the coordinator or human still has to run compare_quality_screen.py on the stored campaigns (needs the real Postgres store). The script has no test of its own, so that first run is its first real test.
-- The interest_cover 3, fcf_conversion 0.5 and loss_years cut-offs exist in code only in QualityScreenParams, since the lens states them only in its prompt templates. They can drift if the prompts change.
-- The comparison covers only candidates that reached quality_value. Abstained and not-ok verdicts are excluded, although the live gate rejects abstentions.
-- The script takes the first ok verdict per candidate across runs, and counts candidates with missing input blobs as skipped.
-- The gate threshold is found by searching the stored config for a lens_gate on quality_value; when there is none, --pass-stance applies.
-- The helpers are public in quality_screen.py rather than private to the script, so tests can import them.
+- QualityValue._system_prompt copies about 8 lines of the base prompt assembly and imports the private lensgraph.ai._JINJA. The drift test guards it. If lensgraph may change later, a base hook for extra template variables would remove the copy, but only if it leaves other lenses' code_version unchanged.
+- The overridden method changes QualityValue's class source. TASK-270 already does that by registering the variant, so stored quality_value verdicts (default variant included) miss the cache after landing. Only that lens is affected.
+- The comparison covers only candidates that reached quality_value. Abstained and not-ok verdicts are excluded. The script takes the first ok verdict per candidate across runs, and the gate threshold comes from the stored lens_gate, else --pass-stance.
 <!-- SECTION:FINAL_SUMMARY:END -->
