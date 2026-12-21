@@ -172,6 +172,51 @@ def test_balance_mismatch_suspect(synthetic: Callable[..., YFStatementsPayload])
     assert frame["quality_reasons"].iloc[-1] == ["balance_mismatch"]
 
 
+def test_negative_revenue_period_is_rejected(
+    synthetic: Callable[..., YFStatementsPayload],
+) -> None:
+    income = {
+        "Total Revenue": [100.0, -150.0, 120.0],
+        "Net Income Common Stockholders": [10.0, 11.0, 12.0],
+        "Diluted Average Shares": [50.0, 50.0, 50.0],
+    }
+    frame = normalise_fundamentals(synthetic(income=income))
+    assert frame["quality"].tolist() == ["ok", "rejected", "ok"]
+    assert frame["quality_reasons"].iloc[1] == ["negative_revenue"]
+    FundamentalsSchema.validate(frame)
+
+
+@pytest.mark.parametrize("revenue", [0.0, None])
+def test_zero_and_missing_revenue_are_not_rejected(
+    synthetic: Callable[..., YFStatementsPayload], revenue: float | None
+) -> None:
+    income = {
+        "Total Revenue": [100.0, revenue, 120.0],
+        "Net Income Common Stockholders": [10.0, 11.0, 12.0],
+        "Diluted Average Shares": [50.0, 50.0, 50.0],
+    }
+    frame = normalise_fundamentals(synthetic(income=income))
+    assert frame["quality"].tolist() == ["ok", "ok", "ok"]
+
+
+def test_negative_revenue_reason_adds_to_other_reasons(
+    synthetic: Callable[..., YFStatementsPayload],
+) -> None:
+    income = {
+        "Total Revenue": [100.0, 110.0, -120.0],
+        "Net Income Common Stockholders": [10.0, 11.0, 12.0],
+        "Diluted Average Shares": [50.0, 50.0, 50.0],
+    }
+    balance = {
+        "Total Assets": [200.0, 210.0, 220.0],
+        "Total Liabilities Net Minority Interest": [120.0, 125.0, 130.0],
+        "Total Equity Gross Minority Interest": [80.0, 85.0, 70.0],
+    }
+    frame = normalise_fundamentals(synthetic(income=income, balance=balance))
+    assert frame["quality"].iloc[-1] == "rejected"
+    assert set(frame["quality_reasons"].iloc[-1]) == {"balance_mismatch", "negative_revenue"}
+
+
 def test_scale_mismatch_rejected(synthetic: Callable[..., YFStatementsPayload]) -> None:
     frame = normalise_fundamentals(synthetic(info_net_income=12.0 * 1e3))
     assert set(frame["quality"]) == {"rejected"}
@@ -263,7 +308,7 @@ def test_revenue_fallback_is_per_period_when_total_revenue_is_nan(
 
 
 def test_fundamentals_normaliser_version_is_bumped_for_the_revenue_fallback() -> None:
-    assert int(FUNDAMENTALS_NORMALISER_VERSION) >= 2
+    assert int(FUNDAMENTALS_NORMALISER_VERSION) >= 3
 
 
 def test_empty_statements_give_empty_frame(

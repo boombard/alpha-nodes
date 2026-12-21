@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from alpha_nodes.units import to_major
 
-FUNDAMENTALS_NORMALISER_VERSION = "2"
+FUNDAMENTALS_NORMALISER_VERSION = "3"
 """Bump when `normalise_fundamentals` changes behaviour; the store then renormalises."""
 
 SPARSE_PERIOD_NAN_SHARE = 0.7
@@ -111,6 +111,10 @@ def _load(dump: dict[str, Any]) -> pd.DataFrame:
     return pd.DataFrame(dump["data"], index=dump["index"], columns=columns, dtype=float)
 
 
+_REJECTING_REASONS = frozenset({"sparse_period", "negative_revenue"})
+"""Per-row reasons that reject the row (the rest only mark it `suspect`)."""
+
+
 def _sparse_periods(frame: pd.DataFrame) -> set[pd.Timestamp]:
     """Period columns with more than `SPARSE_PERIOD_NAN_SHARE` NaN rows."""
     if frame.empty:
@@ -150,8 +154,10 @@ def normalise_fundamentals(payload: YFStatementsPayload) -> pd.DataFrame:
     `capex_sign` repair is recorded when flipped). A minor-unit reporting currency is
     converted to its major unit (money items divided, share counts untouched; `minor_unit`).
     Checks: a period whose assets differ from liabilities + equity by over 2% is `suspect`
-    (`balance_mismatch`); a latest-period net income that differs from `.info` by about 1e3
-    or 1e6 (taken from the latest non-sparse period) rejects every row (`scale_mismatch`);
+    (`balance_mismatch`); a period with negative revenue (investment losses booked as
+    revenue; trusts, insurers) is `rejected` (`negative_revenue`, normaliser v3); a
+    latest-period net income that differs from `.info` by about 1e3 or 1e6 (taken from the
+    latest non-sparse period) rejects every row (`scale_mismatch`);
     a missing reporting currency rejects every row (`no_currency`), as does a code `to_major`
     does not recognise (`unknown_currency:<code>`). `currency` is null on those rows; no
     guess is made.
@@ -200,6 +206,8 @@ def normalise_fundamentals(payload: YFStatementsPayload) -> pd.DataFrame:
             and abs(assets - (liabs + equity)) / abs(assets) > BALANCE_TOLERANCE
         ):
             reasons[pos].append("balance_mismatch")
+        if row["revenue"] < 0:  # NaN compares False: null revenue is not rejected
+            reasons[pos].append("negative_revenue")
         if row["period_end"] in sparse:
             reasons[pos].append("sparse_period")
     dense = [p for p in periods if p not in sparse]
@@ -213,7 +221,7 @@ def normalise_fundamentals(payload: YFStatementsPayload) -> pd.DataFrame:
     out.insert(2, "filed_at", pd.to_datetime([None] * n).astype("datetime64[ns]"))
     out.insert(3, "currency", pd.Series([currency] * n, dtype="str"))
     quality = [
-        "rejected" if rejected or "sparse_period" in r else ("suspect" if r else "ok")
+        "rejected" if rejected or _REJECTING_REASONS.intersection(r) else ("suspect" if r else "ok")
         for r in reasons
     ]
     out["repairs"] = repairs

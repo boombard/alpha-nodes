@@ -87,6 +87,7 @@ Evidence per quirk (issue numbers, fixtures, counts): research/yfinance-live-fin
 | GBp/GBX (pence) vs GBP: 100× errors in prices, market cap, dividends (dividends often in pounds while prices are in pence) (yfinance #280, #2866, #2924, PR #3047) | repair: normalise GBp/GBX/ZAc/ILA → major unit using `history_metadata['currency']`. Check: day-over-day close ratio ≈100 or ≈0.01; dividend/price yield > 25% ⇒ suspect |
 | Reporting currency ≠ trading currency; Yahoo's own P/B etc. mix them (#1976) | principle 2: two currencies per instrument + fx conversion in calc helpers |
 | Price history errors: missing split/dividend adjustment, bad ticks, missing days (#2621, #2964) | fetch with `repair=True`; record the `Repaired?` column as a repair; check trading-day count against an exchange calendar; widen ranges when repairing |
+| Negative `Total Revenue` / `Operating Revenue` for trusts, insurers, holding companies | check: revenue < 0 ⇒ `rejected` row (`negative_revenue`, recorded, hidden from default reads); a name left under 3 periods abstains in `quality_value` |
 | Statement columns misaligned / oldest period sparse (#2584) | check: period columns >70% NaN in any statement become `rejected` rows (`sparse_period`, recorded, hidden from default reads); check Assets ≈ Liabilities + Equity per period ⇒ suspect |
 | Only ~4 annual / ~5 quarterly periods (#1747; confirmed: 4 annual periods survive the 70% rule) | depth-aware coverage (see Known data limitations) |
 | Empty statement frames (transient) (#2790/#2791) | classify as `error` (retry), not `empty` |
