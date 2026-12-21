@@ -1,10 +1,10 @@
 ---
 id: TASK-285
 title: Set earnings_yield evidence to unmeasured until the lab measures it
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-19T10:03:39Z'
-updated_date: '2026-12-21T02:28:46Z'
+updated_date: '2026-12-21T03:22:53Z'
 labels:
   - finance
   - valuation
@@ -39,18 +39,18 @@ Do not edit the run logs in `documentation/research/` (mvp-demo.md and the other
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The earnings_yield evidence rows in mvp.yaml, mvp_live.yaml and mvp_warmup.yaml are unmeasured, sourced to research/value-signals.md
-- [ ] #2 A test asserts earnings_yield gets weight 0 in the MVP configs' blend
-- [ ] #3 design/finance/portfolio.md MVP signals line updated
+- [x] #1 The earnings_yield evidence rows in mvp.yaml, mvp_live.yaml and mvp_warmup.yaml are unmeasured, sourced to research/value-signals.md
+- [x] #2 A test asserts earnings_yield gets weight 0 in the MVP configs' blend
+- [x] #3 design/finance/portfolio.md MVP signals line updated
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -71,4 +71,6 @@ Rounds: 1 (no findings). Verdict: approve.
 Open points (deferred rulings):
 - ic_mean on the unmeasured rows is 0.0, matching backtest/evidence.py. The value is never read, because _admitted skips unmeasured rows.
 - The test calls the private scoring._admitted and scoring._coefficients, since there is no public per-market coefficient API. Cost if wrong: a small test edit if those names change.
+
+Landed 64b096eb..64b096eb on main
 <!-- SECTION:FINAL_SUMMARY:END -->
