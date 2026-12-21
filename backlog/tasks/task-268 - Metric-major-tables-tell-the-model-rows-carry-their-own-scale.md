@@ -1,10 +1,10 @@
 ---
 id: TASK-268
 title: 'Metric-major tables: tell the model rows carry their own scale'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-16T01:12:30Z'
-updated_date: '2026-12-21T02:23:25Z'
+updated_date: '2026-12-21T02:24:19Z'
 labels:
   - lensgraph
   - ai-nodes
@@ -95,3 +95,19 @@ Worker: dispatch ctx_c250f5aa02a0, worktree task-268
 
 round 1 sent: 1 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-268: metric-major tables now add a note telling the model that rows carry their own scale, whenever a table hoists more than one distinct scale suffix. The constant is MIXED_SCALE_NOTE in lensgraph/context.py and contains no finance terms. The ai-nodes.md Rendering bullet is updated.
+
+Worker summary: all 4 ACs met. Three new tests in test_context.py cover mixed scales (note shown), a single scale (no note) and an unhoisted row (doesn't count as a scale). Full suite 3498 passed, 3 skipped; ruff and pyright clean.
+
+Rounds: 2. Round 1 had one nit (re-wrap the doc bullet), fixed in round 2 with re-wrapping only.
+
+Verdict: approve.
+
+Open points (deferred rulings):
+- "Scale" means the hoisted suffix text, so a table that mixes a `%` row with a `bn` row also gets the note. This follows the task wording literally. Cost if wrong: the note shows on more tables than needed, which is harmless but invalidates more cached verdicts.
+- No memo salt bump. Lens.memo_salt already hashes the source of context.py via _renderer_fingerprint, so every lens that renders context gets a new memo key, which is a wider invalidation than the doc's "lenses with indexed frames". The next run re-asks the model for all context-rendering lenses.
+<!-- SECTION:FINAL_SUMMARY:END -->
