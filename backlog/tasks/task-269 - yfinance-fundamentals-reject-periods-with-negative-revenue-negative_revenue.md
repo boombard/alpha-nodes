@@ -1,10 +1,10 @@
 ---
 id: TASK-269
 title: 'yfinance fundamentals: reject periods with negative revenue (negative_revenue)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T01:12:30Z'
-updated_date: '2026-12-16T02:16:19Z'
+updated_date: '2026-12-21T02:16:04Z'
 labels:
   - fundamentals
   - providers
@@ -88,3 +88,9 @@ A yfinance fundamentals period with `revenue < 0` becomes a `rejected` row with 
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_fe1e10b4f154, worktree task-269
+<!-- SECTION:NOTES:END -->

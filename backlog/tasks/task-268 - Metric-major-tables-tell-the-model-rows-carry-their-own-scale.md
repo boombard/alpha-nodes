@@ -1,10 +1,10 @@
 ---
 id: TASK-268
 title: 'Metric-major tables: tell the model rows carry their own scale'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T01:12:30Z'
-updated_date: '2026-12-16T02:16:19Z'
+updated_date: '2026-12-21T02:16:04Z'
 labels:
   - lensgraph
   - ai-nodes
@@ -87,3 +87,9 @@ whose rows share one scale (or have none) render exactly as now.
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_c250f5aa02a0, worktree task-268
+<!-- SECTION:NOTES:END -->

@@ -1,9 +1,10 @@
 ---
 id: TASK-285
 title: Set earnings_yield evidence to unmeasured until the lab measures it
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-19T10:03:39Z'
+updated_date: '2026-12-21T02:16:05Z'
 labels:
   - finance
   - valuation
@@ -51,3 +52,9 @@ Do not edit the run logs in `documentation/research/` (mvp-demo.md and the other
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_35c236db9d3e, worktree task-285
+<!-- SECTION:NOTES:END -->
