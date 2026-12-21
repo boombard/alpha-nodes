@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 from lensgraph.citations import citable_ids
-from lensgraph.context import render_context, unavailable_inputs
+from lensgraph.context import MIXED_SCALE_NOTE, render_context, unavailable_inputs
 from lensgraph.types import Absent
 from toy.nodes import ToxNote
 
@@ -283,3 +283,42 @@ def test_indexed_frame_single_row_keeps_every_field_formatted():
     assert _row(text, "cash")[2:] == ["USD 62bn"]
     assert _row(text, "period_type")[2:] == ["annual"]
     assert "383000000000" not in text
+
+
+def _scaled_render(assets: float, liabilities: float, **extra) -> str:
+    """A two-money-column indexed frame rendered metric-major."""
+    from lensgraph.units import Unit
+
+    money = Unit(id="money", style="compact", prefix_field="currency")
+    frame = pd.DataFrame(
+        {
+            "period_end": ["2022", "2023"],
+            "currency": ["USD", "USD"],
+            "assets": [assets, assets * 2],
+            "liabilities": [liabilities, liabilities * 2],
+            **extra,
+        }
+    )
+    units = {"t.assets": money, "t.liabilities": money}
+    return render_context({"t": frame}, units=units, frame_index={"t": "period_end"})
+
+
+def test_metric_major_mixed_row_scales_adds_scale_note():
+    text = _scaled_render(5e9, 5e6)
+    assert _row(text, "assets")[1] == "USD bn" and _row(text, "liabilities")[1] == "USD m"
+    lines = text.splitlines()
+    first = next(i for i, ln in enumerate(lines) if ln.startswith("One column per"))
+    assert lines[first + 1] == MIXED_SCALE_NOTE
+    assert text.count(MIXED_SCALE_NOTE) == 1
+
+
+def test_metric_major_single_scale_has_no_scale_note():
+    text = _scaled_render(5e9, 7e9)
+    assert MIXED_SCALE_NOTE not in text
+    assert "One column per period_end" in text and "own scale" not in text
+
+
+def test_metric_major_unhoisted_row_does_not_count_as_a_scale():
+    # a row without a shared suffix (raw column, no unit) adds no scale to the count
+    text = _scaled_render(5e9, 7e9, flag=[1, 2])
+    assert MIXED_SCALE_NOTE not in text

@@ -94,6 +94,13 @@ def _row_cells(
     return cells
 
 
+MIXED_SCALE_NOTE = (
+    "Each row has its own scale, shown in its unit cell; compare values on different rows "
+    "only after applying it."
+)
+"""Note added to a metric-major table whose rows hoist different scales (design/core/ai-nodes.md, Rendering)."""
+
+
 def _hoist_suffix(cells: list[str]) -> tuple[list[str], str]:
     """Move a suffix (`bn`, `%`, `bn shares`) shared by every present cell out of the cells: (cells, suffix)."""
     present = [_SUFFIX.match(c) for c in cells if c != MISSING]
@@ -111,7 +118,8 @@ def _transposed_body(tail: pd.DataFrame, index: str, fields: Mapping[str, Unit])
     in every row go into a one-line note (only with 2+ rows, and never a column with a unit or
     all null: those stay in the table so they are formatted and marked), and a unit prefix or suffix shared by a row's cells
     moves into that row's `unit` cell. None (caller falls back to CSV) when `index` is not a
-    column or its values are not unique.
+    column or its values are not unique. When the rows hoist more than one distinct scale, `MIXED_SCALE_NOTE`
+    follows the first line (design/core/ai-nodes.md, Rendering); rows without a hoisted scale don't count.
     """
     if index not in tail.columns or not bool(tail[index].is_unique):
         return None
@@ -131,14 +139,19 @@ def _transposed_body(tail: pd.DataFrame, index: str, fields: Mapping[str, Unit])
     # a constant prefix column (currency) is stated once in the note, not in each cell
     rows = [{k: v for k, v in r.items() if k not in constant} for r in tail.to_dict("records")]
     table: list[list[str]] = []
+    scales: set[str] = set()
     for column in shown:
         unit = fields.get(column)
         cells = _row_cells(tail[column].tolist(), unit, rows)
         cells, scale = _hoist_suffix(cells) if unit is not None else (cells, "")
+        if scale:
+            scales.add(scale)
         prefix = constant.get(unit.prefix_field) if unit is not None and unit.prefix_field else None
         table.append([column, " ".join(str(x) for x in (prefix, scale) if x), *cells])
     heads = ["field", "unit", *(_index_label(v) for v in tail[index])]
     lines = [f"One column per {index}; {MISSING} = not reported."]
+    if len(scales) > 1:
+        lines.append(MIXED_SCALE_NOTE)
     if constant:
         lines.append(
             "Same in every column: " + ", ".join(f"{c}={_index_label(v)}" for c, v in constant.items())

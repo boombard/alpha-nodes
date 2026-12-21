@@ -153,9 +153,12 @@ Every citable id appears once with its value:
   `—` for a missing cell, and columns equal in every row moved into a "Same in every column"
   note (only when 2 or more rows remain, and never for a column with a declared unit or an
   all-null column). A prefix or suffix shared by a row's cells (`USD`, `bn`) moves into that
-  row's `unit` cell. Cites remain whole columns (`annual_fundamentals.revenue`), not per-row
-  ids. A frame whose index values are not unique falls back to CSV. The declaration is part of
-  the lens memo salt.
+  row's `unit` cell; when the rows hoist more than one distinct scale, one note line
+  (`MIXED_SCALE_NOTE`) under the "One column per" line says each row has its own scale and values
+  on different rows are compared only after applying it (this alters rendered text, so it
+  invalidates cached verdicts of lenses with indexed frames via the memo salt, as intended).
+  Cites remain whole columns (`annual_fundamentals.revenue`), not per-row ids. A frame whose
+  index values are not unique falls back to CSV. The declaration is part of the lens memo salt.
 - Numeric fields with a unit are formatted from that unit ([glossary-units.md](glossary-units.md), Units).
 - Static content (rubric, instructions) goes first in the prompt so provider prompt caching
   applies across candidates. The data dictionary follows it ([glossary-units.md](glossary-units.md), Data dictionary in AI prompts).
