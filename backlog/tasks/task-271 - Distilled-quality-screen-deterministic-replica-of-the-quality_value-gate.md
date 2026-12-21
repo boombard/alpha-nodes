@@ -1,10 +1,10 @@
 ---
 id: TASK-271
 title: 'Distilled quality screen: deterministic replica of the quality_value gate'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-16T01:12:32Z'
-updated_date: '2026-12-21T04:17:56Z'
+updated_date: '2026-12-21T04:36:01Z'
 labels:
   - quality_value
   - research
@@ -92,20 +92,20 @@ enters `mu` or any score (the screen is a gate, like the AI gate it copies).
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `quality_screen` applies the four vetoes and two floors with the boundary and None rules above, tested
-- [ ] #2 `share_count_cagr_max` defaults to `DILUTION_THRESHOLD` (single definition)
-- [ ] #3 `compare_quality_screen.py` prints counts, confusion matrix, kappa, stance by veto and the disagreements, offline; its kappa helper is tested
-- [ ] #4 lenses.md states the screen never enters `mu` or any score; operations.md has the usage
-- [ ] #5 Full suite passes (`uv run pytest -m ""`)
+- [x] #1 `quality_screen` applies the four vetoes and two floors with the boundary and None rules above, tested
+- [x] #2 `share_count_cagr_max` defaults to `DILUTION_THRESHOLD` (single definition)
+- [x] #3 `compare_quality_screen.py` prints counts, confusion matrix, kappa, stance by veto and the disagreements, offline; its kappa helper is tested
+- [x] #4 lenses.md states the screen never enters `mu` or any score; operations.md has the usage
+- [x] #5 Full suite passes (`uv run pytest -m ""`)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -141,4 +141,6 @@ Open points:
 - QualityValue._system_prompt copies about 8 lines of the base prompt assembly and imports the private lensgraph.ai._JINJA. The drift test guards it. If lensgraph may change later, a base hook for extra template variables would remove the copy, but only if it leaves other lenses' code_version unchanged.
 - The overridden method changes QualityValue's class source. TASK-270 already does that by registering the variant, so stored quality_value verdicts (default variant included) miss the cache after landing. Only that lens is affected.
 - The comparison covers only candidates that reached quality_value. Abstained and not-ok verdicts are excluded. The script takes the first ok verdict per candidate across runs, and the gate threshold comes from the stored lens_gate, else --pass-stance.
+
+Landed 77cb7648..77cb7648 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
