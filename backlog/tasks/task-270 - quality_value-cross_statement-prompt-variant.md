@@ -1,10 +1,10 @@
 ---
 id: TASK-270
 title: quality_value cross_statement prompt variant
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T01:12:31Z'
-updated_date: '2026-12-16T02:16:20Z'
+updated_date: '2026-12-21T03:42:29Z'
 labels:
   - quality_value
   - ai-nodes
@@ -108,3 +108,9 @@ MRK, WST, EOG (rule-vs-model disagreements); LLY, GWW, ROST (clean high quality)
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_47b3f0d34226, worktree task-270
+<!-- SECTION:NOTES:END -->
