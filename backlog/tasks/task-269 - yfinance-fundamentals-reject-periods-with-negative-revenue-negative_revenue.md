@@ -1,10 +1,10 @@
 ---
 id: TASK-269
 title: 'yfinance fundamentals: reject periods with negative revenue (negative_revenue)'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-16T01:12:30Z'
-updated_date: '2026-12-21T02:28:47Z'
+updated_date: '2026-12-21T03:21:04Z'
 labels:
   - fundamentals
   - providers
@@ -74,19 +74,19 @@ A yfinance fundamentals period with `revenue < 0` becomes a `rejected` row with 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A yfinance period with revenue below 0 is a `rejected` row with reason `negative_revenue`; zero or null revenue is not
-- [ ] #2 `FUNDAMENTALS_NORMALISER_VERSION` is "3" and operations.md names the renormalise command
-- [ ] #3 fundamentals.md and providers.md describe the check
-- [ ] #4 Full suite passes (`uv run pytest -m ""`)
+- [x] #1 A yfinance period with revenue below 0 is a `rejected` row with reason `negative_revenue`; zero or null revenue is not
+- [x] #2 `FUNDAMENTALS_NORMALISER_VERSION` is "3" and operations.md names the renormalise command
+- [x] #3 fundamentals.md and providers.md describe the check
+- [x] #4 Full suite passes (`uv run pytest -m ""`)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -113,4 +113,6 @@ Open points (deferred rulings):
 - The tests use a three-period synthetic payload where the task said four. The AC intent holds.
 - The tests were not run red first (a TDD process lapse); coverage is adequate.
 - Operator step: stored fundamentals need the renormalise command (operations.md) before negative-revenue periods disappear from existing data.
+
+Landed 7897dfbe..7897dfbe on main
 <!-- SECTION:FINAL_SUMMARY:END -->
