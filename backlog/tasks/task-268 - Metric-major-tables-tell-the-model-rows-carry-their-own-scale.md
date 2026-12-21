@@ -4,7 +4,7 @@ title: 'Metric-major tables: tell the model rows carry their own scale'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T01:12:30Z'
-updated_date: '2026-12-21T02:16:04Z'
+updated_date: '2026-12-21T02:23:25Z'
 labels:
   - lensgraph
   - ai-nodes
@@ -92,4 +92,6 @@ whose rows share one scale (or have none) render exactly as now.
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_c250f5aa02a0, worktree task-268
+
+round 1 sent: 1 findings
 <!-- SECTION:NOTES:END -->
