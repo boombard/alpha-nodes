@@ -191,6 +191,44 @@ async def test_persona_variant_changes_prompt_hash_and_memo_salt(make_model):
     assert v.provenance.prompt_hash != d.provenance.prompt_hash
 
 
+async def test_cross_statement_variant_changes_prompt_hash_and_memo_salt(make_model):
+    default = bound(QualityValue(profile="test"))
+    cross = bound(QualityValue(profile="test", variant="cross_statement"))
+    services = {"profiles": registry_for(make_model(GOOD))}
+    assert default.memo_salt(services) != cross.memo_salt(services)
+    v = await run_lens(make_model(GOOD), lens=cross)
+    d = await run_lens(make_model(GOOD), lens=default)
+    assert v.provenance.variant == "cross_statement"
+    assert v.provenance.prompt_hash != d.provenance.prompt_hash
+
+
+def _section(text: str, heading: str) -> str:
+    """The text of a `## heading` section, up to the next `## ` heading."""
+    return text.split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+
+def test_cross_statement_prompt_asks_for_cross_statement_reading():
+    system = system_prompt("cross_statement")
+    assert "before the summary calcs" in system.lower()
+    assert "income statement" in system and "cash flow statement" in system and "balance sheet" in system
+    assert "at least two claims" in system.lower()
+    assert "statements agree" in system
+    assert "never compute" in system
+    # data errors go to data_notes, accounting_concern is company-level
+    assert "Data errors" in system and "`data_notes`, not `accounting_concern`" in system
+    assert "company-level" in system
+    assert "divergence" in system and "lower the stance" in system
+    assert "cross-statement" not in system_prompt("default")
+
+
+def test_cross_statement_shares_the_default_principles_and_flag_list():
+    default = system_prompt("default")
+    cross = system_prompt("cross_statement")
+    assert _section(default, "Principles") == _section(cross, "Principles")
+    for code in QUALITY_VALUE_FLAGS:
+        assert f"`{code}`" in cross
+
+
 def test_unknown_variant_rejected():
     with pytest.raises(ValueError, match="unknown variant"):
         QualityValue(variant="graham")
@@ -208,9 +246,10 @@ PRINCIPLE_HEADINGS = [
 EVIDENCE_ONLY = "Judge only from the evidence given"
 
 
-async def test_rubric_is_static_and_names_no_investor(make_model):
+@pytest.mark.parametrize("variant", ["default", "cross_statement"])
+async def test_rubric_is_static_and_names_no_investor(make_model, variant):
     model = make_model(GOOD)
-    await run_lens(model)
+    await run_lens(model, lens=bound(QualityValue(profile="test", variant=variant)))
     system = parts(model, SystemPromptPart)
     for heading in PRINCIPLE_HEADINGS:
         assert heading in system
@@ -252,7 +291,7 @@ def test_class_docstring_lists_rubric_sources():
         assert source in doc
 
 
-@pytest.mark.parametrize("variant", ["default", "buffett_persona"])
+@pytest.mark.parametrize("variant", ["default", "buffett_persona", "cross_statement"])
 async def test_prompt_mentions_field_periods(make_model, variant):
     model = make_model(GOOD)
     await run_lens(model, lens=bound(QualityValue(profile="test", variant=variant)))
@@ -290,7 +329,7 @@ async def test_capital_returns_is_an_input_and_citable(make_model):
     assert v.claims[0].cites == cites
 
 
-@pytest.mark.parametrize("variant", ["default", "buffett_persona"])
+@pytest.mark.parametrize("variant", ["default", "buffett_persona", "cross_statement"])
 async def test_prompt_points_advantage_at_capital_returns(make_model, variant):
     model = make_model(GOOD)
     await run_lens(model, lens=bound(QualityValue(profile="test", variant=variant)))
@@ -337,7 +376,7 @@ def test_provider_limit_changes_memo_salt(make_model):
     assert len(salts) == 3
 
 
-@pytest.mark.parametrize("variant", ["default", "buffett_persona"])
+@pytest.mark.parametrize("variant", ["default", "buffett_persona", "cross_statement"])
 def test_system_prompt_has_data_limit_rule_once(variant):
     prompt = bound(QualityValue(profile="test", variant=variant))._system_prompt()
     assert prompt.count(DATA_LIMIT_RULE) == 1
@@ -411,7 +450,7 @@ async def test_not_applicable_industries_is_a_param(make_model):
 
 # --- TASK-92: stance rule, flag triggers, inputs, no data-limit invitations ------------------
 
-VARIANTS = ["default", "buffett_persona"]
+VARIANTS = ["default", "buffett_persona", "cross_statement"]
 
 
 def system_prompt(variant: str) -> str:
@@ -568,7 +607,7 @@ def test_prompt_reads_ranks_as_position_not_grade(variant):
     assert "a position, not a grade" in system
     assert "Ranks raise no flags" in system
     assert "not evidence" in system
-    if variant == "default":  # the default prompt points at the table; the persona variant lists the inputs
+    if variant != "buffett_persona":  # the default-derived prompts point at the table; the persona variant lists the inputs
         assert "`### Sector ranks` table" in system and "`<field>_rank`" in system
     else:
         assert "`op_margin_mean_rank`" in system and "`debt_to_equity_rank`" in system
@@ -665,7 +704,7 @@ async def test_rank_cite_suffix_still_hinted_by_the_guard_rail(make_model):
     assert "cite 'op_margin_mean_rank.percentile'" in retry
 
 
-@pytest.mark.parametrize("variant", ["default", "buffett_persona"])
+@pytest.mark.parametrize("variant", ["default", "buffett_persona", "cross_statement"])
 def test_template_says_not_a_shortfall_note_does_not_lower_conviction(variant):
     prompt = bound(QualityValue(profile="test", variant=variant))._system_prompt()
     assert 'marked "not a shortfall"' in prompt and "does not lower it" in prompt

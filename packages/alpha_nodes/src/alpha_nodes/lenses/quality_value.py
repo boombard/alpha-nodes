@@ -81,8 +81,10 @@ class QualityValue(AINode):
     """Judges business quality and valuation against Buffett's principles from the fundamentals calcs.
 
     The default prompt is a rubric of seven principles with their primary sources; the
-    `buffett_persona` variant asks for the same judgement "as Warren Buffett would". Both share one
-    output contract and flag list. Abstains, with no model call, when `annual_fundamentals` is
+    `buffett_persona` variant asks for the same judgement "as Warren Buffett would"; the `cross_statement`
+    variant (under evaluation) keeps the default's principles and adds a reading of `annual_fundamentals`
+    across the income statement, cash flow statement and balance sheet, with data errors kept out of
+    `accounting_concern`. All share one output contract and flag list. Abstains, with no model call, when `annual_fundamentals` is
     missing or has fewer than 3 periods (critical input), or when the candidate's
     canonical industry is in `not_applicable_industries` (banks, insurance, investment funds).
 
@@ -117,7 +119,8 @@ class QualityValue(AINode):
     glossary: ClassVar[Path | None] = FINANCE_GLOSSARY_DIR
     prompt: ClassVar[Path] = PROMPTS / "quality_value.md.j2"
     variants: ClassVar[dict[str, Path]] = {
-        "buffett_persona": PROMPTS / "quality_value_buffett_persona.md.j2"
+        "buffett_persona": PROMPTS / "quality_value_buffett_persona.md.j2",
+        "cross_statement": PROMPTS / "quality_value_cross_statement.md.j2",
     }
     inputs: ClassVar[dict[str, str]] = {
         "annual_fundamentals": "annual_fundamentals",

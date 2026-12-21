@@ -75,6 +75,21 @@ def test_shipped_m6_config_is_valid() -> None:
     assert "news" not in cfg.sources.providers
 
 
+def test_qv_cross_statement_config_is_valid() -> None:
+    """`runs/qv_cross_statement.yaml` (TASK-270): 20 audit candidates, `quality_value` only, the live config's fundamental peer screen."""
+    cfg = RunConfig.from_yaml(RUNS / "qv_cross_statement.yaml")
+    ids = [c.id for c in cfg.candidates]
+    assert len(ids) == len(set(ids)) == 20
+    assert {"CORD.L", "PAH3.DE", "EQNR", "LLY", "FTS"} <= set(ids)
+    assert cfg.panel is not None and cfg.panel.lenses == ["quality_value"]
+    live = yaml.safe_load((RUNS / "mvp_live.yaml").read_text())["nodes"]
+    assert cfg.nodes["fundamental_peer_distribution"] == live["fundamental_peer_distribution"]
+    assert "variant" not in cfg.nodes.get("quality_value", {})  # the default run; the variant copy is made with sed
+    registry = panel_registry(cfg.panel, build_registry())
+    plan = build_plan(cfg.panel.targets(), registry, cfg.candidates, node_params=cfg.nodes)
+    assert {"quality_value", "fundamental_peer_distribution"} <= {k.name for k in plan.nodes}
+
+
 def test_m7_config_loads_and_validates_names() -> None:
     cfg = CampaignConfig.from_yaml(RUN_YAML)
     registry, campaigns = build_registry(), build_campaign_registry()

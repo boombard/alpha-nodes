@@ -1,0 +1,55 @@
+# quality_value prompt comparison (TASK-270): the default prompt against the `cross_statement` variant on 20 audit
+# candidates (documentation/research/quality-value-claims-audit.md), with the fundamental peer screen of runs/mvp_live.yaml so
+# the sector ranks match the live run (`peer_distribution` is not in this graph, so its params are left out). Steps (documentation/operations.md, quality_value cross_statement comparison):
+#   uv run lensgraph run runs/qv_cross_statement.yaml                  # run 1: the default prompt (live LLM calls on `dev`)
+#   sed 's/^nodes:$/nodes:\n  quality_value: {variant: cross_statement}/' \
+#     runs/qv_cross_statement.yaml > runs/qv_cross_statement_variant.yaml
+#   uv run lensgraph run runs/qv_cross_statement_variant.yaml --offline   # run 2: fetches come from the store; only quality_value and the dossier recompute
+#   uv run python packages/alpha_nodes/scripts/compare_variants.py <default run> <variant run>
+# (the sed relies on the literal line `nodes:` below: do not reformat it; the generated copy is not committed)
+# Groups: real cross-statement findings (CORD.L, MNTN.L, SMIN.L, CGEO.L, PAH3.DE); rule-vs-model disagreements
+# (EQNR ... EOG); clean high quality (LLY, GWW, ROST); weak (IWG.L, FTS).
+registry: alpha_nodes.registry:build_registry
+candidates:
+  # real cross-statement findings
+  - id: CORD.L
+  - id: MNTN.L
+  - id: SMIN.L
+  - id: CGEO.L
+  - id: PAH3.DE
+  # rule-vs-model disagreements
+  - id: EQNR
+  - id: BESI.AS
+  - id: CCC.L
+  - id: LNG
+  - id: CPAY
+  - id: CME
+  - id: G24.DE
+  - id: MRK
+  - id: WST
+  - id: EOG
+  # clean high quality
+  - id: LLY
+  - id: GWW
+  - id: ROST
+  # weak
+  - id: IWG.L
+  - id: FTS
+panel:
+  lenses: [quality_value]
+nodes:
+  fundamental_peer_distribution:
+    screen:  # as runs/mvp_live.yaml
+      countries: [GB, DE, NL, AT, US]
+      broker: ig_uk_share_dealing
+      min_mcap_usd: 3.0e8
+      min_adv_usd: 1.0e6
+      top_n_by_mcap: {US: 500}
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    listings: [yfinance]
+    prices: [yfinance]
+    profile: [yfinance]
+    fx: [yfinance]
+    fundamentals: [yfinance]
