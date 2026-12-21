@@ -1,10 +1,10 @@
 ---
 id: TASK-270
 title: quality_value cross_statement prompt variant
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-16T01:12:31Z'
-updated_date: '2026-12-21T03:47:23Z'
+updated_date: '2026-12-21T04:35:46Z'
 labels:
   - quality_value
   - ai-nodes
@@ -93,20 +93,20 @@ MRK, WST, EOG (rule-vs-model disagreements); LLY, GWW, ROST (clean high quality)
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `quality_value` declares variant `cross_statement`; its template keeps the default's principles, stance rule and flag triggers and adds the cross-statement and data-error instructions
-- [ ] #2 Variant-wide tests (no news, no investor names, flag list) cover the new template; the variant changes the memo key
-- [ ] #3 `runs/qv_cross_statement.yaml` holds the 20 audit candidates with the live config's nodes and passes the shipped-config tests
-- [ ] #4 lenses.md and operations.md describe the variant and the comparison steps
-- [ ] #5 Full suite passes (`uv run pytest -m ""`); no live LLM call made
+- [x] #1 `quality_value` declares variant `cross_statement`; its template keeps the default's principles, stance rule and flag triggers and adds the cross-statement and data-error instructions
+- [x] #2 Variant-wide tests (no news, no investor names, flag list) cover the new template; the variant changes the memo key
+- [x] #3 `runs/qv_cross_statement.yaml` holds the 20 audit candidates with the live config's nodes and passes the shipped-config tests
+- [x] #4 lenses.md and operations.md describe the variant and the comparison steps
+- [x] #5 Full suite passes (`uv run pytest -m ""`); no live LLM call made
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -130,4 +130,6 @@ Open points (rulings, all accepted by review):
 - The variant run config is generated with sed in the operator steps (same pattern as m6), not committed. The sed replacement uses a GNU-style `\n`, which BSD sed on macOS may not expand. Check the generated file on first use.
 - test_shipped_run_configs.py (outside the Files list) gained one test, as step 3 requires.
 - The ranks test condition changed from `variant == default` to `variant != buffett_persona`.
+
+Landed 64a33735..64a33735 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
