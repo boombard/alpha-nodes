@@ -201,3 +201,25 @@ def test_mvp_peer_screens_share_the_population_screen(mvp_doc: dict) -> None:
     screen = mvp_doc["campaign"]["population"]["params"]
     assert mvp_doc["nodes"]["peer_distribution"]["screen"] == screen
     assert mvp_doc["nodes"]["fundamental_peer_distribution"]["screen"] == screen
+
+
+@pytest.mark.parametrize("name", ["mvp.yaml", "mvp_live.yaml", "mvp_warmup.yaml"])
+def test_mvp_earnings_yield_is_unmeasured_and_gets_no_blend_weight(name: str) -> None:
+    """`earnings_yield` has no lab measurement (TASK-285, research/value-signals.md): no row is admitted, weight 0 in every market.
+
+    The signal stays in `signals`, so its rank is still computed and shown.
+    """
+    from alpha_nodes.nodes.signal_scores import SignalScoresNode
+    from alpha_nodes.portfolio import scoring
+
+    scores = SignalScoresNode(**yaml.safe_load((RUNS / name).read_text())["nodes"]["signal_scores"])
+    rows = [e for e in scores.evidence if e.signal_id == "earnings_yield"]
+    assert {e.market for e in rows} == {"GB", "DE", "US", "NL", "AT"}
+    assert all(e.status == "unmeasured" and "research/value-signals.md" in e.source for e in rows)
+    assert not any(scoring._admitted(e, next(s for s in scores.signals if s.signal_id == "earnings_yield"), e.market) for e in rows)
+    ids = [s.signal_id for s in scores.signals]
+    assert "earnings_yield" in ids  # still ranked
+    for market in {e.market for e in scores.evidence}:
+        coef = scoring._coefficients(market, scores.signals, scores.evidence, scores.blend)
+        assert coef[ids.index("earnings_yield")] == 0.0
+        assert coef.sum() > 0  # the other signals still carry the blend

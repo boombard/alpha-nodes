@@ -21,7 +21,7 @@ For each name `i` and signal `k`:
 
 ## Evidence (decisions, user, 2026-12-12)
 
-- MVP signals: `mom_12_1` (measured, listing-country peers), `season_1y` (measured, GB only), `roic_pretax_mean` and `earnings_yield` (fundamental sector ranks, **prior** IC).
+- MVP signals: `mom_12_1` (measured, listing-country peers), `season_1y` (measured, GB only), `roic_pretax_mean` (fundamental sector rank, **prior** IC) and `earnings_yield` (fundamental sector rank, **unmeasured**: weight 0 in the blend, still ranked and shown; its prior IC was copied from `roic_pretax_mean` and the value evidence since 2007 is about zero in our markets, so it waits for a lab run; see [research/value-signals.md](../../research/value-signals.md)).
 - Prior IC = half of momentum's measured IC in the same market. Prior signals together are capped at 40% of the blend weight.
 - Evidence is **dated**: a `SignalEvidence.window_end` on or after the formation date raises `EvidenceAfterFormation` (walk-forward guard; the check is pinned in the build task). `measured` and `prior` evidence needs a non-empty `source` (`lab:<report>` or `prior:<ruling>`), so every number traces to a note.
 
