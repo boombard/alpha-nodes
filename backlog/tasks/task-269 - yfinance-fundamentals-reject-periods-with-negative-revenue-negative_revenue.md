@@ -1,10 +1,10 @@
 ---
 id: TASK-269
 title: 'yfinance fundamentals: reject periods with negative revenue (negative_revenue)'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-16T01:12:30Z'
-updated_date: '2026-12-21T02:24:03Z'
+updated_date: '2026-12-21T02:28:47Z'
 labels:
   - fundamentals
   - providers
@@ -96,3 +96,21 @@ Worker: dispatch ctx_fe1e10b4f154, worktree task-269
 
 round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-269: the yfinance fundamentals normaliser now rejects periods with negative revenue (quality reason negative_revenue, held in a _REJECTING_REASONS frozenset). Zero and missing revenue are not rejected. The normaliser version is bumped to "3", operations.md names the renormalise command, and fundamentals.md and providers.md are updated.
+
+Worker summary: all 4 ACs met. New tests cover negative revenue (rejected), zero or missing revenue (kept) and the negative_revenue reason combined with other reasons. Full suite 3499 passed, 3 skipped, after the round-1 fix; ruff and pyright clean.
+
+Rounds: 2. Round 1 found that the full suite hadn't been re-run and a docstring needed re-wrapping; both were fixed. The round-2 delta was re-wrapping only.
+
+Verdict: approve.
+
+Open points (deferred rulings):
+- One-character edit outside the Files list: the normaliser version pin in test_yf_provider.py changed from "2" to "3". This was needed.
+- The tests use a three-period synthetic payload where the task said four. The AC intent holds.
+- The tests were not run red first (a TDD process lapse); coverage is adequate.
+- Operator step: stored fundamentals need the renormalise command (operations.md) before negative-revenue periods disappear from existing data.
+<!-- SECTION:FINAL_SUMMARY:END -->
