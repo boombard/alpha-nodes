@@ -8,12 +8,14 @@ from alpha_nodes.kernels.fundamentals import (
     cagr,
     capitalised_value,
     coefficient_of_variation,
+    ev_yield,
     growth,
     guarded_ratio,
     guarded_sum_ratio,
     incremental_return,
     invested_capital,
     mean_std,
+    mean_tail,
     median_tail,
     owner_earnings,
     safe_ratio,
@@ -212,3 +214,32 @@ def test_guarded_sum_ratio_near_zero_total_is_nan():
     assert math.isnan(guarded_sum_ratio(num, np.array([1.0, 1.0]), scale))  # 2 < 1% of 2000
     assert guarded_sum_ratio(num, np.array([40.0, 40.0]), scale) == pytest.approx(2.0)
     assert math.isnan(guarded_sum_ratio(num, np.array([40.0, -40.0]), scale))
+
+
+def test_ev_yield_hand_values_and_nonpositive_ev():
+    # EV = mcap + debt - cash: 100 + 30 - 10 = 120; 50 + 0 - 60 = -10 (cash-rich: absent); 10 + 5 - 15 = 0 (absent)
+    out = ev_yield(
+        np.array([12.0, 5.0, 3.0]), np.array([100.0, 50.0, 10.0]), np.array([30.0, 0.0, 5.0]), np.array([10.0, 60.0, 15.0])
+    )
+    assert out[0] == pytest.approx(0.1)
+    assert math.isnan(out[1])
+    assert math.isnan(out[2])
+
+
+def test_ev_yield_keeps_negative_numerator():
+    out = ev_yield(np.array([-12.0]), np.array([100.0]), np.array([30.0]), np.array([10.0]))
+    assert out[0] == pytest.approx(-0.1)
+
+
+def test_ev_yield_rejects_nonfinite_and_length_mismatch():
+    with pytest.raises(ValueError):
+        ev_yield(np.array([1.0]), np.array([np.nan]), np.array([0.0]), np.array([0.0]))
+    with pytest.raises(ValueError):
+        ev_yield(np.array([1.0, 2.0]), np.array([1.0]), np.array([0.0]), np.array([0.0]))
+
+
+def test_mean_tail_last_n_and_too_short():
+    assert mean_tail(np.array([100.0, 1.0, 2.0, 3.0]), 3) == pytest.approx(2.0)  # only the last three
+    assert math.isnan(mean_tail(np.array([1.0, 2.0]), 3))  # no partial mean
+    with pytest.raises(ValueError):
+        mean_tail(np.array([1.0]), 0)

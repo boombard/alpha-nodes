@@ -24,9 +24,12 @@ from alpha_nodes.evaluation.models import (
     PanelCoverage,
     PanelExclusion,
     PricePanel,
+    SignalName,
 )
+from alpha_nodes.evaluation.signals import SIGNALS
 from alpha_nodes.markets import sessions
 from alpha_nodes.series import total_return
+from alpha_nodes.units import to_major
 
 CHUNK_SIZE = 50
 """Most symbols per `ensure` call (symbols in a chunk share an interval start)."""
@@ -98,6 +101,68 @@ async def _universe(market: MarketSpec, store: SourceStore) -> tuple[list[str], 
     return [m.id for m in ranked], sectors, list(snapshot.notes)
 
 
+FX_LEAD_DAYS = 10
+"""Days of fx history fetched before `formation_start`: the last rate within the 7-day staleness window of the first price date."""
+
+
+def needs_fundamentals(spec: LabSpec) -> bool:
+    """True when a signal the run computes (a requested signal or a member of an overlap pair) reads fundamentals."""
+    names: set[SignalName] = {*spec.signals, *(n for pair in spec.overlaps for n in (pair.a, pair.b))}
+    return any(SIGNALS[n].input == "fundamentals" for n in names)
+
+
+async def _load_fundamentals(
+    spec: LabSpec,
+    store: SourceStore,
+    symbols: Sequence[str],
+    trading: dict[str, str],
+    today: date,
+    offline: bool,
+) -> tuple[dict[str, pd.DataFrame], list[PanelExclusion], pd.DataFrame, list[str]]:
+    """The fundamentals of the priced `symbols`, what is missing and the fx the statements need.
+
+    Returns `(frames, missing, fx, notes)`. A symbol without rows, whose fetch failed or (offline) that the store
+    lacks stays in the panel but is listed in `missing` with the reason; its fundamental signals are absent. `fx`
+    holds a rate history (columns `entity`, `date`, `usd_per_unit`) for every non-USD currency in a pair of trading
+    and statement currency that differ; a currency whose history cannot be had is named in `notes` and its names
+    stay absent. Nothing is fetched when `offline`.
+    """
+    failures: dict[str, str] = {}
+    if not offline:
+        await ensure_each(store, "fundamentals", list(symbols), None, failures)
+    frames: dict[str, pd.DataFrame] = {}
+    missing: list[PanelExclusion] = []
+    for symbol in symbols:
+        frame = store.query("fundamentals", symbol).frame
+        if symbol in failures:
+            missing.append(PanelExclusion(symbol=symbol, reason=failures[symbol]))
+        elif frame.empty:
+            missing.append(PanelExclusion(symbol=symbol, reason="not stored (offline)" if offline else "no fundamentals"))
+        else:
+            frames[symbol] = frame
+
+    needed: set[str] = set()
+    for symbol, frame in frames.items():
+        for reporting in frame["currency"].dropna().unique():
+            if reporting != trading[symbol]:
+                needed |= {str(reporting), trading[symbol]}
+    needed.discard("USD")
+    interval = DateInterval(start=spec.formation_start - timedelta(days=FX_LEAD_DAYS), end=today)
+    fx_failures: dict[str, str] = {}
+    if not offline:
+        await ensure_each(store, "fx", sorted(needed), interval, fx_failures)
+    histories: list[pd.DataFrame] = []
+    notes: list[str] = []
+    for currency in sorted(needed):
+        rates = store.query("fx", currency, interval).frame
+        if rates.empty:
+            notes.append(f"no fx history for {currency}" + (f" ({fx_failures[currency]})" if currency in fx_failures else ""))
+        else:
+            histories.append(rates[["date", "usd_per_unit"]].assign(entity=currency))
+    fx = pd.concat(histories, ignore_index=True) if histories else pd.DataFrame({"entity": [], "date": pd.to_datetime([]), "usd_per_unit": []})
+    return frames, missing, fx, notes
+
+
 def _profile(store: SourceStore, symbol: str) -> pd.Series | None:
     frame = store.query("profile", symbol).frame
     return None if frame.empty else frame.iloc[-1]
@@ -111,7 +176,9 @@ async def load_panel(
     Universe: a `population` snapshot (largest `top_n_by_mcap` by market cap, population notes go
     to the coverage) or the pinned `symbols`. Each symbol is fetched from
     `max(history_start, profile listing date)` to the store clock's today; one listed after that
-    is excluded without a request. A symbol without bars, or whose fetch fails, is a
+    is excluded without a request. When a signal reads fundamentals (`needs_fundamentals`) the statements and
+    the fx they need are loaded too (`_load_fundamentals`); names without any stay in the panel and are listed in
+    `coverage.no_fundamentals`. A symbol without bars, or whose fetch fails, is a
     `PanelExclusion`; the others load. `GlobalFailure` propagates (a rerun resumes from the store).
 
     Args:
@@ -153,6 +220,7 @@ async def load_panel(
 
     tr_cols: dict[str, pd.Series] = {}
     close_cols: dict[str, pd.Series] = {}
+    trading: dict[str, str] = {}  # symbol -> major-unit currency of its bars
     suspect_bars = 0
     suspect_reasons: Counter[str] = Counter()
     for symbol, start in starts.items():
@@ -168,6 +236,7 @@ async def load_panel(
         dates = pd.DatetimeIndex(tr["date"]).astype("datetime64[ns]")
         tr_cols[symbol] = pd.Series(tr["tr_index"].to_numpy(float), index=dates)
         close_cols[symbol] = pd.Series(tr["close"].to_numpy(float), index=dates)
+        trading[symbol] = to_major(str(tr["currency"].iloc[-1]))[0]
         suspect_bars += int(np.count_nonzero(tr["suspect"].to_numpy(bool)))
         if "quality" in frame and "quality_reasons" in frame:
             suspect_reasons.update(r for rs in frame.loc[frame["quality"] == "suspect", "quality_reasons"] for r in rs)
@@ -197,12 +266,20 @@ async def load_panel(
         if formation_end is not None
         else pd.DatetimeIndex([], dtype="datetime64[ns]")
     )
+    fundamentals = fx = None
+    no_fundamentals: list[PanelExclusion] = []
+    if needs_fundamentals(spec):
+        fundamentals, no_fundamentals, fx, fx_notes = await _load_fundamentals(spec, store, order, trading, today, offline)
+        notes = [*notes, *fx_notes]
     return PricePanel(
         market=market.name,
         tr=tr_wide,
         close=close_wide,
         sectors=sectors,
         formation=formation,
+        fundamentals=fundamentals,
+        trading_currency=trading,
+        fx=fx,
         coverage=PanelCoverage(
             market=market.name,
             members=len(symbols),
@@ -212,5 +289,6 @@ async def load_panel(
             suspect_bars=suspect_bars,
             suspect_reasons=dict(suspect_reasons),
             notes=notes,
+            no_fundamentals=no_fundamentals,
         ),
     )

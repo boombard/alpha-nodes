@@ -70,11 +70,12 @@ def period_known_dates(frame: pd.DataFrame) -> list[tuple[date, date]]:
 _COUNT_COLUMNS = ("shares_diluted", "shares_outstanding")
 
 
-def _split_events(rows: pd.DataFrame) -> dict[pd.Timestamp, float]:
+def split_events(rows: pd.DataFrame) -> dict[pd.Timestamp, float]:
     """Splits visible in `rows`: later filing date -> nominal factor, inferred from re-filed periods.
 
     Two filings of one period whose `shares_diluted` differ by a split-sized ratio mean the later
     filing restated the period for a split, so the split was known from that filing's date.
+    Public because the signal lab's numpy mirror of `annual_periods` (`evaluation.signals`) infers the same events.
     """
     events: dict[pd.Timestamp, float] = {}
     for _, group in rows.dropna(subset=["shares_diluted", "filed_at"]).groupby("period_end"):
@@ -93,7 +94,7 @@ def _to_latest_split_basis(rows: pd.DataFrame) -> pd.DataFrame:
     Done per filing, before any per-period choice or merge, so a count taken from an older
     filing is scaled once by exactly the splits that filing predates (a null filing date is oldest).
     """
-    events = _split_events(rows)
+    events = split_events(rows)
     if not events:
         return rows
     rows = rows.copy()

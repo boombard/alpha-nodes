@@ -318,7 +318,9 @@ def _(mo):
         The lab answers it on a **panel**: many stocks at once, observed on many **formation dates**
         (the last trading day of each month). At each formation date `t`:
 
-        1. compute each stock's signal from data up to `t` only;
+        1. compute each stock's signal from data up to `t` only (a *fundamental* signal such as
+           `earnings_yield` uses only the statements already filed or, if the filing date is unknown,
+           90 days past the period end by `t`, over the market cap on `t`);
         2. look at the **forward return** over the next `h` months,
            $r_{i,t\to t+h} = \dfrac{P_{i,t+h}}{P_{i,t}} - 1$, with $P$ the total-return index
            (dividends reinvested);
@@ -1659,6 +1661,7 @@ def _(mo):
         - **IC (information coefficient)**: the correlation between a signal and the forward return across stocks on one date. [Section 3](#sec-3)
         - **Rank IC**: the IC of the peer percentiles (Spearman); insensitive to outliers. [Section 3](#sec-3)
         - **ICIR**: the mean IC divided by the standard deviation of the IC series (a naive t is the ICIR times $\sqrt n$); not printed by the lab, which reports the robust t instead. [Section 4](#sec-4)
+        - **Fundamental signal**: a statement item over market cap (earnings, cash flow, book, EBIT over EV), from the filings known on the formation date. [Section 1](#sec-1)
         - **Spread**: mean forward return of the top bucket minus the bottom bucket. [Section 2](#sec-2)
         - **Top excess**: top bucket minus the cross-section mean, the long-only view. [Section 2](#sec-2)
         - **Turnover**: the share of a bucket's names that are new since `h` months ago; it drives trading costs. [Section 11](#sec-11)

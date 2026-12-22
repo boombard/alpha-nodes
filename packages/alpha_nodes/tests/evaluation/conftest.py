@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
-from alpha_nodes.datasets import FX, LISTINGS, PRICES, PROFILE
+from alpha_nodes.datasets import FUNDAMENTALS, FX, LISTINGS, PRICES, PROFILE, FundamentalsSchema
 from alpha_nodes.evaluation.models import LabSpec, PanelCoverage, PricePanel
 from lensgraph.sources import FakeClock, PostgresSourceStore, RawResponse, WorkItem
 from lensgraph.sources.models import Dataset, FetchOutcome, ProviderCapabilities, RateLimitPolicy
@@ -87,17 +87,18 @@ def lab_spec() -> LabSpec:
 
 
 class PriceFeed:
-    """A non-yfinance provider serving `listings`, `profile`, `fx` and `prices` from dicts.
+    """A non-yfinance provider serving `listings`, `profile`, `fx`, `fundamentals` and `prices` from dicts.
 
     Prices are a seeded random walk per symbol from its listing date (`listed`) to the clock's
     today, sliced to the requested interval. Switches, per symbol: `no_bars` answers `empty`,
-    `errors` answers `error`. `fetched` records every (dataset, entity) asked for.
+    `errors` answers `error` for prices and `fundamentals_errors` for fundamentals. `fundamentals` maps a symbol to row dicts (column
+    overrides on an all-missing GBP annual row); `fetched` records every (dataset, entity) asked for.
     """
 
     name = "pricefeed"
     library_version = "fake-1"
     capabilities = ProviderCapabilities(
-        datasets=frozenset({"listings", "profile", "fx", "prices"}),
+        datasets=frozenset({"listings", "profile", "fx", "fundamentals", "prices"}),
         max_batch=10,
         rate_limit=RateLimitPolicy(concurrency=1, per_second=1000, burst=1000),
     )
@@ -109,11 +110,14 @@ class PriceFeed:
         listings: dict[str, list[dict[str, Any]]] | None = None,
         profiles: dict[str, dict[str, Any]] | None = None,
         fx: dict[str, float] | None = None,
+        fundamentals: dict[str, list[dict[str, Any]]] | None = None,
     ) -> None:
         self.listed, self.today = listed, today
         self.listings, self.profiles, self.fx = listings or {}, profiles or {}, fx or {}
+        self.fundamentals = fundamentals or {}
         self.no_bars: set[str] = set()
         self.errors: set[str] = set()
+        self.fundamentals_errors: set[str] = set()
         self.fetched: list[tuple[str, str]] = []
 
     def normaliser_version(self, dataset: str) -> str:
@@ -150,6 +154,17 @@ class PriceFeed:
             if frame.empty:
                 return FetchOutcome(item=item, kind="empty")
             return FetchOutcome(item=item, kind="ok", payload=frame, settled_through=iv.end)
+        if item.dataset == "fundamentals":
+            if entity in self.fundamentals_errors:
+                return FetchOutcome(item=item, kind="error", message="boom")
+            if entity not in self.fundamentals:
+                return FetchOutcome(item=item, kind="empty")
+            items = [c for c in FundamentalsSchema.to_schema().columns if c not in ("period_type", "period_end", "filed_at", "currency")]
+            base = {"period_type": "annual", "currency": "GBP", "filed_at": pd.NaT, **dict.fromkeys(items, float("nan"))}
+            frame = pd.DataFrame([{**base, **row} for row in self.fundamentals[entity]])
+            for col in ("period_end", "filed_at"):
+                frame[col] = pd.to_datetime(frame[col])
+            return FetchOutcome(item=item, kind="ok", payload=frame)
         if item.dataset == "listings" and entity in self.listings:
             return FetchOutcome(item=item, kind="ok", payload=pd.DataFrame(self.listings[entity]))
         if item.dataset == "profile" and entity in self.profiles:
@@ -193,8 +208,8 @@ def price_feed(tmp_path: Path, pg_dsn) -> Iterator[tuple[PostgresSourceStore, Pr
     store = open_source_store(
         pg_dsn,
         InMemoryBlobStore(),
-        {"listings": LISTINGS, "profile": PROFILE, "fx": FX, "prices": PRICES},
-        {d: [feed] for d in ("listings", "profile", "fx", "prices")},
+        {"listings": LISTINGS, "profile": PROFILE, "fx": FX, "fundamentals": FUNDAMENTALS, "prices": PRICES},
+        {d: [feed] for d in ("listings", "profile", "fx", "fundamentals", "prices")},
         clock=FakeClock(NOW),
     )
     yield store, feed

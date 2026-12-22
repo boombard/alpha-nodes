@@ -2,10 +2,10 @@
 id: owner-earnings-yield
 name: Owner earnings yield
 abbreviations: []
-aliases: []
+aliases: [owner_earnings_yield]
 kind: ratio
 fields: [ValuationResult.owner_earnings_yield]
-implemented_by: [alpha_nodes.nodes.valuation_calcs.Valuation, alpha_nodes.valuation.valuation_on]
+implemented_by: [alpha_nodes.nodes.valuation_calcs.Valuation, alpha_nodes.valuation.valuation_on, alpha_nodes.evaluation.signals.SIGNALS]
 related: [owner-earnings, earnings-yield, market-cap]
 status: draft
 sources: []
@@ -19,7 +19,7 @@ The cash-style earnings return on the price paid, using our owner-earnings proxy
 
 ## How we calculate it
 
-$\text{owner earnings} / \text{market cap}$, with owner earnings the median of the last three years at the latest known period. Null, with a reason in `field_notes`, when that period ends more than 15 months before the price date.
+$\text{owner earnings} / \text{market cap}$, with owner earnings the median of the last three years at the latest known period. Null, with a reason in `field_notes`, when that period ends more than 15 months before the price date. The lab computes the same value point-in-time at each formation date (`alpha_nodes.evaluation.signals.SIGNALS`, signal `owner_earnings_yield`), parity-tested against `valuation_on`.
 
 ## Why it matters
 

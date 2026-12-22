@@ -10,7 +10,7 @@ from typing import Literal, Self
 
 import pandas as pd
 import pandera.pandas as pa
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 from alpha_nodes.markets import MICS
 from alpha_nodes.universe import ListingScreen
@@ -31,8 +31,15 @@ SignalName = Literal[
     "season_2_5",
     "beta_252",
     "resid_mom_12_1",
+    "earnings_yield",
+    "owner_earnings_yield",
+    "ebit_ev_yield",
+    "book_to_market",
+    "cf_yield",
+    "earnings_yield_5y",
 ]
-"""Signals the lab can evaluate (the numbers are trading-day windows or months)."""
+"""Signals the lab can evaluate (the numbers are trading-day windows or months). The last six are fundamental
+value signals (design/finance/evaluation.md, Signal lab: fundamental signals)."""
 
 Ranking = Literal["market", "sector"]
 """Cross-section a signal is ranked within: the whole market, or each sector separately."""
@@ -237,6 +244,7 @@ class PanelCoverage(BaseModel):
     suspect_bars: int  # total; `suspect_reasons` splits it by reason
     suspect_reasons: dict[str, int] = {}  # suspect bars per quality reason (a bar can have several)
     notes: list[str] = []  # population notes (e.g. listings not covered)
+    no_fundamentals: list[PanelExclusion] = []  # priced symbols kept in the panel with no fundamentals (they stay absent); empty unless loaded
 
 
 PANEL_SCHEMA = pa.DataFrameSchema(
@@ -254,7 +262,9 @@ PANEL_SCHEMA = pa.DataFrameSchema(
 class PricePanel(BaseModel):
     """A market's wide price panel plus what the signals need: sectors and formation dates.
 
-    Held in memory only, never serialised. `tr` and `close` share index and columns.
+    Held in memory only, never serialised. `tr` and `close` share index and columns. The fundamental
+    signals also need `fundamentals`, `trading_currency` and `fx`, which `load_panel` fills only when a
+    requested signal reads them (`fundamentals` is None otherwise).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
@@ -265,6 +275,13 @@ class PricePanel(BaseModel):
     sectors: dict[str, str | None]  # symbol -> canonical sector; None when unknown
     formation: pd.DatetimeIndex  # month-end sessions, ascending
     coverage: PanelCoverage
+    # Fundamental signals only. None: not loaded. Else symbol -> its `fundamentals` frame (every known filing,
+    # rejected ones excluded; a symbol with none is absent from the dict).
+    fundamentals: dict[str, pd.DataFrame] | None = None
+    trading_currency: dict[str, str] = {}  # symbol -> major-unit currency of its bars (a GBp series is GBP)
+    fx: pd.DataFrame | None = None  # `fx` frame (entity, date, usd_per_unit) of every currency the panel needs
+    # Memo of `signals.compute_signal` for the fundamental signals (all six come from one pass); never part of equality.
+    _memo: dict = PrivateAttr(default_factory=dict)
 
 
 class TStats(BaseModel):

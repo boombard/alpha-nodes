@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 from alpha_nodes.evaluation.models import PANEL_SCHEMA, LabSpec, MarketSpec, PricePanel
 from alpha_nodes.evaluation.panel import load_panel, month_end_sessions
+from alpha_nodes.evaluation.signals import compute_signal
 from alpha_nodes.universe import ListingScreen
 from lensgraph.sources import PostgresSourceStore
 
@@ -220,3 +221,87 @@ async def test_panel_counts_suspect_reasons(price_feed: Feed, monkeypatch: pytes
     cov = (await load_panel(spec, market, store)).coverage
     assert cov.suspect_bars == 3
     assert cov.suspect_reasons == {"non_session_bar": 2, "missing_sessions:1": 1, "stale": 1}
+
+
+# --- fundamentals (TASK-292) ---
+
+FUND_ROW = {"period_end": "2025-06-30", "filed_at": "2025-09-01", "net_income": 10.0, "shares_outstanding": 5.0}
+
+
+def _fund_spec(symbols: list[str], **extra: object) -> tuple[LabSpec, MarketSpec]:
+    return _spec(_market(symbols), signals=["earnings_yield"], **extra)
+
+
+def _fetched(feed: PriceFeed, dataset: str) -> list[str]:
+    return [e for d, e in feed.fetched if d == dataset]
+
+
+async def test_price_only_spec_loads_no_fundamentals(price_feed: Feed) -> None:
+    store, feed = price_feed
+    feed.fundamentals["AAA.L"] = [FUND_ROW]
+    panel = await load_panel(*_spec(_market(["AAA.L"])), store)
+    assert panel.fundamentals is None
+    assert panel.fx is None
+    assert _fetched(feed, "fundamentals") == [] and _fetched(feed, "fx") == []
+    assert panel.coverage.no_fundamentals == []
+
+
+async def test_fundamental_signal_loads_fundamentals_and_reports_missing(price_feed: Feed) -> None:
+    store, feed = price_feed
+    feed.fundamentals["AAA.L"] = [FUND_ROW]  # BBB.L has none
+    panel = await load_panel(*_fund_spec(["AAA.L", "BBB.L"]), store)
+    assert panel.fundamentals is not None and list(panel.fundamentals) == ["AAA.L"]
+    assert panel.trading_currency == {"AAA.L": "GBP", "BBB.L": "GBP"}
+    assert [(e.symbol, e.reason) for e in panel.coverage.no_fundamentals] == [("BBB.L", "no fundamentals")]
+    assert list(panel.tr.columns) == ["AAA.L", "BBB.L"]  # still priced
+    yields = compute_signal("earnings_yield", panel, 7)
+    assert bool(yields["BBB.L"].isna().all())
+    assert bool(yields["AAA.L"].notna().any())
+    assert _fetched(feed, "fx") == []  # trading and reporting currency are both GBP
+
+
+async def test_overlap_pair_signal_also_loads_fundamentals(price_feed: Feed) -> None:
+    store, feed = price_feed
+    feed.fundamentals["AAA.L"] = [FUND_ROW]
+    spec, market = _spec(_market(["AAA.L"]), overlaps=[{"a": "mom_12_1", "b": "cf_yield"}])
+    assert (await load_panel(spec, market, store)).fundamentals is not None
+
+
+async def test_fundamentals_fetch_error_is_a_counted_absence(price_feed: Feed) -> None:
+    store, feed = price_feed
+    feed.fundamentals["AAA.L"] = [FUND_ROW]
+    feed.fundamentals["BBB.L"] = [FUND_ROW]
+    feed.fundamentals_errors.add("BBB.L")
+    panel = await load_panel(*_fund_spec(["AAA.L", "BBB.L"]), store)
+    assert {e.symbol: e.reason for e in panel.coverage.no_fundamentals}["BBB.L"].startswith("fetch error: ")
+    assert panel.fundamentals is not None and list(panel.fundamentals) == ["AAA.L"]
+
+
+async def test_offline_never_fetches_fundamentals_or_fx(price_feed: Feed) -> None:
+    store, feed = price_feed
+    feed.fundamentals["AAA.L"] = [{**FUND_ROW, "currency": "USD"}]
+    spec, market = _fund_spec(["AAA.L"])
+    await load_panel(spec, market, store)  # online: stores prices, profile, fundamentals and the GBP rate
+    fetched = len(feed.fetched)
+    panel = await load_panel(spec, market, store, offline=True)
+    assert len(feed.fetched) == fetched
+    assert panel.fundamentals is not None and "AAA.L" in panel.fundamentals
+
+    await load_panel(*_spec(_market(["BBB.L"])), store)  # BBB.L's prices are stored, its fundamentals are not
+    fetched = len(feed.fetched)
+    spec, market = _fund_spec(["AAA.L", "BBB.L"])
+    panel = await load_panel(spec, market, store, offline=True)
+    assert len(feed.fetched) == fetched
+    assert {e.symbol: e.reason for e in panel.coverage.no_fundamentals} == {"BBB.L": "not stored (offline)"}
+
+
+async def test_fx_loaded_for_currency_pairs_that_differ(price_feed: Feed) -> None:
+    store, feed = price_feed
+    feed.fundamentals["AAA.L"] = [{**FUND_ROW, "currency": "USD"}]
+    panel = await load_panel(*_fund_spec(["AAA.L"]), store)
+    assert panel.fx is not None
+    assert set(panel.fx["entity"]) == {"GBP"}  # USD needs no rate
+    assert _fetched(feed, "fx") == ["GBP"]
+    out = compute_signal("earnings_yield", panel, 7)["AAA.L"].dropna()
+    assert len(out) > 0
+    assert bool((out > 0).all())

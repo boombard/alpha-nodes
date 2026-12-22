@@ -153,6 +153,13 @@ def test_render_text_prints_suspect_reasons(report: LabReport) -> None:
     assert "suspect reasons" not in render_text(empty)
 
 
+def test_render_text_prints_no_fundamentals_grouped_by_reason(report: LabReport) -> None:
+    assert "no fundamentals" not in render_text(report)
+    missing = [PanelExclusion(symbol=s, reason=r) for s, r in (("A", "no fundamentals"), ("B", "no fundamentals"), ("C", "fetch error: boom"))]
+    full = report.model_copy(update={"coverage": [report.coverage[0].model_copy(update={"no_fundamentals": missing})]})
+    assert "no fundamentals: 3 (fetch error: boom x1; no fundamentals x2)" in render_text(full)
+
+
 def test_render_text_numbers(report: LabReport) -> None:
     text = render_text(report)
     assert "0.031 (1.95)" in text

@@ -25,6 +25,7 @@ from alpha_nodes.evaluation.models import (
     LabSpec,
     MetricRow,
     PanelCoverage,
+    PanelExclusion,
     ProfileRow,
     TStats,
 )
@@ -267,15 +268,19 @@ def _table(header: Sequence[str], body: Sequence[Sequence[str]]) -> list[str]:
     return [line(header), *(line(r) for r in body)]
 
 
+def _reason_counts(items: list[PanelExclusion]) -> str:
+    """`reason xN` per distinct reason, sorted and joined by `; `."""
+    counts: dict[str, int] = {}
+    for item in items:
+        counts[item.reason] = counts.get(item.reason, 0) + 1
+    return "; ".join(f"{r} x{n}" for r, n in sorted(counts.items()))
+
+
 def _coverage_lines(cov: PanelCoverage) -> list[str]:
     lines = [f"coverage: {cov.members} members, {cov.with_prices} with prices"]
-    reasons: dict[str, int] = {}
-    for ex in cov.exclusions:
-        reasons[ex.reason] = reasons.get(ex.reason, 0) + 1
-    if reasons:
-        lines.append("  exclusions: " + "; ".join(f"{r} x{n}" for r, n in sorted(reasons.items())))
-    else:
-        lines.append("  exclusions: none")
+    lines.append("  exclusions: " + (_reason_counts(cov.exclusions) if cov.exclusions else "none"))
+    if cov.no_fundamentals:
+        lines.append(f"  no fundamentals: {len(cov.no_fundamentals)} ({_reason_counts(cov.no_fundamentals)})")
     lines.append(f"  late starts: {len(cov.late_start)}")
     lines.append(f"  suspect bars: {cov.suspect_bars}")
     if cov.suspect_reasons:

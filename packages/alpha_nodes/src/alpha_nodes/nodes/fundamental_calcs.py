@@ -47,13 +47,13 @@ from alpha_nodes.reference import reference_day
 from alpha_nodes.scalars import opt
 from alpha_nodes.statements import (
     AnnualFundamentalsSchema,
-    _split_events,
     _to_latest_split_basis,
     annual_periods,
     known_on,
     latest_complete,
     normalised_owner_earnings,
     period_window,
+    split_events,
     values,
     years_between,
 )
@@ -173,7 +173,7 @@ class AnnualFundamentals(TransformNode):
         annual_periods,
         known_on,
         reference_day,
-        _split_events,
+        split_events,
         _to_latest_split_basis,
         split_factor,
     )

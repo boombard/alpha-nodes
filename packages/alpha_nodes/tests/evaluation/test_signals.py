@@ -88,10 +88,10 @@ def test_compute_signal_mom_12_1_equals_momentum_node(toy_panel: PricePanel) -> 
 
 
 LONG_WINDOW = {"ltrev_60_13", "season_2_5", "resid_mom_12_1"}  # need more history than the 3-year toy panel holds
-BAR_SIGNALS = [n for n in get_args(SignalName) if SIGNALS[n].grid == "bars"]
+BAR_SIGNALS = [n for n in get_args(SignalName) if SIGNALS[n].grid == "bars" and SIGNALS[n].input != "fundamentals"]
 
 
-@pytest.mark.parametrize("name", [n for n in get_args(SignalName) if n not in LONG_WINDOW])
+@pytest.mark.parametrize("name", [n for n in get_args(SignalName) if n not in LONG_WINDOW and SIGNALS[n].input != "fundamentals"])
 def test_every_signal_computes_on_toy_panel(toy_panel: PricePanel, name: SignalName) -> None:
     out = compute_signal(name, toy_panel, TOL)
     assert out.shape == (len(toy_panel.formation), toy_panel.tr.shape[1])

@@ -1,4 +1,4 @@
-"""Fundamentals kernels: ratios, growth, CAGR, dispersion, guarded ratios, owner earnings, median of recent years, invested capital, incremental return, capitalised value.
+"""Fundamentals kernels: ratios, growth, CAGR, dispersion, guarded ratios, owner earnings, median and mean of recent years, enterprise-value yield, invested capital, incremental return, capitalised value.
 
 Pure numpy on 1-D float64 arrays and plain floats; non-finite input raises `ValueError`
 and scalars that cannot be computed return `nan`. Pandas adapters and calc nodes build on
@@ -118,6 +118,32 @@ def median_tail(x: np.ndarray, n: int) -> float:
     if x.size < n:
         return float("nan")
     return float(np.median(x[-n:]))
+
+
+def mean_tail(x: np.ndarray, n: int) -> float:
+    """Mean of the last `n` values of `x` (ordered oldest first); `nan` when `len(x) < n` (no partial mean).
+
+    Smooths a lumpy yearly series for the lab's `earnings_yield_5y`.
+    """
+    x = as_series(x, "x")
+    if n <= 0:
+        raise ValueError(f"n must be > 0, got {n}")
+    if x.size < n:
+        return float("nan")
+    return float(np.mean(x[-n:]))
+
+
+def ev_yield(numerator: np.ndarray, market_cap: np.ndarray, debt: np.ndarray, cash: np.ndarray) -> np.ndarray:
+    """Elementwise `numerator / (market_cap + debt - cash)`; `nan` where the enterprise value is `<= 0`.
+
+    A negative numerator is kept (a loss-making firm ranks as most expensive). Equal lengths.
+    """
+    numerator, market_cap = _pair(numerator, market_cap)
+    debt = as_series(debt, "debt")
+    cash = as_series(cash, "cash")
+    check_same_length(numerator, debt, "debt")
+    check_same_length(numerator, cash, "cash")
+    return safe_ratio(numerator, market_cap + debt - cash)
 
 
 def sum_ratio(num: np.ndarray, den: np.ndarray) -> float:
