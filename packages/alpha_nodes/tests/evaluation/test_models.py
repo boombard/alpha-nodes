@@ -193,3 +193,44 @@ def test_delist_grid_spec_rejects(over: dict[str, Any]) -> None:
 def test_delist_grid_spec_accepts_overrides() -> None:
     grid = DelistGridSpec(fail_terminals=[-0.5], drift_points=[0.0, 1.0], low_shares=[0.01], top_low_shares=[])
     assert grid.top_low_shares == []
+
+
+def _arm(**over: Any) -> dict[str, Any]:
+    return {"name": "val_cond", "kind": "conditional", "value": "earnings_yield", "profitability": "mom_12_1", **over}
+
+
+def test_arms_and_differences_validate() -> None:
+    spec = LabSpec.model_validate(
+        _spec(
+            signals=["mom_12_1", "earnings_yield"],
+            arms=[_arm(), _arm(name="val_rs", kind="rank_sum")],
+            differences=[{"a": "val_cond", "b": "earnings_yield"}, {"a": "val_cond", "b": "val_rs"}],
+        )
+    )
+    assert [a.name for a in spec.arms] == ["val_cond", "val_rs"]
+    assert LabSpec.model_validate_json(spec.model_dump_json()) == spec
+
+
+@pytest.mark.parametrize(
+    "arms",
+    [
+        [_arm(name="mom_12_1")],  # clashes with a signal name
+        [_arm(), _arm()],  # duplicate arm name
+        [_arm(name="Bad-Name")],  # not an identifier
+        [_arm(value="mom_6_1")],  # component not in signals
+        [_arm(profitability="rev_1m")],
+        [_arm(kind="sum")],  # unknown kind
+    ],
+)
+def test_bad_arm_rejected(arms: list[dict[str, Any]]) -> None:
+    with pytest.raises(ValidationError):
+        LabSpec.model_validate(_spec(signals=["mom_12_1", "earnings_yield"], arms=arms))
+
+
+def test_difference_operand_must_be_signal_or_arm() -> None:
+    base = _spec(signals=["mom_12_1", "earnings_yield"], arms=[_arm()])
+    LabSpec.model_validate({**base, "differences": [{"a": "val_cond", "b": "mom_12_1"}]})
+    with pytest.raises(ValidationError, match="val_cnd"):
+        LabSpec.model_validate({**base, "differences": [{"a": "val_cnd", "b": "mom_12_1"}]})
+    with pytest.raises(ValidationError, match="rev_1m"):  # a real signal that is not in `signals`
+        LabSpec.model_validate({**base, "differences": [{"a": "val_cond", "b": "rev_1m"}]})

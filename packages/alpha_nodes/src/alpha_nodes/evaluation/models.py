@@ -6,7 +6,7 @@ Statistics that are undefined (too few dates, zero variance) are `None`, never N
 """
 
 from datetime import date, datetime
-from typing import Literal, Self
+from typing import Literal, Self, get_args
 
 import pandas as pd
 import pandera.pandas as pa
@@ -175,6 +175,43 @@ class SignalPair(BaseModel):
     b: SignalName
 
 
+ArmKind = Literal["restricted", "conditional", "rank_sum"]
+"""How an arm combines a value and a profitability signal (design/finance/evaluation.md, Signal lab conventions, Arms)."""
+
+
+class ArmSpec(BaseModel):
+    """A derived signal built from a value and a profitability signal, evaluated beside the plain ones.
+
+    `restricted`: the value where the profitability is present. `conditional`: the value among the
+    peers in the upper half of the profitability. `rank_sum`: the mean of the two peer percentiles.
+    Every arm is built per ranking, within that ranking's peers. Its `name` labels its rows and
+    cannot clash with a `SignalName`; both components must be in `LabSpec.signals`.
+    """
+
+    model_config = _FROZEN
+
+    name: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    kind: ArmKind
+    value: SignalName
+    profitability: SignalName
+
+    @field_validator("name")
+    @classmethod
+    def _not_a_signal(cls, name: str) -> str:
+        if name in get_args(SignalName):
+            raise ValueError(f"arm name {name!r} clashes with a signal name")
+        return name
+
+
+class DifferenceSpec(BaseModel):
+    """A paired difference `a - b` of two signals or arms, tested per date (`LabReport.differences`)."""
+
+    model_config = _FROZEN
+
+    a: str  # a SignalName in `LabSpec.signals` or an arm name
+    b: str
+
+
 class LabSpec(BaseModel):
     """A whole lab run: markets, signals, horizons and the formation window."""
 
@@ -200,6 +237,13 @@ class LabSpec(BaseModel):
     overlaps: list[SignalPair] = []
     overlap_start: date | None = None
     overlap_min_names: int = Field(default=40, ge=2)
+    arms: list[ArmSpec] = []  # derived signals, evaluated after the plain ones
+    differences: list[DifferenceSpec] = []  # paired a - b tests over signals and arms
+
+    @property
+    def evaluated(self) -> list[str]:
+        """Names of everything the lab evaluates, in report order: the signals, then the arms."""
+        return [*self.signals, *(a.name for a in self.arms)]
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -217,6 +261,16 @@ class LabSpec(BaseModel):
         _unique(names, "period names")
         if "all" in names:
             raise ValueError('period name "all" is reserved for the whole window')
+        _unique([a.name for a in self.arms], "arm names")
+        for arm in self.arms:
+            for component in (arm.value, arm.profitability):
+                if component not in self.signals:
+                    raise ValueError(f"arm {arm.name!r}: component {component!r} is not in signals")
+        known = {*self.signals, *(a.name for a in self.arms)}
+        for diff in self.differences:
+            for operand in (diff.a, diff.b):
+                if operand not in known:
+                    raise ValueError(f"difference operand {operand!r} is neither a signal nor an arm")
         if self.band is not None and self.band.exit_pct >= (self.quantiles - 1) / self.quantiles:
             raise ValueError(f"band.exit_pct must be below the entry percentile {(self.quantiles - 1) / self.quantiles}")
         return self
@@ -315,7 +369,7 @@ class MetricRow(BaseModel):
     model_config = _FROZEN
 
     market: str
-    signal: SignalName
+    signal: str  # a SignalName or an arm name
     ranking: Ranking
     horizon: int  # months
     period: str  # a `PeriodSpec` name or "all"
@@ -356,7 +410,7 @@ class ProfileRow(BaseModel):
     model_config = _FROZEN
 
     market: str
-    signal: SignalName
+    signal: str  # a SignalName or an arm name
     ranking: Ranking
     period: str  # a `PeriodSpec` name or "all"
     points: list[ProfilePoint]
@@ -418,7 +472,7 @@ class DelistGrid(BaseModel):
     model_config = _FROZEN
 
     market: str
-    signal: SignalName
+    signal: str  # a SignalName or an arm name
     ranking: Ranking
     horizon: int
     period: str
@@ -453,6 +507,28 @@ class OverlapRow(BaseModel):
     q75: float | None
 
 
+class DifferenceRow(BaseModel):
+    """Paired difference `a - b` in one market, ranking, horizon and period (`LabSpec.differences`).
+
+    Each statistic is the `TStats` of the per-date difference of the two operands' series, over the
+    dates where both are defined. The nets subtract row b's net from row a's.
+    """
+
+    model_config = _FROZEN
+
+    market: str
+    a: str
+    b: str
+    ranking: Ranking
+    horizon: int
+    period: str
+    ic: TStats
+    spread: TStats
+    top_excess: TStats
+    spread_net: float | None
+    top_excess_net: float | None
+
+
 class LabReport(BaseModel):
     """Result of a lab run; serialised to JSON for the report and the demo."""
 
@@ -465,5 +541,6 @@ class LabReport(BaseModel):
     profiles: list[ProfileRow] = []  # empty when `spec.profile_months` is 0
     delist_grids: list[DelistGrid] = []  # empty without `spec.delist_grid`
     overlaps: list[OverlapRow] = []  # empty without `spec.overlaps`
+    differences: list[DifferenceRow] = []  # empty without `spec.differences`
     timings: list[StageTiming]
     notes: list[str]  # always includes the survivorship note

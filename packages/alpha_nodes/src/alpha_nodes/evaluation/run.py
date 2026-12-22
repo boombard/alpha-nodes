@@ -11,11 +11,18 @@ from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 
 import numpy as np
+import pandas as pd
 from lensgraph.sources import SourceStore
 
 from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE, delist_grids
-from alpha_nodes.evaluation.metrics import evaluate_profile, evaluate_signal
+from alpha_nodes.evaluation.metrics import (
+    arm_frames,
+    evaluate_difference,
+    evaluate_profile,
+    evaluate_signal,
+)
 from alpha_nodes.evaluation.models import (
+    DifferenceRow,
     LabReport,
     LabSpec,
     MarketSpec,
@@ -42,6 +49,11 @@ SURVIVORSHIP_NOTE = (
 BAND_NOTE = (
     "Banded excess: its t is outside the multiple-testing family (the family counts IC, spread, top excess "
     "and profile points), so banded t cells carry no tier marker."
+)
+DIFFERENCE_NOTE = (
+    "Paired differences (a minus b): the t is of the per-date difference over the dates where both are defined. "
+    "Their p-values are outside the multiple-testing family (the family counts the IC, spread and top excess "
+    "of every signal and arm), so difference cells carry no tier marker."
 )
 INFERENCE_NOTE = (
     "Inference: headline is the EWC t (nu = floor(0.4 n^(2/3)), Student t_nu p-value); secondary is the "
@@ -77,20 +89,26 @@ class StageTimer:
 def evaluate_panel(
     spec: LabSpec, market: MarketSpec, panel: PricePanel, timer: StageTimer
 ) -> tuple[list[MetricRow], list[ProfileRow]]:
-    """Every signal of the spec on one panel: the metric rows and horizon profiles, with no I/O.
+    """Every signal, then every arm, of the spec on one panel: the metric rows and horizon profiles, no I/O.
 
-    Signals are computed and evaluated one at a time (so only one signal frame is alive), timed
-    as `signals:<market>` (signal kernels and forward-return levels) and `metrics:<market>` (which includes the profiles).
+    Signals are computed and evaluated one at a time (so only one signal frame is alive, plus the
+    frames that arms are built from), timed as `signals:<market>` (signal kernels and forward-return
+    levels) and `metrics:<market>` (which includes the profiles and the arm frames). Arm rows follow
+    the signal rows, in `spec.arms` order.
     """
     signals_stage, metrics_stage = f"signals:{market.name}", f"metrics:{market.name}"
     tolerance = spec.bar_tolerance_days
     with timer.stage(signals_stage):
         levels = sample_levels(panel, tolerance)
+    components = {c for arm in spec.arms for c in (arm.value, arm.profitability)}
+    kept: dict[str, pd.DataFrame] = {}
     rows: list[MetricRow] = []
     profiles: list[ProfileRow] = []
     for name in spec.signals:
         with timer.stage(signals_stage):
             signal = compute_signal(name, panel, tolerance)
+        if name in components:
+            kept[name] = signal
         with timer.stage(metrics_stage):
             rows += evaluate_signal(
                 signal, levels, panel.sectors, spec=spec, market=market, name=name
@@ -98,7 +116,47 @@ def evaluate_panel(
             profiles += evaluate_profile(
                 signal, levels, panel.sectors, spec=spec, market=market, name=name
             )
+    for arm in spec.arms:
+        with timer.stage(metrics_stage):
+            frames = arm_frames(arm, kept[arm.value], kept[arm.profitability], panel.sectors, spec=spec)
+            rows += evaluate_signal(frames, levels, panel.sectors, spec=spec, market=market, name=arm.name)
+            profiles += evaluate_profile(frames, levels, panel.sectors, spec=spec, market=market, name=arm.name)
     return rows, profiles
+
+
+def evaluate_differences(
+    spec: LabSpec, market: MarketSpec, panel: PricePanel, timer: StageTimer
+) -> list[DifferenceRow]:
+    """The `spec.differences` of one panel, with no I/O; `[]` without any.
+
+    Recomputes only the operands (and the components of the arm operands), so a spec without
+    differences pays nothing; timed as `differences:<market>`. Rows follow the spec's order of
+    differences, then `evaluate_difference`'s. See design/finance/evaluation.md, Signal lab
+    conventions, Paired differences.
+    """
+    if not spec.differences:
+        return []
+    arms = {a.name: a for a in spec.arms}
+    operands = list(dict.fromkeys(o for d in spec.differences for o in (d.a, d.b)))
+    with timer.stage(f"differences:{market.name}"):
+        tolerance = spec.bar_tolerance_days
+        levels = sample_levels(panel, tolerance)
+        needed = {c for o in operands for c in ((arms[o].value, arms[o].profitability) if o in arms else (o,))}
+        plain = {n: compute_signal(n, panel, tolerance) for n in sorted(needed)}  # type: ignore[arg-type]
+        frames = {
+            o: arm_frames(arms[o], plain[arms[o].value], plain[arms[o].profitability], panel.sectors, spec=spec)
+            if o in arms
+            else plain[o]
+            for o in operands
+        }
+        return [
+            row
+            for d in spec.differences
+            for row in evaluate_difference(
+                frames[d.a], frames[d.b], levels, panel.sectors,
+                spec=spec, market=market, a_name=d.a, b_name=d.b,
+            )
+        ]  # fmt: skip
 
 
 def evaluate_overlaps(spec: LabSpec, market: MarketSpec, panel: PricePanel) -> list[OverlapRow]:
@@ -140,13 +198,15 @@ def _notes(spec: LabSpec, coverage: list[PanelCoverage]) -> list[str]:
     notes.append(INFERENCE_NOTE)
     if spec.band is not None:
         notes.append(BAND_NOTE)
+    if spec.differences:
+        notes.append(DIFFERENCE_NOTE)
     if spec.delist_grid is not None:
         notes.append(DELIST_GRID_NOTE)
     return notes
 
 
 async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -> LabReport:
-    """Run the whole lab: per market, load the panel then evaluate every signal.
+    """Run the whole lab: per market, load the panel then evaluate every signal, arm and difference.
 
     With `spec.delist_grid`, the delisting grid of every metric row is added (stage `delist_grid`).
 
@@ -157,6 +217,7 @@ async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -
     profiles: list[ProfileRow] = []
     coverage: list[PanelCoverage] = []
     overlaps: list[OverlapRow] = []
+    differences: list[DifferenceRow] = []
     for market in spec.markets:
         with timer.stage(f"panel:{market.name}"):
             panel = await load_panel(spec, market, store, offline=offline)
@@ -164,6 +225,7 @@ async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -
         market_rows, market_profiles = evaluate_panel(spec, market, panel, timer)
         rows += market_rows
         profiles += market_profiles
+        differences += evaluate_differences(spec, market, panel, timer)
         if spec.overlaps:
             with timer.stage(f"overlap:{market.name}"):
                 overlaps += evaluate_overlaps(spec, market, panel)
@@ -179,6 +241,7 @@ async def run_lab(spec: LabSpec, store: SourceStore, *, offline: bool = False) -
         profiles=profiles,
         delist_grids=grids,
         overlaps=overlaps,
+        differences=differences,
         timings=timer.timings,
         notes=_notes(spec, coverage),
     )

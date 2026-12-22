@@ -20,6 +20,7 @@ from scipy.stats import t as student_t
 from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE
 from alpha_nodes.evaluation.models import (
     DelistGrid,
+    DifferenceRow,
     GridRowSet,
     LabReport,
     LabSpec,
@@ -182,6 +183,9 @@ def build_family(report: LabReport) -> Family:
     return Family(pvalues=tuple(family_pvalues(report)), distinct=tuple(distinct_pvalues(report)))
 
 
+_NO_FAMILY = Family(pvalues=())
+"""Placeholder family for cells printed without a marker (`_with_t(marked=False)` never consults it)."""
+
 PRINTED_PROFILE_RANKING = "market"
 """The only ranking whose horizon-profile tables the text report prints."""
 
@@ -190,7 +194,7 @@ def _profile_printed(row: ProfileRow, spec: LabSpec) -> bool:
     """Whether `render_text` prints a profile table for `row` (the rest is in the JSON only)."""
     return (
         row.ranking == PRINTED_PROFILE_RANKING
-        and row.signal in spec.signals
+        and row.signal in spec.evaluated
         and any(m.name == row.market for m in spec.markets)
     )
 
@@ -346,7 +350,7 @@ def _summary_table(rows: list[MetricRow], spec: LabSpec, market: str, family: Fa
         header += [f"{p} IC (EWC t)", f"{p} spread % (EWC t)", f"{p} top excess % (EWC t)"]
     header.append("flag")
     body = []
-    for signal in spec.signals:
+    for signal in spec.evaluated:
         for horizon in spec.horizons:
             by_period = [cells.get((signal, horizon, p)) for p in periods]
             if not any(by_period):
@@ -385,6 +389,38 @@ def _profile_table(profiles: list[ProfileRow], spec: LabSpec, family: Family) ->
             point = next((pt for pt in by_period[p].points if pt.k == k), None)
             line += [NONE, NONE] if point is None else [_with_t(point.ic, 3, family), num(point.cum_ic, 3)]
         body.append(line)
+    return _table(header, body)
+
+
+def _difference_table(rows: list[DifferenceRow], spec: LabSpec) -> list[str]:
+    """The paired differences of one market: per pair, ranking, horizon and period, the mean, EWC t and p.
+
+    Cells are `mean (EWC t)` with no tier marker (the differences are outside the multiple-testing
+    family), spread and top excess in percent, plus the net differences (a's net minus b's).
+    """
+    periods = ["all", *(p.name for p in spec.periods)]
+    pairs = [(d.a, d.b) for d in spec.differences]
+    order = sorted(
+        rows,
+        key=lambda r: (
+            pairs.index((r.a, r.b)),
+            spec.rankings.index(r.ranking),
+            spec.horizons.index(r.horizon),
+            periods.index(r.period),
+        ),
+    )
+    header = ["a - b", "ranking", "horizon", "period", "IC diff (EWC t)", "IC p", "spread % (EWC t)", "spread p",
+              "top excess % (EWC t)", "top excess p", "spread net %", "top excess net %"]  # fmt: skip
+    body = [
+        [
+            f"{r.a} - {r.b}", r.ranking, f"{r.horizon}m", r.period,
+            _with_t(r.ic, 3, _NO_FAMILY, marked=False), p_value(r.ic.p_ewc),
+            _with_t(r.spread, 2, _NO_FAMILY, 100, marked=False), p_value(r.spread.p_ewc),
+            _with_t(r.top_excess, 2, _NO_FAMILY, 100, marked=False), p_value(r.top_excess.p_ewc),
+            num(r.spread_net, 2, 100), num(r.top_excess_net, 2, 100),
+        ]
+        for r in order
+    ]  # fmt: skip
     return _table(header, body)
 
 
@@ -444,7 +480,7 @@ def _grid_section(report: LabReport) -> list[str]:
         grids = {(g.signal, g.horizon): g for g in printed if g.market == market.name}
         body = [
             _grid_line(g, rs)
-            for signal in spec.signals
+            for signal in spec.evaluated
             for h in spec.horizons
             if (g := grids.get((signal, h))) is not None
             for rs in g.row_sets
@@ -482,7 +518,8 @@ def render_text(report: LabReport) -> str:
     market's signal tables comes its summary (`_summary_table`). After a signal's table, when the report
     has profiles, comes its one-month profile for the market ranking (`_profile_table`). With `spec.delist_grid`,
     a section after the markets prints the grid's scope statement, the share anchors and, per market, one line per
-    signal, horizon and row set (`_grid_section`); the full cells are in the JSON. With `spec.overlaps`, a
+    signal, horizon and row set (`_grid_section`). Arms print as signals do. With differences, a section per
+    market after the markets lists the paired differences without tier markers (`_difference_table`); the full cells are in the JSON. With `spec.overlaps`, a
     `signal overlap` section lists each pair's median rank correlation per market.
     """
     spec = report.spec
@@ -500,7 +537,7 @@ def render_text(report: LabReport) -> str:
             out += _coverage_lines(coverage[market.name])
         if any(r.market == market.name and r.ranking == "market" for r in report.rows):
             out += ["", *_summary_table(report.rows, spec, market.name, family)]
-        for signal in spec.signals:
+        for signal in spec.evaluated:
             rows = [r for r in report.rows if r.market == market.name and r.signal == signal]
             if rows:
                 out += ["", f"-- {market.name} / {signal} --", *_signal_table(rows, spec, family)]
@@ -511,6 +548,11 @@ def render_text(report: LabReport) -> str:
             if profiles:
                 out += ["", f"-- {market.name} / {signal} one-month profile (market ranking) --"]
                 out += _profile_table(profiles, spec, family)
+    for market in spec.markets:
+        differences = [d for d in report.differences if d.market == market.name]
+        if differences:
+            out += ["", f"== {market.name} differences (a minus b; no tier markers) =="]
+            out += _difference_table(differences, spec)
     if report.delist_grids:
         out += _grid_section(report)
     if report.overlaps:

@@ -9,6 +9,7 @@ from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE, delist_grids
 from alpha_nodes.evaluation.models import (
     BandSpec,
     DelistGridSpec,
+    DifferenceRow,
     LabReport,
     LabSpec,
     MetricRow,
@@ -617,3 +618,46 @@ def test_banded_t_beyond_the_bar_is_not_starred(report: LabReport) -> None:
     assert "0.52 (9.00)" in table[1] and "0.52 (9.00)*" not in table[1]
     assert "0.030 (9.00)**" in table[1]  # the IC in the same row is still marked
     assert "banded t is outside the family and never marked" in text
+
+
+@pytest.fixture
+def arm_report(report: LabReport) -> LabReport:
+    """`report` with an arm `cond` beside the plain signals and one paired difference with a strong t."""
+    spec = LabSpec.model_validate(
+        {
+            **report.spec.model_dump(mode="json"),
+            "arms": [{"name": "cond", "kind": "conditional", "value": "rev_1m", "profitability": "mom_12_1"}],
+            "differences": [{"a": "cond", "b": "rev_1m"}],
+        }
+    )
+    diff = DifferenceRow(
+        market="TOY", a="cond", b="rev_1m", ranking="market", horizon=3, period="all",
+        ic=_stats(0.012, 5.5), spread=_stats(0.004, 4.0), top_excess=_stats(None),
+        spread_net=0.0015, top_excess_net=None,
+    )  # fmt: skip
+    return report.model_copy(update={"spec": spec, "rows": [*report.rows, _row("cond")], "differences": [diff]})
+
+
+def test_arm_prints_beside_the_plain_signals(arm_report: LabReport) -> None:
+    text = render_text(arm_report)
+    assert "-- TOY / cond --" in text and "-- TOY / mom_12_1 --" in text
+    assert any(ln.startswith("cond ") for ln in _summary(arm_report))
+
+
+def test_differences_table_has_no_tier_markers(arm_report: LabReport) -> None:
+    text = render_text(arm_report)
+    section = text.split("== TOY differences (a minus b; no tier markers) ==\n")[1].split("\n\n")[0].splitlines()
+    assert "IC diff (EWC t)" in section[0] and "spread net %" in section[0]
+    cells = section[1].split()
+    assert cells[:4] == ["cond", "-", "rev_1m", "market"]
+    assert "0.012" in section[1] and "(5.50)" in section[1] and "0.15" in section[1]
+    assert "*" not in "".join(section)  # a t of 5.5 would be marked `**` in a signal table
+
+
+def test_differences_stay_out_of_the_family(arm_report: LabReport) -> None:
+    plain = build_family(arm_report.model_copy(update={"differences": []}))
+    assert build_family(arm_report) == plain
+
+
+def test_report_without_arms_has_no_difference_section(report: LabReport) -> None:
+    assert "differences" not in render_text(report)

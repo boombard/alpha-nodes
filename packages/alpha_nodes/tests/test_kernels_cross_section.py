@@ -18,6 +18,8 @@ from alpha_nodes.kernels.cross_section import (
     present_mean,
     quartile_of,
     rank_ic,
+    rank_mean,
+    top_share,
 )
 from scipy import stats
 
@@ -322,3 +324,65 @@ def test_percentile_among_edges():
 def test_quartile_of_boundaries(pct, quartile):
     assert quartile_of(pct) == quartile
     assert quartile == int(bucket_of(np.array([[pct]]), 4)[0, 0]) + 1
+
+
+def test_top_share_keeps_values_in_top_half_of_filter():
+    values = np.array([[10.0, 20.0, 30.0, 40.0]])
+    flt = np.array([[1.0, 2.0, 3.0, 4.0]])  # percentiles 0, 1/3, 2/3, 1
+    out = top_share(values, flt, None, 1)
+    np.testing.assert_allclose(out, [[NAN, NAN, 30.0, 40.0]], equal_nan=True)
+
+
+def test_top_share_threshold_is_inclusive_and_ties_average():
+    # Three names: percentiles 0, 0.5, 1; the middle one sits exactly on min_pct and stays.
+    out = top_share(np.array([[1.0, 2.0, 3.0]]), np.array([[1.0, 2.0, 3.0]]), None, 1)
+    np.testing.assert_allclose(out, [[NAN, 2.0, 3.0]], equal_nan=True)
+    # Tied filter values share the average percentile 0.5 -> all kept.
+    tied = top_share(np.array([[1.0, 2.0, 3.0]]), np.array([[5.0, 5.0, 5.0]]), None, 1)
+    np.testing.assert_allclose(tied, [[1.0, 2.0, 3.0]])
+    # min_pct is configurable.
+    high = top_share(np.array([[1.0, 2.0, 3.0]]), np.array([[1.0, 2.0, 3.0]]), None, 1, min_pct=1.0)
+    np.testing.assert_allclose(high, [[NAN, NAN, 3.0]], equal_nan=True)
+
+
+def test_top_share_sector_median_differs_from_market_median():
+    # Sector 0 has low filter levels, sector 1 high ones.
+    values = np.arange(1.0, 9.0)[None, :]
+    flt = np.array([[1.0, 2.0, 3.0, 4.0, 11.0, 12.0, 13.0, 14.0]])
+    groups = np.array([0, 0, 0, 0, 1, 1, 1, 1])
+    market = top_share(values, flt, None, 1)
+    sector = top_share(values, flt, groups, 1)
+    np.testing.assert_allclose(market, [[NAN, NAN, NAN, NAN, 5.0, 6.0, 7.0, 8.0]], equal_nan=True)
+    np.testing.assert_allclose(sector, [[NAN, NAN, 3.0, 4.0, NAN, NAN, 7.0, 8.0]], equal_nan=True)
+
+
+def test_top_share_ranks_only_names_holding_both_and_handles_nan():
+    values = np.array([[1.0, NAN, 3.0, 4.0, 5.0]])
+    flt = np.array([[9.0, 8.0, 1.0, 2.0, NAN]])  # name 1 has no value, name 4 no filter
+    out = top_share(values, flt, None, 1)
+    # Holding both: names 0, 2, 3 with filter 9, 1, 2 -> percentiles 1, 0, 0.5.
+    np.testing.assert_allclose(out, [[1.0, NAN, NAN, 4.0, NAN]], equal_nan=True)
+
+
+def test_top_share_small_groups_are_absent():
+    values = np.arange(1.0, 6.0)[None, :]
+    groups = np.array([0, 0, 1, 1, 1])
+    out = top_share(values, values, groups, min_group=3)
+    np.testing.assert_allclose(out, [[NAN, NAN, NAN, 4.0, 5.0]], equal_nan=True)
+
+
+def test_rank_mean_is_mean_of_peer_percentiles_over_names_holding_both():
+    a = np.array([[1.0, 2.0, 3.0, NAN, 5.0]])
+    b = np.array([[3.0, 2.0, 1.0, 9.0, NAN]])
+    out = rank_mean(a, b, None, 1)
+    # Holding both: names 0, 1, 2. a pct 0, .5, 1; b pct 1, .5, 0 -> mean .5 each.
+    np.testing.assert_allclose(out, [[0.5, 0.5, 0.5, NAN, NAN]], equal_nan=True)
+
+
+def test_rank_mean_within_groups_and_min_group():
+    a = np.array([[1.0, 2.0, 3.0, 4.0, 5.0]])
+    b = np.array([[1.0, 2.0, 4.0, 3.0, 5.0]])
+    groups = np.array([0, 0, 1, 1, 1])
+    out = rank_mean(a, b, groups, min_group=3)
+    # Group 0 has two names (< 3): absent. Group 1: a pct 0, .5, 1; b pct .5, 0, 1.
+    np.testing.assert_allclose(out, [[NAN, NAN, 0.25, 0.25, 1.0]], equal_nan=True)

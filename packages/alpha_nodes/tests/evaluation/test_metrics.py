@@ -5,8 +5,15 @@ from datetime import date
 import numpy as np
 import pandas as pd
 import pytest
-from alpha_nodes.evaluation.metrics import evaluate_profile, evaluate_signal, sector_codes, tstats
-from alpha_nodes.evaluation.models import LabSpec, MarketSpec
+from alpha_nodes.evaluation.metrics import (
+    arm_frames,
+    evaluate_difference,
+    evaluate_profile,
+    evaluate_signal,
+    sector_codes,
+    tstats,
+)
+from alpha_nodes.evaluation.models import ArmSpec, LabSpec, MarketSpec
 from alpha_nodes.kernels.cross_section import forward_returns, rank_ic
 from alpha_nodes.kernels.inference import (
     ewc_dof,
@@ -420,3 +427,94 @@ def test_row_carries_survivor_means_of_the_grid() -> None:
     assert row.bottom_mean < row.universe_mean < row.top_mean
     assert row.spread.mean == pytest.approx(row.top_mean - row.bottom_mean)
     assert row.top_excess.mean == pytest.approx(row.top_mean - row.universe_mean)
+
+
+def _arm_spec(kind: str) -> ArmSpec:
+    return ArmSpec(name="arm", kind=kind, value="earnings_yield", profitability="mom_12_1")  # type: ignore[arg-type]
+
+
+def _two_sector_inputs() -> tuple[pd.DataFrame, pd.DataFrame, dict[str, str]]:
+    """Value and profitability frames over two sectors of 10 names; sector B's profitability is far higher."""
+    idx = index_of(3)
+    cols = [f"s{i}" for i in range(20)]
+    prof = np.tile(np.r_[np.arange(10.0), 100.0 + np.arange(10.0)], (3, 1))
+    value = np.tile(np.arange(20.0), (3, 1))
+    sectors = {c: "A" if i < 10 else "B" for i, c in enumerate(cols)}
+    return (
+        pd.DataFrame(value, index=idx, columns=cols),
+        pd.DataFrame(prof, index=idx, columns=cols),
+        sectors,
+    )
+
+
+def test_conditional_arm_uses_each_rankings_peers() -> None:
+    value, prof, sectors = _two_sector_inputs()
+    spec, _ = make_spec(rankings=("market", "sector"), min_group=5)
+    frames = arm_frames(_arm_spec("conditional"), value, prof, sectors, spec=spec)
+    kept = {r: set(f.columns[f.iloc[0].notna()]) for r, f in frames.items()}
+    assert kept["market"] == {f"s{i}" for i in range(10, 20)}  # sector B's names are all above the market median
+    assert kept["sector"] == {f"s{i}" for i in (5, 6, 7, 8, 9, 15, 16, 17, 18, 19)}  # top half of each sector
+    assert frames["sector"].loc[:, "s5"].iloc[0] == 5.0  # the value is kept, not re-ranked
+
+
+def test_restricted_and_rank_sum_arms() -> None:
+    value, prof, sectors = _two_sector_inputs()
+    prof.iloc[:, 0] = np.nan
+    spec, _ = make_spec(rankings=("market", "sector"), min_group=5)
+    restricted = arm_frames(_arm_spec("restricted"), value, prof, sectors, spec=spec)
+    for frame in restricted.values():
+        assert np.isnan(frame["s0"]).all() and frame["s1"].iloc[0] == 1.0
+    rank_sum = arm_frames(_arm_spec("rank_sum"), value, prof, sectors, spec=spec)
+    # Value and profitability are co-monotone within a sector, so each name's mean percentile is its rank.
+    assert rank_sum["sector"]["s19"].iloc[0] == 1.0 and rank_sum["sector"]["s10"].iloc[0] == 0.0
+    assert np.isnan(rank_sum["sector"]["s0"]).all()
+
+
+def test_evaluate_signal_takes_a_frame_per_ranking() -> None:
+    signal, levels = _random_inputs(40)
+    sectors = {c: f"S{i % 3}" for i, c in enumerate(signal.columns)}
+    other = signal.iloc[::-1].set_axis(signal.index)
+    spec, market = make_spec(rankings=("market", "sector"), min_names=20)
+    single = evaluate_signal(signal, levels, sectors, spec=spec, market=market, name="a1")
+    mapped = evaluate_signal({"market": signal, "sector": other}, levels, sectors, spec=spec, market=market, name="a1")
+    assert mapped[0] == single[0]  # market ranking uses the same frame
+    assert mapped[1].ic != single[1].ic  # sector ranking uses the other one
+    assert mapped[0].signal == "a1"
+    assert len(evaluate_profile({"market": signal, "sector": other}, levels, sectors, spec=spec, market=market, name="a1")) == 2
+
+
+def test_difference_matches_hand_computed_series() -> None:
+    rng = np.random.default_rng(11)
+    idx = index_of(40)
+    levels = panel_from_returns(rng.normal(0.01, 0.05, (40, 30)), idx)
+    cols = levels.columns
+    a = pd.DataFrame(rng.normal(size=(40, 30)), index=idx, columns=cols)
+    b = pd.DataFrame(rng.normal(size=(40, 30)), index=idx, columns=cols)
+    spec, market = make_spec(min_names=20, buy_bps=0, sell_bps=0)
+    (row,) = evaluate_difference(a, b, levels, {}, spec=spec, market=market, a_name="a", b_name="b")
+    fwd = forward_returns(levels.to_numpy(), 1)
+    hand = pd.Series(rank_ic(a.to_numpy(), fwd, None, 1, 20) - rank_ic(b.to_numpy(), fwd, None, 1, 20))
+    assert row.ic == tstats(hand, 1)
+    assert (row.a, row.b, row.ranking, row.horizon, row.period) == ("a", "b", "market", 1, "all")
+    ra = evaluate_signal(a, levels, {}, spec=spec, market=market, name="a")[0]
+    rb = evaluate_signal(b, levels, {}, spec=spec, market=market, name="b")[0]
+    assert row.spread_net == pytest.approx(ra.spread_net - rb.spread_net)  # type: ignore[operator]
+    assert row.top_excess_net == pytest.approx(ra.top_excess_net - rb.top_excess_net)  # type: ignore[operator]
+
+
+def test_difference_of_a_signal_with_itself_is_zero_without_a_t() -> None:
+    signal, levels = _random_inputs(40)
+    spec, market = make_spec(min_names=20)
+    (row,) = evaluate_difference(signal, signal, levels, {}, spec=spec, market=market, a_name="x", b_name="x")
+    for stats in (row.ic, row.spread, row.top_excess):
+        assert stats.mean == 0.0 and stats.t_ewc is None and stats.p_ewc is None and stats.n > 0
+    assert row.spread_net == 0.0
+
+
+def test_difference_uses_only_dates_where_both_are_defined() -> None:
+    signal, levels = _random_inputs(40)
+    gappy = signal.copy()
+    gappy.iloc[:10] = np.nan
+    spec, market = make_spec(min_names=20)
+    (row,) = evaluate_difference(signal, gappy, levels, {}, spec=spec, market=market, a_name="x", b_name="y")
+    assert row.ic.n == 29  # 39 dates with a forward return, less the 10 where b is absent

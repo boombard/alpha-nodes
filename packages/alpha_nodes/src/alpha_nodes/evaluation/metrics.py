@@ -12,6 +12,8 @@ import numpy as np
 import pandas as pd
 
 from alpha_nodes.evaluation.models import (
+    ArmSpec,
+    DifferenceRow,
     LabSpec,
     MarketSpec,
     MetricRow,
@@ -19,7 +21,6 @@ from alpha_nodes.evaluation.models import (
     ProfilePoint,
     ProfileRow,
     Ranking,
-    SignalName,
     TStats,
 )
 from alpha_nodes.kernels.cross_section import (
@@ -32,6 +33,8 @@ from alpha_nodes.kernels.cross_section import (
     peer_percentile,
     present_mean,
     rank_ic,
+    rank_mean,
+    top_share,
 )
 from alpha_nodes.kernels.inference import (
     ewc_dof,
@@ -107,6 +110,16 @@ def _net(gross: float | None, turnovers: list[float | None], round_trip: float) 
     return gross - sum(t for t in turnovers if t is not None) * round_trip
 
 
+def _nets(s: "_Series", market: MarketSpec) -> tuple[float | None, float | None]:
+    """The spread and top-excess nets of a windowed series set: gross mean less turnover times round trip."""
+    cost = market.cost.round_trip()
+    top_turn, bottom_turn = _mean_or_none(s["top_turnover"]), _mean_or_none(s["bottom_turnover"])
+    return (
+        _net(_mean_or_none(s["spread"]), [top_turn, bottom_turn], cost),
+        _net(_mean_or_none(s["top_excess"]), [top_turn], cost),
+    )
+
+
 _Series = dict[str, pd.Series]
 """Per-date series of one (ranking, horizon): ic, spread, top_excess, turnovers, names, and with a band banded_*."""
 
@@ -167,7 +180,7 @@ def _row(
     s: _Series,
     *,
     market: MarketSpec,
-    name: SignalName,
+    name: str,
     ranking: Ranking,
     horizon: int,
     period: str,
@@ -175,8 +188,8 @@ def _row(
     counts: pd.Series = s["names"]
     names: pd.Series = counts.loc[counts > 0]
     spread, excess = tstats(s["spread"], horizon), tstats(s["top_excess"], horizon)
-    top_turn, bottom_turn = _mean_or_none(s["top_turnover"]), _mean_or_none(s["bottom_turnover"])
-    cost = market.cost.round_trip()
+    top_turn = _mean_or_none(s["top_turnover"])
+    spread_net, top_excess_net = _nets(s, market)
     banded_excess: TStats | None = None
     banded_buys: float | None = None
     banded_net: float | None = None
@@ -200,8 +213,8 @@ def _row(
         top_mean=_mean_or_none(s["top_mean"]),
         universe_mean=_mean_or_none(s["universe_mean"]),
         top_turnover=top_turn,
-        spread_net=_net(spread.mean, [top_turn, bottom_turn], cost),
-        top_excess_net=_net(excess.mean, [top_turn], cost),
+        spread_net=spread_net,
+        top_excess_net=top_excess_net,
         banded_excess=banded_excess,
         banded_buy_turnover=banded_buys,
         banded_excess_net=banded_net,
@@ -218,31 +231,77 @@ def _check_aligned(signal: pd.DataFrame, levels: pd.DataFrame) -> None:
         raise ValueError("signal and levels must share index and columns")
 
 
+SignalFrames = pd.DataFrame | Mapping[Ranking, pd.DataFrame]
+"""A signal as one frame (the same under every ranking) or one frame per ranking (an arm's)."""
+
+
+def _frame_for(signal: SignalFrames, ranking: Ranking, levels: pd.DataFrame) -> pd.DataFrame:
+    """The frame to rank under `ranking`, checked against `levels`."""
+    frame = signal[ranking] if isinstance(signal, Mapping) else signal
+    _check_aligned(frame, levels)
+    return frame
+
+
+def arm_frames(
+    arm: ArmSpec,
+    value: pd.DataFrame,
+    profitability: pd.DataFrame,
+    sectors: Mapping[str, str | None],
+    *,
+    spec: LabSpec,
+) -> dict[Ranking, pd.DataFrame]:
+    """The frame of one arm under each of `spec.rankings`, built within that ranking's peers.
+
+    The peer group is the sector under `sector` ranking (sectors under `spec.min_group` names are
+    absent) and the whole market under `market` ranking. `restricted`: `value` where `profitability`
+    is present; `conditional`: `value` where the profitability's peer percentile, among the names
+    holding both, is at least 0.5; `rank_sum`: the mean of the two peer percentiles. The result
+    is ranked afterwards like any signal. See design/finance/evaluation.md, Signal lab conventions, Arms.
+    """
+    _check_aligned(value, profitability)
+    codes = sector_codes(value.columns, sectors)
+    v, p = value.to_numpy(dtype=float), profitability.to_numpy(dtype=float)
+    out: dict[Ranking, pd.DataFrame] = {}
+    for ranking in spec.rankings:
+        groups = codes if ranking == "sector" else None
+        min_group = spec.min_group if groups is not None else 1
+        match arm.kind:
+            case "restricted":
+                arr = np.where(np.isnan(p), np.nan, v)
+            case "conditional":
+                arr = top_share(v, p, groups, min_group)
+            case "rank_sum":
+                arr = rank_mean(v, p, groups, min_group)
+        out[ranking] = pd.DataFrame(arr, index=value.index, columns=value.columns)
+    return out
+
+
 def evaluate_signal(
-    signal: pd.DataFrame,
+    signal: SignalFrames,
     levels: pd.DataFrame,
     sectors: Mapping[str, str | None],
     *,
     spec: LabSpec,
     market: MarketSpec,
-    name: SignalName,
+    name: str,
 ) -> list[MetricRow]:
-    """Evaluate one signal of one market: a `MetricRow` per ranking, horizon and period.
+    """Evaluate one signal or arm of one market: a `MetricRow` per ranking, horizon and period.
 
     `signal` and `levels` (total-return index sampled on the formation dates) share index and
-    columns; horizons count formation rows. The per-date series are computed once per
+    columns; horizons count formation rows. `signal` is one frame, or a mapping with a frame per
+    ranking (an arm, see `arm_frames`). The per-date series are computed once per
     (ranking, horizon) over all formation dates, then sliced to each period ("all" first,
     then `spec.periods`). Rows are ordered by ranking, horizon, period. See design/finance/evaluation.md,
     Evaluation, "Signal lab" (Net: turnover times the market's round-trip cost).
     """
-    _check_aligned(signal, levels)
-    codes = sector_codes(signal.columns, sectors)
+    codes = sector_codes(levels.columns, sectors)
     windows = _windows(spec)
     rows: list[MetricRow] = []
     for ranking in spec.rankings:
+        frame = _frame_for(signal, ranking, levels)
         groups = codes if ranking == "sector" else None
         for horizon in spec.horizons:
-            series = _series(signal, levels, groups, horizon, spec)
+            series = _series(frame, levels, groups, horizon, spec)
             for period_name, period in windows:
                 rows.append(
                     _row(
@@ -254,6 +313,50 @@ def evaluate_signal(
                         period=period_name,
                     )
                 )
+    return rows
+
+
+def evaluate_difference(
+    a: SignalFrames,
+    b: SignalFrames,
+    levels: pd.DataFrame,
+    sectors: Mapping[str, str | None],
+    *,
+    spec: LabSpec,
+    market: MarketSpec,
+    a_name: str,
+    b_name: str,
+) -> list[DifferenceRow]:
+    """The paired difference `a - b` of two signals or arms: a `DifferenceRow` per ranking, horizon and period.
+
+    The per-date series of each operand (IC, spread, top excess) are computed as for `evaluate_signal`;
+    each row is the `tstats` of their difference over the dates where both are defined, so the
+    t reflects the pairing, not two separate ts. The nets are a's net less b's. Rows are in
+    `evaluate_signal`'s order. See design/finance/evaluation.md, Signal lab conventions, Paired differences.
+    """
+    codes = sector_codes(levels.columns, sectors)
+    windows = _windows(spec)
+    rows: list[DifferenceRow] = []
+    for ranking in spec.rankings:
+        groups = codes if ranking == "sector" else None
+        frame_a, frame_b = _frame_for(a, ranking, levels), _frame_for(b, ranking, levels)
+        for horizon in spec.horizons:
+            series_a = _series(frame_a, levels, groups, horizon, spec)
+            series_b = _series(frame_b, levels, groups, horizon, spec)
+            for period_name, period in windows:
+                sa, sb = _window(series_a, period), _window(series_b, period)
+                (spread_a, top_a), (spread_b, top_b) = _nets(sa, market), _nets(sb, market)
+                rows.append(
+                    DifferenceRow(
+                        market=market.name, a=a_name, b=b_name, ranking=ranking, horizon=horizon,
+                        period=period_name,
+                        ic=tstats(sa["ic"] - sb["ic"], horizon),
+                        spread=tstats(sa["spread"] - sb["spread"], horizon),
+                        top_excess=tstats(sa["top_excess"] - sb["top_excess"], horizon),
+                        spread_net=None if spread_a is None or spread_b is None else spread_a - spread_b,
+                        top_excess_net=None if top_a is None or top_b is None else top_a - top_b,
+                    )
+                )  # fmt: skip
     return rows
 
 
@@ -269,36 +372,37 @@ def _profile_points(ics: list[pd.Series]) -> list[ProfilePoint]:
 
 
 def evaluate_profile(
-    signal: pd.DataFrame,
+    signal: SignalFrames,
     levels: pd.DataFrame,
     sectors: Mapping[str, str | None],
     *,
     spec: LabSpec,
     market: MarketSpec,
-    name: SignalName,
+    name: str,
 ) -> list[ProfileRow]:
     """The one-month-return horizon profile of one signal: a `ProfileRow` per ranking and period.
 
-    Takes the arguments of `evaluate_signal`. For k = 1..`spec.profile_months`, the rank IC (same
+    Takes the arguments of `evaluate_signal` (a mapping gives a frame per ranking). For k = 1..`spec.profile_months`, the rank IC (same
     ranking, `min_names` and `min_group` as the IC rows) of the signal at formation date t against
     the single-month return of month t + k, `forward_returns(levels, 1, skip=k-1)`. The IC series
     are computed once over all formation dates, then sliced per period. Rows are ordered by
     ranking, then period ("all" first); `[]` when `profile_months` is 0. At k = 1 the series is
     that of the h = 1 IC row. See design/finance/evaluation.md, Signal lab conventions, Horizon profile.
     """
-    _check_aligned(signal, levels)
     if spec.profile_months == 0:
         return []
-    codes = sector_codes(signal.columns, sectors)
-    sig, lev = signal.to_numpy(dtype=float), levels.to_numpy(dtype=float)
+    codes = sector_codes(levels.columns, sectors)
+    lev = levels.to_numpy(dtype=float)
     rows: list[ProfileRow] = []
     for ranking in spec.rankings:
+        frame = _frame_for(signal, ranking, levels)
+        sig = frame.to_numpy(dtype=float)
         groups = codes if ranking == "sector" else None
         min_group = spec.min_group if groups is not None else 1
         per_k = [
             pd.Series(
                 rank_ic(sig, forward_returns(lev, 1, skip=k - 1), groups, min_group, spec.min_names),
-                index=signal.index,
+                index=frame.index,
             )
             for k in range(1, spec.profile_months + 1)
         ]

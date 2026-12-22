@@ -7,8 +7,10 @@ from alpha_nodes.evaluation.bounds import DELIST_GRID_NOTE
 from alpha_nodes.evaluation.models import PANEL_SCHEMA, LabReport, LabSpec, PricePanel
 from alpha_nodes.evaluation.report import render_text
 from alpha_nodes.evaluation.run import (
+    DIFFERENCE_NOTE,
     SURVIVORSHIP_NOTE,
     StageTimer,
+    evaluate_differences,
     evaluate_overlaps,
     evaluate_panel,
     run_lab,
@@ -209,3 +211,69 @@ async def test_run_lab_reports_overlaps_and_renders_them(price_feed: Feed) -> No
     assert "overlap:GB" in {t.stage for t in report.timings}
     assert "GB: rev_1m vs rev_1m_neg: -1.000" in render_text(report)
     assert (await run_lab(_feed_spec(), store)).overlaps == []
+
+
+def _arm_spec(**extra: object) -> LabSpec:
+    """Two momentum signals standing in for a value and a profitability signal, on a synthetic panel."""
+    return LabSpec.model_validate(
+        {
+            "markets": [
+                {"name": "SYN", "calendar_mic": "XNYS", "symbols": ["x"], "cost": {"buy_bps": 5, "sell_bps": 5}}
+            ],
+            "signals": ["mom_12_1", "mom_6_1"],
+            "horizons": [1],
+            "rankings": ["market", "sector"],
+            "history_start": date(2000, 1, 1),
+            "formation_start": date(2000, 1, 1),
+            "profile_months": 2,
+            "arms": [
+                {"name": "cond", "kind": "conditional", "value": "mom_6_1", "profitability": "mom_12_1"},
+                {"name": "rs", "kind": "rank_sum", "value": "mom_6_1", "profitability": "mom_12_1"},
+            ],
+            "differences": [{"a": "cond", "b": "mom_6_1"}, {"a": "rs", "b": "cond"}],
+            **extra,
+        }
+    )
+
+
+@pytest.fixture(scope="module")
+def arm_panel() -> PricePanel:
+    return synthetic_panel(150, 8, seed=2, sectors=3, drift_dispersion=0.3)
+
+
+def test_evaluate_panel_evaluates_arms_after_signals(arm_panel: PricePanel) -> None:
+    spec = _arm_spec()
+    rows, profiles = evaluate_panel(spec, spec.markets[0], arm_panel, StageTimer())
+    assert [r.signal for r in rows] == ["mom_12_1"] * 2 + ["mom_6_1"] * 2 + ["cond"] * 2 + ["rs"] * 2
+    assert {p.signal for p in profiles} == {"mom_12_1", "mom_6_1", "cond", "rs"}
+    cond = next(r for r in rows if r.signal == "cond" and r.ranking == "sector")
+    assert cond.ic.n > 0 and cond.names_median is not None
+
+
+def test_evaluate_differences_pairs_the_operands(arm_panel: PricePanel) -> None:
+    spec = _arm_spec()
+    market = spec.markets[0]
+    diffs = evaluate_differences(spec, market, arm_panel, StageTimer())
+    assert [(d.a, d.b, d.ranking) for d in diffs] == [
+        ("cond", "mom_6_1", "market"), ("cond", "mom_6_1", "sector"),
+        ("rs", "cond", "market"), ("rs", "cond", "sector"),
+    ]  # fmt: skip
+    rows, _ = evaluate_panel(spec, market, arm_panel, StageTimer())
+    by = {(r.signal, r.ranking): r for r in rows}
+    # Paired over the dates where both operands are defined (the metrics tests check the mean by hand).
+    n_cond, n_val = by["cond", "market"].ic.n, by["mom_6_1", "market"].ic.n
+    assert 0 < diffs[0].ic.n <= min(n_cond, n_val)
+    assert evaluate_differences(spec.model_copy(update={"differences": []}), market, arm_panel, StageTimer()) == []
+
+
+async def test_run_lab_fills_differences_and_notes(price_feed: Feed) -> None:
+    store, _ = price_feed
+    arms = [{"name": "rs", "kind": "rank_sum", "value": "rev_1m", "profitability": "mom_6_1"}]
+    diffs = [{"a": "rs", "b": "rev_1m"}]
+    report = await run_lab(_feed_spec(arms=arms, differences=diffs), store)
+    assert {r.signal for r in report.rows} == {"rev_1m", "mom_6_1", "rs"}
+    assert {(d.a, d.b) for d in report.differences} == {("rs", "rev_1m")}
+    assert "differences:GB" in {t.stage for t in report.timings}
+    assert DIFFERENCE_NOTE in report.notes
+    plain = await run_lab(_feed_spec(), store)
+    assert plain.differences == [] and DIFFERENCE_NOTE not in plain.notes

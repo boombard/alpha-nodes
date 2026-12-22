@@ -10,9 +10,13 @@ This module exports the contracts; see `models` for each.
 
 from alpha_nodes.evaluation.models import (
     PANEL_SCHEMA,
+    ArmKind,
+    ArmSpec,
     BandSpec,
     CostSpec,
     DelistGridSpec,
+    DifferenceRow,
+    DifferenceSpec,
     LabReport,
     LabSpec,
     MarketSpec,
@@ -31,9 +35,13 @@ from alpha_nodes.evaluation.models import (
 
 __all__ = [
     "PANEL_SCHEMA",
+    "ArmKind",
+    "ArmSpec",
     "BandSpec",
     "CostSpec",
     "DelistGridSpec",
+    "DifferenceRow",
+    "DifferenceSpec",
     "LabReport",
     "LabSpec",
     "MarketSpec",

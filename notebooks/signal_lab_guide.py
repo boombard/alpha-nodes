@@ -1653,6 +1653,35 @@ def _(LabReport, Path, mo, render_text, report_path):
 def _(mo):
     mo.md(
         r"""
+        <a id="sec-arms"></a>
+        ### Arms and paired differences
+
+        An **arm** is a signal the lab builds from two others, a value signal and a profitability signal,
+        so a run can ask "value among profitable names" in the lab's own terms. It is listed under `arms:`
+        in the config and appears in the tables beside the plain signals. It is built **within the same
+        peers the ranking uses**: each sector under sector ranking, the whole market under market ranking.
+
+        - **restricted**: the value, only for names that have a profitability figure.
+        - **conditional**: the value, only for names in the more profitable half of their peers (profitability
+          percentile at least 0.5). A sector-ranked arm keeps the top half of every sector; a market-ranked one
+          keeps the top half of the market, so a high-margin sector can fill it.
+        - **rank_sum**: the average of the two peer percentiles, so a name must do well on both.
+
+        A **paired difference** (`differences:`, `a` minus `b`) answers "does `a` beat `b`?". Reading two ts side
+        by side cannot: both series share the same dates and market moves, so the gap between two significant ts
+        says nothing. The lab instead subtracts the two per-date series (IC, spread, top excess) on the dates
+        where both exist and tests that new series with the same EWC t as everything else. A difference of a
+        series with itself is exactly zero, with no t. The difference table prints no `*` markers and its
+        p-values are not in the multiple-testing count: read it as the follow-up to a shortlist, not another search.
+        """
+    )
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(
+        r"""
         <a id="sec-12"></a>
         ## 12. Glossary
 
@@ -1674,6 +1703,8 @@ def _(mo):
         - **Fixed-b**: taking the reference distribution of the NW t from simulation at the same n and bandwidth. [Section 6](#sec-6)
         - **EWC (equal-weighted cosine)**: the lab's headline test, built from slow cosine projections and referred to Student $t_\nu$. [Section 7](#sec-7)
         - **Degrees of freedom ($\nu$)**: the number of cosine projections averaged; sets the reference t distribution. [Section 7](#sec-7)
+        - **Arm**: a signal built from a value and a profitability signal (restricted, conditional or rank-sum), within the ranking's peers. [Arms](#sec-arms)
+        - **Paired difference**: the t of `a` minus `b` taken per date, not two ts compared. [Arms](#sec-arms)
         - **Family-wise error**: the chance that at least one of many null tests passes. [Section 10](#sec-10)
         - **Bonferroni, Holm, BHY**: Bonferroni requires p below 0.05/N to keep the family-wise error at 5 %; Holm is its step-down, never weaker; BHY controls the false discovery rate instead. [Section 10](#sec-10)
         """

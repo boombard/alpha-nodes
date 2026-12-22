@@ -18,6 +18,8 @@ from alpha_nodes.kernels.cross_section import (
     present_mean,
     quartile_of,
     rank_ic,
+    rank_mean,
+    top_share,
 )
 from alpha_nodes.kernels.fundamentals import (
     cagr,
@@ -145,6 +147,7 @@ __all__ = [
     "present_mean",
     "quartile_of",
     "rank_ic",
+    "rank_mean",
     "realised_volatility",
     "residual_momentum",
     "return_dispersion",
@@ -164,6 +167,7 @@ __all__ = [
     "split_factor",
     "sum_ratio",
     "to_base_returns",
+    "top_share",
     "total_return_index",
     "trailing_mean",
     "unit_score",

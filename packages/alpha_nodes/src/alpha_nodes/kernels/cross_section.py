@@ -52,6 +52,41 @@ def peer_percentile(
     return out
 
 
+def top_share(
+    values: np.ndarray,
+    filter: np.ndarray,
+    groups: np.ndarray | None,
+    min_group: int,
+    min_pct: float = 0.5,
+) -> np.ndarray:
+    """`values` kept where the `filter`'s peer percentile is `>= min_pct`, NaN elsewhere; `(T, N)`.
+
+    The filter is ranked over the names holding both `values` and `filter`, within `groups` (the
+    whole row when None), with `peer_percentile`'s rules (ties averaged, groups under `min_group`
+    absent). The default `min_pct=0.5` keeps the upper half. Used by the signal lab's conditional
+    arm: value among the more profitable half of the peers (design/finance/evaluation.md, Signal lab
+    conventions, Arms). The kept values are not re-ranked here.
+    """
+    v, f, both = _paired(values, filter, ("values", "filter"))
+    pct = peer_percentile(np.where(both, f, np.nan), groups, min_group)
+    with np.errstate(invalid="ignore"):  # NaN compares False: absent is never kept
+        keep = pct >= min_pct
+    return np.where(keep, v, np.nan)
+
+
+def rank_mean(a: np.ndarray, b: np.ndarray, groups: np.ndarray | None, min_group: int) -> np.ndarray:
+    """Mean of the two peer percentiles over the names holding both `a` and `b`, `(T, N)`.
+
+    Each is ranked among the names holding both, within `groups` (`peer_percentile`'s rules), so
+    the result lies in `[0, 1]` and is NaN where either is absent. Used by the signal lab's
+    rank-sum arm (design/finance/evaluation.md, Signal lab conventions, Arms).
+    """
+    x, y, both = _paired(a, b, ("a", "b"))
+    pa = peer_percentile(np.where(both, x, np.nan), groups, min_group)
+    pb = peer_percentile(np.where(both, y, np.nan), groups, min_group)
+    return (pa + pb) / 2
+
+
 def forward_returns(levels: np.ndarray, horizon: int, skip: int = 0) -> np.ndarray:
     """Simple return over `horizon` rows starting `skip` rows ahead: `levels[t+skip+h] / levels[t+skip] - 1`.
 
