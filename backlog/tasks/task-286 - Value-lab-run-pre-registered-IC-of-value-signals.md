@@ -1,10 +1,10 @@
 ---
 id: TASK-286
 title: 'Value lab run: pre-registered IC of value signals'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-19T10:03:40Z'
-updated_date: '2026-12-22T05:39:09Z'
+updated_date: '2026-12-22T06:11:26Z'
 labels:
   - research
   - valuation
@@ -60,19 +60,19 @@ Results set the `earnings_yield` evidence row (measured or still unmeasured; TAS
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Pre-registration fixed before results: signals, markets, horizons, periods, Holm family
-- [ ] #2 IC per value signal per market and horizon, pre and post 2009, with the data limits stated
-- [ ] #3 GB value IC reported next to the AQR and Northumbria UK series
-- [ ] #4 Verdict per signal: enter mu (measured), lab-only, or drop
+- [x] #1 Pre-registration fixed before results: signals, markets, horizons, periods, Holm family
+- [x] #2 IC per value signal per market and horizon, pre and post 2009, with the data limits stated
+- [x] #3 GB value IC reported next to the AQR and Northumbria UK series
+- [x] #4 Verdict per signal: enter mu (measured), lab-only, or drop
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -119,4 +119,6 @@ The value lab run is done and no value signal enters mu.
 5. Sector-ranked top-minus-bottom quartile spreads are negative for both production yields (-7.9 % at h = 12, t -2.3) while the IC is positive. Any long-only top-quartile value screen needs this investigated first.
 6. The TASK-287 ridge rerun is a sketch only. It used a raw IC of 0.0074 for every market, and ROIC is still a prior. Its result is that `weighting: ic` still fits.
 7. Operator step: EDGAR data for 1,000 US names and GB/DE yfinance fundamentals were fetched into the shared `.lensgraph` store. EDGAR runs need `ALPHA_NODES_SEC_USER_AGENT` exported from `.env`, even with `--offline`, because the settings do not read `.env`.
+
+Landed 7d31c871..7d31c871 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
