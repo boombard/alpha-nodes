@@ -4,6 +4,7 @@ title: 'Value within quality: conditional value and value-profitability arms'
 status: To Do
 assignee: []
 created_date: '2026-12-19T10:03:47Z'
+updated_date: '2026-12-22T02:23:10Z'
 labels:
   - research
   - valuation
@@ -50,3 +51,9 @@ Caveats to carry into the pre-registration:
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22, from TASK-286 planning: the value lab panel is US_broad on EDGAR (tiered) with GB/DE as an exploratory yfinance appendix, whole window only (EDGAR starts ~FY2009, so no pre/post-2009 split), config runs/lab_value.yaml, lab signals from TASK-292. The fundamentals schema has no gross-profit or COGS line, so a gross profits-to-assets arm needs a new canonical line item first (EDGAR GrossProfit / CostOfRevenue tags, yfinance Gross Profit); until then roic_pretax_mean is the only profitability arm, and the lab needs it as a point-in-time signal too (TASK-292's path).
+<!-- SECTION:NOTES:END -->
