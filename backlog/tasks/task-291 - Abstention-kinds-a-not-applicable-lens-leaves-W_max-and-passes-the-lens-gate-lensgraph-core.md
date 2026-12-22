@@ -3,10 +3,10 @@ id: TASK-291
 title: >-
   Abstention kinds: a not-applicable lens leaves W_max and passes the lens gate
   (lensgraph core)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T02:14:24Z'
-updated_date: '2026-12-22T08:26:04Z'
+updated_date: '2026-12-22T08:26:55Z'
 labels:
   - design
   - core
@@ -116,4 +116,6 @@ design. The finance lens fix and the measurement are the next part.
 
 <!-- SECTION:NOTES:BEGIN -->
 Refined into a worker spec (6a76e479); plan label removed on handed-off unleash.
+
+Worker: dispatch ctx_314b6d68f4dc, worktree task-291
 <!-- SECTION:NOTES:END -->
