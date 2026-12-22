@@ -4,10 +4,11 @@ title: 'Design: lens applicability and abstention-aware aggregation for style le
 status: To Do
 assignee: []
 created_date: '2026-12-19T10:03:42Z'
-updated_date: '2026-12-21T01:12:08Z'
+updated_date: '2026-12-22T02:14:27Z'
 labels:
   - plan
   - design
+  - deferred
 milestone: m-18
 dependencies: []
 priority: low
@@ -65,4 +66,6 @@ Design output: an update to design/core/verdicts.md, design/core/review.md and d
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-21, numbers from TASK-287 (documentation/research/blend-gate-diagnostics.md, section 3 and follow-up 2) for this design. In campaign-63cadca9b6cd, 88 of 532 drawn names (17 %) had no earnings-yield rank, and 65 of them are not in the fundamentals distribution at all. The draw treats them as a neutral 0 on the ROIC and earnings-yield legs. `quality_value` then abstains on 62 of them, and the gate's `reject_abstained: true` drops them: 2 of 88 pass. So abstention on missing data acts as a hard reject, and the live book is limited to names with fundamentals. The design should say whether an abstaining lens rejects, is ignored, or lowers the evidence share (the evidence floor's `min_evidence_share` 0.45 already rejected AMC.L when `momentum_context` gave no stance).
+
+2026-12-22 (user): deferred. The abstention question is split out to TASK-291. Resume the style-lens parts (applicability predicate, W_max over applicable lenses, opposing-style lens_disagreement, reviewer role) once a growth or income signal has a measured IC.
 <!-- SECTION:NOTES:END -->
