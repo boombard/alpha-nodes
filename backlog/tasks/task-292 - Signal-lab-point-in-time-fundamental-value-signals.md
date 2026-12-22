@@ -1,10 +1,10 @@
 ---
 id: TASK-292
 title: 'Signal lab: point-in-time fundamental value signals'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-22T02:23:03Z'
-updated_date: '2026-12-22T06:07:40Z'
+updated_date: '2026-12-22T06:11:10Z'
 labels:
   - signal-lab
   - valuation
@@ -64,11 +64,11 @@ Out of scope: running the lab on real data (TASK-286), the value-quality arms (T
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -112,4 +112,6 @@ Speed (`scripts/lab_bench.py --fundamental`):
 6. `statements._split_events` was renamed to the public `split_events`. That changes `code_deps` for the fundamentals calc nodes, so their memo entries miss once and are recomputed. Nothing pins those hashes.
 7. Files changed outside the task's Files list (approved): `report.py`, `statements.py`, `nodes/fundamental_calcs.py`, `kernels/__init__.py`, `tests/evaluation/conftest.py`, `test_report.py`, and the new `test_fundamental_signals.py`.
 8. Glossary (user ruling 2026-12-22, round 3): there are draft entries for `ebit-ev-yield`, `book-to-market`, `cf-yield` and `earnings-yield-5y`, in the lab-only format with `fields: []`. `earnings-yield` and `owner-earnings-yield` now list `evaluation.signals.SIGNALS` and the lab alias, and say the lab value is parity-tested against `valuation_on`. The reviewer checked each "How we calculate it" against the code and found no problems. The glossary tests pass.
+
+Landed 18ebeec8..18ebeec8 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
