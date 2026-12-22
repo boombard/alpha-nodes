@@ -1,10 +1,10 @@
 ---
 id: TASK-286
 title: 'Value lab run: pre-registered IC of value signals'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-19T10:03:40Z'
-updated_date: '2026-12-22T05:37:17Z'
+updated_date: '2026-12-22T05:39:09Z'
 labels:
   - research
   - valuation
@@ -84,3 +84,39 @@ Worker: dispatch ctx_af408d76ec45, worktree task-286
 
 round 1 sent: 4 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+## Summary (TASK-286)
+
+The value lab run is done and no value signal enters mu.
+
+**Commits**
+- The pre-registration (`value-lab-preregistration.md`), `runs/lab_value.yaml` and a config-shape test were committed before the run.
+- `value-lab-run.md` holds the results. The research README index and a pointer in `value-signals.md` are updated.
+
+**Results**
+- All 4 confirmatory cells fail Holm, with an adjusted p of 1.0. These are `earnings_yield` and `owner_earnings_yield`, sector-ranked, US_broad, at h = 1 and h = 12. Their ICs run from 0.007 to 0.017.
+- All 48 US IC cells are positive but small. Only `ebit_ev_yield` (market, h = 1) has an unadjusted p below 0.05.
+
+**Verdicts**
+- `earnings_yield` and `owner_earnings_yield` are dropped. Here "Drop" means not shown at this power and not admitted to mu. It is not evidence against value, and the evidence row stays unmeasured.
+- The other 4 signals stay lab-only.
+
+**Review**
+- Round 1 had 4 doc findings: a reproducible UK-series source, the detectable-IC figures at nu = 13, a table spacing point (already fine, so no change) and a note on what "Drop" means.
+- The reviewer checked the commit order and spot-checked the numbers against the report JSON.
+
+**Verdict:** ready for human review. The full run had 3585 passed and 3 skipped, and ruff and pyright are clean.
+
+## Open points / rulings
+
+1. US_broad is pinned to the 791 names that have EDGAR statements. The screened top 1,000 had 207 names with yfinance-only data, which is not point-in-time. The panel is therefore a fixed list tilted to large US-GAAP 10-K filers, from 2010 onward. TASK-289 inherits this unless its planning changes it.
+2. The formation start is the first month-end with at least 20 names and at least 8 sectors holding 5 or more names. That date is 2010-02-26.
+3. Section 7 of the registration said "somewhere (any market)". This contradicts the ruling that no verdict is drawn from GB/DE. The verdict was applied to US_broad only, and the literal reading is shown as a row in the verdict table.
+4. The registration said survivorship flatters value. The results note corrects this: the top-by-current-market-cap rule also keeps expensive winners, so the net sign is unknown.
+5. Sector-ranked top-minus-bottom quartile spreads are negative for both production yields (-7.9 % at h = 12, t -2.3) while the IC is positive. Any long-only top-quartile value screen needs this investigated first.
+6. The TASK-287 ridge rerun is a sketch only. It used a raw IC of 0.0074 for every market, and ROIC is still a prior. Its result is that `weighting: ic` still fits.
+7. Operator step: EDGAR data for 1,000 US names and GB/DE yfinance fundamentals were fetched into the shared `.lensgraph` store. EDGAR runs need `ALPHA_NODES_SEC_USER_AGENT` exported from `.env`, even with `--offline`, because the settings do not read `.env`.
+<!-- SECTION:FINAL_SUMMARY:END -->
