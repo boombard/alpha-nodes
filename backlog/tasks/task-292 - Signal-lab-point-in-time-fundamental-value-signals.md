@@ -4,7 +4,7 @@ title: 'Signal lab: point-in-time fundamental value signals'
 status: In Review
 assignee: []
 created_date: '2026-12-22T02:23:03Z'
-updated_date: '2026-12-22T03:50:34Z'
+updated_date: '2026-12-22T06:04:54Z'
 labels:
   - signal-lab
   - valuation
@@ -79,6 +79,8 @@ Worker: dispatch ctx_f4aa4347ed10, worktree task-292
 round 1 sent: 4 findings
 
 round 2 sent: 1 finding
+
+round 3 sent: glossary entries (user request)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
