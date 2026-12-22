@@ -1,10 +1,10 @@
 ---
 id: TASK-286
 title: 'Value lab run: pre-registered IC of value signals'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-19T10:03:40Z'
-updated_date: '2026-12-22T02:23:10Z'
+updated_date: '2026-12-22T03:51:23Z'
 labels:
   - research
   - valuation
@@ -79,4 +79,6 @@ Results set the `earnings_yield` evidence row (measured or still unmeasured; TAS
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-21, from TASK-287 (documentation/research/blend-gate-diagnostics.md, section 5.3 and follow-up D): a correlation-aware (ridge) live blend is parked until this run measures the ROIC and earnings-yield ICs. On the current priors, ridge changes at most 3 of the top 20 per market, and per-market rank correlations of the signals are -0.28 to +0.38. Once this run has measured ICs, rerun the TASK-287 correlation and ridge comparison (script in its section 8) with them, and record whether `weighting: ic` still fits.
+
+Worker: dispatch ctx_af408d76ec45, worktree task-286
 <!-- SECTION:NOTES:END -->
