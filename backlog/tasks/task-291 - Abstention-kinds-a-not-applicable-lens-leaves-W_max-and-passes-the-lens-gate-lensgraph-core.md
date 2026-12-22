@@ -6,9 +6,8 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-22T02:14:24Z'
-updated_date: '2026-12-22T06:34:39Z'
+updated_date: '2026-12-22T08:26:04Z'
 labels:
-  - plan
   - design
   - core
 milestone: m-18
@@ -112,3 +111,9 @@ design. The finance lens fix and the measurement are the next part.
 - [ ] #4 New tests are cheap: no test >1s in the quick run without a reason
 - [ ] #5 design/core/verdicts.md and design/core/campaigns.md describe the new behaviour
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refined into a worker spec (6a76e479); plan label removed on handed-off unleash.
+<!-- SECTION:NOTES:END -->
