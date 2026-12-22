@@ -3,10 +3,10 @@ id: TASK-291
 title: >-
   Abstention kinds: a not-applicable lens leaves W_max and passes the lens gate
   (lensgraph core)
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-22T02:14:24Z'
-updated_date: '2026-12-22T08:26:55Z'
+updated_date: '2026-12-22T08:47:14Z'
 labels:
   - design
   - core
@@ -119,3 +119,38 @@ Refined into a worker spec (6a76e479); plan label removed on handed-off unleash.
 
 Worker: dispatch ctx_314b6d68f4dc, worktree task-291
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+## TASK-291 summary
+
+**Worker:** All 6 ACs met with the named tests. The lensgraph changes:
+- `AbstainKind` and `LensVerdict.abstain_kind`. An abstained verdict with no kind loads as missing_data, and a kind on an ok or failed verdict is rejected.
+- A `Lens.missing_data` hook.
+- Not-applicable lenses leave `W_max`. When `W_max` is 0, the share is 0.0 and the direction is None.
+- `LensGate.reject_not_applicable` (default off). `reject_abstained` now applies to missing-data abstentions only.
+- `verdicts.md` and `campaigns.md` are updated and cite the 2026-12-22 ruling.
+
+Full run: 3598 passed, 3 skipped. Ruff and pyright are clean.
+
+**Rounds:** 1 review round, no findings (the reviewer reran the full suite, ruff and pyright).
+
+**Edits outside Files (coordinator-approved; they follow from the intended change):**
+- The UI types were regenerated: `contracts.ts` and a new schema hash.
+- `web/app/BUILD_INFO.json` was rebundled.
+- In `test_finance_company.py`, the test was renamed to `test_quality_gate_passes_not_applicable_abstained_lens`, because no fixture abstains for missing data.
+- `test_finance_table.py`: HSBA.L now goes pass/review/review.
+- `test_m7_e2e.py`: the gate rejects SAP.DE and ASML.AS. ASML's reason is "quality_value abstained (missing data)", and HSBA.L is accepted.
+- `web/conftest.py`: docstring change only.
+
+**Verdict:** Ready for human review.
+
+**Open points (deferred):**
+- Worker ruling: the default kind is applied by a before-validator on dict input, so keyword construction and stored JSON both read as missing_data. When both hooks fire, the not_applicable hook wins. The reviewer accepts both.
+- Behaviour change in live configs: banks now pass the quality gate and leave `W_max` in the `runs/*.yaml` configs that use `reject_abstained` (`live_full`, `m8_demo`, `m7_universe`, `mvp`, `mvp_live`). This is intended; TASK-294 measures it.
+- Finance docs are now stale until TASK-294 lands, which is in its Files list:
+  - `design/finance/lenses.md:86` still calls the momentum abstention not_applicable, but the code now gives missing_data.
+  - `design/finance/universe.md:70` still says the stage-1 gate rejects an abstained quality_value.
+- Minor: `design/core/ai-nodes.md:118` describes only the `not_applicable` hook. `verdicts.md` is the canonical place, so this is optional.
+<!-- SECTION:FINAL_SUMMARY:END -->
