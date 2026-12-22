@@ -3,10 +3,10 @@ id: TASK-294
 title: >-
   Abstention kinds in finance: momentum_context's missing 12-1 rank is missing
   data; measure the live effect
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T06:34:35Z'
-updated_date: '2026-12-22T08:48:22Z'
+updated_date: '2026-12-22T08:49:24Z'
 labels:
   - design
 milestone: m-18
@@ -99,4 +99,6 @@ count is the evidence for any later ruling. The live config (`runs/mvp_live.yaml
 
 <!-- SECTION:NOTES:BEGIN -->
 Refined spec; plan label removed on user approval 2026-12-22 to chain after TASK-291.
+
+Worker: dispatch ctx_eac15172c9ad, worktree task-294
 <!-- SECTION:NOTES:END -->
