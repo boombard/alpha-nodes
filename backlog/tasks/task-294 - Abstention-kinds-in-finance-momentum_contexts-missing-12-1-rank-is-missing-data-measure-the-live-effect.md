@@ -3,10 +3,10 @@ id: TASK-294
 title: >-
   Abstention kinds in finance: momentum_context's missing 12-1 rank is missing
   data; measure the live effect
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-22T06:34:35Z'
-updated_date: '2026-12-22T08:58:47Z'
+updated_date: '2026-12-22T09:00:16Z'
 labels:
   - design
 milestone: m-18
@@ -104,3 +104,34 @@ Worker: dispatch ctx_eac15172c9ad, worktree task-294
 
 round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+## TASK-294 summary
+
+**Worker:** All 4 ACs are met.
+- When `momentum_context` has no 12-1 rank, it now abstains through the `missing_data` hook, with no model call. The kind is `missing_data`, and it still counts in the evidence share.
+- The `quality_value` tests pin both kinds: an excluded industry is `not_applicable`, and a name without fundamentals is `missing_data`.
+- `lenses.md` has a new "Abstention kinds" bullet. `universe.md` has a new "Gate rule in force" bullet, which records the 2026-12-22 ruling not to retune the floor.
+- The research note `abstention-kinds-replay.md` holds the replay of the last live campaigns. It quotes the replay script, which was kept in /tmp, outside the repo.
+- `runs/mvp_live.yaml` and `runs/mvp.yaml` are unchanged.
+
+Checks: the full run gave 3598 passed and 3 skipped. Ruff and pyright are clean.
+
+**Rounds:** 2. Round 1 found 2 wording issues: `universe.md:70` still said the gate rejects an abstained quality_value, and the `momentum_context` docstring said the gate rejects it unconditionally. Both are fixed. The task was then restacked onto main after TASK-291 landed.
+
+**Verdict:** ready for human review.
+
+**Replay result (campaign-63cadca9b6cd, 532 stage-2 names):**
+- Gate passes rise from 68 to 129. All 61 newly passing names are excluded-industry names (37 banks and 24 insurers).
+- Accepted names rise from 67 to 116 (+49).
+- The repeat campaign-9b692f76a07c gives gate passes 65 → 119 and accepted 65 → 113.
+- The 3 names without fundamentals are still rejected. AMC.L, which has no 12-1 rank, passes the gate and is rejected at the floor (share 0.344).
+
+**Open points:**
+- **Ruling for later:** all 49 newly accepted financials are accepted on `momentum_context` alone, with share 0.50 or 0.75 and stance +1. So the 0.45 floor never binds for them. For financials, acceptance becomes "momentum is positive", and no lens sees their fundamentals. This follows from the 2026-12-22 no-retune ruling. The options are to keep it, retune the floor, or require a second lens for not-applicable names. The research note is the evidence.
+- The worker did not watch the new test fail before changing the code. This is low risk: it asserts a kind the old code could not give.
+- The replay infers abstention kinds from the reason text, and this limit is disclosed in the note.
+- Optional doc touch: `design/core/ai-nodes.md:118` does not mention the `missing_data` hook. It is not wrong, and `verdicts.md` is the canonical place.
+<!-- SECTION:FINAL_SUMMARY:END -->
