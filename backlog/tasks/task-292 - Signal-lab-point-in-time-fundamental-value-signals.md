@@ -1,10 +1,10 @@
 ---
 id: TASK-292
 title: 'Signal lab: point-in-time fundamental value signals'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-22T02:23:03Z'
-updated_date: '2026-12-22T03:48:55Z'
+updated_date: '2026-12-22T03:50:34Z'
 labels:
   - signal-lab
   - valuation
@@ -80,3 +80,33 @@ round 1 sent: 4 findings
 
 round 2 sent: 1 finding
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+## Summary (TASK-292)
+
+Adds six point-in-time fundamental value signals to the signal lab: `earnings_yield`, `owner_earnings_yield`, `ebit_ev_yield`, `book_to_market`, `cf_yield` and `earnings_yield_5y`. `load_panel` loads fundamentals and fx only when a requested signal or overlap pair needs them. Fetch errors and empty results are counted in `PanelCoverage.no_fundamentals`, which the text report prints grouped by reason, and `--offline` never fetches. Each symbol's numerator is a step series over its filing knowledge days, built by a numpy mirror of `annual_periods`, `latest_complete` and `normalised_owner_earnings`. The series is divided by the market cap at each formation date. Two new kernels, `ev_yield` and `mean_tail`, have their own tests. The changes to `evaluation.md` and the signal lab guide are small. The backtest is unchanged.
+
+Rounds: 3.
+- Round 1: report line for names with no fundamentals, stale docstring, private `_split_events` made public, parity test for the `latest_complete` multi-column selection.
+- Round 2: shared `_reason_counts` helper.
+- Round 3: clean.
+
+Verdict: ready for human review. Full run 3583 passed, 3 skipped. ruff and pyright are clean.
+
+Speed (`scripts/lab_bench.py --fundamental`):
+- 500 symbols x 30 years, 11 signals: `evaluate_panel` 11.5 s against a 15 s budget.
+- About 1,000 symbols x 200 formation dates: signals 4.4 s.
+
+## Open points / rulings
+
+1. The numpy mirror duplicates the production statement logic for speed. A first version that called `annual_periods` for every state took 59 s for 500 symbols. Parity tests compare all six signals with the production adapters on a frame with restatements, split adjustments, unfiled and rejected rows, and missing fields; deliberately breaking the code made them fail. Cost if wrong: the lab drifts from production semantics, and the tests should catch that drift.
+2. The step series changes value on every filing knowledge day, not only on `period_known_dates`, so a restatement takes effect from its own filing date.
+3. `ebit_ev_yield`, `book_to_market` and `cf_yield` use `latest_complete`: the newest of the last 3 periods that has every input, with the 15-month staleness rule. `earnings_yield_5y` needs the last 5 periods, all with net income, spanning at most 4 years 6 months, with the newest within 15 months.
+4. The Financials exclusion uses only the panel's canonical sector, not `FINANCIAL_INDUSTRIES`.
+5. A fundamental signal on a panel loaded without fundamentals raises `ValueError`, so the price-only backtest cannot use one by mistake.
+6. `statements._split_events` was renamed to the public `split_events`. That changes `code_deps` for the fundamentals calc nodes, so their memo entries miss once and are recomputed. Nothing pins those hashes.
+7. Files changed outside the task's Files list (approved): `report.py`, `statements.py`, `nodes/fundamental_calcs.py`, `kernels/__init__.py`, `tests/evaluation/conftest.py`, `test_report.py`, and the new `test_fundamental_signals.py`.
+8. Glossary (not decided): the task adds no glossary entries. Earlier lab-only signals (`ltrev-60-13`, `season-*`, `resid-mom-12-1`) have draft entries. Following that would mean draft entries for the 4 new signals and an `implemented_by` update on `earnings-yield` and `owner-earnings-yield`. Doc-1 does not require them, because these are not citable fields and are not shown to an AI lens.
+<!-- SECTION:FINAL_SUMMARY:END -->
