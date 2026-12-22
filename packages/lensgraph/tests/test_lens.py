@@ -439,3 +439,46 @@ async def test_not_applicable_hook_abstains_before_assess():
     assert skipped.status == "abstained" and skipped.error == "not for this one"
     ran = await lens.run(_ctx(), a=["x"], b=[1, 2, 3, 4])
     assert ran.status == "ok" and ran.data_notes == ["short history"]
+
+
+class _Hooked(_MustNotAssess):
+    """Lens with both pre-check hooks driven by params-free class attributes."""
+
+    name: ClassVar[str] = "hooked"
+    na: ClassVar[str | None] = None
+    md: ClassVar[str | None] = None
+
+    def not_applicable(self, inputs):
+        return self.na
+
+    def missing_data(self, inputs):
+        return self.md
+
+
+async def test_not_applicable_hook_sets_kind():
+    class _Na(_Hooked):
+        na: ClassVar[str | None] = "no fit"
+        md: ClassVar[str | None] = "ignored"
+
+    verdict = await _Na().run(_ctx(), a=[1], b=[1, 2, 3, 4])
+    assert (verdict.status, verdict.abstain_kind, verdict.error) == ("abstained", "not_applicable", "no fit")
+
+
+async def test_missing_data_hook_sets_kind_and_skips_assess():
+    class _Md(_Hooked):
+        md: ClassVar[str | None] = "no filings"
+
+    verdict = await _Md().run(_ctx(), a=[1], b=[1, 2, 3, 4])
+    assert (verdict.status, verdict.abstain_kind, verdict.error) == ("abstained", "missing_data", "no filings")
+
+
+async def test_critical_input_abstention_is_missing_data():
+    verdict = await _MustNotAssess(critical_inputs=frozenset({"a"})).run(_ctx(), a=None, b=[1, 2, 3, 4])
+    assert verdict.abstain_kind == "missing_data"
+    low = await _MustNotAssess(min_coverage=0.6).run(_ctx(), a=[1], b=[1])
+    assert low.abstain_kind == "missing_data"
+
+
+async def test_assess_abstention_is_missing_data():
+    assert (await _Abstains().run(_ctx(), a=1.0)).abstain_kind == "missing_data"
+    assert (await _Critical().run(_ctx(), a=[1], b=[1, 2, 3, 4])).abstain_kind is None

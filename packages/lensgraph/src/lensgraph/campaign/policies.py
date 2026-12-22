@@ -87,19 +87,26 @@ class EvidenceFloor(DossierPolicy):
 class LensGate(DossierPolicy):
     """Reject on one lens's verdict: a low stance, a failure or an abstention.
 
+    Abstentions split by kind: `reject_abstained` rejects a missing-data abstention only; a
+    not-applicable one passes unless `reject_not_applicable` is set (design/core/campaigns.md).
+
     A missing verdict raises `ValueError`: that is a config bug (the lens is not in the stage
     set), not a candidate outcome.
 
     Args:
         lens: lens whose verdict is read.
         reject_at_or_below: an ok stance at or below this rejects.
+        reject_failed: a failed verdict rejects.
+        reject_abstained: a missing-data abstention rejects.
+        reject_not_applicable: a not-applicable abstention rejects (default: it passes).
     """
 
     name: ClassVar[str] = "lens_gate"
     lens: str
     reject_at_or_below: int = -1
     reject_failed: bool = True
-    reject_abstained: bool = False
+    reject_abstained: bool = False  # missing-data abstentions only
+    reject_not_applicable: bool = False  # opt in to rejecting a lens that does not apply
 
     def decide(self, dossier: Dossier) -> Decision:
         """Apply the lens's status and stance to the flags."""
@@ -109,8 +116,11 @@ class LensGate(DossierPolicy):
         reason: str | None = None
         if verdict.status == "failed" and self.reject_failed:
             reason = f"{self.lens} failed"
+        elif verdict.status == "abstained" and verdict.abstain_kind == "not_applicable":
+            if self.reject_not_applicable:
+                reason = f"{self.lens} not applicable"
         elif verdict.status == "abstained" and self.reject_abstained:
-            reason = f"{self.lens} abstained"
+            reason = f"{self.lens} abstained (missing data)"
         elif verdict.status == "ok" and verdict.stance is not None and verdict.stance <= self.reject_at_or_below:
             reason = f"{self.lens} stance {verdict.stance} <= {self.reject_at_or_below}"
         if reason is None:

@@ -55,7 +55,7 @@ class ShrunkMeanAggregator(Aggregator):
     """Default policy ("evidence share"): direction scaled by how much evidence arrived.
 
     w_i = lens_weight x coverage x conviction_factor (ok verdicts only);
-    W_max = sum over every panel verdict of lens_weight x max conviction factor.
+    W_max = sum over every panel verdict except not-applicable abstentions of lens_weight x max conviction factor.
     direction = sum(w*s) / sum(w); evidence_share = sum(w) / W_max;
     overall_stance = direction x evidence_share; confidence = evidence_share.
     Agreement is the weighted std dev of ok stances (None below two ok verdicts).
@@ -80,7 +80,11 @@ class ShrunkMeanAggregator(Aggregator):
         ]
         total = sum(w for w, _ in pairs)
         max_conviction = max(self.conviction_factors.values())
-        w_max = sum(self.lens_weights.get(v.lens, 1.0) * max_conviction for v in verdicts)
+        w_max = sum(
+            self.lens_weights.get(v.lens, 1.0) * max_conviction
+            for v in verdicts
+            if v.abstain_kind != "not_applicable"  # a lens that cannot apply is not missing evidence
+        )
         direction = sum(w * s for w, s in pairs) / total if total > 0 else None
         share = total / w_max if w_max > 0 else 0.0
         overall = direction * share if direction is not None else None

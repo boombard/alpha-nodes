@@ -18,7 +18,7 @@ from .hashing import content_hash
 from .node import Node, NodeContext
 from .types import Absent, ContractViolation, Failed
 from .units import Unit, UnitError, frame_index_of, is_numeric_field, unit_of, units_for_cite
-from .verdict import Claim, Conviction, Flag, LensVerdict, Provenance, Stance
+from .verdict import AbstainKind, Claim, Conviction, Flag, LensVerdict, Provenance, Stance
 
 
 @functools.cache
@@ -171,6 +171,15 @@ class LensNode(Node):
         """
         return None
 
+    def missing_data(self, inputs: Mapping[str, Any]) -> str | None:
+        """Pre-check hook: a domain-specific reason the lens lacks data it should have, else None.
+
+        Runs in `run` after `not_applicable` and before the critical-input and coverage checks;
+        an abstention here is a `missing_data` one, so it still counts in the evidence
+        denominator. The default never abstains. See design/core/verdicts.md, Verdicts and dossiers.
+        """
+        return None
+
     def _abstain_reason(self, suff: dict[str, float], coverage: float) -> str | None:
         """Why the lens must not judge (unmet critical input, then low coverage), else None."""
         missing = sorted(n for n in self.critical_inputs if suff[n] == 0.0)
@@ -196,11 +205,16 @@ class LensNode(Node):
         weights = {n: self.input_weights.get(n, 1.0) for n in suff}
         total = sum(weights.values())
         coverage = sum(suff[n] * weights[n] for n in suff) / total if total else 0.0
-        reason = self.not_applicable(inputs) or self._abstain_reason(suff, coverage)
+        kind: AbstainKind = "not_applicable"
+        reason = self.not_applicable(inputs)
+        if reason is None:
+            kind = "missing_data"
+            reason = self.missing_data(inputs) or self._abstain_reason(suff, coverage)
         if reason is not None:  # no assess() call, hence no model call for AI lenses
             return LensVerdict(
                 lens=self.lens_name,
                 status="abstained",
+                abstain_kind=kind,
                 coverage=coverage,
                 input_sufficiency=suff,
                 error=reason,

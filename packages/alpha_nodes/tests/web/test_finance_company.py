@@ -1,7 +1,7 @@
 """The finance company view over the replayed M7 campaign store; see frontend.md, Views (`CompanyView`).
 
 The store (`web/conftest.py`): SAP.DE rejected at the price gate (stage[0]), VOD.L at the
-`metric_gate` pre-gate (stage[1]), HSBA.L at the quality gate (stage[2]) and BP.L accepted after review.
+`metric_gate` pre-gate (stage[1]), HSBA.L passing the quality gate (a not-applicable abstention) and BP.L accepted after review.
 """
 
 from collections.abc import Callable, Iterator
@@ -193,11 +193,11 @@ def test_pre_gate_reject_has_financials_and_no_ai_verdicts(build: Build, index: 
     assert view.run_id != build("BP.L").run_id
 
 
-def test_quality_gate_reject_abstained_lens(build: Build) -> None:
+def test_quality_gate_passes_not_applicable_abstained_lens(build: Build) -> None:
     view = build("HSBA.L")
     quality = lens(view, "quality_value")
     assert (quality.status, quality.stance) == ("abstained", None)
-    assert view.verdict.stopped_at == "stage[2]" and view.verdicts.status.state == "ok"
+    assert view.verdict.stopped_at != "stage[2]" and view.verdicts.status.state == "ok"
 
 
 def test_drawn_undecided_company_header_only(build: Build, index: PostgresRunIndex) -> None:

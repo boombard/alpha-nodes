@@ -202,3 +202,26 @@ def test_metric_gate_stage_config_keeps_the_raw_params() -> None:
     assert stage.gate is not None
     assert stage.gate.params == {"node": "index_stats", "field": "index", "reject_below": 2}
     assert default_campaign_registry().policy(stage.gate) == MetricGate(node="index_stats", field="index", reject_below=2)
+
+
+def _abstained(kind: str) -> LensVerdict:
+    return LensVerdict(
+        lens="a", status="abstained", abstain_kind=kind, coverage=0.0,  # type: ignore[arg-type]
+        provenance=Provenance(lens_version="v"),
+    )
+
+
+def test_lens_gate_passes_not_applicable_by_default() -> None:
+    gate = LensGate(lens="a", reject_abstained=True)
+    assert gate.decide(_dossier(verdicts=[_abstained("not_applicable")])).outcome == "pass"
+
+
+def test_lens_gate_rejects_missing_data_when_reject_abstained() -> None:
+    d = LensGate(lens="a", reject_abstained=True).decide(_dossier(verdicts=[_abstained("missing_data")]))
+    assert (d.outcome, d.reason) == ("reject", "a abstained (missing data)")
+    assert LensGate(lens="a").decide(_dossier(verdicts=[_abstained("missing_data")])).outcome == "pass"
+
+
+def test_lens_gate_reject_not_applicable_opt_in() -> None:
+    d = LensGate(lens="a", reject_not_applicable=True).decide(_dossier(verdicts=[_abstained("not_applicable")]))
+    assert (d.outcome, d.reason) == ("reject", "a not applicable")

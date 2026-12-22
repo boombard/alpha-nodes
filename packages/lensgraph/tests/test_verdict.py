@@ -51,3 +51,19 @@ def test_data_notes_default_empty_and_round_trip():
     assert _verdict(status="failed", coverage=0.0).data_notes == []
     v = _verdict(data_notes=["history is short"], status="abstained", coverage=0.0)
     assert LensVerdict.model_validate_json(v.model_dump_json()).data_notes == ["history is short"]
+
+
+def test_abstained_without_kind_reads_as_missing_data():
+    assert _verdict(status="abstained", coverage=0.0).abstain_kind == "missing_data"
+    assert _verdict(status="abstained", abstain_kind="not_applicable").abstain_kind == "not_applicable"
+
+
+@pytest.mark.parametrize("status", ["failed"])
+def test_kind_on_failed_verdict_rejected(status):
+    with pytest.raises(ValidationError):
+        _verdict(status=status, abstain_kind="missing_data")
+
+
+def test_kind_on_ok_verdict_rejected():
+    with pytest.raises(ValidationError):
+        _verdict(status="ok", stance=1, conviction="low", stance_mean=1.0, abstain_kind="not_applicable")

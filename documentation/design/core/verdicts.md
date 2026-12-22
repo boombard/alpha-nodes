@@ -30,7 +30,11 @@ class LensVerdict(BaseModel):
     components: dict[str, float] = {}              # deterministic sub-scores
     claims: list[Claim]
     flags: list[Flag]
-    error: str | None
+    error: str | None                              # failure message, or the abstain reason
+    abstain_kind: Literal["not_applicable", "missing_data"] | None
+                                                   # abstained verdicts only; None on an abstained
+                                                   # verdict validates as "missing_data"; any kind on
+                                                   # ok/failed is an error
     provenance: Provenance                         # model, prompt hash/variant, input hashes,
                                                    # attempts, tokens/cost, as_of, backtest_valid,
                                                    # stance_samples (AI lenses: one per ok sampled run),
@@ -59,6 +63,11 @@ Principles:
   run_id and candidate), `RunResult.run_id`, and at export time a wrapper
   `DossierRecord(run_id, created_at, dossier)` built outside the graph.
 - "abstained" ≠ "neutral stance 0".
+- **Abstention kinds (user ruling 2026-12-22).** An abstention is `not_applicable` (the lens does
+  not apply to the candidate at all) or `missing_data` (it should apply but lacked data). The
+  kind is a field on the verdict, not a new status, so old stored verdicts (no kind) read as
+  `missing_data`. Aggregation and lens gates treat the kinds differently (below, and
+  [campaigns.md](campaigns.md), Campaigns).
 - No 0–100 confidence from LLMs. Use 3-level conviction, plus the framework-computed coverage.
 - The domain layer supplies stance labels (bearish…bullish; reject…advance).
 - Stances are stored as data (not prose), so later analysis can score lenses against outcomes.
@@ -70,13 +79,23 @@ input names it can't judge without) and `min_coverage` (0..1, default 0). A name
 lens's inputs is rejected at plan time (`ParamsError`, like `weight_overrides`). In `run`, after
 coverage and `input_sufficiency` are computed and *before* `assess`, an unmet threshold gives an
 `abstained` verdict (not `failed`: missing data is a legitimate outcome, and the aggregator gives
-abstentions weight 0). A critical input with sufficiency 0 (absent, empty, or below its depth
+abstentions weight 0). The kind is `missing_data` for this and every abstention below except the
+`not_applicable` hook. A critical input with sufficiency 0 (absent, empty, or below its depth
 minimum) wins: `critical input '<name>' unavailable` (first in sorted order; more are counted,
 `(+1 more)`). Otherwise coverage below `min_coverage` gives `coverage 0.40 below minimum 0.60`.
 The verdict keeps the computed coverage and `input_sufficiency`, has no stance, conviction or
 claims, and its provenance holds only `lens_version` and `input_hashes`: no model call happened,
 so an AI lens spends nothing. Both params are part of the node's params, so changing them
 changes the memo key. Not built: suspect rows lowering sufficiency.
+
+Two pre-check hooks on `LensNode`, both run before coverage and before `assess` (so an AI lens
+makes no model call), both returning a reason string or None (the default):
+- `not_applicable(inputs)`: the lens cannot apply to this candidate. Abstains with kind
+  `not_applicable`; it wins over everything below.
+- `missing_data(inputs)`: a domain-specific missing-data reason. Abstains with kind `missing_data`;
+  runs before the critical-input and coverage checks.
+An abstention returned by `assess` itself (an AI model abstaining, or a deterministic lens with no
+components) is `missing_data` too.
 
 ### Coverage and depth
 
@@ -114,8 +133,12 @@ low/medium/high = 0.5 / 0.75 / 1.0 by default (params). Abstained/failed lenses 
 
 Pluggable `Aggregator`. Default policy is an **evidence-share**
 weighted mean (`ShrunkMeanAggregator`), over ok verdicts with weights `wᵢ` as above:
-- `W_max = Σ lens_weightᵢ × max(conviction_factor)` over *every* panel lens, ok or not:
-  the most weight the panel could deliver.
+- `W_max = Σ lens_weightᵢ × max(conviction_factor)` over every panel lens, ok or not, **except
+  not-applicable abstentions**: the most weight the panel could deliver. A lens that cannot
+  apply is not missing evidence, so it leaves `W_max` (user ruling 2026-12-22) and the candidate
+  is judged on the lenses that do apply; a missing-data abstention stays in. The dossier's
+  `weights` still lists the not-applicable lens, at 0. If every lens is not applicable,
+  `W_max = 0`: `evidence_share` is 0.0 and `direction` is None.
 - `direction = Σ wᵢ·stanceᵢ / Σ wᵢ` (plain weighted average; None if `Σ wᵢ = 0`).
 - `evidence_share = Σ wᵢ / W_max`, and `confidence = evidence_share`.
 - `overall_stance = direction × evidence_share`.

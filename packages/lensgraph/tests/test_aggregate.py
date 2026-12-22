@@ -133,3 +133,29 @@ def test_perfect_small_panel_not_shrunk():
 def test_panel_size_independent(n):
     d = ShrunkMeanAggregator().combine(CAND, [verdict(f"l{i}", 1) for i in range(n)])
     assert d.overall_stance == pytest.approx(1.0)
+
+
+def _abstained(lens: str, kind: str) -> LensVerdict:
+    return LensVerdict(
+        lens=lens, status="abstained", abstain_kind=kind, coverage=0.0, error="x",  # type: ignore[arg-type]
+        provenance=Provenance(lens_version="v"),
+    )
+
+
+def test_not_applicable_lens_leaves_w_max():
+    ok = verdict("a", 1, 0.5, "high")
+    alone = ShrunkMeanAggregator().combine(CAND, [ok])
+    both = ShrunkMeanAggregator().combine(CAND, [ok, _abstained("b", "not_applicable")])
+    assert both.evidence_share == alone.evidence_share == pytest.approx(0.5)
+    assert both.weights == {"a": 0.5, "b": 0.0}
+    assert both.coverage["b"] == "abstained"
+
+
+def test_missing_data_lens_stays_in_w_max():
+    d = ShrunkMeanAggregator().combine(CAND, [verdict("a", 1, 0.5, "high"), _abstained("b", "missing_data")])
+    assert d.evidence_share == pytest.approx(0.25)
+
+
+def test_all_not_applicable_gives_no_direction_and_zero_share():
+    d = ShrunkMeanAggregator().combine(CAND, [_abstained("a", "not_applicable"), _abstained("b", "not_applicable")])
+    assert d.direction is None and d.evidence_share == 0.0 and d.overall_stance is None

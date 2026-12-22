@@ -71,7 +71,11 @@ class CampaignSpec(BaseModel):
   `ParamsError` when the campaign loads, so typos never pass silently. Generic built-ins
   ship in `default_campaign_registry()`: `EvidenceFloor` (floors on `direction` and
   `evidence_share`, plus rejecting flags), `LensGate` (reject on one lens's low stance,
-  failure or abstention) and `MetricGate` (`NodePolicy`; `node`, `field`, `reject_below`,
+  failure or abstention; params `lens`, `reject_at_or_below`, `reject_failed`, `reject_abstained`,
+  `reject_not_applicable`: abstentions split by kind (user ruling 2026-12-22), so `reject_abstained`
+  rejects a missing-data abstention only, reason `<lens> abstained (missing data)`, while a
+  not-applicable one passes unless `reject_not_applicable` is set, reason `<lens> not applicable`;
+  see verdicts.md, Verdicts and dossiers) and `MetricGate` (`NodePolicy`; `node`, `field`, `reject_below`,
   `reject_at_or_above`), which gates a node stage: it rejects on one numeric field of a pydantic node
   output, a missing (None) value passes, and its node and field are checked at setup. It is generic
   (any calc node's output model), so finance metrics live in config, not in `lensgraph`.

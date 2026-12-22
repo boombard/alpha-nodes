@@ -90,7 +90,7 @@ def test_table_rows_every_draw_in_order(env: Env) -> None:
     by_stage = {r.candidate: (r.outcome, r.stage, r.rule) for r in env.table.rows}
     assert by_stage["SAP.DE"] == ("reject", "stage[0]", "lens_gate")
     assert by_stage["VOD.L"] == ("reject", "stage[1]", "metric_gate")
-    assert by_stage["HSBA.L"] == ("reject", "stage[2]", "lens_gate")
+    assert by_stage["HSBA.L"] == ("pass", "review", "review")  # not-applicable abstention passes the gate
     assert by_stage["BP.L"] == ("pass", "review", "review")
     assert row(env, "BP.L").name == "BP p.l.c."
     assert row(env, "BP.L").reason

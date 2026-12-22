@@ -34,8 +34,8 @@ def build_finance_campaign_store(location: StoreLocation, *, observer: Observer 
     """Replay the M7 finance campaign into `location` (see `tests/m7_replay.py`).
 
     Outcomes: SAP.DE is rejected at the price gate (stage[0]), VOD.L at the
-    `metric_gate` pre-gate (stage[1]), HSBA.L at the quality gate (stage[2]: the lens abstains on
-    banks) and BP.L is accepted (after review).
+    `metric_gate` pre-gate (stage[1]), HSBA.L passing the quality gate (the lens abstains not_applicable on
+    banks, which the gate passes) and BP.L is accepted (after review).
     """
     with offline_replay() as (_, clock):
         campaign = Campaign(location, clock, ScriptedModel())

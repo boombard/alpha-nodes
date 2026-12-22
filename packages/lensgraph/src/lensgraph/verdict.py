@@ -17,6 +17,12 @@ Conviction = Literal["low", "medium", "high"]
 """Three-level conviction; never a 0-100 number from an LLM."""
 LensStatus = Literal["ok", "abstained", "failed"]
 """A lens ran and judged (ok), declined to judge (abstained), or errored (failed)."""
+AbstainKind = Literal["not_applicable", "missing_data"]
+"""Why a lens abstained: it does not apply to the candidate, or it should have but lacked data.
+
+Aggregators drop a not-applicable lens from the evidence denominator; lens gates treat the
+kinds differently. See documentation/design/core/verdicts.md, Verdicts and dossiers.
+"""
 
 
 class _Model(BaseModel):
@@ -96,11 +102,24 @@ class LensVerdict(_Model):
     # citations, no direction; never part of stance, weights or aggregation. See design/core/ai-nodes.md, AI nodes.
     data_notes: list[str] = []
     error: str | None = None  # failure message, or the abstain reason
+    # Set only on `abstained` verdicts; an abstained verdict without one reads as "missing_data"
+    # (so verdicts stored before the field existed keep their meaning).
+    abstain_kind: AbstainKind | None = None
     provenance: Provenance
+
+    @model_validator(mode="before")
+    @classmethod
+    def _default_abstain_kind(cls, data: Any) -> Any:
+        """An abstained verdict given no kind is a missing-data abstention."""
+        if isinstance(data, dict) and data.get("status") == "abstained" and data.get("abstain_kind") is None:
+            return {**data, "abstain_kind": "missing_data"}
+        return data
 
     @model_validator(mode="after")
     def _check_status(self) -> Self:
-        """`ok` requires stance, conviction and stance_mean; other statuses carry no stance."""
+        """`ok` requires stance, conviction and stance_mean; other statuses carry no stance; only abstentions have a kind."""
+        if self.abstain_kind is not None and self.status != "abstained":
+            raise ValueError("abstain_kind is only valid on an abstained verdict")
         if self.status == "ok":
             if self.stance is None or self.conviction is None or self.stance_mean is None:
                 raise ValueError("status 'ok' requires stance, conviction and stance_mean")

@@ -123,19 +123,18 @@ async def test_m7_rerun_reuses_cache(
 
 
 async def test_m7_quality_gate_rejects_weak_and_abstained(campaign_env: Campaign) -> None:
-    """The stage[2] quality_value gate rejects a stance of -1 and an abstention; neither is accepted.
+    """The stage[2] quality_value gate rejects a stance of -1 and a missing-data abstention; neither is accepted (the not-applicable HSBA is).
 
     SAP (revenue cell "29.5") is scripted to -1 and ASML ("21.2") to abstain; HSBA
-    abstains on its own (the real lens declines banks).
+    abstains not_applicable on its own (the real lens declines banks), which the gate passes.
     """
     campaign_env.model.quality = {"29.5": -1, "21.2": None}
     result = await campaign_env.run()
     gate = {d.candidate: d for d in result.decisions if d.stage == "stage[2]" and d.outcome == "reject"}
-    assert set(gate) == {"SAP.DE", "ASML.AS", "HSBA.L"}
+    assert set(gate) == {"SAP.DE", "ASML.AS"}
     assert "-1" in gate["SAP.DE"].reason or "rejected" in gate["SAP.DE"].reason
-    assert "abstained" in gate["ASML.AS"].reason
-    assert "abstained" in gate["HSBA.L"].reason
-    assert {c.id for c in result.accepted} == {"BP.L"}
+    assert gate["ASML.AS"].reason == "quality_value abstained (missing data)"
+    assert {c.id for c in result.accepted} == {"BP.L", "HSBA.L"}  # HSBA passes as not applicable
     for stats in result.strata:
         assert stats.drawn == sum(stats.rejected_at.values()) + stats.accepted, stats
 
