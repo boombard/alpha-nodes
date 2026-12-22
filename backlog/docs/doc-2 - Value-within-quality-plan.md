@@ -94,7 +94,7 @@ arms next to each signal alone (gross and net of costs) and the differences tabl
 
 | Draft | Title | Depends |
 |---|---|---|
-| t01-gross-profit-line-item | Fundamentals: canonical `gross_profit` line item (EDGAR and yfinance) | none |
-| t02-lab-profitability-signals | Signal lab: point-in-time `gross_profitability` and `roic_pretax_mean` | t01 |
-| t03-lab-arms-and-differences | Signal lab: profitability arms and paired differences | none |
-| t04-value-within-quality-run (refines TASK-289) | Value within quality: pre-registered lab run | t02, t03 |
+| TASK-296 (t01) | Fundamentals: canonical `gross_profit` line item (EDGAR and yfinance) | none |
+| TASK-297 (t02) | Signal lab: point-in-time `gross_profitability` and `roic_pretax_mean` | TASK-296 |
+| TASK-298 (t03) | Signal lab: profitability arms and paired differences | none |
+| TASK-289 (t04) | Value within quality: pre-registered lab run | TASK-297, TASK-298 |
