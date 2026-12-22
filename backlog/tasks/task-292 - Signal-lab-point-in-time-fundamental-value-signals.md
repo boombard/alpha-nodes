@@ -1,9 +1,10 @@
 ---
 id: TASK-292
 title: 'Signal lab: point-in-time fundamental value signals'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T02:23:03Z'
+updated_date: '2026-12-22T03:28:21Z'
 labels:
   - signal-lab
   - valuation
@@ -69,3 +70,9 @@ Out of scope: running the lab on real data (TASK-286), the value-quality arms (T
 - [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
 - [ ] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_f4aa4347ed10, worktree task-292
+<!-- SECTION:NOTES:END -->
