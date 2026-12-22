@@ -238,3 +238,23 @@ def test_mvp_earnings_yield_is_unmeasured_and_gets_no_blend_weight(name: str) ->
         coef = scoring._coefficients(market, scores.signals, scores.evidence, scores.blend)
         assert coef[ids.index("earnings_yield")] == 0.0
         assert coef.sum() > 0  # the other signals still carry the blend
+
+
+def test_shipped_value_lab_config_matches_its_pre_registration() -> None:
+    """`runs/lab_value.yaml` parses and carries the registered value-lab shape (research/value-lab-preregistration.md)."""
+    from alpha_nodes.evaluation.report import load_lab_config
+
+    cfg = load_lab_config(RUNS / "lab_value.yaml")
+    assert cfg.sources.providers["fundamentals"] == ["edgar", "yfinance"]
+    lab = cfg.lab
+    assert lab.signals == [
+        "earnings_yield", "owner_earnings_yield", "ebit_ev_yield", "book_to_market", "cf_yield", "earnings_yield_5y",
+    ]  # fmt: skip
+    assert lab.horizons == [1, 3, 6, 12]
+    assert set(lab.rankings) == {"market", "sector"}
+    assert lab.quantiles == 4
+    assert lab.formation_start == date(2010, 2, 1)
+    assert not lab.periods  # the whole window only: EDGAR facts start about FY2008/09
+    assert [m.name for m in lab.markets] == ["GB", "DE", "US_broad"]
+    us = lab.markets[-1]
+    assert us.symbols is not None and len(us.symbols) == len(set(us.symbols)) == 791
