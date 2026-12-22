@@ -1,0 +1,96 @@
+---
+id: TASK-294
+title: >-
+  Abstention kinds in finance: momentum_context's missing 12-1 rank is missing
+  data; measure the live effect
+status: To Do
+assignee: []
+created_date: '2026-12-22T06:34:35Z'
+labels:
+  - plan
+  - design
+milestone: m-18
+dependencies:
+  - TASK-291
+ordinal: 279000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+## Why
+
+TASK-291 makes a not-applicable abstention leave the evidence share and pass the lens gate, while
+missing data still rejects. `momentum_context` currently reports a missing 12-1 momentum rank
+through the "does not apply" hook. That is missing data, so after TASK-291 those names (AMC.L in
+campaign-63cadca9b6cd) would wrongly leave the evidence share and look stronger than they are.
+This task moves that check to the missing-data hook.
+
+It also records what the 2026-12-22 rulings change in the live book, without a new LLM call. It
+re-applies the new aggregator and gate to the stored dossiers of the last live campaign and counts
+which names newly pass: the excluded industries, where `quality_value` does not apply, and
+the names judged on `momentum_context` alone. The user ruled that the floor is not retuned now. The
+count is the evidence for any later ruling. The live config (`runs/mvp_live.yaml`) is not changed:
+`reject_abstained: true` keeps its meaning for missing data.
+
+## Files
+
+- Modify: `packages/alpha_nodes/src/alpha_nodes/lenses/momentum_context.py`
+- Modify: `documentation/design/finance/lenses.md`
+- Modify: `documentation/design/finance/universe.md`
+- Create: `documentation/research/abstention-kinds-replay.md`
+- Test: `packages/alpha_nodes/tests/test_momentum_context_lens.py`
+- Test: `packages/alpha_nodes/tests/test_quality_value_lens.py`
+
+## Interfaces
+
+- Consumes: `Lens.missing_data(self, inputs: Mapping[str, Any]) -> str | None`,
+  `LensVerdict.abstain_kind`, `LensGate.reject_not_applicable` and the not-applicable `W_max` rule
+  of `ShrunkMeanAggregator`, all from TASK-291.
+- Produces: `MomentumContextLens.missing_data` (replaces its `not_applicable`); same reason text as today.
+
+## Steps
+
+1. **Pin the kind with a failing test.** `test_missing_momentum_rank_abstains_as_missing_data`: a
+   12-1 rank with no percentile gives an abstained verdict with `abstain_kind == "missing_data"`, the
+   rank's note as `error`, and no model call (`TestModel`/`FunctionModel`). Watch it fail.
+2. **Move the check** from `not_applicable` to `missing_data` in `MomentumContextLens`, and update its
+   docstring. Check `quality_value`: its industry exclusion stays in `not_applicable`, and its missing
+   `annual_fundamentals` stays a critical input (missing data). Run the quick suite. Commit.
+3. **Update the finance design.** In `lenses.md`, describe the two kinds for `quality_value` and
+   `momentum_context`. In `universe.md`, state the gate rule in force for the live configs: an
+   excluded-industry name passes the `quality_value` gate and is judged on the remaining lenses; a
+   name without fundamentals is still rejected. Add the floor ruling: no retune (user, 2026-12-22).
+4. **Replay the last live campaign offline** (`campaign-63cadca9b6cd`, with the repeat
+   `campaign-9b692f76a07c` as a check). Read the stored stage-2 dossiers from the run index as in
+   research/blend-gate-diagnostics.md, section 8. Infer each abstention's kind from its reason
+   string ("not applicable to industry" is not applicable; everything else, including
+   `momentum_context`'s note, is missing data). Then re-apply `ShrunkMeanAggregator.combine`, the
+   live `lens_gate` and `evidence_floor`. No LLM call and no network beyond the local Postgres.
+5. **Write the note** `documentation/research/abstention-kinds-replay.md`: the gate and floor
+   outcomes before and after by abstention kind; each newly passing name with its industry,
+   momentum stance and evidence share; and how many pass on `momentum_context` alone. Include the
+   script and the run ids. Commit.
+6. **Full run**: `uv run pytest -m ""`, `uv run ruff check`, `uv run pyright`.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A candidate with no 12-1 percentile gets a `momentum_context` verdict that is abstained with `abstain_kind == "missing_data"`, and no model is called (`test_missing_momentum_rank_abstains_as_missing_data`).
+- [ ] #2 A bank-industry candidate still gets a `quality_value` abstention with `abstain_kind == "not_applicable"` (the existing not-applicable test in `test_quality_value_lens.py`, extended to assert the kind).
+- [ ] #3 The research note lists, for campaign-63cadca9b6cd, the names that newly pass the gate and floor, and how many of them rest on `momentum_context` alone.
+- [ ] #4 `runs/mvp_live.yaml` and `runs/mvp.yaml` are unchanged.
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 `uv run pytest` passes (whole workspace)
+- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [ ] #6 `uv run pytest -m ""` passes (whole workspace)
+- [ ] #7 `uv run ruff check` and `uv run pyright` are clean
+- [ ] #8 New tests are pytest functions/fixtures; no network or real LLM calls
+- [ ] #9 design/finance/lenses.md and universe.md updated; the measurement is in documentation/research/
+<!-- DOD:END -->
