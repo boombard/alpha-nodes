@@ -3,10 +3,10 @@ id: TASK-291
 title: >-
   Abstention kinds: a not-applicable lens leaves W_max and passes the lens gate
   (lensgraph core)
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-22T02:14:24Z'
-updated_date: '2026-12-22T08:47:14Z'
+updated_date: '2026-12-22T08:50:55Z'
 labels:
   - design
   - core
@@ -95,21 +95,21 @@ design. The finance lens fix and the measurement are the next part.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A verdict from the `not_applicable` hook has `abstain_kind == "not_applicable"`; one from an unmet critical input, low coverage, the `missing_data` hook or an abstaining `assess` has `"missing_data"` (step 2 tests).
-- [ ] #2 An abstained verdict stored without a kind loads as `missing_data` (`test_abstained_without_kind_reads_as_missing_data`).
-- [ ] #3 A dossier with one ok lens and one not-applicable lens has the same `evidence_share` as with the ok lens alone (`test_not_applicable_lens_leaves_w_max`).
-- [ ] #4 A dossier whose lenses all do not apply has `evidence_share` 0.0 and `direction` None (`test_all_not_applicable_gives_no_direction_and_zero_share`).
-- [ ] #5 `lens_gate` with `reject_abstained: true` passes a not-applicable abstention and rejects a missing-data one (step 4 tests).
-- [ ] #6 lensgraph still contains no finance concept (no industry, bank or fundamentals names in the change).
+- [x] #1 A verdict from the `not_applicable` hook has `abstain_kind == "not_applicable"`; one from an unmet critical input, low coverage, the `missing_data` hook or an abstaining `assess` has `"missing_data"` (step 2 tests).
+- [x] #2 An abstained verdict stored without a kind loads as `missing_data` (`test_abstained_without_kind_reads_as_missing_data`).
+- [x] #3 A dossier with one ok lens and one not-applicable lens has the same `evidence_share` as with the ok lens alone (`test_not_applicable_lens_leaves_w_max`).
+- [x] #4 A dossier whose lenses all do not apply has `evidence_share` 0.0 and `direction` None (`test_all_not_applicable_gives_no_direction_and_zero_share`).
+- [x] #5 `lens_gate` with `reject_abstained: true` passes a not-applicable abstention and rejects a missing-data one (step 4 tests).
+- [x] #6 lensgraph still contains no finance concept (no industry, bank or fundamentals names in the change).
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest -m ""` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run without a reason
-- [ ] #5 design/core/verdicts.md and design/core/campaigns.md describe the new behaviour
+- [x] #1 `uv run pytest -m ""` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run without a reason
+- [x] #5 design/core/verdicts.md and design/core/campaigns.md describe the new behaviour
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -153,4 +153,6 @@ Full run: 3598 passed, 3 skipped. Ruff and pyright are clean.
   - `design/finance/lenses.md:86` still calls the momentum abstention not_applicable, but the code now gives missing_data.
   - `design/finance/universe.md:70` still says the stage-1 gate rejects an abstained quality_value.
 - Minor: `design/core/ai-nodes.md:118` describes only the `not_applicable` hook. `verdicts.md` is the canonical place, so this is optional.
+
+Landed 855636d0..855636d0 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
