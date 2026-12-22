@@ -33,7 +33,9 @@ class MomentumContext(AINode):
     `MarketStateResult`, all date-free (M10.2, M11.2); there is no profile, price, chart, news or
     candidate id, and the prompt asks the model not to guess the company, market period or dates,
     so it cannot recall what happened next. Abstains, with no model call, when the 12-1
-    percentile is missing, with the rank's own note as the reason.
+    percentile is missing, with the rank's own note as the reason. That is a `missing_data`
+    abstention (the anchor signal is absent, not inapplicable), so it still counts in the evidence share
+    and a `reject_abstained` gate on this lens would reject it (the live gate is on `quality_value` only; design/core/campaigns.md).
 
     The seasonal rank is filtered in code, not left to the prompt: outside `season_markets` it
     is replaced by an `Absent` input before the model call, so the model neither sees nor can
@@ -61,7 +63,7 @@ class MomentumContext(AINode):
     fallback (`POOL_KEY`, market unknown) and "none" are never in the set unless listed.
     """
 
-    def not_applicable(self, inputs: Mapping[str, Any]) -> str | None:
+    def missing_data(self, inputs: Mapping[str, Any]) -> str | None:
         """The 12-1 rank's note when it has no percentile (the anchor signal is missing), else None."""
         rank = inputs.get("momentum_rank")
         if isinstance(rank, PeerRankResult) and rank.percentile is None:

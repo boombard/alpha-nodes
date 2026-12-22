@@ -121,6 +121,7 @@ async def test_abstains_without_fundamentals_and_no_model_call(make_model):
     model = make_model(GOOD)
     v = await run_lens(model, annual_fundamentals=fundamentals(0))
     assert v.status == "abstained" and "annual_fundamentals" in (v.error or "")
+    assert v.abstain_kind == "missing_data"
     assert model.calls == []
 
 
@@ -432,6 +433,7 @@ async def test_not_applicable_industry_abstains_without_model_call(make_model, i
     model = make_model(GOOD)
     v = await run_lens(model, profile=with_industry(industry))
     assert v.status == "abstained" and industry in (v.error or "")
+    assert v.abstain_kind == "not_applicable"
     assert model.calls == []
 
 

@@ -98,10 +98,11 @@ def test_inputs_are_only_ranks_and_market_state():
     assert MomentumContext.optional_inputs == {}
 
 
-async def test_abstains_without_momentum_rank(make_model):
+async def test_missing_momentum_rank_abstains_as_missing_data(make_model):
     model = make_model(GOOD)
     v = await run_lens(model, momentum_rank=rank("mom_12_1", None, note="fewer than 253 bars"))
     assert v.status == "abstained"
+    assert v.abstain_kind == "missing_data"
     assert "fewer than 253 bars" in (v.error or "")
     assert model.calls == []
 
