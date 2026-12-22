@@ -4,7 +4,7 @@ title: 'Signal lab: point-in-time fundamental value signals'
 status: In Review
 assignee: []
 created_date: '2026-12-22T02:23:03Z'
-updated_date: '2026-12-22T06:04:54Z'
+updated_date: '2026-12-22T06:07:40Z'
 labels:
   - signal-lab
   - valuation
@@ -90,10 +90,11 @@ round 3 sent: glossary entries (user request)
 
 Adds six point-in-time fundamental value signals to the signal lab: `earnings_yield`, `owner_earnings_yield`, `ebit_ev_yield`, `book_to_market`, `cf_yield` and `earnings_yield_5y`. `load_panel` loads fundamentals and fx only when a requested signal or overlap pair needs them. Fetch errors and empty results are counted in `PanelCoverage.no_fundamentals`, which the text report prints grouped by reason, and `--offline` never fetches. Each symbol's numerator is a step series over its filing knowledge days, built by a numpy mirror of `annual_periods`, `latest_complete` and `normalised_owner_earnings`. The series is divided by the market cap at each formation date. Two new kernels, `ev_yield` and `mean_tail`, have their own tests. The changes to `evaluation.md` and the signal lab guide are small. The backtest is unchanged.
 
-Rounds: 3.
+Rounds: 4.
 - Round 1: report line for names with no fundamentals, stale docstring, private `_split_events` made public, parity test for the `latest_complete` multi-column selection.
 - Round 2: shared `_reason_counts` helper.
 - Round 3: clean.
+- Round 4: glossary entries, at the user's request.
 
 Verdict: ready for human review. Full run 3583 passed, 3 skipped. ruff and pyright are clean.
 
@@ -110,5 +111,5 @@ Speed (`scripts/lab_bench.py --fundamental`):
 5. A fundamental signal on a panel loaded without fundamentals raises `ValueError`, so the price-only backtest cannot use one by mistake.
 6. `statements._split_events` was renamed to the public `split_events`. That changes `code_deps` for the fundamentals calc nodes, so their memo entries miss once and are recomputed. Nothing pins those hashes.
 7. Files changed outside the task's Files list (approved): `report.py`, `statements.py`, `nodes/fundamental_calcs.py`, `kernels/__init__.py`, `tests/evaluation/conftest.py`, `test_report.py`, and the new `test_fundamental_signals.py`.
-8. Glossary (not decided): the task adds no glossary entries. Earlier lab-only signals (`ltrev-60-13`, `season-*`, `resid-mom-12-1`) have draft entries. Following that would mean draft entries for the 4 new signals and an `implemented_by` update on `earnings-yield` and `owner-earnings-yield`. Doc-1 does not require them, because these are not citable fields and are not shown to an AI lens.
+8. Glossary (user ruling 2026-12-22, round 3): there are draft entries for `ebit-ev-yield`, `book-to-market`, `cf-yield` and `earnings-yield-5y`, in the lab-only format with `fields: []`. `earnings-yield` and `owner-earnings-yield` now list `evaluation.signals.SIGNALS` and the lab alias, and say the lab value is parity-tested against `valuation_on`. The reviewer checked each "How we calculate it" against the code and found no problems. The glossary tests pass.
 <!-- SECTION:FINAL_SUMMARY:END -->
