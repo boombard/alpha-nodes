@@ -4,7 +4,7 @@ title: 'Signal lab: point-in-time fundamental value signals'
 status: In Progress
 assignee: []
 created_date: '2026-12-22T02:23:03Z'
-updated_date: '2026-12-22T03:28:21Z'
+updated_date: '2026-12-22T03:46:10Z'
 labels:
   - signal-lab
   - valuation
@@ -75,4 +75,6 @@ Out of scope: running the lab on real data (TASK-286), the value-quality arms (T
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_f4aa4347ed10, worktree task-292
+
+round 1 sent: 4 findings
 <!-- SECTION:NOTES:END -->
