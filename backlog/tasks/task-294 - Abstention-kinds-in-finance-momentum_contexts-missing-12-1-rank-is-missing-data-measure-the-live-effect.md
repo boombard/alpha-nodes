@@ -6,8 +6,8 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-22T06:34:35Z'
+updated_date: '2026-12-22T08:48:22Z'
 labels:
-  - plan
   - design
 milestone: m-18
 dependencies:
@@ -94,3 +94,9 @@ count is the evidence for any later ruling. The live config (`runs/mvp_live.yaml
 - [ ] #8 New tests are pytest functions/fixtures; no network or real LLM calls
 - [ ] #9 design/finance/lenses.md and universe.md updated; the measurement is in documentation/research/
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refined spec; plan label removed on user approval 2026-12-22 to chain after TASK-291.
+<!-- SECTION:NOTES:END -->
