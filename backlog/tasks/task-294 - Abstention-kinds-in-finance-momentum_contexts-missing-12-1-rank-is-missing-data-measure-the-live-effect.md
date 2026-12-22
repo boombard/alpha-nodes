@@ -3,10 +3,10 @@ id: TASK-294
 title: >-
   Abstention kinds in finance: momentum_context's missing 12-1 rank is missing
   data; measure the live effect
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-22T06:34:35Z'
-updated_date: '2026-12-22T09:00:16Z'
+updated_date: '2026-12-22T09:27:21Z'
 labels:
   - design
 milestone: m-18
@@ -76,23 +76,23 @@ count is the evidence for any later ruling. The live config (`runs/mvp_live.yaml
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A candidate with no 12-1 percentile gets a `momentum_context` verdict that is abstained with `abstain_kind == "missing_data"`, and no model is called (`test_missing_momentum_rank_abstains_as_missing_data`).
-- [ ] #2 A bank-industry candidate still gets a `quality_value` abstention with `abstain_kind == "not_applicable"` (the existing not-applicable test in `test_quality_value_lens.py`, extended to assert the kind).
-- [ ] #3 The research note lists, for campaign-63cadca9b6cd, the names that newly pass the gate and floor, and how many of them rest on `momentum_context` alone.
-- [ ] #4 `runs/mvp_live.yaml` and `runs/mvp.yaml` are unchanged.
+- [x] #1 A candidate with no 12-1 percentile gets a `momentum_context` verdict that is abstained with `abstain_kind == "missing_data"`, and no model is called (`test_missing_momentum_rank_abstains_as_missing_data`).
+- [x] #2 A bank-industry candidate still gets a `quality_value` abstention with `abstain_kind == "not_applicable"` (the existing not-applicable test in `test_quality_value_lens.py`, extended to assert the kind).
+- [x] #3 The research note lists, for campaign-63cadca9b6cd, the names that newly pass the gate and floor, and how many of them rest on `momentum_context` alone.
+- [x] #4 `runs/mvp_live.yaml` and `runs/mvp.yaml` are unchanged.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
-- [ ] #6 `uv run pytest -m ""` passes (whole workspace)
-- [ ] #7 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #8 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #9 design/finance/lenses.md and universe.md updated; the measurement is in documentation/research/
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #6 `uv run pytest -m ""` passes (whole workspace)
+- [x] #7 `uv run ruff check` and `uv run pyright` are clean
+- [x] #8 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #9 design/finance/lenses.md and universe.md updated; the measurement is in documentation/research/
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -134,4 +134,6 @@ Checks: the full run gave 3598 passed and 3 skipped. Ruff and pyright are clean.
 - The worker did not watch the new test fail before changing the code. This is low risk: it asserts a kind the old code could not give.
 - The replay infers abstention kinds from the reason text, and this limit is disclosed in the note.
 - Optional doc touch: `design/core/ai-nodes.md:118` does not mention the `missing_data` hook. It is not wrong, and `verdicts.md` is the canonical place.
+
+Landed 7ee8e790..7ee8e790 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
