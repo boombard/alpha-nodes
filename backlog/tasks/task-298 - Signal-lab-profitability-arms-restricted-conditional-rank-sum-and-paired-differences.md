@@ -3,10 +3,10 @@ id: TASK-298
 title: >-
   Signal lab: profitability arms (restricted, conditional, rank-sum) and paired
   differences
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-22T09:43:27Z'
-updated_date: '2026-12-22T10:02:29Z'
+updated_date: '2026-12-22T10:14:19Z'
 labels:
   - research
   - valuation
@@ -131,3 +131,22 @@ def rank_mean(a, b, groups, min_group) -> np.ndarray
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_b392acaf12bd, worktree task-298
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-298: Signal lab profitability arms and paired differences.
+
+Worker summary: LabSpec gains `arms` (restricted, conditional, rank_sum) and `differences` (pairs of signals or arms). New numpy kernels `top_share` and `rank_mean` live in kernels/cross_section.py, with `metrics.arm_frames` as the pandas adapter. Arms print beside the plain signals. Differences get a per-market section after all the markets and carry no tier markers. All 5 ACs are met. Checks: pytest -m "" 3626 passed, 3 skipped; ruff and pyright clean.
+
+Rounds: 1 (the reviewer found nothing).
+Verdict: ready for human review.
+
+Open points (rulings the task didn't dictate):
+- Arms count in the multiple-testing family like signals. Differences are excluded and the report says so (DIFFERENCE_NOTE). TASK-289's pre-registration depends on this.
+- `evaluate_panel` keeps its 2-tuple return. The new `run.evaluate_differences` recomputes the operand signals, so they are computed twice; this costs time only.
+- The guide section is an unnumbered "Arms and paired differences" subsection before section 12, because test_guide_notebooks_static.py requires sections 1-12 exactly.
+- The `restricted` arm is identical under both rankings, since no peer rank is involved.
+- `top_share` has a parameter named `filter`, which shadows a builtin; the task's interface fixed the name.
+- Outside the Files list: kernels/__init__.py exports the two new kernels.
+<!-- SECTION:FINAL_SUMMARY:END -->
