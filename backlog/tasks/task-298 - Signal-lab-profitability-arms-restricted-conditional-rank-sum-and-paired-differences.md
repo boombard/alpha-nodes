@@ -3,9 +3,10 @@ id: TASK-298
 title: >-
   Signal lab: profitability arms (restricted, conditional, rank-sum) and paired
   differences
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T09:43:27Z'
+updated_date: '2026-12-22T10:02:29Z'
 labels:
   - research
   - valuation
@@ -124,3 +125,9 @@ def rank_mean(a, b, groups, min_group) -> np.ndarray
 - [ ] #9 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason
 - [ ] #10 documentation/design and the signal lab guide updated in the same change
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_b392acaf12bd, worktree task-298
+<!-- SECTION:NOTES:END -->

@@ -1,9 +1,10 @@
 ---
 id: TASK-296
 title: 'Fundamentals: canonical gross_profit line item (EDGAR and yfinance)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T09:43:26Z'
+updated_date: '2026-12-22T10:02:28Z'
 labels:
   - research
   - valuation
@@ -94,3 +95,9 @@ will see it too (user ruling 2026-12-22). Plan: `backlog/docs/doc-2 - Value-with
 - [ ] #9 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason
 - [ ] #10 documentation/design updated in the same change
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_e800a93f818f, worktree task-296
+<!-- SECTION:NOTES:END -->
