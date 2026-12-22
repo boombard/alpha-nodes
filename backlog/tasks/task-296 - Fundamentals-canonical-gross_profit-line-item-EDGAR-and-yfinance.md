@@ -4,7 +4,7 @@ title: 'Fundamentals: canonical gross_profit line item (EDGAR and yfinance)'
 status: In Progress
 assignee: []
 created_date: '2026-12-22T09:43:26Z'
-updated_date: '2026-12-22T10:02:28Z'
+updated_date: '2026-12-22T10:12:48Z'
 labels:
   - research
   - valuation
@@ -100,4 +100,6 @@ will see it too (user ruling 2026-12-22). Plan: `backlog/docs/doc-2 - Value-with
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_e800a93f818f, worktree task-296
+
+round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
