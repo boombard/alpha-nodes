@@ -258,3 +258,27 @@ def test_shipped_value_lab_config_matches_its_pre_registration() -> None:
     assert [m.name for m in lab.markets] == ["GB", "DE", "US_broad"]
     us = lab.markets[-1]
     assert us.symbols is not None and len(us.symbols) == len(set(us.symbols)) == 791
+
+
+def test_shipped_value_quality_config_matches_its_pre_registration() -> None:
+    """`runs/lab_value_quality.yaml` carries the registered arms, differences and panel (research/value-quality-preregistration.md)."""
+    from alpha_nodes.evaluation.report import load_lab_config
+
+    lab = load_lab_config(RUNS / "lab_value_quality.yaml").lab
+    value = {"ey": "earnings_yield", "btm": "book_to_market", "ebitev": "ebit_ev_yield"}
+    profit = {"gpa": "gross_profitability", "roic": "roic_pretax_mean"}
+    assert lab.signals == [*value.values(), *profit.values()]
+    expected = {
+        f"{v}_{p}_{kind}": (kind, value[v], profit[p])
+        for v in value for p in profit for kind in ("restricted", "conditional", "rank_sum")
+    }  # fmt: skip
+    assert {a.name: (a.kind, a.value, a.profitability) for a in lab.arms} == expected and len(lab.arms) == 18
+    pairs = {(d.a, d.b) for d in lab.differences}
+    assert len(pairs) == len(lab.differences) == 18
+    assert ("ey_gpa_conditional", "ey_gpa_restricted") in pairs and ("ey_gpa_rank_sum", "ey_gpa_restricted") in pairs
+    assert ("ey_roic_rank_sum", "roic_pretax_mean") in pairs
+    assert lab.horizons == [1, 3, 6, 12] and set(lab.rankings) == {"market", "sector"} and lab.quantiles == 4
+    assert lab.formation_start == date(2012, 2, 1) and not lab.periods
+    assert [m.name for m in lab.markets] == ["GB", "DE", "US_broad"]
+    reference = load_lab_config(RUNS / "lab_value.yaml").lab
+    assert [m.model_dump() for m in lab.markets] == [m.model_dump() for m in reference.markets]  # TASK-286's panel and costs

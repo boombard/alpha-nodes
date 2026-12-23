@@ -1,0 +1,92 @@
+# Value-within-quality lab run (TASK-289): pre-registered conditional and rank-sum arms of value x profitability
+# (registration: documentation/research/value-quality-preregistration.md; plan: backlog doc-2).
+#   uv run alpha-nodes lab runs/lab_value_quality.yaml --store /Users/guy/projects/alpha-nodes/.lensgraph   # then again with --offline
+# TASK-286's panel and costs (runs/lab_value.yaml): US_broad on the 791 EDGAR point-in-time names carries the confirmatory
+# tests; GB and DE (yfinance fundamentals, FY2021+, restatement-biased) are an exploratory appendix with no verdict.
+# Fundamentals providers are [edgar, yfinance]. EDGAR needs ALPHA_NODES_SEC_USER_AGENT set locally.
+# The universes are current listings only: survivorship bias (research/signal-lab-survivorship.md).
+# No `periods`: the whole window only. Arms are named <ey|btm|ebitev>_<gpa|roic>_<kind>; gpa = gross_profitability (the
+# papers' measure, confirmatory), roic = roic_pretax_mean (the live blend's measure, exploratory).
+sources:
+  catalog: alpha_nodes.catalog:CATALOG
+  providers:
+    listings: [yfinance]
+    prices: [yfinance]
+    profile: [yfinance]
+    fundamentals: [edgar, yfinance]
+    fx: [yfinance]
+lab:
+  markets:
+    - name: GB
+      calendar_mic: XLON
+      population:
+        countries: [GB]
+        broker: ig_uk_share_dealing  # restricts the screen to the venue entity (below), not the whole country
+        min_mcap_usd: 3.0e8
+        min_adv_usd: 1.0e6
+      cost:  # assumption: 50 bps stamp duty on buys plus about 10 bps spread each way
+        buy_bps: 60
+        sell_bps: 10
+    - name: DE
+      calendar_mic: XETR
+      population:
+        countries: [DE]
+        broker: ig_uk_share_dealing  # restricts the screen to the venue entity (below), not the whole country
+        min_mcap_usd: 3.0e8
+        min_adv_usd: 1.0e6
+      cost:  # assumption: no stamp duty (a financial transaction tax applies to few names); spread and fees only
+        buy_bps: 15
+        sell_bps: 15
+    - name: US_broad
+      calendar_mic: XNYS
+      # The top 1000 US listings by market cap (as runs/lab_us_broad.yaml; screen: broker ig_uk_share_dealing, min_mcap_usd 3.0e8,
+      # min_adv_usd 1.0e6, snapshot 2026-12-22) that hold EDGAR point-in-time statements: 791 names. The other 207 fell back to
+      # yfinance fundamentals (not point-in-time) and the 2 unpriced names are left out of every cell (pre-registration, section 3).
+      symbols: ["A", "AA", "AAL", "AAPL", "ABBV", "ABNB", "ABT", "ACGL", "ACM", "ACN", "ADBE", "ADC", "ADI", "ADM", "ADP", "ADSK", "AEE", "AEIS", "AEP", "AFG", "AFL", "AFRM", "AGNC", "AHR", "AIG", "AIT", "AIZ", "AJG", "AKAM", "ALAB", "ALB", "ALGN", "ALKS", "ALL", "ALLE", "ALLY", "ALNY", "ALSN", "ALV", "AM", "AMAT", "AMCR", "AMD", "AME", "AMG", "AMGN", "AMH", "AMP", "AMRZ", "AMT", "AMZN", "ANET", "AON", "AOS", "APA", "APD", "APG", "APH", "APO", "APP", "AR", "ARCC", "ARES", "ARMK", "ARW", "ASTS", "ATI", "ATO", "ATR", "AVGO", "AVTR", "AVY", "AWK", "AXON", "AXP", "AXSM", "AXTA", "AYI", "AZO", "BA", "BAC", "BAH", "BALL", "BAM", "BAX", "BBIO", "BBY", "BDX", "BE", "BEN", "BF-B", "BG", "BIIB", "BIO", "BJ", "BKNG", "BKR", "BLK", "BMRN", "BMY", "BNY", "BPOP", "BR", "BRK-B", "BRKR", "BRO", "BRX", "BSX", "BSY", "BTSG", "BURL", "BWA", "BWXT", "BX", "BXP", "C", "CACI", "CAH", "CARR", "CART", "CASY", "CAT", "CB", "CBC", "CBRE", "CCI", "CCK", "CCL", "CDE", "CDNS", "CDW", "CEG", "CELH", "CF", "CFG", "CG", "CHD", "CHRW", "CHTR", "CHWY", "CHYM", "CI", "CIEN", "CINF", "CL", "CLH", "CLS", "CLX", "CMCSA", "CME", "CMG", "CMI", "CMS", "CNA", "CNC", "CNH", "CNP", "COF", "COHR", "COIN", "COKE", "COMP", "COO", "COP", "COR", "CORT", "COST", "CPAY", "CPNG", "CPRT", "CPT", "CQP", "CR", "CRBG", "CRCL", "CRDO", "CRH", "CRL", "CRM", "CRS", "CRWD", "CRWV", "CSCO", "CSGP", "CSL", "CSX", "CTAS", "CTRE", "CTSH", "CUBE", "CVNA", "CVS", "CVX", "CW", "D", "DAL", "DASH", "DCI", "DD", "DDOG", "DE", "DECK", "DELL", "DG", "DGX", "DHI", "DHR", "DINO", "DIS", "DKNG", "DKS", "DLR", "DLTR", "DOC", "DOCN", "DOCU", "DOV", "DOW", "DPZ", "DRI", "DRS", "DT", "DTE", "DTM", "DUK", "DVA", "DVN", "DXCM", "EAT", "EBAY", "ECHO", "ECL", "ED", "EFX", "EG", "EGP", "EHC", "EIX", "EL", "ELAN", "ELS", "ELV", "EME", "EMR", "ENSG", "ENTG", "EOG", "EPD", "EQH", "EQIX", "EQT", "ERIE", "ES", "ESS", "ESTC", "ETN", "ETR", "EVR", "EVRG", "EW", "EWBC", "EXC", "EXE", "EXEL", "EXPD", "EXPE", "EXR", "F", "FANG", "FAST", "FCNCA", "FCX", "FDS", "FDX", "FDXF", "FE", "FERG", "FFIV", "FHN", "FICO", "FIS", "FITB", "FIVE", "FIX", "FLEX", "FLS", "FLUT", "FN", "FNF", "FOXA", "FRHC", "FROG", "FRT", "FSLR", "FTAI", "FTI", "FTNT", "FTV", "FWONK", "GD", "GDDY", "GE", "GEHC", "GEN", "GEV", "GGG", "GH", "GILD", "GIS", "GKOS", "GL", "GLPI", "GLW", "GM", "GME", "GMED", "GNRC", "GOOGL", "GPC", "GPN", "GRMN", "GS", "GSAT", "GTLB", "GWRE", "GWW", "H", "HAL", "HALO", "HAS", "HBAN", "HCA", "HD", "HEI", "HIG", "HII", "HL", "HLI", "HLT", "HNGE", "HON", "HOOD", "HPE", "HPQ", "HQY", "HRL", "HSIC", "HST", "HSY", "HUBB", "HUBS", "HUM", "HWM", "HZN", "IBKR", "IBM", "ICE", "IDXX", "IEX", "IFF", "ILMN", "INCY", "INSM", "INTC", "INTU", "INVH", "IONQ", "IOT", "IP", "IQV", "IR", "IRM", "ISRG", "IT", "ITT", "ITW", "IVZ", "J", "JAZZ", "JBHT", "JBL", "JCI", "JEF", "JHX", "JKHY", "JLL", "JNJ", "JPM", "KDP", "KEY", "KEYS", "KHC", "KIM", "KKR", "KLAC", "KMB", "KMI", "KNSA", "KNSL", "KNTK", "KNX", "KO", "KOD", "KR", "KRYS", "KYMR", "L", "LAMR", "LDOS", "LECO", "LEN", "LEVI", "LFUS", "LH", "LHX", "LII", "LIN", "LITE", "LLY", "LLYVK", "LMT", "LNG", "LNT", "LOGI", "LOW", "LPLA", "LRCX", "LSCC", "LTH", "LULU", "LUV", "LVS", "LYB", "LYV", "MA", "MAA", "MANH", "MAR", "MAS", "MCD", "MCHP", "MCK", "MCO", "MDB", "MDGL", "MDLN", "MDLZ", "MDT", "MEDP", "MELI", "MET", "META", "MGM", "MKC", "MKL", "MKSI", "MLI", "MLM", "MMM", "MNST", "MO", "MOD", "MOG-A", "MOH", "MORN", "MPC", "MPLX", "MPWR", "MRK", "MRNA", "MRSH", "MRVL", "MS", "MSCI", "MSFT", "MSI", "MSTR", "MTB", "MTCH", "MTD", "MTSI", "MTZ", "MU", "MUSA", "NAVN", "NBIX", "NCLH", "NDAQ", "NDSN", "NEE", "NEM", "NET", "NFLX", "NI", "NKE", "NLY", "NOC", "NOW", "NRG", "NSC", "NTAP", "NTNX", "NTRA", "NTRS", "NTSK", "NUE", "NVDA", "NVR", "NVT", "NWSA", "NXPI", "NXT", "NYT", "O", "OC", "ODFL", "OGE", "OHI", "OKE", "OKTA", "OMC", "ON", "ONC", "ONTO", "ORCL", "ORI", "ORLY", "OSK", "OTIS", "OVV", "OWL", "OXY", "P", "PAA", "PAG", "PANW", "PAYC", "PAYX", "PCAR", "PCG", "PCOR", "PCTY", "PEG", "PEN", "PEP", "PFE", "PFG", "PFGC", "PG", "PGR", "PH", "PHM", "PINS", "PKG", "PLD", "PLTR", "PM", "PNC", "PNFP", "PNR", "PNW", "PODD", "PPG", "PPL", "PR", "PRAX", "PRMB", "PRU", "PSA", "PSX", "PTC", "PTGX", "PWR", "PYPL", "Q", "QCOM", "QLYS", "QSR", "QXO", "R", "RBA", "RBC", "RBLX", "RBRK", "RCL", "RDDT", "REG", "REGN", "RF", "RGA", "RGEN", "RGLD", "RHP", "RIG", "RIVN", "RJF", "RKLB", "RKT", "RL", "RMBS", "RMD", "RNR", "ROIV", "ROK", "ROL", "ROP", "ROST", "RPM", "RPRX", "RRC", "RRX", "RS", "RSG", "RTX", "RVMD", "RVTY", "RYAN", "RYTM", "S", "SAIA", "SAIL", "SANM", "SARO", "SBAC", "SBUX", "SCCO", "SCHW", "SCI", "SEIC", "SF", "SGI", "SHOP", "SHW", "SIRI", "SITM", "SJM", "SKYD", "SLB", "SMCI", "SMMT", "SMTC", "SN", "SNA", "SNAP", "SNDK", "SNOW", "SNPS", "SNX", "SO", "SOFI", "SOLS", "SOLV", "SPG", "SPGI", "SRE", "SSB", "SSNC", "STE", "STLD", "STRL", "STT", "STX", "STZ", "SUI", "SUNB", "SW", "SWK", "SWKS", "SYF", "SYK", "SYM", "SYRE", "T", "TDG", "TDY", "TEAM", "TEL", "TEM", "TER", "TEVA", "TFC", "TGT", "TGTX", "THC", "TJX", "TKO", "TLN", "TMO", "TMUS", "TOL", "TOST", "TPG", "TPL", "TPR", "TRGP", "TRMB", "TROW", "TRU", "TRV", "TSCO", "TSLA", "TSN", "TT", "TTC", "TTEK", "TTWO", "TW", "TWLO", "TXG", "TXN", "TXRH", "TXT", "TYL", "U", "UAL", "UBER", "UDR", "UHAL-B", "UHS", "UI", "ULS", "ULTA", "UMBF", "UNH", "UNM", "UNP", "UPS", "URI", "USB", "USFD", "UTHR", "V", "VEEV", "VG", "VICI", "VIRT", "VLO", "VLTO", "VMC", "VMRK", "VNOM", "VRSK", "VRSN", "VRT", "VRTX", "VSAT", "VST", "VTR", "VTRS", "VZ", "W", "WAB", "WAT", "WCC", "WCN", "WDAY", "WDC", "WEC", "WELL", "WES", "WFC", "WM", "WMB", "WMG", "WMS", "WMT", "WPC", "WRB", "WSM", "WSO", "WST", "WTFC", "WTRG", "WTS", "WTW", "WWD", "WY", "WYNN", "XEL", "XPO", "XYL", "XYZ", "YOU", "YUM", "YUMC", "ZBH", "ZBRA", "ZETA", "ZM", "ZS", "ZTS"]  # quoted: YAML reads bare ON, NO, Y as booleans
+      cost:  # assumption: large caps, tight spreads, no transaction tax (as US in m9_lab.yaml)
+        buy_bps: 10
+        sell_bps: 10
+  signals: [earnings_yield, book_to_market, ebit_ev_yield, gross_profitability, roic_pretax_mean]
+  arms:
+    - {name: ey_gpa_restricted, kind: restricted, value: earnings_yield, profitability: gross_profitability}
+    - {name: ey_gpa_conditional, kind: conditional, value: earnings_yield, profitability: gross_profitability}
+    - {name: ey_gpa_rank_sum, kind: rank_sum, value: earnings_yield, profitability: gross_profitability}
+    - {name: ey_roic_restricted, kind: restricted, value: earnings_yield, profitability: roic_pretax_mean}
+    - {name: ey_roic_conditional, kind: conditional, value: earnings_yield, profitability: roic_pretax_mean}
+    - {name: ey_roic_rank_sum, kind: rank_sum, value: earnings_yield, profitability: roic_pretax_mean}
+    - {name: btm_gpa_restricted, kind: restricted, value: book_to_market, profitability: gross_profitability}
+    - {name: btm_gpa_conditional, kind: conditional, value: book_to_market, profitability: gross_profitability}
+    - {name: btm_gpa_rank_sum, kind: rank_sum, value: book_to_market, profitability: gross_profitability}
+    - {name: btm_roic_restricted, kind: restricted, value: book_to_market, profitability: roic_pretax_mean}
+    - {name: btm_roic_conditional, kind: conditional, value: book_to_market, profitability: roic_pretax_mean}
+    - {name: btm_roic_rank_sum, kind: rank_sum, value: book_to_market, profitability: roic_pretax_mean}
+    - {name: ebitev_gpa_restricted, kind: restricted, value: ebit_ev_yield, profitability: gross_profitability}
+    - {name: ebitev_gpa_conditional, kind: conditional, value: ebit_ev_yield, profitability: gross_profitability}
+    - {name: ebitev_gpa_rank_sum, kind: rank_sum, value: ebit_ev_yield, profitability: gross_profitability}
+    - {name: ebitev_roic_restricted, kind: restricted, value: ebit_ev_yield, profitability: roic_pretax_mean}
+    - {name: ebitev_roic_conditional, kind: conditional, value: ebit_ev_yield, profitability: roic_pretax_mean}
+    - {name: ebitev_roic_rank_sum, kind: rank_sum, value: ebit_ev_yield, profitability: roic_pretax_mean}
+  differences:  # per pair: conditional - restricted, rank_sum - restricted, rank_sum - the profitability signal alone
+    - {a: ey_gpa_conditional, b: ey_gpa_restricted}
+    - {a: ey_gpa_rank_sum, b: ey_gpa_restricted}
+    - {a: ey_gpa_rank_sum, b: gross_profitability}
+    - {a: ey_roic_conditional, b: ey_roic_restricted}
+    - {a: ey_roic_rank_sum, b: ey_roic_restricted}
+    - {a: ey_roic_rank_sum, b: roic_pretax_mean}
+    - {a: btm_gpa_conditional, b: btm_gpa_restricted}
+    - {a: btm_gpa_rank_sum, b: btm_gpa_restricted}
+    - {a: btm_gpa_rank_sum, b: gross_profitability}
+    - {a: btm_roic_conditional, b: btm_roic_restricted}
+    - {a: btm_roic_rank_sum, b: btm_roic_restricted}
+    - {a: btm_roic_rank_sum, b: roic_pretax_mean}
+    - {a: ebitev_gpa_conditional, b: ebitev_gpa_restricted}
+    - {a: ebitev_gpa_rank_sum, b: ebitev_gpa_restricted}
+    - {a: ebitev_gpa_rank_sum, b: gross_profitability}
+    - {a: ebitev_roic_conditional, b: ebitev_roic_restricted}
+    - {a: ebitev_roic_rank_sum, b: ebitev_roic_restricted}
+    - {a: ebitev_roic_rank_sum, b: roic_pretax_mean}
+  horizons: [1, 3, 6, 12]
+  rankings: [market, sector]
+  quantiles: 4
+  history_start: 1993-06-01
+  formation_start: 2012-02-01  # first month-end with >= 20 names holding earnings_yield and gross_profitability in >= 8 sectors with >= 5 each, from EDGAR coverage only (pre-registration, section 4)

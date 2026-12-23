@@ -182,6 +182,8 @@ forms (as good as B/M, not shown better), (c) intangible adjustment for the book
   ex-North America sample, 1990-2009), so the verdict is supported in the US, moderate in Europe; what it does not support is the particular
   profitability measure (ours is pre-tax return on invested capital, theirs gross profits over assets) or any weight. Not
   tested on our panel; see the proposed lab run.
+  **Measured** (TASK-289, 2026-12-23): conditioning value on gross profitability, or a rank sum, was not shown to improve it on our panel at its power
+  (`value-quality-run.md`; registration `value-quality-preregistration.md`).
 
 ### 3.4 Q4. Horizon, turnover and costs
 
