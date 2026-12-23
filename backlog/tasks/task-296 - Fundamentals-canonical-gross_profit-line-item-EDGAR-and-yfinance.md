@@ -1,10 +1,10 @@
 ---
 id: TASK-296
 title: 'Fundamentals: canonical gross_profit line item (EDGAR and yfinance)'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-22T09:43:26Z'
-updated_date: '2026-12-22T10:12:48Z'
+updated_date: '2026-12-23T05:21:41Z'
 labels:
   - research
   - valuation
@@ -103,3 +103,19 @@ Worker: dispatch ctx_e800a93f818f, worktree task-296
 
 round 1 sent: 2 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-296: Canonical gross_profit line item (EDGAR and yfinance).
+
+Worker summary: `gross_profit` is now a canonical fundamentals column. EDGAR uses the tagged GrossProfit when it exists. Otherwise it derives revenue minus cost of revenue (tags in priority order, with the chosen revenue fallback), and never mixes tagged and derived values within a period. It stays null when either input is missing. The yfinance "Gross Profit" row maps to it, and a missing row is null, not zero. There is a glossary entry, and the price_vs_fundamentals evidence shows the row without any lens code change. The design doc and operations.md are updated: operations.md has the upgrade and renormalise steps and warns that lens re-runs follow. All 5 ACs are met. Checks: pytest -m "" 3613 passed, 3 skipped; ruff and pyright clean.
+
+Rounds: 2. Round 1 had two findings, a garbled normaliser docstring and a missing memo-key/re-run note in lenses.md and operations.md. Both were fixed in round 2.
+Verdict: ready for human review.
+
+Open points:
+- Operator steps after landing: run upgrade_sources, then renormalise the fundamentals stores. Expect the cached quality_value and price_vs_fundamentals verdicts to miss and re-run, which means live LLM spend.
+- The glossary entry uses `kind: money`, not `line_item` as the task said, to match the revenue, operating-income and net-income entries.
+- Three test files outside the Files list got mechanical updates: test_quality_value_lens.py (the pinned prompt SHA-256s moved because the glossary row is now in the prompt), test_yf_provider.py (normaliser version 3 -> 4) and web/test_finance_statements.py (column order). lenses.md, also outside the list, got a line approved in review.
+<!-- SECTION:FINAL_SUMMARY:END -->
