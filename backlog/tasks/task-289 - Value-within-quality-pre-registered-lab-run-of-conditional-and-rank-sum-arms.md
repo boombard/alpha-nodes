@@ -1,10 +1,10 @@
 ---
 id: TASK-289
 title: 'Value within quality: pre-registered lab run of conditional and rank-sum arms'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-19T10:03:47Z'
-updated_date: '2026-12-23T05:56:20Z'
+updated_date: '2026-12-23T05:57:22Z'
 labels:
   - research
   - valuation
@@ -110,3 +110,24 @@ Worker: dispatch ctx_a5bb1582a38b, worktree task-289
 
 round 1 sent: 3 findings
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-289: Value within quality, pre-registered lab run of the conditional and rank-sum arms.
+
+Worker summary: the pre-registration (df80326e) was committed before the config and the results. runs/lab_value_quality.yaml has 18 arms and 18 differences over GB, DE and US_broad, with formation_start 2012-02-01 (chosen from coverage only). A test pins the config to the pre-registration. Results are in documentation/research/value-quality-run.md.
+- Confirmatory: all four IC differences are positive (+0.004 to +0.010, t 0.5 to 1.3) with Holm-adjusted p 0.93 to 1.0. That reads as "not shown at this power": the differences are inside the registered range and not distinguishable from zero. With EWC nu=12, the minimum detectable IC is 0.019-0.021 at h=1 and 0.043-0.071 at h=12.
+- Exploratory: conditional beats restricted in 12 of 12 US sector IC cells, strongest with roic_pretax_mean (ebitev_roic_conditional h=12 +0.048, unadjusted p 0.008). It also fixes the negative spread that loss-makers cause (pointer to TASK-293).
+- Checks: pytest -m "" 3655 passed, 3 skipped; ruff and pyright clean. The --offline rerun reproduced identical results.
+
+Rounds: 2. Round 1 had three wording findings: unrecorded departures, conditional overclaimed against rank_sum, and the confirmatory differences overclaimed as literature-sized. All were fixed in round 2.
+Verdict: ready for human review.
+
+Open points:
+- The worker ran the TASK-296 operator steps (sources upgrade, offline renormalise of edgar v2 and yfinance v4) from the task-289 worktree against the shared .lensgraph store. Cached quality_value and price_vs_fundamentals verdicts will re-run with LLM spend.
+- Both lab runs were --offline with a placeholder SEC user agent, so prices were not topped up online. The pre-registration said online then offline; this is recorded as a departure.
+- formation_start 2012 is two years later than TASK-286, so power is lower.
+- The run-wide Holm count (1 of 3,312) is the DE earnings-yield spread cell, marked not a finding.
+- Report JSONs: .lensgraph/lab/lab_value_quality-20261223T054851Z.json and ...T055038Z.json.
+<!-- SECTION:FINAL_SUMMARY:END -->
