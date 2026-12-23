@@ -147,6 +147,7 @@ def fundamentals_frame() -> pd.DataFrame:
             "filed_at": pd.to_datetime([None, "2025-03-01"]),
             "currency": ["GBP", "GBP"],
             "revenue": [1000.0, 1100.0],
+            "gross_profit": [400.0, 450.0],
             "operating_income": [100.0, 120.0],
             "net_income": [80.0, 90.0],
             "interest_expense": [nan, 5.0],

@@ -713,9 +713,9 @@ def test_template_says_not_a_shortfall_note_does_not_lower_conviction(variant):
 
 
 PROMPT_SHA256 = {
-    "default": "5dad86919e33968a020a6f1d341240a222d6eefd2aeacb6b1f91e4b39db2d15c",
-    "buffett_persona": "c899c50ce2607a45d87442b1b7ebf8c3ae038babf61ee9f897c10828e2689c2c",
-    "cross_statement": "5feb05670934405c854e1204a5359c15429dee2af4ad77cff621390c32db0770",
+    "default": "e7aaba66c230313e0bb420d04645e7d799e9578e562da54bc01ac41fc4f203c3",
+    "buffett_persona": "0392dc8346a8dc8ade42a218fe5c6d84a4c24c1b9b83fd5a7b557a3ffafd545f",
+    "cross_statement": "6f5fc87004f5e01a2e99c40498a46fdc2246fd4f65f70b02088e86e9305d7919",
 }
 
 

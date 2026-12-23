@@ -199,3 +199,11 @@ async def test_prompt_wording_is_symmetric(make_model):
     assert "is a divergence, not a positive" not in system
     assert "ran well ahead" not in system
     assert "strongly support" in system and "strongly contradict" in system
+
+
+async def test_user_prompt_evidence_shows_the_gross_profit_row(make_model):
+    model = make_model(GOOD)
+    frame = falling_fundamentals(4).assign(gross_profit=[40.0, 39.0, 38.0, 37.0])
+    await run_lens(model, annual_fundamentals=frame)
+    user = parts(model, UserPromptPart)
+    assert "annual_fundamentals.gross_profit" in user

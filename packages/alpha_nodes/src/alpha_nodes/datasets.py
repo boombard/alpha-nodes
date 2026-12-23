@@ -123,6 +123,7 @@ class FundamentalsSchema(pa.DataFrameModel):
     # reporting currency; null only on rows rejected for a missing or unknown currency
     currency: Series[str] = pa.Field(nullable=True)
     revenue: Series[float] = pa.Field(nullable=True, metadata=_unit(MONEY))
+    gross_profit: Series[float] = pa.Field(nullable=True, metadata=_unit(MONEY))
     operating_income: Series[float] = pa.Field(nullable=True, metadata=_unit(MONEY))
     net_income: Series[float] = pa.Field(nullable=True, metadata=_unit(MONEY))  # attributable to common
     interest_expense: Series[float] = pa.Field(nullable=True, metadata=_unit(MONEY))  # positive = cost

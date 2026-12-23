@@ -11,7 +11,7 @@ from typing import Any
 import pandas as pd
 from pydantic import BaseModel
 
-COMPANYFACTS_NORMALISER_VERSION = "1"
+COMPANYFACTS_NORMALISER_VERSION = "2"
 """Bump when `normalise_companyfacts` or `TAG_MAP` change behaviour; the store then renormalises."""
 
 
@@ -65,6 +65,9 @@ TAG_MAP: dict[str, ItemTags] = {
             "SalesRevenueGoodsNet",
         ),
     ),
+    # Tagged gross profit only; when untagged it is derived as revenue minus a cost-of-revenue tag
+    # (`_COST_OF_REVENUE_TAGS`, `derived:gross_profit`). Null for filers with neither (banks, insurers).
+    "gross_profit": ItemTags(synonyms=("GrossProfit",)),
     # Alternatives considered: IncomeLossFromContinuingOperationsBeforeIncomeTaxes... (pre-tax, not operating).
     "operating_income": ItemTags(synonyms=("OperatingIncomeLoss",)),
     # Attributable to the parent. After-preferred-dividends is a different measure, so a fallback.
@@ -142,6 +145,9 @@ _FORMS = frozenset({"10-K", "10-K/A"})
 _MIN_DAYS, _MAX_DAYS = 350, 380
 _CONFLICT_TOLERANCE = 0.01
 _BALANCE_TOLERANCE = 0.02
+
+_COST_OF_REVENUE_TAGS = ("CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold")
+"""Tags whose first value is subtracted from revenue to derive an untagged `gross_profit`, in priority order."""
 
 _ITEMS = tuple(TAG_MAP)
 _STATIC_COLUMNS = ("period_type", "period_end", "filed_at", "currency")
@@ -328,9 +334,11 @@ def normalise_companyfacts(payload: EdgarFactsPayload) -> pd.DataFrame:
     (`tag_conflict:<item>`); fallback tags (a different scope) are used only when no synonym has a value,
     never compared, and recorded in the row's `repairs` as `fallback:<item>=<tag>`. `total_assets` vs `total_liabilities +
     total_equity` more than 2% apart marks it `suspect` (`balance_mismatch`). `total_debt` is composed by
-    `_compose_total_debt` rather than first-tag-wins. Two gaps are filled by identities, recorded in `repairs`:
+    `_compose_total_debt` rather than first-tag-wins. Three gaps are filled by identities, recorded in `repairs`:
+    `gross_profit` = `revenue` - the first cost-of-revenue tag of the same period and filing when `GrossProfit`
+    is untagged (`derived:gross_profit`; a tagged value is never mixed with a derived one);
     `total_liabilities` = `LiabilitiesAndStockholdersEquity` - `total_equity` when `Liabilities` is untagged
-    and `total_equity` is the NCI-inclusive tag (`derived:total_liabilities`), and `shares_outstanding` via
+    and `total_equity` is the NCI-inclusive tag (`derived:total_liabilities`); and `shares_outstanding` via
     `_fill_shares_outstanding`. Capex is stored positive;
     currency is "USD" and facts in other units are ignored. `known_at` is `filed_at` (UTC midnight).
     Returns an empty typed frame when there are no us-gaap annual facts.
@@ -348,6 +356,7 @@ def normalise_companyfacts(payload: EdgarFactsPayload) -> pd.DataFrame:
     issued = _tag_values("shares_outstanding", us_gaap, "CommonStockSharesIssued")
     treasury = [_tag_values("shares_outstanding", us_gaap, tag) for tag in _TREASURY_TAGS]
     cover = _dei_cover_counts(payload.facts)
+    cost_of_revenue = [_tag_values("gross_profit", us_gaap, tag) for tag in _COST_OF_REVENUE_TAGS]
     periods = sorted({key for item in _ITEMS if item not in _INSTANT_ITEMS | _SHARE_ITEMS for key in found[item]})
     if not periods:
         return _empty_frame()
@@ -371,6 +380,11 @@ def normalise_companyfacts(payload: EdgarFactsPayload) -> pd.DataFrame:
                     row[item] = abs(row[item])
             repairs.extend(item_repairs)
             reasons.extend(item_reasons)
+        if pd.isna(row["gross_profit"]) and not pd.isna(row["revenue"]):
+            cost = next((c[(end, filed)] for c in cost_of_revenue if (end, filed) in c), None)
+            if cost is not None:
+                row["gross_profit"] = row["revenue"] - cost
+                repairs.append("derived:gross_profit")
         if pd.isna(row["total_liabilities"]) and (end, filed) in liabilities_and_equity:
             nci_equity = not pd.isna(row["total_equity"]) and not any(r.startswith("fallback:total_equity") for r in repairs)
             if nci_equity:

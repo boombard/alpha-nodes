@@ -344,3 +344,23 @@ def test_canary_counts_only_non_rejected_periods(
     two = frame[frame["quality"] == "rejected"].iloc[:1]
     two = pd.concat([two, frame[frame["quality"] != "rejected"].iloc[:2]])
     assert canary.fundamentals_invariants(payload, two) == ["2 annual periods < 3"]
+
+
+def test_gross_profit_row_maps_to_gross_profit(synthetic: Callable[..., YFStatementsPayload]) -> None:
+    income: Rows = {
+        "Total Revenue": [100.0, 110.0, 120.0],
+        "Gross Profit": [40.0, 44.0, 48.0],
+        "Net Income Common Stockholders": [10.0, 11.0, 12.0],
+        "Diluted Average Shares": [50.0, 50.0, 50.0],
+    }
+    frame = normalise_fundamentals(synthetic(income=income))
+    assert frame["gross_profit"].tolist() == [40.0, 44.0, 48.0]
+
+
+def test_missing_gross_profit_row_is_null_not_zero(synthetic: Callable[..., YFStatementsPayload]) -> None:
+    frame = normalise_fundamentals(synthetic())
+    assert bool(frame["gross_profit"].isna().all())
+
+
+def test_fundamentals_normaliser_version_is_bumped_for_gross_profit() -> None:
+    assert int(FUNDAMENTALS_NORMALISER_VERSION) >= 4

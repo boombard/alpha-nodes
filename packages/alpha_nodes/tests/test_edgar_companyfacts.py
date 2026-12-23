@@ -369,3 +369,49 @@ def test_total_debt_unchanged_where_longtermdebt_is_tagged(aapl: pd.DataFrame) -
         row = aapl[(aapl["period_end"] == pd.Timestamp(end)) & (aapl["filed_at"] == pd.Timestamp(filed))]
         if len(row) and (end, filed) not in cp:
             assert next(iter(row["total_debt"])) == value
+
+
+def _gross_profit(tags: dict[str, float]) -> tuple[float, list[str]]:
+    frame = normalise_companyfacts(_payload(_annual(tags)))
+    return frame["gross_profit"].iloc[0], frame["repairs"].iloc[0]
+
+
+def test_tagged_gross_profit_is_used_as_is() -> None:
+    value, repairs = _gross_profit({"Revenues": 100.0, "GrossProfit": 40.0, "CostOfRevenue": 50.0})
+    assert value == 40.0 and "derived:gross_profit" not in repairs
+
+
+@pytest.mark.parametrize("cost_tag", ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"])
+def test_untagged_gross_profit_is_revenue_minus_cost_of_revenue(cost_tag: str) -> None:
+    value, repairs = _gross_profit({"Revenues": 100.0, cost_tag: 65.0})
+    assert value == 35.0 and "derived:gross_profit" in repairs
+
+
+def test_cost_of_revenue_tags_take_priority_in_order() -> None:
+    value, _ = _gross_profit({"Revenues": 100.0, "CostOfGoodsSold": 10.0, "CostOfRevenue": 60.0})
+    assert value == 40.0
+
+
+def test_gross_profit_derivation_uses_the_chosen_revenue_fallback() -> None:
+    value, repairs = _gross_profit({"RevenueFromContractWithCustomerExcludingAssessedTax": 100.0, "CostOfRevenue": 70.0})
+    assert value == 30.0 and "derived:gross_profit" in repairs
+
+
+def test_gross_profit_null_without_cost_of_revenue() -> None:
+    value, repairs = _gross_profit({"Revenues": 100.0, "NetIncomeLoss": 5.0})
+    assert pd.isna(value) and "derived:gross_profit" not in repairs
+
+
+def test_gross_profit_not_derived_without_revenue() -> None:
+    value, _ = _gross_profit({"NetIncomeLoss": 5.0, "CostOfRevenue": 70.0})
+    assert pd.isna(value)
+
+
+def test_tagged_and_derived_gross_profit_are_never_mixed_within_a_period() -> None:
+    older = _annual({"Revenues": 100.0, "CostOfRevenue": 60.0})
+    newer = _annual({"Revenues": 200.0, "GrossProfit": 90.0, "CostOfRevenue": 100.0}, filed="2025-02-15")
+    for tag, rows in newer.items():
+        older.setdefault(tag, []).extend(rows)
+    frame = normalise_companyfacts(_payload(older)).sort_values("filed_at")
+    assert list(frame["gross_profit"]) == [40.0, 90.0]
+    assert ["derived:gross_profit" in r for r in frame["repairs"]] == [True, False]

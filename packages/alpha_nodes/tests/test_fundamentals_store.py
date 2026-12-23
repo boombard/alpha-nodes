@@ -6,8 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import pandera.errors
 import pytest
-from alpha_nodes.datasets import FUNDAMENTALS, NEWS
+from alpha_nodes.datasets import FUNDAMENTALS, NEWS, FundamentalsSchema
+from lensgraph.db.engine import make_engine
 from lensgraph.sources import (
     Dataset,
     FakeClock,
@@ -16,10 +18,12 @@ from lensgraph.sources import (
     ProviderCapabilities,
     RateLimitPolicy,
     RawResponse,
+    SourceSchemaMismatch,
     WorkItem,
 )
+from lensgraph.sources.pg_upgrade import upgrade_sources
 from lensgraph.store.memory import InMemoryBlobStore
-from pg_fixtures import open_source_store
+from pg_fixtures import execute_sql, open_source_store
 
 T0 = datetime(2026, 3, 10, 12, tzinfo=UTC)
 ENTITY = "AAA"
@@ -147,3 +151,32 @@ async def test_news_items_accumulate_across_snapshots(
     got = (await store.get("news", ENTITY, None)).frame
     assert sorted(got["id"]) == ["a1", "b1"]
     assert got["published_at"].dt.tz is not None
+
+
+def test_fundamentals_frame_without_gross_profit_fails_validation(fundamentals_frame: pd.DataFrame) -> None:
+    FundamentalsSchema.validate(fundamentals_frame)
+    with pytest.raises(pandera.errors.SchemaError, match="gross_profit"):
+        FundamentalsSchema.validate(fundamentals_frame.drop(columns=["gross_profit"]))
+
+
+def test_store_on_the_pre_gross_profit_schema_mismatches_until_upgraded(
+    store: PostgresSourceStore, provider: FakeStatementsProvider, pg_dsn
+) -> None:
+    """A database created before `gross_profit` has no such column and an older hash: open fails, upgrade fixes."""
+    store.close()
+    execute_sql(pg_dsn, "ALTER TABLE facts_fundamentals DROP COLUMN gross_profit")
+    execute_sql(
+        pg_dsn,
+        "UPDATE dataset_schemas SET columns = jsonb_set(columns::jsonb, '{columns}', "
+        "(columns::jsonb -> 'columns') - 'gross_profit') WHERE dataset = 'fundamentals'",
+    )
+    datasets = {FUNDAMENTALS.name: FUNDAMENTALS, NEWS.name: NEWS}
+    providers = {FUNDAMENTALS.name: [provider], NEWS.name: [provider]}
+    with pytest.raises(SourceSchemaMismatch, match="lensgraph sources upgrade"):
+        open_source_store(pg_dsn, InMemoryBlobStore(), datasets, providers)
+    engine = make_engine(pg_dsn)
+    try:
+        upgrade_sources(engine, datasets)
+    finally:
+        engine.dispose()
+    open_source_store(pg_dsn, InMemoryBlobStore(), datasets, providers).close()

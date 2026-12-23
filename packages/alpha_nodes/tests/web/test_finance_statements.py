@@ -62,7 +62,7 @@ def test_statements_pivot_and_scale() -> None:
     assert section.periods == PERIODS  # ascending fiscal period ends
     keys = [line.key for line in section.lines]
     assert keys == statement_line_keys()
-    assert keys[:3] == ["revenue", "operating_income", "net_income"]  # schema column order
+    assert keys[:3] == ["revenue", "gross_profit", "operating_income"]  # schema column order
     assert not {"period_end", "currency", "suspect", "quality_reasons", "provider"} & set(keys)
     revenue = next(line for line in section.lines if line.key == "revenue")
     assert revenue.values == [1500.0, 2000.0, 189185.0]  # millions

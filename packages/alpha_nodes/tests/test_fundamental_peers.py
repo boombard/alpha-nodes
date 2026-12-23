@@ -72,6 +72,7 @@ def filings(
                 "period_end": (end - pd.DateOffset(years=4 - i)).strftime("%Y-%m-%d"),
                 "currency": currency,
                 "revenue": 1000 * k,
+                "gross_profit": 400 * k,
                 "operating_income": 150 * k,
                 "net_income": 100 * k,
                 "depreciation_amortization": 40 * k,
