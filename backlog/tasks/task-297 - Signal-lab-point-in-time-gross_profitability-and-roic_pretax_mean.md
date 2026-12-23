@@ -1,9 +1,10 @@
 ---
 id: TASK-297
 title: 'Signal lab: point-in-time gross_profitability and roic_pretax_mean'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T09:43:26Z'
+updated_date: '2026-12-23T05:22:26Z'
 labels:
   - research
   - valuation
@@ -93,3 +94,9 @@ exactly, so the lab measures what the blend actually ranks on. Plan:
 - [ ] #9 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason
 - [ ] #10 documentation/design and the signal lab guide updated in the same change
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_d6292b69b23d, worktree task-297
+<!-- SECTION:NOTES:END -->
