@@ -3,10 +3,10 @@ id: TASK-298
 title: >-
   Signal lab: profitability arms (restricted, conditional, rank-sum) and paired
   differences
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-22T09:43:27Z'
-updated_date: '2026-12-22T10:14:19Z'
+updated_date: '2026-12-23T05:31:01Z'
 labels:
   - research
   - valuation
@@ -105,25 +105,25 @@ def rank_mean(a, b, groups, min_group) -> np.ndarray
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Under sector ranking a conditional arm keeps the top half of each sector by profitability, not of the market (kernel and metrics tests).
-- [ ] #2 A difference of a series with itself has mean 0, and a known synthetic difference reproduces the hand-computed mean and t (metrics tests).
-- [ ] #3 A lab config with a misspelt arm component or difference operand fails at load with a clear error (models tests).
-- [ ] #4 The text report shows each arm beside the plain signals and a differences table without tier markers (report test).
-- [ ] #5 A run spec without arms produces the same report as before (existing run and report tests unchanged).
+- [x] #1 Under sector ranking a conditional arm keeps the top half of each sector by profitability, not of the market (kernel and metrics tests).
+- [x] #2 A difference of a series with itself has mean 0, and a known synthetic difference reproduces the hand-computed mean and t (metrics tests).
+- [x] #3 A lab config with a misspelt arm component or difference operand fails at load with a clear error (models tests).
+- [x] #4 The text report shows each arm beside the plain signals and a differences table without tier markers (report test).
+- [x] #5 A run spec without arms produces the same report as before (existing run and report tests unchanged).
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
-- [ ] #6 `uv run pytest -m ""` passes (whole workspace)
-- [ ] #7 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #8 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #9 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason
-- [ ] #10 documentation/design and the signal lab guide updated in the same change
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #6 `uv run pytest -m ""` passes (whole workspace)
+- [x] #7 `uv run ruff check` and `uv run pyright` are clean
+- [x] #8 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #9 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason
+- [x] #10 documentation/design and the signal lab guide updated in the same change
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -149,4 +149,6 @@ Open points (rulings the task didn't dictate):
 - The `restricted` arm is identical under both rankings, since no peer rank is involved.
 - `top_share` has a parameter named `filter`, which shadows a builtin; the task's interface fixed the name.
 - Outside the Files list: kernels/__init__.py exports the two new kernels.
+
+Landed cd70a911..cd70a911 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
