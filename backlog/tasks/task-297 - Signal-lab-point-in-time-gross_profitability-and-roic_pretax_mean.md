@@ -4,7 +4,7 @@ title: 'Signal lab: point-in-time gross_profitability and roic_pretax_mean'
 status: In Progress
 assignee: []
 created_date: '2026-12-22T09:43:26Z'
-updated_date: '2026-12-23T05:33:31Z'
+updated_date: '2026-12-23T05:39:35Z'
 labels:
   - research
   - valuation
@@ -101,4 +101,6 @@ exactly, so the lab measures what the blend actually ranks on. Plan:
 Worker: dispatch ctx_d6292b69b23d, worktree task-297
 
 round 1 sent: 5 findings + rebase onto main (restack conflict in evaluation.md)
+
+round 2 sent: 1 finding
 <!-- SECTION:NOTES:END -->
