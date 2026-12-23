@@ -1,10 +1,10 @@
 ---
 id: TASK-296
 title: 'Fundamentals: canonical gross_profit line item (EDGAR and yfinance)'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-22T09:43:26Z'
-updated_date: '2026-12-23T05:21:41Z'
+updated_date: '2026-12-23T05:27:09Z'
 labels:
   - research
   - valuation
@@ -75,25 +75,25 @@ will see it too (user ruling 2026-12-22). Plan: `backlog/docs/doc-2 - Value-with
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An EDGAR filing tagged `GrossProfit` yields it; an untagged one with revenue and cost of revenue yields their difference marked `derived:gross_profit` (companyfacts tests).
-- [ ] #2 A filer with no gross profit and no cost of revenue has a null `gross_profit`, never 0 (companyfacts and yfinance tests).
-- [ ] #3 yfinance "Gross Profit" maps to `gross_profit` (yfinance test).
-- [ ] #4 The price_vs_fundamentals lens evidence shows the `gross_profit` row (lens test).
-- [ ] #5 operations.md lists the upgrade and renormalise steps for this change.
+- [x] #1 An EDGAR filing tagged `GrossProfit` yields it; an untagged one with revenue and cost of revenue yields their difference marked `derived:gross_profit` (companyfacts tests).
+- [x] #2 A filer with no gross profit and no cost of revenue has a null `gross_profit`, never 0 (companyfacts and yfinance tests).
+- [x] #3 yfinance "Gross Profit" maps to `gross_profit` (yfinance test).
+- [x] #4 The price_vs_fundamentals lens evidence shows the `gross_profit` row (lens test).
+- [x] #5 operations.md lists the upgrade and renormalise steps for this change.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
-- [ ] #6 `uv run pytest -m ""` passes (whole workspace)
-- [ ] #7 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #8 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #9 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason
-- [ ] #10 documentation/design updated in the same change
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #6 `uv run pytest -m ""` passes (whole workspace)
+- [x] #7 `uv run ruff check` and `uv run pyright` are clean
+- [x] #8 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #9 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason
+- [x] #10 documentation/design updated in the same change
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -118,4 +118,6 @@ Open points:
 - Operator steps after landing: run upgrade_sources, then renormalise the fundamentals stores. Expect the cached quality_value and price_vs_fundamentals verdicts to miss and re-run, which means live LLM spend.
 - The glossary entry uses `kind: money`, not `line_item` as the task said, to match the revenue, operating-income and net-income entries.
 - Three test files outside the Files list got mechanical updates: test_quality_value_lens.py (the pinned prompt SHA-256s moved because the glossary row is now in the prompt), test_yf_provider.py (normaliser version 3 -> 4) and web/test_finance_statements.py (column order). lenses.md, also outside the list, got a line approved in review.
+
+Landed 0a21f29c..0a21f29c on main
 <!-- SECTION:FINAL_SUMMARY:END -->
