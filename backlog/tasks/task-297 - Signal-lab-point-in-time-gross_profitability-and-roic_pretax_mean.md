@@ -1,10 +1,10 @@
 ---
 id: TASK-297
 title: 'Signal lab: point-in-time gross_profitability and roic_pretax_mean'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-22T09:43:26Z'
-updated_date: '2026-12-23T05:39:35Z'
+updated_date: '2026-12-23T05:39:56Z'
 labels:
   - research
   - valuation
@@ -104,3 +104,28 @@ round 1 sent: 5 findings + rebase onto main (restack conflict in evaluation.md)
 
 round 2 sent: 1 finding
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+TASK-297: Signal lab point-in-time gross_profitability and roic_pretax_mean.
+
+Worker summary: two new fundamental lab signals.
+- gross_profitability: gross profit over total assets. It needs a period no older than 15 months, is absent when total assets are zero or negative, and excludes Financials.
+- roic_pretax_mean: the mean pre-tax ROIC over all known periods. It equals CapitalReturns.roic_pretax_mean on the same periods (a test checks this).
+
+Both are point in time: they appear only from the known date and restate from the filing. SignalDef gains per_market_cap (default True). The shared maths moved into public kernels: ratio_stats and revenue_scale in kernels/fundamentals.py, with their own tests. CapitalReturns and the signal both call them. The glossary gets gross-profitability.md and updates to roic-pretax.md. The guide and evaluation.md are updated, and lab_bench gets a separate fundamental budget.
+
+Checks: pytest -m "" 3653 passed, 3 skipped (round 1; round 2 was a one-line doc change); ruff and pyright clean.
+Rounds: 3.
+- Round 1 (5 findings): rebase onto main after 296 and 298 landed (one evaluation.md conflict, resolved keeping both sides); the private _ratio_stats import moved into a public kernel; the 3000-symbol bench was undocumented; a stale 1000-symbol figure; the bench margin; a type: ignore.
+- Round 2: one stale doc reference.
+Verdict: ready for human review.
+
+Open points:
+- CapitalReturns' code_deps now include the ratio_stats and revenue_scale kernels, and every node using _scale now depends on revenue_scale. Their memo keys move, so those calcs recompute once after landing. They are deterministic, so there is no LLM spend from this alone. Results are unchanged: nan maps to None in a thin wrapper.
+- revenue_scale uses nan_to_num, so an infinite revenue would now become a finite value where fillna left it. Negligible.
+- Bench: --fundamental at 500 symbols x 30 years takes 13.4-14.1 s against a 15 s budget (thin margin). The ROIC maths is about 0.2 s of that; the rest is the metrics for two more signals. 1000x17y takes 14.4 s. 3000 symbols takes 73 s and has no budget; the doc says so.
+- roic_pretax_mean is not excluded for Financials, matching production (they lack operating income anyway).
+- Outside the Files list: kernels/__init__.py exports and nodes/fundamental_calcs.py (now calls the kernel).
+<!-- SECTION:FINAL_SUMMARY:END -->
