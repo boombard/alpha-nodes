@@ -4,7 +4,7 @@ title: 'Value within quality: pre-registered lab run of conditional and rank-sum
 status: In Progress
 assignee: []
 created_date: '2026-12-19T10:03:47Z'
-updated_date: '2026-12-23T05:40:37Z'
+updated_date: '2026-12-23T05:56:20Z'
 labels:
   - research
   - valuation
@@ -107,4 +107,6 @@ the blend; this task changes no config. Plan: `backlog/docs/doc-2 - Value-within
 2026-12-22, from TASK-286 planning: the value lab panel is US_broad on EDGAR (tiered) with GB/DE as an exploratory yfinance appendix, whole window only (EDGAR starts ~FY2009, so no pre/post-2009 split), config runs/lab_value.yaml, lab signals from TASK-292. The fundamentals schema has no gross-profit or COGS line, so a gross profits-to-assets arm needs a new canonical line item first (EDGAR GrossProfit / CostOfRevenue tags, yfinance Gross Profit); until then roic_pretax_mean is the only profitability arm, and the lab needs it as a point-in-time signal too (TASK-292's path).
 
 Worker: dispatch ctx_a5bb1582a38b, worktree task-289
+
+round 1 sent: 3 findings
 <!-- SECTION:NOTES:END -->
