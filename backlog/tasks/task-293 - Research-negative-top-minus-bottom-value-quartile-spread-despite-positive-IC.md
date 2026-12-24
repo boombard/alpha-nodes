@@ -1,10 +1,10 @@
 ---
 id: TASK-293
 title: 'Research: negative top-minus-bottom value quartile spread despite positive IC'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T06:04:54Z'
-updated_date: '2026-12-24T03:01:47Z'
+updated_date: '2026-12-24T03:02:31Z'
 labels:
   - signal-lab
   - valuation
@@ -117,3 +117,9 @@ signal to the blend.
 - [ ] #2 `uv run pytest -m ""`, `uv run ruff check` and `uv run pyright` pass.
 - [ ] #3 README index row and the pointer from `value-lab-run.md` are in the same commit.
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worker: dispatch ctx_025f92addd20, worktree task-293
+<!-- SECTION:NOTES:END -->
