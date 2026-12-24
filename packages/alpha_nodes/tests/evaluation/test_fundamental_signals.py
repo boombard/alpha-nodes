@@ -6,6 +6,7 @@ point-in-time rule, staleness and the absent cases with hand values.
 
 from collections.abc import Callable
 from datetime import date
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -13,6 +14,8 @@ import pytest
 from alpha_nodes.evaluation.models import PanelCoverage, PricePanel, SignalName
 from alpha_nodes.evaluation.signals import compute_signal
 from alpha_nodes.valuation import valuation_on
+from lensgraph.node import NodeContext
+from lensgraph.types import CandidateRef
 
 TOL = 7
 Rows = Callable[..., pd.DataFrame]
@@ -308,3 +311,105 @@ def test_multi_filing_restated_and_split_frame_matches_production_adapters(build
         seen["earnings_yield_5y"] += not np.isnan(want5)
     # the comparison is not vacuous: the parity covers present values of the fields the frame fills
     assert all(seen[n] > 5 for n in ("earnings_yield", "owner_earnings_yield", "book_to_market", "cf_yield", "ebit_ev_yield"))
+
+
+# --- profitability signals (TASK-297): not divided by market cap --------------------------------------------------
+
+PROFIT = {"gross_profit": 40.0, "total_assets": 200.0, "total_equity": 60.0, "revenue": 100.0}
+
+
+def _pyears(rows: Rows, n: int, first: int = 2019, **cols: float) -> pd.DataFrame:
+    """`_years` with the profitability line items (`PROFIT`); `cols` override any."""
+    return _years(rows, n, first, **cast(dict[str, Any], {**PROFIT, **cols}))
+
+
+def test_gross_profitability_hand_value_and_unchanged_by_price(build: Build, fundamentals_rows: Rows) -> None:
+    rows = _pyears(fundamentals_rows, 1, 2020)
+    cheap, dear = build({"A": rows}, close=20.0), build({"A": rows}, close=200.0)
+    assert _at(cheap, "gross_profitability", "2021-06-30") == pytest.approx(0.2)
+    assert _at(dear, "gross_profitability", "2021-06-30") == pytest.approx(0.2)
+
+
+def test_gross_profitability_absent_cases(build: Build, fundamentals_rows: Rows) -> None:
+    ok = _pyears(fundamentals_rows, 1, 2020)
+    panel = build({
+        "A": ok,
+        "B": _years(fundamentals_rows, 1, 2020, total_assets=0.0),
+        "C": _years(fundamentals_rows, 1, 2020, total_assets=-5.0),
+        "D": _years(fundamentals_rows, 1, 2020, gross_profit=float("nan")),
+        "E": ok,  # Financials
+    }, sectors={s: "Financials" if s == "E" else "Energy" for s in "ABCDE"})  # fmt: skip
+    out = compute_signal("gross_profitability", panel, TOL).loc["2021-06-30"]
+    assert out["A"] == pytest.approx(0.2)
+    assert out[["B", "C", "D", "E"]].isna().all()
+
+
+def test_gross_profitability_needs_a_period_at_most_fifteen_months_old(build: Build, fundamentals_rows: Rows) -> None:
+    panel = build({"A": _pyears(fundamentals_rows, 1, 2020)})  # period ends 2020-12-31; limit 2022-03-31
+    assert _at(panel, "gross_profitability", "2022-03-31") == pytest.approx(0.2)
+    assert np.isnan(_at(panel, "gross_profitability", "2022-04-29"))
+
+
+def test_profitability_signals_only_from_the_known_date_and_restate_from_filing(build: Build, fundamentals_rows: Rows) -> None:
+    rows = fundamentals_rows(
+        {"period_end": "2020-12-31", "filed_at": "2021-03-16", **ASSETS, **PROFIT},
+        {"period_end": "2020-12-31", "filed_at": "2021-09-10", **ASSETS, **PROFIT, "gross_profit": 80.0, "operating_income": 30.0},
+    )
+    panel = build({"A": rows})
+    names: list[tuple[SignalName, float, float]] = [("gross_profitability", 0.2, 0.4), ("roic_pretax_mean", 15 / 80, 30 / 80)]
+    for name, before, after in names:
+        assert np.isnan(_at(panel, name, "2021-02-26")), name
+        assert _at(panel, name, "2021-03-31") == pytest.approx(before), name
+        assert _at(panel, name, "2021-08-31") == pytest.approx(before), name
+        assert _at(panel, name, "2021-09-30") == pytest.approx(after), name
+
+
+def test_roic_pretax_mean_is_the_mean_over_all_known_periods_and_ignores_price(build: Build, fundamentals_rows: Rows) -> None:
+    rows = fundamentals_rows(
+        {"period_end": "2019-12-31", **ASSETS, **PROFIT, "operating_income": 8.0},
+        {"period_end": "2020-12-31", **ASSETS, **PROFIT, "operating_income": 16.0, "total_debt": 100.0},
+    )  # invested capital 30 + 60 - 10 = 80, then 100 + 60 - 10 = 150
+    expected = np.mean([8 / 80, 16 / 150])
+    assert _at(build({"A": rows}, close=20.0), "roic_pretax_mean", "2021-06-30") == pytest.approx(expected)
+    assert _at(build({"A": rows}, close=500.0), "roic_pretax_mean", "2021-06-30") == pytest.approx(expected)
+
+
+def test_roic_pretax_mean_absent_when_newest_period_is_stale(build: Build, fundamentals_rows: Rows) -> None:
+    panel = build({"A": _pyears(fundamentals_rows, 1, 2020)})
+    assert _at(panel, "roic_pretax_mean", "2022-03-31") == pytest.approx(15 / 80)
+    assert np.isnan(_at(panel, "roic_pretax_mean", "2022-04-29"))
+
+
+def test_roic_pretax_mean_absent_without_positive_capital_or_an_input(build: Build, fundamentals_rows: Rows) -> None:
+    panel = build({
+        "A": _pyears(fundamentals_rows, 1, 2020, cash=500.0),  # capital negative
+        "B": _pyears(fundamentals_rows, 1, 2020, operating_income=float("nan")),
+    })  # fmt: skip
+    out = compute_signal("roic_pretax_mean", panel, TOL).loc["2021-06-30"]
+    assert out.isna().all()
+
+
+def test_roic_pretax_mean_matches_capital_returns_on_the_known_periods(build: Build, fundamentals_rows: Rows) -> None:
+    """The lab ranks on what production computes: `CapitalReturns.run` over `annual_periods` known on the date."""
+    from alpha_nodes.nodes.fundamental_calcs import CapitalReturns
+    from alpha_nodes.statements import annual_periods
+
+    frame = _messy_filings(fundamentals_rows)
+    frame["total_equity"] = np.linspace(20.0, 90.0, len(frame))
+    frame["revenue"] = np.linspace(80.0, 400.0, len(frame))
+    frame.loc[frame.index % 7 == 0, "total_equity"] = float("nan")
+    frame.loc[3, "total_equity"] = -50.0  # negative capital for its period
+    panel = build({"A": frame})
+    got = compute_signal("roic_pretax_mean", panel, TOL)["A"].to_numpy(float)
+    present = 0
+    for i, day in enumerate(panel.formation.date):
+        annual = annual_periods(frame, day)
+        mean = CapitalReturns().run(NodeContext(run_id="r", candidate=CandidateRef(id="A"), as_of=day), annual=annual).roic_pretax_mean
+        used = annual.dropna(subset=["operating_income", "total_debt", "total_equity", "cash"])
+        stale = used.empty or used["period_end"].iloc[-1] + pd.DateOffset(months=15) < pd.Timestamp(day)
+        if mean is None or stale:
+            assert np.isnan(got[i]), day
+        else:
+            assert got[i] == pytest.approx(mean), day
+            present += 1
+    assert present > 5

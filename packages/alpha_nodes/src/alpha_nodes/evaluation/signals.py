@@ -24,6 +24,7 @@ from alpha_nodes.evaluation.models import PricePanel, SignalName
 from alpha_nodes.kernels import (
     equal_weight_index,
     ev_yield,
+    invested_capital,
     long_term_reversal,
     ma_log_slope,
     max_drawdown_at,
@@ -31,6 +32,8 @@ from alpha_nodes.kernels import (
     median_tail,
     owner_earnings,
     pct_above_ma,
+    ratio_stats,
+    revenue_scale,
     rolling_beta_at,
     rolling_residual_momentum,
     rolling_skip_return,
@@ -60,6 +63,9 @@ class SignalDef(BaseModel):
             panel history, before `formation_start` too (see `_month_end_levels`).
         market: the signal is read against the panel's equal-weight market (`market_levels`), which
             is passed to its kernel next to the symbol's own levels (`beta_252`, `resid_mom_12_1`).
+        per_market_cap: a `fundamentals` signal is a numerator over the market cap on the formation date (the
+            value signals). False for the profitability signals (`gross_profitability`, `roic_pretax_mean`): a
+            ratio of statement lines, so no price, shares or fx enter it.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -70,6 +76,7 @@ class SignalDef(BaseModel):
     description: str
     grid: Literal["bars", "month_end"] = "bars"
     market: bool = False
+    per_market_cap: bool = True
 
 
 # One source per window: the kernel calls in `_KERNELS` and `bars_needed` in `SIGNALS` both use these.
@@ -131,6 +138,10 @@ SIGNALS: dict[SignalName, SignalDef] = {
                   description="Operating cash flow over market cap (TASK-292)"),
         SignalDef(name="earnings_yield_5y", input="fundamentals", bars_needed=1,
                   description="Mean net income of the last 5 consecutive known years over market cap; no partial mean (TASK-292)"),
+        SignalDef(name="gross_profitability", input="fundamentals", bars_needed=1, per_market_cap=False,
+                  description="Gross profits over total assets of the latest complete period (Novy-Marx); no market-cap denominator; absent for Financials and total assets <= 0 (TASK-297)"),
+        SignalDef(name="roic_pretax_mean", input="fundamentals", bars_needed=1, per_market_cap=False,
+                  description="Mean pre-tax ROIC over the known periods; equals the production CapitalReturns.roic_pretax_mean; no market-cap denominator (TASK-297)"),
     )
 }  # fmt: skip
 """Every lab signal; keys equal the `SignalName` literal (a test pins it)."""
@@ -273,6 +284,7 @@ FUNDAMENTAL_SIGNALS: tuple[SignalName, ...] = tuple(n for n, d in SIGNALS.items(
 """The signals read from fundamentals: computed together in one pass per panel (`_fundamental_signals`)."""
 
 _FINANCIALS = "Financials"  # canonical sector (sectors.py) with no EV: `ebit_ev_yield` is absent for it
+_NO_FINANCIALS: tuple[SignalName, ...] = ("ebit_ev_yield", "gross_profitability")  # absent for the canonical Financials sector
 _FIVE_YEARS = 5
 _FIVE_YEAR_MAX_SPAN_DAYS = 4 * 366 + 183  # five consecutive fiscal years end about four years apart, plus 6 months of slack
 _FX_MAX_STALE = np.timedelta64(7, "D")  # `money.usd_per_unit`'s default: an older rate is no rate
@@ -295,9 +307,13 @@ class _StateTable(BaseModel):
     limit: dict[str, np.ndarray]  # signal -> datetime64[ns]: last price date the numerator's period may serve (end + 15 months)
 
 
-_COLUMNS = (*OWNER_EARNINGS_COLUMNS, "shares_outstanding", "operating_income", "total_debt", "cash", "common_equity", "operating_cash_flow")
+_COLUMNS = (
+    *OWNER_EARNINGS_COLUMNS, "shares_outstanding", "operating_income", "total_debt", "cash", "common_equity", "operating_cash_flow",
+    "gross_profit", "total_assets", "total_equity", "revenue",
+)  # fmt: skip
 """The statement columns the signals read: the columns of `_Filings.values`."""
 _COL = {name: i for i, name in enumerate(_COLUMNS)}
+_ROIC_COLUMNS = ("operating_income", "total_debt", "total_equity", "cash")  # the columns `CapitalReturns` needs for ROIC
 _OE_COLS = [_COL[c] for c in OWNER_EARNINGS_COLUMNS]
 
 
@@ -417,6 +433,18 @@ def _state_inputs(ends: np.ndarray, merged: np.ndarray) -> dict[str, tuple[float
         oe = owner_earnings(*(merged[recent, c] for c in _OE_COLS))
         consecutive = len(recent) == OWNER_EARNINGS_YEARS and _days(ends[recent[-1]] - ends[recent[0]]) <= OWNER_EARNINGS_MAX_SPAN_DAYS
         out["owner_earnings_yield"] = (float(median_tail(oe, OWNER_EARNINGS_YEARS) if consecutive else oe[-1]), ends[row])
+    gp_row = _latest_complete(merged, [_COL["gross_profit"], _COL["total_assets"]])
+    if gp_row is not None:  # a ratio of two lines of one period; `safe_ratio` leaves total assets <= 0 as NaN
+        ratio = safe_ratio(merged[[gp_row], _COL["gross_profit"]], merged[[gp_row], _COL["total_assets"]])
+        out["gross_profitability"] = (float(ratio[0]), ends[gp_row])
+    cap_cols = [_COL[c] for c in _ROIC_COLUMNS]
+    used = np.flatnonzero(~np.isnan(merged[:, cap_cols]).any(axis=1))  # `statements.values`: every input present
+    if len(used):
+        rows = merged[used]
+        capital = invested_capital(rows[:, _COL["total_debt"]], rows[:, _COL["total_equity"]], rows[:, _COL["cash"]])
+        mean = ratio_stats(rows[:, _COL["operating_income"]], capital, revenue_scale(rows[:, _COL["revenue"]]))[0]
+        if not np.isnan(mean):
+            out["roic_pretax_mean"] = (mean, ends[int(used[-1])])
     net = merged[-_FIVE_YEARS:, _COL["net_income"]]
     if len(net) == _FIVE_YEARS and not np.isnan(net).any() and _days(ends[-1] - ends[-_FIVE_YEARS]) <= _FIVE_YEAR_MAX_SPAN_DAYS:
         out["earnings_yield_5y"] = (mean_tail(net, _FIVE_YEARS), ends[-1])
@@ -492,7 +520,8 @@ def _fundamental_signals(panel: PricePanel, tolerance_days: int) -> dict[SignalN
     tests in `test_fundamental_signals.py` guard the mirror against drift from production. The
     denominator is the market cap the production `valuation_on` builds: the close on the last bar within tolerance
     times the shares of the state, converted to the reporting currency on the price date (`_usd_at`). A numerator whose period ended
-    more than `MAX_PERIOD_AGE_MONTHS` before the price date is absent, as in `valuation_on`.
+    more than `MAX_PERIOD_AGE_MONTHS` before the price date is absent, as in `valuation_on`. The two profitability
+    signals (`SignalDef.per_market_cap` False) skip the market cap and its fx; their age limit is the same.
     """
     if panel.fundamentals is None:
         raise ValueError("the panel has no fundamentals loaded: build it with a fundamental signal in the lab spec")
@@ -527,11 +556,16 @@ def _fundamental_signals(panel: PricePanel, tolerance_days: int) -> dict[SignalN
                 rate[here] = _usd_at(histories, trading, price_dates[here]) / _usd_at(histories, reporting, price_dates[here])
         market_cap = close * table.shares[state] * rate
         for name in FUNDAMENTAL_SIGNALS:
-            if name == "ebit_ev_yield" and panel.sectors.get(symbol) == _FINANCIALS:
+            if name in _NO_FINANCIALS and panel.sectors.get(symbol) == _FINANCIALS:
                 continue
             numerator = table.value[name][state]
-            usable = np.isfinite(numerator) & np.isfinite(market_cap) & (table.limit[name][state] >= price_dates)
+            usable = np.isfinite(numerator) & (table.limit[name][state] >= price_dates)
             out = np.full(len(days), np.nan)
+            if not SIGNALS[name].per_market_cap:
+                out[usable] = numerator[usable]
+                values[name][found, j] = out
+                continue
+            usable &= np.isfinite(market_cap)
             if name == "ebit_ev_yield":
                 debt, cash = table.debt[state], table.cash[state]
                 usable &= np.isfinite(debt) & np.isfinite(cash)

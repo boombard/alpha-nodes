@@ -18,6 +18,8 @@ from alpha_nodes.kernels.fundamentals import (
     mean_tail,
     median_tail,
     owner_earnings,
+    ratio_stats,
+    revenue_scale,
     safe_ratio,
     sum_ratio,
 )
@@ -243,3 +245,21 @@ def test_mean_tail_last_n_and_too_short():
     assert math.isnan(mean_tail(np.array([1.0, 2.0]), 3))  # no partial mean
     with pytest.raises(ValueError):
         mean_tail(np.array([1.0]), 0)
+
+
+def test_ratio_stats_hand_values_and_guards():
+    num = np.array([10.0, 12.0, 30.0, 5.0])
+    den = np.array([100.0, 200.0, -50.0, 0.5])  # a negative capital and a near-zero one (0.5 < 1% of revenue 100)
+    mean, low, std, n = ratio_stats(num, den, revenue_scale(np.array([100.0, 100.0, 100.0, 100.0])))
+    assert (n, mean, low) == (2, pytest.approx(0.08), pytest.approx(0.06)) and math.isnan(std)  # std needs 3 periods
+    assert ratio_stats(num, den)[3] == 3  # no scale: only den > 0 is needed, 0.5 counts
+    assert ratio_stats(np.array([1.0, 2.0, 4.0]), np.array([1.0, 1.0, 1.0]))[2] == pytest.approx(np.std([1, 2, 4], ddof=1))
+
+
+def test_ratio_stats_empty_is_nan_and_zero():
+    mean, low, std, n = ratio_stats(np.array([1.0]), np.array([-1.0]))
+    assert n == 0 and math.isnan(mean) and math.isnan(low) and math.isnan(std)
+
+
+def test_revenue_scale_turns_missing_revenue_into_zero():
+    assert revenue_scale(np.array([5.0, np.nan])).tolist() == [5.0, 0.0]

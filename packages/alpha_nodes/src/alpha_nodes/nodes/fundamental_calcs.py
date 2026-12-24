@@ -31,6 +31,8 @@ from alpha_nodes.kernels import (
     invested_capital,
     mean_std,
     owner_earnings,
+    ratio_stats,
+    revenue_scale,
     safe_ratio,
     split_factor,
 )
@@ -103,7 +105,7 @@ def _col(frame: pd.DataFrame, name: str) -> np.ndarray:
 
 def _scale(frame: pd.DataFrame) -> np.ndarray:
     """Revenue per row as the ratio guard's scale; 0 (guard off, only `den > 0` needed) where revenue is missing."""
-    return frame["revenue"].fillna(0.0).to_numpy(float) if len(frame) else np.array([])
+    return revenue_scale(frame["revenue"].to_numpy(float)) if len(frame) else np.array([])
 
 
 def _excluded(den_name: str, den: np.ndarray, scale: np.ndarray) -> str:
@@ -459,14 +461,9 @@ class FundamentalTrend(CalcNode):
 def _ratio_stats(
     num: np.ndarray, den: np.ndarray, scale: np.ndarray | None = None
 ) -> tuple[float | None, float | None, float | None, int]:
-    """Mean, min, sample std (ddof=1, >= 3 periods) and count of `num / den` over periods with `den > 0`; stats None where empty.
-
-    With `scale` (revenue) a `den` below 1% of it also drops the period (`guarded_ratio`).
-    """
-    ratio = safe_ratio(num, den) if scale is None else guarded_ratio(num, den, scale)
-    ratio = ratio[~np.isnan(ratio)]
-    mean, std = mean_std(ratio)
-    return opt(mean), float(ratio.min()) if ratio.size else None, opt(std), int(ratio.size)
+    """`kernels.ratio_stats` with `None` for the stats that are undefined."""
+    mean, low, std, n = ratio_stats(num, den, scale)
+    return opt(mean), opt(low), opt(std), n
 
 
 def _incremental(rows: pd.DataFrame, capital: np.ndarray) -> float | None:
@@ -507,6 +504,8 @@ class CapitalReturns(CalcNode):
         incremental_return,
         _base_years_back,
         _incremental,
+        ratio_stats,
+        revenue_scale,
         _ratio_stats,
         _thin,
         opt,

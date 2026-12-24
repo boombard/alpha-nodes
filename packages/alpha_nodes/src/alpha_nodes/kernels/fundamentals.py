@@ -52,6 +52,26 @@ def guarded_ratio(
     return out
 
 
+def revenue_scale(revenue: np.ndarray) -> np.ndarray:
+    """Revenue as `guarded_ratio`'s scale: missing revenue (`nan`) becomes 0, which turns the near-zero guard off."""
+    return np.nan_to_num(np.asarray(revenue, dtype=float), nan=0.0)
+
+
+def ratio_stats(
+    num: np.ndarray, den: np.ndarray, scale: np.ndarray | None = None
+) -> tuple[float, float, float, int]:
+    """Mean, min, sample std (ddof=1, >= 3 periods) and count of `num / den` over periods with `den > 0`.
+
+    Stats are `nan` where no period qualifies. With `scale` (revenue, see `revenue_scale`) a `den` below
+    `MIN_DENOMINATOR_SHARE` of it also drops the period (`guarded_ratio`). Backs `CapitalReturns` and the
+    signal lab's `roic_pretax_mean`, so both rank on the same maths.
+    """
+    ratio = safe_ratio(num, den) if scale is None else guarded_ratio(num, den, scale)
+    ratio = ratio[~np.isnan(ratio)]
+    mean, std = mean_std(ratio)
+    return mean, float(ratio.min()) if ratio.size else float("nan"), std, int(ratio.size)
+
+
 def growth(prev: float, cur: float) -> float:
     """Relative change `(cur - prev) / |prev|`; `nan` when `prev == 0`.
 

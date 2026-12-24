@@ -37,6 +37,8 @@ SignalName = Literal[
     "book_to_market",
     "cf_yield",
     "earnings_yield_5y",
+    "gross_profitability",
+    "roic_pretax_mean",
 ]
 """Signals the lab can evaluate (the numbers are trading-day windows or months). The last six are fundamental
 value signals (design/finance/evaluation.md, Signal lab: fundamental signals)."""

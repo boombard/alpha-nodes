@@ -384,3 +384,13 @@ def test_resid_mom_12_1_needs_exactly_38_month_ends(toy_panel: PricePanel) -> No
     out = compute_signal("resid_mom_12_1", panel, TOL).iloc[-1]
     assert np.isfinite(out["full"]) and np.isfinite(out["other"])
     assert np.isnan(out["short"])  # 37 month-ends: one short
+
+
+def test_profitability_signals_are_fundamental_and_not_per_market_cap() -> None:
+    from alpha_nodes.evaluation.signals import FUNDAMENTAL_SIGNALS
+
+    profitability: tuple[SignalName, ...] = ("gross_profitability", "roic_pretax_mean")
+    for name in profitability:
+        assert SIGNALS[name].input == "fundamentals" and not SIGNALS[name].per_market_cap
+        assert name in FUNDAMENTAL_SIGNALS
+    assert SIGNALS["earnings_yield"].per_market_cap

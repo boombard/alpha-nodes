@@ -8,8 +8,10 @@ Not a suite test: timing tests are flaky and 33 s is too long for every run.
     uv run python scripts/lab_bench.py [--symbols 500 --symbols 3000] [--years 30] [--band 0.5]
 
 --band EXIT_PCT adds a holding band (LabSpec.band) so its extra kernels count against the same budget.
---fundamental adds the six fundamental value signals (TASK-292) over synthetic annual statements (one filing a
+--fundamental adds the six fundamental value signals (TASK-292) and the two profitability signals (TASK-297) over synthetic annual statements (one filing a
 year per symbol, 2 % restated later, USD statements on GBP-quoted names) so their step-series path counts too.
+The fundamental run has its own budget: 15 s at 500 symbols x 30 years (`FUNDAMENTAL_BUDGETS`); other sizes are timed but not
+budgeted, because the 3,000-symbol 33 s budget is the 5-signal figure (13 signals take about 73 s there).
 """
 
 import argparse
@@ -26,8 +28,10 @@ from alpha_nodes.evaluation.run import StageTimer, evaluate_panel
 from alpha_nodes.evaluation.synthetic import synthetic_panel
 
 SIGNALS = ["mom_12_1", "mom_6_1", "rev_1m", "vol_252", "pct_above_ma_200"]
-FUNDAMENTAL = ["earnings_yield", "owner_earnings_yield", "ebit_ev_yield", "book_to_market", "cf_yield", "earnings_yield_5y"]
+FUNDAMENTAL = ["earnings_yield", "owner_earnings_yield", "ebit_ev_yield", "book_to_market", "cf_yield", "earnings_yield_5y",
+               "gross_profitability", "roic_pretax_mean"]
 BUDGETS = {500: 15.0, 3000: 33.0}  # symbols -> seconds for evaluate_panel; 3000 re-baselined 2026-12-09 (TASK-160): main median 28.55 s of 3 runs + 15 %
+FUNDAMENTAL_BUDGETS = {500: 15.0}  # --fundamental: 500 symbols x 30 years only (14.0 s measured 2026-12-23, TASK-297); other sizes are timed, not budgeted
 RSS_BUDGET_GB = 3.0
 
 
@@ -89,7 +93,7 @@ def run(symbols: int, years: int, band: float | None = None, fundamental: bool =
     print(f"  panel build (not budgeted): {build:6.2f} s")
     for t in timer.timings:
         print(f"  {t.stage:<14}: {t.seconds:6.2f} s")
-    budget = BUDGETS.get(symbols)
+    budget = (FUNDAMENTAL_BUDGETS if fundamental else BUDGETS).get(symbols)
     print(f"  evaluate_panel: {total:6.2f} s ({len(rows)} rows, {len(profiles)} profiles)  peak RSS {rss:.2f} GB")
     ok = (budget is None or total < budget) and rss < RSS_BUDGET_GB
     if budget is not None:
@@ -99,12 +103,12 @@ def run(symbols: int, years: int, band: float | None = None, fundamental: bool =
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("--symbols", type=int, action="append", help="panel size (repeatable); default 500 and 3000")
+    parser.add_argument("--symbols", type=int, action="append", help="panel size (repeatable); default 500 and 3000 (500 and 1000 with --fundamental)")
     parser.add_argument("--years", type=int, default=30)
     parser.add_argument("--band", type=float, default=None, help="exit percentile of a holding band (default: none)")
-    parser.add_argument("--fundamental", action="store_true", help="add the six fundamental value signals")
+    parser.add_argument("--fundamental", action="store_true", help="add the eight fundamental signals")
     args = parser.parse_args()
-    results = [run(n, args.years, args.band, args.fundamental) for n in args.symbols or [500, 3000]]
+    results = [run(n, args.years, args.band, args.fundamental) for n in args.symbols or ([500, 1000] if args.fundamental else [500, 3000])]
     sys.exit(0 if all(results) else 1)
 
 
