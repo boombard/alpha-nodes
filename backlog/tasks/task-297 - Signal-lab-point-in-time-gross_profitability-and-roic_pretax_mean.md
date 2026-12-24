@@ -1,10 +1,10 @@
 ---
 id: TASK-297
 title: 'Signal lab: point-in-time gross_profitability and roic_pretax_mean'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-22T09:43:26Z'
-updated_date: '2026-12-23T05:39:56Z'
+updated_date: '2026-12-24T02:48:18Z'
 labels:
   - research
   - valuation
@@ -75,24 +75,24 @@ exactly, so the lab measures what the blend actually ranks on. Plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `roic_pretax_mean` in the lab equals production `CapitalReturns` on the same known periods (parity test).
-- [ ] #2 Neither signal exists before its period is known, and a later restatement changes it only from its filing date (tests).
-- [ ] #3 `gross_profitability` is absent for Financials, for `total_assets <= 0` and for a period older than 15 months (tests).
-- [ ] #4 `lab_bench.py --fundamental` stays inside its 15 s `evaluate_panel` budget.
+- [x] #1 `roic_pretax_mean` in the lab equals production `CapitalReturns` on the same known periods (parity test).
+- [x] #2 Neither signal exists before its period is known, and a later restatement changes it only from its filing date (tests).
+- [x] #3 `gross_profitability` is absent for Financials, for `total_assets <= 0` and for a period older than 15 months (tests).
+- [x] #4 `lab_bench.py --fundamental` stays inside its 15 s `evaluate_panel` budget.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
-- [ ] #6 `uv run pytest -m ""` passes (whole workspace)
-- [ ] #7 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #8 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #9 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason
-- [ ] #10 documentation/design and the signal lab guide updated in the same change
+- [x] #1 `uv run pytest` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #6 `uv run pytest -m ""` passes (whole workspace)
+- [x] #7 `uv run ruff check` and `uv run pyright` are clean
+- [x] #8 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #9 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason
+- [x] #10 documentation/design and the signal lab guide updated in the same change
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -128,4 +128,6 @@ Open points:
 - Bench: --fundamental at 500 symbols x 30 years takes 13.4-14.1 s against a 15 s budget (thin margin). The ROIC maths is about 0.2 s of that; the rest is the metrics for two more signals. 1000x17y takes 14.4 s. 3000 symbols takes 73 s and has no budget; the doc says so.
 - roic_pretax_mean is not excluded for Financials, matching production (they lack operating income anyway).
 - Outside the Files list: kernels/__init__.py exports and nodes/fundamental_calcs.py (now calls the kernel).
+
+Landed 5fcc51fd..5fcc51fd on main
 <!-- SECTION:FINAL_SUMMARY:END -->
