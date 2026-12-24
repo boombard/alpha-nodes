@@ -1,10 +1,10 @@
 ---
 id: TASK-289
 title: 'Value within quality: pre-registered lab run of conditional and rank-sum arms'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-19T10:03:47Z'
-updated_date: '2026-12-23T05:57:22Z'
+updated_date: '2026-12-24T02:48:34Z'
 labels:
   - research
   - valuation
@@ -85,20 +85,20 @@ the blend; this task changes no config. Plan: `backlog/docs/doc-2 - Value-within
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The pre-registration commit precedes the first commit holding any arm result (git log).
-- [ ] #2 The results note gives the 4 confirmatory IC differences with EWC t and Holm-adjusted p, and a verdict per cell.
-- [ ] #3 Each arm is compared with each of its signals alone, gross and net of costs (results note tables).
-- [ ] #4 The measure and sample differences from the literature (GP/A against ROIC, US-heavy evidence, panel limits) are stated in both notes.
-- [ ] #5 `runs/lab_value_quality.yaml` parses (`test_shipped_run_configs.py`), and the `--offline` rerun reproduces the report.
+- [x] #1 The pre-registration commit precedes the first commit holding any arm result (git log).
+- [x] #2 The results note gives the 4 confirmatory IC differences with EWC t and Holm-adjusted p, and a verdict per cell.
+- [x] #3 Each arm is compared with each of its signals alone, gross and net of costs (results note tables).
+- [x] #4 The measure and sample differences from the literature (GP/A against ROIC, US-heavy evidence, panel limits) are stated in both notes.
+- [x] #5 `runs/lab_value_quality.yaml` parses (`test_shipped_run_configs.py`), and the `--offline` rerun reproduces the report.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 `uv run pytest -m ""` passes (whole workspace)
-- [ ] #2 `uv run ruff check` and `uv run pyright` are clean
-- [ ] #3 New tests are pytest functions/fixtures; no network or real LLM calls
-- [ ] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
-- [ ] #5 documentation/design updated in the same change if behaviour differs from it
+- [x] #1 `uv run pytest -m ""` passes (whole workspace)
+- [x] #2 `uv run ruff check` and `uv run pyright` are clean
+- [x] #3 New tests are pytest functions/fixtures; no network or real LLM calls
+- [x] #4 New tests are cheap: no test >1s in the quick run (`--durations`) without a reason; campaign/notebook/subprocess tests are e2e
+- [x] #5 documentation/design updated in the same change if behaviour differs from it
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -130,4 +130,6 @@ Open points:
 - formation_start 2012 is two years later than TASK-286, so power is lower.
 - The run-wide Holm count (1 of 3,312) is the DE earnings-yield spread cell, marked not a finding.
 - Report JSONs: .lensgraph/lab/lab_value_quality-20261223T054851Z.json and ...T055038Z.json.
+
+Landed cd8252d6..cd8252d6 on main
 <!-- SECTION:FINAL_SUMMARY:END -->
