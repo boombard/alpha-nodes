@@ -4,7 +4,7 @@ title: 'Research: negative top-minus-bottom value quartile spread despite positi
 status: In Progress
 assignee: []
 created_date: '2026-12-22T06:04:54Z'
-updated_date: '2026-12-24T03:02:31Z'
+updated_date: '2026-12-24T03:24:12Z'
 labels:
   - signal-lab
   - valuation
@@ -122,4 +122,6 @@ signal to the blend.
 
 <!-- SECTION:NOTES:BEGIN -->
 Worker: dispatch ctx_025f92addd20, worktree task-293
+
+round 1 sent: 8 findings
 <!-- SECTION:NOTES:END -->
